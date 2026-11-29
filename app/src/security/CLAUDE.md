@@ -13,3 +13,4 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 - `captcha.js` (reCAPTCHA v3 op contact/aanmelden)
 - `safe-request.js` (https naar door de beheerder ingevulde adressen, alleen openbaar)
 - `csp.js` (bronnen toevoegen aan de CSP)
+- `password-check.js` (nieuw wachtwoord: vaste regels, lokale lijst, Have I Been Pwned; `newPasswordRule` + `NEW_PASSWORD_FIELDS` voor elk formulier met een nieuw wachtwoord)

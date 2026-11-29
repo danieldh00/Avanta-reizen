@@ -10,6 +10,8 @@ const { routePath } = require('../route-path');
 const { html, raw } = require('../site/html');
 const { ROLES, TRIP_SCOPED_ROLES, roleLabel } = require('./rights');
 const { hashPassword, MAX_LENGTH } = require('./passwords');
+const { newPasswordRule } = require('../security/password-check');
+const { schemaFromFields, parseForm, parseFormAsync } = require('../shared/form-schema');
 const { renderCrmPage, renderInput, renderAlert, formatDateTime } = require('./layout');
 const { PERSON_ACTION_LABELS } = require('../persons/person-routes');
 const { MERGE_ACTION_LABELS } = require('../persons/person-merge-routes');
@@ -95,43 +97,62 @@ const ACTION_LABELS = {
   ...INFOBRIEF_ACTION_LABELS,
 };
 
+/** Melding bij een leeg of ongeldig e-mailadres. */
+const EMAIL_MESSAGE = 'Vul een geldig e-mailadres in.';
+
+/** Velden van het gebruikersformulier (Zod via `shared/form-schema.js`); het e-mailadres krijgt kleine letters. */
+const USER_FIELDS = /** @type {const} */ ([
+  { name: 'name', required: true, max: 100, messages: { required: 'Vul een naam in.' } },
+  { name: 'email', type: 'email', required: true, max: 200, messages: { required: EMAIL_MESSAGE, invalid: EMAIL_MESSAGE, max: EMAIL_MESSAGE } },
+  { name: 'role', required: true, options: Object.keys(ROLES).map((value) => ({ value })), messages: { required: 'Kies een rol.', invalid: 'Kies een rol.' } },
+  { name: 'active', type: 'checkbox' },
+  { name: 'guide_id', type: 'integer', min: 1, max: 999_999_999, messages: { invalid: 'Kies een reisleidersprofiel uit de lijst.' } },
+]);
+
+/** Velden van een nieuwe gebruiker: het gebruikersformulier met een startwachtwoord (zonder herhaling). */
+const NEW_USER_FIELDS = /** @type {const} */ ([...USER_FIELDS, { name: 'password', type: 'password' }]);
+
+/** Veld van een nieuw wachtwoord dat de beheerder voor een ander instelt. */
+const RESET_PASSWORD_FIELDS = /** @type {const} */ ([{ name: 'password', type: 'password' }]);
+
+/** Schema van het gebruikersformulier bij wijzigen. */
+const USER_SCHEMA = schemaFromFields(USER_FIELDS);
+
 /**
  * Maakt de routes voor gebruikersbeheer (het auditlog staat in `audit-routes.js`).
- * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: {problem: Function}, normalizeEmail: Function, textField: Function}} options
- *   Database, sessie- en rechtenlaag, de 2FA-opslag (`crm/two-factor.js`), de wachtwoordcontrole
- *   (`security/password-check.js`) en de invoerhulpen uit `crm/routes.js`.
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: {problem: (password: unknown, context?: {email?: string}) => Promise<string>}}} options
+ *   Database, sessie- en rechtenlaag, de 2FA-opslag (`crm/two-factor.js`) en de wachtwoordcontrole
+ *   (`security/password-check.js`).
  * @returns {express.Router} Router.
  */
 function createUserRoutes(options) {
-  const { db, auth, twoFactor, passwordCheck, normalizeEmail, textField } = options;
+  const { db, auth, twoFactor, passwordCheck } = options;
+  /** Schema van een nieuwe gebruiker: het startwachtwoord mag niet het opgegeven e-mailadres zijn. */
+  const newUserSchema = schemaFromFields(NEW_USER_FIELDS).superRefine(newPasswordRule(passwordCheck, (values) => (values.email || '').toLowerCase(), { repeat: false }));
   const router = express.Router();
   const guard = auth.requireRight('gebruikers');
 
   /**
-   * Leest de velden van het gebruikersformulier en controleert ze.
-   * @param {any} body Ingezonden velden.
-   * @param {{withPassword: boolean}} mode Of er een wachtwoord bij hoort (nieuwe gebruiker).
-   * @returns {Promise<{values: any, errors: any}>} Waarden en fouten per veld.
+   * Leest de velden van het gebruikersformulier en controleert ze met het Zod-schema.
+   * @param {Record<string, unknown>} body Ingezonden velden.
+   * @param {{withPassword: boolean}} mode Of er een startwachtwoord bij hoort (nieuwe gebruiker).
+   * @returns {Promise<{values: {name: string, email: string, role: string, active: boolean, guide_id: (number|null), password: string}, errors: Record<string, string>}>}
+   *   Waarden en fouten per veld.
    */
   const readUserForm = async (body, mode) => {
+    const form = mode.withPassword ? await parseFormAsync(newUserSchema, NEW_USER_FIELDS, body) : parseForm(USER_SCHEMA, USER_FIELDS, body);
+    const { errors } = form;
+    // Alleen een reisleider hangt aan een reisleidersprofiel (eigen vertrekken via trip_guides).
+    const scoped = TRIP_SCOPED_ROLES.includes(form.values.role);
+    if (!scoped) delete errors.guide_id;
     const values = {
-      name: textField(body.name, 100),
-      email: textField(body.email, 200),
-      role: Object.hasOwn(ROLES, body.role) ? body.role : '',
-      active: body.active === 'ja',
-      // Alleen een reisleider hangt aan een reisleidersprofiel (eigen vertrekken via trip_guides).
-      guide_id: TRIP_SCOPED_ROLES.includes(body.role) && /^\d{1,9}$/.test(String(body.guide_id || '')) ? Number(body.guide_id) : null,
+      name: form.values.name,
+      email: errors.email ? form.values.email : form.values.email.toLowerCase(),
+      role: errors.role ? '' : form.values.role,
+      active: form.values.active === 'ja',
+      guide_id: scoped && form.values.guide_id && !errors.guide_id ? Number(form.values.guide_id) : null,
+      password: 'password' in form.values ? String(form.values.password) : '',
     };
-    const errors = {};
-    if (!values.name) errors.name = 'Vul een naam in.';
-    const email = normalizeEmail(body.email);
-    if (!email) errors.email = 'Vul een geldig e-mailadres in.';
-    else values.email = email;
-    if (!values.role) errors.role = 'Kies een rol.';
-    if (mode.withPassword) {
-      const problem = await passwordCheck.problem(body.password, { email });
-      if (problem) errors.password = problem;
-    }
     return { values, errors };
   };
 
@@ -288,7 +309,7 @@ function createUserRoutes(options) {
       const { values, errors } = await readUserForm(req.body, { withPassword: true });
       if (!(await guideExists(values.guide_id))) errors.guide_id = 'Dit reisleidersprofiel bestaat niet.';
       if (Object.keys(errors).length) return res.status(422).send(await renderNewUser(req, { values, errors }));
-      const passwordHash = await hashPassword(req.body.password);
+      const passwordHash = await hashPassword(values.password);
       try {
         await db.transaction(async (client) => {
           const [user] = await client.query(
@@ -432,9 +453,10 @@ function createUserRoutes(options) {
     try {
       const target = await findUser(req.params.id);
       if (!target) return notFound(req, res);
-      const problem = await passwordCheck.problem(req.body.password, { email: target.email });
-      if (problem) return res.status(422).send(await renderEditUser(req, target, { passwordErrors: { password: problem } }));
-      const passwordHash = await hashPassword(req.body.password);
+      const schema = schemaFromFields(RESET_PASSWORD_FIELDS).superRefine(newPasswordRule(passwordCheck, () => target.email, { repeat: false }));
+      const { values, errors } = await parseFormAsync(schema, RESET_PASSWORD_FIELDS, req.body);
+      if (errors.password) return res.status(422).send(await renderEditUser(req, target, { passwordErrors: errors }));
+      const passwordHash = await hashPassword(values.password);
       await db.transaction(async (client) => {
         await client.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [target.id, passwordHash]);
         await auth.endSessionsOf(target.id, target.id === req.user.id ? req.session.tokenHash : '', client);

@@ -11,8 +11,12 @@ module: staat hij hier, gebruik hem; heeft een tweede module hem nodig, verplaat
 - `text.js` (`textField`, `cleanLine`, `cleanValue`, `normalizeEmail`, `validId`, `isoOrEmpty`, `CONTROL_CHARACTERS`,
   `queryText` en `allowedKey` voor waarden uit de querystring)
 - `dates.js` (`TIME_ZONE`, `TODAY_SQL`, `localDay`, `localDateTime`, `localTimestamp`: alles in Europe/Amsterdam)
-- `form-schema.js` (Zod voor formulieren uit een lijst velden: `schemaFromFields` maakt het schema uit de velddefinitie,
-  `parseForm` maakt schoon en geeft `{values, errors}` met per veld de eerste melding; `cleanFieldInput`, `isValidDate`)
+- `form-schema.js` (Zod voor elk formulier uit een lijst velden: `schemaFromFields` maakt het schema uit de
+  velddefinitie (soorten tekst, `textarea`, `richtext`, `password`, `checkbox` met `checkedValue`, `email`, `tel`,
+  `date`, `integer` met `min`/`max`, `options`, eigen `check`, eigen `messages`), `parseForm` maakt schoon en geeft
+  `{values, errors}` met per veld de eerste melding, `parseFormAsync` voor een schema met een wachtende controle;
+  `cleanFieldInput`, `isValidDate`, `idList`). Regels over meer velden met `superRefine`; een nieuw wachtwoord met
+  `newPasswordRule` uit `security/password-check.js`.
 - `errors.js` (`asError`: een opgevangen waarde (`unknown` in een `catch`) als `Error` met `code`, `status` e.d.)
 - `cli-env.js` (voor de opdrachtregelhulpmiddelen: `connectionString`, `masterKeyAvailable`, `existingMasterKey`)
 

@@ -25,14 +25,15 @@ const { clientKey, createRateLimiter } = require('../security/rate-limit');
 const { createFormGuard, isCrossSite } = require('../security/form-guard');
 const { captchaField } = require('../security/captcha');
 const { hashPassword, verifyPassword, needsRehash, getDummyHash } = require('../crm/passwords');
-const { createPasswordCheck } = require('../security/password-check');
+const { createPasswordCheck, newPasswordRule, NEW_PASSWORD_FIELDS } = require('../security/password-check');
 const { readCookie, ipPrefix } = require('../crm/auth');
 const { createAccounts, MAX_DAYS } = require('./accounts');
 const { createAccountMails } = require('./mails');
 const { createMyTrips } = require('./my-trips');
 const views = require('./views');
 const { XLSX_TYPE } = require('../export/xlsx');
-const { normalizeEmail, textField, allowedKey, queryText } = require('../shared/text');
+const { textField, allowedKey, queryText } = require('../shared/text');
+const { schemaFromFields, parseForm, parseFormAsync } = require('../shared/form-schema');
 
 /**
  * Naam en pad van de sessiecookie (los van de cookie van het CRM, die op `/app` staat). Pad `/`, zodat ook het
@@ -82,13 +83,32 @@ const PREFILL_FIELDS = ['gender', 'first_names', 'call_name', 'last_name', 'mobi
  */
 const STEP_UP_TARGETS = { gegevens: '/account/gegevens/', wachtwoord: '/account/wachtwoord/' };
 
+/** Melding bij een leeg of ongeldig e-mailadres. */
+const EMAIL_MESSAGE = 'Vul een geldig e-mailadres in.';
+
+/** Het e-mailadres in de formulieren van het account (verplicht, kleine letters na de controle). */
+const EMAIL_FIELD = /** @type {const} */ ({ name: 'email', type: 'email', required: true, max: 200, messages: { required: EMAIL_MESSAGE, invalid: EMAIL_MESSAGE, max: EMAIL_MESSAGE } });
+
+/** Velden van de formulieren (Zod via `shared/form-schema.js`). */
+const LOGIN_FIELDS = /** @type {const} */ ([EMAIL_FIELD, { name: 'password', type: 'password' }]);
+const REGISTER_FIELDS = /** @type {const} */ ([EMAIL_FIELD, ...NEW_PASSWORD_FIELDS]);
+const FORGOT_FIELDS = /** @type {const} */ ([EMAIL_FIELD]);
+const VERIFY_FIELDS = /** @type {const} */ ([{ name: 'token' }, { name: 'password', type: 'password' }]);
+const RESET_FIELDS = /** @type {const} */ ([{ name: 'token' }, ...NEW_PASSWORD_FIELDS]);
+
+/** Schema's zonder wachtwoordcontrole; de formulieren met een nieuw wachtwoord krijgen hun schema in de router. */
+const LOGIN_SCHEMA = schemaFromFields(LOGIN_FIELDS);
+const FORGOT_SCHEMA = schemaFromFields(FORGOT_FIELDS);
+const VERIFY_SCHEMA = schemaFromFields(VERIFY_FIELDS);
+
 /**
- * Leest een wachtwoordveld (ongewijzigd, alleen als het tekst is).
- * @param {*} value Invoer.
- * @returns {string} Wachtwoord, of leeg.
+ * Het e-mailadres uit een gecontroleerd formulier: in kleine letters, of leeg als het niet klopte.
+ * @param {{email: string}} values Schone waarden.
+ * @param {Record<string, string>} errors Meldingen.
+ * @returns {string} E-mailadres, of leeg.
  */
-function passwordField(value) {
-  return typeof value === 'string' ? value : '';
+function emailFrom(values, errors) {
+  return errors.email ? '' : values.email.toLowerCase();
 }
 
 /**
@@ -107,6 +127,8 @@ function createAccountRouter(options) {
   const mails = createAccountMails({ mailer: options.mailer, settings: options.settings });
   const myTrips = createMyTrips({ db });
   const passwordCheck = options.passwordCheck || createPasswordCheck({ settings: options.settings, now: options.now });
+  /** Schema's met de regel voor een nieuw wachtwoord (het mag niet het e-mailadres zijn). */
+  const registerSchema = schemaFromFields(REGISTER_FIELDS).superRefine(newPasswordRule(passwordCheck, (values) => (values.email || '').toLowerCase()));
   const csrfKey = crypto.createHmac('sha256', options.masterKey).update('account-csrf').digest();
   const secure = options.secureCookies !== false;
   const now = options.now;
@@ -309,7 +331,7 @@ function createAccountRouter(options) {
 
   router.post('/account/code/versturen/', requireCustomer, limit(codeLimiter), async (req, res, next) => {
     try {
-      const target = Object.hasOwn(STEP_UP_TARGETS, req.body.next) ? req.body.next : 'gegevens';
+      const target = allowedKey(STEP_UP_TARGETS, req.body.next, 'gegevens');
       const code = await accounts.createCode(req.customer.accountId);
       await audit(req, 'reiziger.code-aangevraagd', req.customer.accountId);
       // Boven de limiet (drie per uur) gaat er geen nieuwe mail; de laatste code blijft geldig.
@@ -322,7 +344,7 @@ function createAccountRouter(options) {
 
   router.post('/account/code/', requireCustomer, limit(codeLimiter), async (req, res, next) => {
     try {
-      const target = Object.hasOwn(STEP_UP_TARGETS, req.body.next) ? req.body.next : 'gegevens';
+      const target = allowedKey(STEP_UP_TARGETS, req.body.next, 'gegevens');
       const result = await accounts.checkCode(req.customer.accountId, req.customer.tokenHash, req.body.code);
       if (result === 'ok') {
         await audit(req, 'reiziger.code-goed', req.customer.accountId);
@@ -361,15 +383,11 @@ function createAccountRouter(options) {
 
   router.post('/account/wachtwoord/', requireCustomer, requireStepUp('wachtwoord'), async (req, res, next) => {
     try {
-      const password = passwordField(req.body.password);
-      const errors = {};
-      const problem = await passwordCheck.problem(password, { email: req.customer.email });
-      if (problem) errors.password = problem;
-      // Twee keer dezelfde invoer van de gebruiker vergeleken, geen geheim: een timingaanval is hier niet zinvol.
-      // eslint-disable-next-line security/detect-possible-timing-attacks
-      else if (password !== req.body.password2) errors.password2 = 'De wachtwoorden zijn niet gelijk.';
+      const email = req.customer.email;
+      const schema = schemaFromFields(NEW_PASSWORD_FIELDS).superRefine(newPasswordRule(passwordCheck, () => email));
+      const { values, errors } = await parseFormAsync(schema, NEW_PASSWORD_FIELDS, req.body);
       if (Object.keys(errors).length) return send(res, { title: 'Wachtwoord wijzigen', body: views.passwordView({ csrf: req.customer.csrf, errors }) }, 422);
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(values.password);
       await db.transaction(async (client) => {
         await accounts.changePassword(req.customer.accountId, passwordHash, req.customer.tokenHash, client);
         await audit(req, 'reiziger.wachtwoord-gewijzigd', req.customer.accountId, client);
@@ -387,15 +405,16 @@ function createAccountRouter(options) {
 
   router.post('/account/inloggen/', sameSiteOnly, limit(loginLimiter), async (req, res, next) => {
     try {
-      const email = normalizeEmail(req.body.email);
-      const password = passwordField(req.body.password);
+      const { values, errors } = parseForm(LOGIN_SCHEMA, LOGIN_FIELDS, req.body);
+      const email = emailFrom(values, errors);
+      const password = values.password;
       const account = email ? await accounts.findByEmail(email) : null;
       const attempt = countAttempt(req, account ? account.id : null);
       // Ook bij een onbekend adres een volledige controle, zodat de responstijd niets verraadt.
       const passwordOk = await verifyPassword(password, account ? account.password_hash : await getDummyHash());
       if (!account || attempt.blocked || !passwordOk) {
         await audit(req, account && attempt.blocked ? 'reiziger.inloggen.geblokkeerd' : 'reiziger.inloggen.mislukt', account ? account.id : null);
-        return send(res, { title: 'Inloggen', body: views.loginView({ email: textField(req.body.email, 200), error: LOGIN_FAILED }) }, 401);
+        return send(res, { title: 'Inloggen', body: views.loginView({ email: values.email, error: LOGIN_FAILED }) }, 401);
       }
       attempt.clear();
       // Alleen met het juiste wachtwoord te zien, dus verraadt niets aan wie het wachtwoord niet kent.
@@ -450,16 +469,10 @@ function createAccountRouter(options) {
     try {
       const body = req.body || {};
       if (registerGuard.isBot(body)) return send(res, { title: 'Account aanmaken', body: views.mailSentView(REGISTER_DONE) });
-      const email = normalizeEmail(body.email);
-      const password = passwordField(body.password);
-      const values = { email: textField(body.email, 200) };
-      const errors = {};
-      if (!email) errors.email = 'Vul een geldig e-mailadres in.';
-      const problem = await passwordCheck.problem(password, { email });
-      if (problem) errors.password = problem;
-      // Twee keer dezelfde invoer van de gebruiker vergeleken, geen geheim: een timingaanval is hier niet zinvol.
-      // eslint-disable-next-line security/detect-possible-timing-attacks
-      else if (password !== body.password2) errors.password2 = 'De wachtwoorden zijn niet gelijk.';
+      const form = await parseFormAsync(registerSchema, REGISTER_FIELDS, body);
+      const { errors } = form;
+      const email = emailFrom(form.values, errors);
+      const values = { email: form.values.email };
       const tokenProblem = registerGuard.tokenProblem(body);
       if (tokenProblem) errors._form = tokenProblem;
       if (Object.keys(errors).length) return sendRegister(res, { values, errors }, 422);
@@ -468,7 +481,7 @@ function createAccountRouter(options) {
         if (!verdict.ok) return sendRegister(res, { values, errors: { _form: verdict.message } }, verdict.unavailable ? 503 : 422);
       }
       // Altijd hashen (ook bij een bestaand account), zodat de responstijd niets verraadt.
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(form.values.password);
       const result = await accounts.register(email, passwordHash);
       const siteUrl = res.locals.site.siteUrl;
       if (result.id && result.state === 'bevestigd') {
@@ -499,11 +512,12 @@ function createAccountRouter(options) {
 
   router.post('/account/bevestigen/', sameSiteOnly, limit(linkLimiter), async (req, res, next) => {
     try {
-      const token = textField(req.body.token, 100);
+      const { values } = parseForm(VERIFY_SCHEMA, VERIFY_FIELDS, req.body);
+      const token = values.token;
       const row = await accounts.findToken(token, 'bevestigen');
       if (!row) return send(res, { title: 'Account bevestigen', body: views.invalidLinkView('/account/registreren/') }, 404);
       const attempt = countAttempt(req, row.account_id);
-      const passwordOk = await verifyPassword(passwordField(req.body.password), row.password_hash);
+      const passwordOk = await verifyPassword(values.password, row.password_hash);
       if (attempt.blocked || !passwordOk) {
         await audit(req, 'reiziger.bevestigen.mislukt', row.account_id);
         return send(res, { title: 'Account bevestigen', body: views.verifyView({ token, error: `Dit wachtwoord klopt niet. Gebruik het wachtwoord van de eerste keer dat je dit account aanmaakte; weet je het niet meer, stel dan een nieuw in via Wachtwoord vergeten. Na ${MAX_FAILED_LOGINS} mislukte pogingen binnen ${LOCK_MINUTES} minuten moet je even wachten.` }) }, 401);
@@ -547,9 +561,10 @@ function createAccountRouter(options) {
     try {
       const body = req.body || {};
       if (forgotGuard.isBot(body)) return send(res, { title: 'Wachtwoord vergeten', body: views.mailSentView(FORGOT_DONE) });
-      const email = normalizeEmail(body.email);
-      const values = { email: textField(body.email, 200) };
-      if (!email) return sendForgot(res, { values, errors: { email: 'Vul een geldig e-mailadres in.' } }, 422);
+      const form = parseForm(FORGOT_SCHEMA, FORGOT_FIELDS, body);
+      const email = emailFrom(form.values, form.errors);
+      const values = { email: form.values.email };
+      if (!email) return sendForgot(res, { values, errors: form.errors }, 422);
       const tokenProblem = forgotGuard.tokenProblem(body);
       if (tokenProblem) return sendForgot(res, { values, errors: { _form: tokenProblem } }, 422);
       if (options.captcha) {
@@ -585,18 +600,13 @@ function createAccountRouter(options) {
 
   router.post('/account/wachtwoord-herstellen/', sameSiteOnly, limit(linkLimiter), async (req, res, next) => {
     try {
-      const token = textField(req.body.token, 100);
+      const token = parseForm(VERIFY_SCHEMA, VERIFY_FIELDS, req.body).values.token;
       const row = await accounts.findToken(token, 'herstellen');
       if (!row) return send(res, { title: 'Nieuw wachtwoord', body: views.invalidLinkView('/account/wachtwoord-vergeten/') }, 404);
-      const password = passwordField(req.body.password);
-      const errors = {};
-      const problem = await passwordCheck.problem(password, { email: row.email });
-      if (problem) errors.password = problem;
-      // Twee keer dezelfde invoer van de gebruiker vergeleken, geen geheim: een timingaanval is hier niet zinvol.
-      // eslint-disable-next-line security/detect-possible-timing-attacks
-      else if (password !== req.body.password2) errors.password2 = 'De wachtwoorden zijn niet gelijk.';
+      const schema = schemaFromFields(RESET_FIELDS).superRefine(newPasswordRule(passwordCheck, () => row.email));
+      const { values, errors } = await parseFormAsync(schema, RESET_FIELDS, req.body);
       if (Object.keys(errors).length) return send(res, { title: 'Nieuw wachtwoord', body: views.resetView({ token, errors }) }, 422);
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(values.password);
       const done = await db.transaction(async (client) => {
         const locked = await accounts.findToken(token, 'herstellen', client, { lock: true });
         if (!locked) return false;
