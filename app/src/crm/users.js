@@ -33,6 +33,7 @@ const { RETENTION_ACTION_LABELS } = require('../beheer/retention-routes');
 const { PRIVACY_ACTION_LABELS } = require('../persons/person-privacy-routes');
 const { MESSAGE_ACTION_LABELS } = require('../contact/message-routes');
 const { INFOBRIEF_ACTION_LABELS } = require('../infobrief/infobrief-routes');
+const { asError } = require('../shared/errors');
 
 /** Omschrijving van de acties in het auditlog. */
 const ACTION_LABELS = {
@@ -296,7 +297,8 @@ function createUserRoutes(options) {
           );
           await auth.audit(req, { userId: req.user.id, action: 'gebruiker.aangemaakt', entity: 'users', entityId: user.id }, client);
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.code === '23503') return res.status(422).send(await renderNewUser(req, { values, errors: { guide_id: 'Dit reisleidersprofiel bestaat niet.' } }));
         if (error.code !== '23505') throw error;
         return res.status(422).send(await renderNewUser(req, { values, errors: { email: 'Er is al een gebruiker met dit e-mailadres.' } }));
@@ -410,7 +412,8 @@ function createUserRoutes(options) {
           for (const action of actions) await auth.audit(req, { userId: req.user.id, action, entity: 'users', entityId: target.id }, client);
           return 'ok';
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.code === '23503') return res.status(422).send(await renderEditUser(req, target, { values, errors: { guide_id: 'Dit reisleidersprofiel bestaat niet.' } }));
         if (error.code !== '23505') throw error;
         return res.status(422).send(await renderEditUser(req, target, { values, errors: { email: 'Er is al een gebruiker met dit e-mailadres.' } }));

@@ -242,7 +242,7 @@ function createLoginRoutes(options) {
    */
   const setupClosed = (res) => res.status(404).send(renderCrmPage({ title: 'Niet gevonden', body: html`<p>Deze pagina bestaat niet. <a href="/app/inloggen/">Inloggen</a></p>` }));
 
-  router.get('/installatie/', async (req, res, next) => {
+  router.get('/installatie/', async (_req, res, next) => {
     try {
       if (!setupCodeHash || await hasUsers()) return setupClosed(res);
       return res.send(renderSetup());

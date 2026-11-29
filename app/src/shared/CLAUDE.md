@@ -10,6 +10,7 @@ module: staat hij hier, gebruik hem; heeft een tweede module hem nodig, verplaat
 ## Bestanden
 - `text.js` (`textField`, `cleanLine`, `cleanValue`, `normalizeEmail`, `validId`, `isoOrEmpty`, `CONTROL_CHARACTERS`)
 - `dates.js` (`TIME_ZONE`, `TODAY_SQL`, `localDay`, `localDateTime`, `localTimestamp`: alles in Europe/Amsterdam)
+- `errors.js` (`asError`: een opgevangen waarde (`unknown` in een `catch`) als `Error` met `code`, `status` e.d.)
 - `cli-env.js` (voor de opdrachtregelhulpmiddelen: `connectionString`, `masterKeyAvailable`, `existingMasterKey`)
 
 Elders, maar ook gedeeld: `trips/slugs.js` (`slugify`, `slugBase`, `isDuplicateSlug`), `security/tokens.js`

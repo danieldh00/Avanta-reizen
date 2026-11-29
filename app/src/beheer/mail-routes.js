@@ -12,6 +12,7 @@ const { findSection } = require('./indeling');
 const { mailFailure, validEmail } = require('../mail/mailer');
 const { renderMail, LOGO_CID } = require('../mail/layout');
 const { createRateLimiter } = require('../security/rate-limit');
+const { asError } = require('../shared/errors');
 
 /** Omschrijving van de soorten mail in het overzicht. */
 const KIND_LABELS = { testmail: 'Testmail', 'melding-contact': 'Melding contactbericht', 'melding-aanmelding': 'Melding aanmelding', 'bevestiging-aanmelding': 'Bevestiging aan reiziger', 'bevestiging-ouder': 'Bevestiging aan ouder of voogd' };
@@ -106,7 +107,7 @@ function createMailRoutes(options) {
           await mailer.send({ kind: 'testmail', to, subject: `Testmail van ${res.locals.site.siteName}`, text: mail.text, html: mail.html, attachments: mail.attachments });
           testResult = { ok: true, message: 'De testmail is verstuurd. Controleer de inbox (en de map met ongewenste mail).' };
         } catch (error) {
-          testResult = { ok: false, message: mailFailure(error) };
+          testResult = { ok: false, message: mailFailure(asError(error)) };
         }
         await auth.audit(req, { userId: req.user.id, action: testResult.ok ? 'mail.test' : 'mail.test-mislukt', entity: 'settings', entityId: 'mailserver' });
       }
@@ -134,7 +135,7 @@ function createMailRoutes(options) {
     }
   });
 
-  router.get('/beheer/mail-opmaak/voorbeeld/', guard, (req, res) => {
+  router.get('/beheer/mail-opmaak/voorbeeld/', guard, (_req, res) => {
     const mail = layout({
       title: 'Nieuw bericht via het contactformulier',
       intro: 'Er is een bericht binnengekomen via het contactformulier op de website. Antwoorden op deze mail gaat naar de afzender.',

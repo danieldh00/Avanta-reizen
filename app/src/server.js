@@ -138,7 +138,7 @@ function createApp(options) {
   // Express 5 laat `req.body` leeg (undefined) als er geen formulier is ingelezen, bijv. een POST zonder inhoud of met
   // een ander inhoudstype. De routes lezen velden als `req.body.naam`; met een leeg object als begin krijgen die net als
   // vroeger `undefined` in plaats van een TypeError (500). Een parser vervangt het object daarna door de echte velden.
-  app.use((req, res, next) => {
+  app.use((req, _res, next) => {
     req.body = {};
     next();
   });
@@ -189,7 +189,7 @@ function createApp(options) {
   });
 
   // Menu's van de site uit het CRM (`cms/menus.js`), één keer geladen; lukt dat niet, dan toont de site het vaste menu.
-  app.use(async (req, res, next) => {
+  app.use(async (_req, res, next) => {
     try {
       await menus.ready();
     } catch (error) {
@@ -201,7 +201,7 @@ function createApp(options) {
 
   // Onderhoudsmodus (update of met de hand): de stand per verzoek in de context (voor de balk in de layouts), daarna
   // weigert de bewaker schrijfverzoeken met 503.
-  app.use((req, res, next) => {
+  app.use((_req, _res, next) => {
     currentContext().maintenance = maintenanceState({ settings, systemUpdate });
     next();
   });
@@ -210,11 +210,11 @@ function createApp(options) {
   // Doorverwijzingen uit Beheer (oude adressen naar nieuwe), vóór de statische bestanden en de site.
   app.use(redirects.middleware);
 
-  app.get('/robots.txt', (req, res) => {
+  app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send(seo.robotsTxt(res.locals.site));
   });
   // Waar een beveiligingsprobleem gemeld kan worden (RFC 9116); ook als de site nog niet geïndexeerd mag worden.
-  app.get('/.well-known/security.txt', (req, res) => {
+  app.get('/.well-known/security.txt', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=3600').type('text/plain').send(seo.securityTxt(res.locals.site));
   });
 

@@ -1,5 +1,5 @@
 {
-  "//": "Typecontrole op de JSDoc (npm run typecheck) van src/ en tools/. Alle bestanden worden gecontroleerd (checkJs) en beginnen ook met `// @ts-check` voor de editor; test/ts-check.test.js bewaakt dat (B08).",
+  "//": "Typecontrole op de JSDoc (npm run typecheck) van src/ en tools/. Alle bestanden worden gecontroleerd (checkJs) en beginnen ook met `// @ts-check` voor de editor; test/ts-check.test.js bewaakt dat (B08). De strenge opties gaan fasegewijs aan (SC07): eerst de opties zonder of met weinig fouten, dan strictNullChecks, dan noImplicitAny; daarna strict: true. Een opgevangen fout is unknown: lees hem via asError (src/shared/errors.js).",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -7,6 +7,15 @@
     "module": "nodenext",
     "target": "es2023",
     "strict": false,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "useUnknownInCatchVariables": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "types": ["node"]
   },

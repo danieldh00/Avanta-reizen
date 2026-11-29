@@ -17,6 +17,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { isBackupName, listBackups } = require('./backups');
 const { cleanValue, isoOrEmpty } = require('../shared/text');
+const { asError } = require('../shared/errors');
 
 /** Adressen van Google. */
 const GOOGLE = {
@@ -224,7 +225,7 @@ function createDrive(options) {
     try {
       response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
-      throw new DriveError('network', `Google is niet bereikbaar (${cleanText(error.message, 100)}).`);
+      throw new DriveError('network', `Google is niet bereikbaar (${cleanText(asError(error).message, 100)}).`);
     }
     if (response.ok) return response;
     let detail;
@@ -391,7 +392,8 @@ function createDrive(options) {
       try {
         const folder = await (await api(`${GOOGLE.api}/files/${state.folderId}?fields=id,trashed`)).json();
         if (folder && folder.id && !folder.trashed) return state.folderId;
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.code === 'reconnect' || error.code === 'network') throw error;
       }
     }
@@ -520,7 +522,8 @@ function createDrive(options) {
           : 'Alles stond al op Google Drive.');
       });
       return { uploaded: newEntries.map((entry) => entry.name).reverse(), removed };
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       // Intussen gekoppeld of ontkoppeld: die stand is leidend, deze uitkomst hoort bij de oude koppeling.
       if (generation === startedIn) {
         if (error.code === 'reconnect') access = null;

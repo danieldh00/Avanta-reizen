@@ -246,11 +246,11 @@ function createAuth(options) {
    * `setup` (2FA verplicht maar nog niet ingesteld; `setupOk` = de activatiecode van de beheerder is gegeven);
    * `req.user` blijft dan leeg.
    * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
+   * @param {any} _res Express-antwoord (niet gebruikt).
    * @param {Function} next Volgende stap.
    * @returns {Promise<void>}
    */
-  const loadSession = async (req, res, next) => {
+  const loadSession = async (req, _res, next) => {
     try {
       req.user = null;
       req.session = null;

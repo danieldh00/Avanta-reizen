@@ -12,6 +12,7 @@ const { verifyPassword, MAX_LENGTH } = require('../crm/passwords');
 const { createRateLimiter } = require('../security/rate-limit');
 const { SettingsError } = require('./settings');
 const { DEFAULT_MESSAGE } = require('../system/maintenance');
+const { asError } = require('../shared/errors');
 
 /** Omschrijving van de stand van een uitrol. */
 const STATE_LABELS = { idle: 'Nog geen uitrol vanuit de app', bezig: 'Bezig', geslaagd: 'Geslaagd', mislukt: 'Mislukt', geweigerd: 'Geweigerd' };
@@ -54,7 +55,7 @@ async function recordFinishedRun(db, systemUpdate) {
     try {
       systemUpdate.markAudited(finished.key);
     } catch (error) {
-      console.error(`Uitrol vastgelegd, maar onthouden mislukt: ${error.code || 'fout'}`);
+      console.error(`Uitrol vastgelegd, maar onthouden mislukt: ${asError(error).code || 'fout'}`);
     }
     return true;
   } finally {
@@ -76,7 +77,7 @@ function startUpdateSync({ db, settings, systemUpdate, intervalMs = 60 * 1000 })
       systemUpdate.setAuto(settings.get('updateAuto'));
       await recordFinishedRun(db, systemUpdate);
     } catch (error) {
-      console.error(`Updates bijhouden mislukt: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
+      console.error(`Updates bijhouden mislukt: ${String(asError(error).message).replace(/[\r\n]/g, ' ')}`);
     }
   };
   sync();

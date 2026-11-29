@@ -11,6 +11,7 @@
 const { domainToASCII } = require('node:url');
 const nodemailer = require('nodemailer');
 const { publicAddress } = require('../security/netguard');
+const { asError } = require('../shared/errors');
 
 /** Hoeveel verzendingen het overzicht in Beheer onthoudt. */
 const RECENT_LIMIT = 20;
@@ -185,7 +186,7 @@ function createMailer(options) {
     try {
       address = await resolveHost(current.host);
     } catch (error) {
-      throw Object.assign(new Error(error.code === 'private_host' ? 'de mailserver moet een openbaar adres hebben.' : 'de mailserver is niet gevonden.'), { code: 'invalid_host' });
+      throw Object.assign(new Error(asError(error).code === 'private_host' ? 'de mailserver moet een openbaar adres hebben.' : 'de mailserver is niet gevonden.'), { code: 'invalid_host' });
     }
     const transport = createTransport({
       host: address,
@@ -232,11 +233,12 @@ function createMailer(options) {
         record(kind, true, 'Verstuurd.');
         return result;
       } catch (error) {
-        throw tagServer(error, current);
+        throw tagServer(asError(error), current);
       } finally {
         if (typeof transport.close === 'function') transport.close();
       }
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       const text = mailFailure(error);
       console.warn(`[mail] ${scrub(kind, 60)}: ${scrub(String(error.code || 'geen code'), 40)} ${scrub(error.message, 300)}`);
       record(kind, false, text);

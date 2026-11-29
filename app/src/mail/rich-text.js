@@ -62,7 +62,7 @@ function mailHtmlFromRichText(markup, siteUrl) {
   // Afbeeldingen laden in een mail niet "lui": dat attribuut valt weg.
   return clean
     .replace(/ loading="lazy"/g, '')
-    .replace(/<(p|h2|h3|h4|h5|ul|ol|li|blockquote|table|th|td|a|img|hr)(?=[\s>])/g, (match, tag) => `<${tag} style="${TAG_STYLES[tag]}"`);
+    .replace(/<(p|h2|h3|h4|h5|ul|ol|li|blockquote|table|th|td|a|img|hr)(?=[\s>])/g, (_match, tag) => `<${tag} style="${TAG_STYLES[tag]}"`);
 }
 
 /**

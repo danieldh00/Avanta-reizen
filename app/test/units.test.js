@@ -462,3 +462,16 @@ test('site-inhoud: gelijke aanroepen die tegelijk lopen delen één query', asyn
   await Promise.all([content.upcomingTrips({ limit: 6 }), content.upcomingTrips({ limit: 6 }), content.upcomingTrips({ limit: 60 })]);
   assert.equal(queries, 5);
 });
+
+test('asError: een opgevangen fout blijft hetzelfde object, iets anders wordt een Error', () => {
+  const { asError } = require('../src/shared/errors');
+  const original = Object.assign(new TypeError('kapot'), { code: 'ENOENT' });
+  assert.equal(asError(original), original, 'zelfde object, ook bij een subklasse');
+  assert.equal(asError(original).code, 'ENOENT');
+  for (const [caught, message] of [['tekst', 'tekst'], [42, '42'], [null, 'null'], [undefined, 'undefined']]) {
+    const error = asError(caught);
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, message);
+    assert.equal(error.code, undefined);
+  }
+});

@@ -52,7 +52,7 @@ function normalizePath(value) {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(decoded)) return '';
   // `decodeURI` laat gereserveerde codes als %2F staan; zet die na `encodeURI` terug, zodat normaliseren herhaalbaar is.
-  const normalized = encodeURI(decoded).replace(/%25([0-9A-Fa-f]{2})/g, (match, hex) => `%${hex.toUpperCase()}`);
+  const normalized = encodeURI(decoded).replace(/%25([0-9A-Fa-f]{2})/g, (_match, hex) => `%${hex.toUpperCase()}`);
   return normalized.length <= MAX_PATH_LENGTH ? normalized : '';
 }
 

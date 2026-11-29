@@ -19,6 +19,7 @@ const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const { fieldRow, invalidAttributes, RICHTEXT_HELP } = require('../cms/block-editor');
 const ui = require('../crm/ui');
 const infobrieven = require('./infobrieven');
+const { asError } = require('../shared/errors');
 
 /** Adres van het overzicht (voor links) en het pad binnen de router van `/app`. */
 const BASE = '/app/infobrieven/';
@@ -369,7 +370,7 @@ function createInfobriefRoutes(options) {
       try {
         await mailer.send({ kind: 'infobrief-test', to: req.user.email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
       } catch (error) {
-        return res.status(502).send(await renderInfobrief(req, infobrief, { error: mailFailure(error) }));
+        return res.status(502).send(await renderInfobrief(req, infobrief, { error: mailFailure(asError(error)) }));
       }
       await auth.audit(req, { userId: req.user.id, action: 'infobrief.testmail', entity: 'infobrieven', entityId: infobrief.id });
       return res.redirect(303, `${BASE}${infobrief.id}/?opgeslagen=testmail`);

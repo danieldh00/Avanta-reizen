@@ -186,7 +186,7 @@ function createSiteRouter(options) {
   }));
 
   // Sitemap met alle openbare adressen; robots.txt verwijst er alleen naar als de site geïndexeerd mag worden.
-  router.get('/sitemap.xml', asyncRoute(async (req, res) => {
+  router.get('/sitemap.xml', asyncRoute(async (_req, res) => {
     const site = res.locals.site;
     // De cache geldt voor één combinatie van basisadres en uitsluitingen; een wijziging in Beheer bouwt hem opnieuw.
     const cacheKey = JSON.stringify([site.siteUrl, site.sitemapExclude]);
@@ -199,7 +199,7 @@ function createSiteRouter(options) {
   }));
 
   // llms.txt voor AI-zoekmachines: alleen als de site geïndexeerd mag worden en het in Beheer aan staat.
-  router.get('/llms.txt', asyncRoute(async (req, res, next) => {
+  router.get('/llms.txt', asyncRoute(async (_req, res, next) => {
     const site = res.locals.site;
     if (!site.indexable || !site.llms.enabled) return next();
     const [destinations, types] = await Promise.all([content.categories('bestemming'), content.categories('type')]);
@@ -279,7 +279,7 @@ function createSiteRouter(options) {
     });
   }));
 
-  router.get('/reisleider/', asyncRoute(async (req, res) => {
+  router.get('/reisleider/', asyncRoute(async (_req, res) => {
     const archive = listHeaders.get('reisleider');
     const guides = (await content.guides()).map((guide) => ({ ...guide, extra: guideExtra(guide) }));
     send(res, {
@@ -319,7 +319,7 @@ function createSiteRouter(options) {
     res.set('Content-Security-Policy', addCspSources(res.get('Content-Security-Policy'), { 'frame-src': [YOUTUBE_ORIGIN] }));
   };
 
-  router.get('/blog/', asyncRoute(async (req, res) => {
+  router.get('/blog/', asyncRoute(async (_req, res) => {
     const archive = listHeaders.get('blog');
     const { posts } = await content.posts({ perPage: 500 });
     const { blogArchiveLink } = res.locals.site;
@@ -357,7 +357,7 @@ function createSiteRouter(options) {
     return res.redirect(301, '/blog/');
   }));
 
-  router.get('/faq/', asyncRoute(async (req, res) => {
+  router.get('/faq/', asyncRoute(async (_req, res) => {
     const archive = listHeaders.get('faq');
     const faqs = await content.faqs();
     send(res, {

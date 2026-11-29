@@ -12,6 +12,7 @@
 const crypto = require('node:crypto');
 const { createVault } = require('../security/vault');
 const { FIELDS, CONSENT_TEXT_VERSION } = require('../booking/fields');
+const { asError } = require('../shared/errors');
 
 /** Velden die leesbaar in `persons` staan (NAW en contact). */
 const PLAIN_FIELDS = ['gender', 'first_names', 'call_name', 'last_name', 'email', 'mobile', 'phone', 'street', 'postal_code', 'city', 'occupation'];
@@ -348,7 +349,8 @@ function createPersons(options) {
             await client.query('UPDATE bookings SET person_id = $2, sensitive_data = NULL WHERE id = $1', [row.id, personId]);
             await recordConsents(client, { personId, bookingId: row.id, values, textVersion: LEGACY_TEXT_VERSION, givenAt: row.consent_at });
           });
-        } catch (error) {
+        } catch (caught) {
+          const error = asError(caught);
           // Eén onbruikbare aanmelding houdt de rest niet tegen; hij blijft staan en wordt bij de volgende start opnieuw geprobeerd.
           // Alleen het id en de foutcode in het log, nooit de melding zelf (die kan waarden bevatten).
           console.error(`personen: aanmelding ${row.id} niet omgezet (${error.code || error.name})`);
@@ -411,7 +413,8 @@ function createPersons(options) {
             );
           }
         });
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         // Alleen het id en de foutcode in het log, nooit de melding zelf (die kan waarden bevatten).
         console.error(`personen: art. 9-gegevens van persoon ${personId} niet gewist (${error.code || error.name})`);
         failed++;

@@ -6,6 +6,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { asError } = require('../shared/errors');
 
 /**
  * Leest en controleert één JSON-bestand.
@@ -18,7 +19,8 @@ function readJsonFile(file, normalize) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
-  } catch (error) {
+  } catch (caught) {
+    const error = asError(caught);
     if (error.code !== 'ENOENT') console.error(`vaste inhoud: ${path.basename(file)} niet leesbaar (${error.code || error.name})`);
     return null; // Ontbreekt: er valt niets over te zetten.
   }

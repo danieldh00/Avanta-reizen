@@ -15,6 +15,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const sharp = require('sharp');
 const { html } = require('../site/html');
+const { asError } = require('../shared/errors');
 
 /** Submap van de mediamap voor de afgeleide bestanden van importfoto's. */
 const FORMAT_DIR = 'formaten';
@@ -344,7 +345,8 @@ function createImageFormats(options) {
       if (result.converted) appLog.info('fotobibliotheek', `${result.converted} importfoto('s) omgezet naar lichtere formaten`);
       if (result.failed) appLog.error('fotobibliotheek', `${result.failed} importfoto('s) niet om te zetten naar lichtere formaten`);
       if (result.stoppedForDisk) appLog.error('fotobibliotheek', 'omzetten naar lichtere formaten gestopt: minder dan 1 GB vrije schijfruimte');
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       appLog.error('fotobibliotheek', `omzetten naar lichtere formaten mislukt (${error.code || error.name})`);
     }
   };

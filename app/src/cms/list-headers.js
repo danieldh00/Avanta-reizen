@@ -10,6 +10,7 @@
  * dezelfde transactie.
  */
 const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
+const { asError } = require('../shared/errors');
 
 /** De lijstpagina's: naam in het CRM en het adres op de site (leeg: het aanmeldformulier hangt aan een reis). */
 const LIST_PAGES = Object.freeze({
@@ -112,7 +113,8 @@ function createListHeaders(options) {
     if (cache && now() - cache.loadedAt <= CACHE_MS) return;
     try {
       await reload();
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       console.error(`lijstkoppen: laden mislukt, vorige kopie blijft (${error.code || error.name})`);
       cache = { loadedAt: now(), headers: cache ? cache.headers : new Map() };
     }

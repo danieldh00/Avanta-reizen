@@ -9,6 +9,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { processImage, resizeWebp, webpWidth, importImageWidth, MAX_UPLOAD_BYTES, MAX_IMPORT_BYTES } = require('./images');
 const { cleanLine } = require('../shared/text');
+const { asError } = require('../shared/errors');
 
 /** Bestandsnaam van een geüploade variant. */
 const UPLOAD_NAME = /^bib-[0-9a-f]{16}-\d{1,5}\.webp$/;
@@ -139,7 +140,7 @@ async function fileExists(file) {
   try {
     return (await fs.stat(file)).isFile();
   } catch (error) {
-    if (error.code === 'ENOENT') return false;
+    if (asError(error).code === 'ENOENT') return false;
     throw error;
   }
 }
@@ -506,7 +507,8 @@ function createMediaLibrary(options) {
           await fs.rename(`${target}.tmp`, target);
         }
         restored++;
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.code === 'ENOSPC' || error.code === 'EACCES') throw error;
         failed++;
       }
@@ -533,7 +535,8 @@ function createMediaLibrary(options) {
         if (restore.failed) appLog.error('fotobibliotheek', `${restore.failed} foto('s) niet te herstellen uit de database`);
         const count = await cleanupOrphans();
         if (count) appLog.info('fotobibliotheek', `${count} los(se) bestand(en) opgeruimd`);
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         appLog.error('fotobibliotheek', `onderhoud mislukt (${error.code || error.name})`);
       }
     };

@@ -12,6 +12,7 @@ const { renderCrmPage, formatDateTime } = require('../crm/layout');
 const { findSection } = require('./indeling');
 const { createRateLimiter } = require('../security/rate-limit');
 const { REVOKE_BY_HAND } = require('../backup/drive');
+const { asError } = require('../shared/errors');
 
 /**
  * Maakt de routes en het paneel van Google Drive.
@@ -126,7 +127,8 @@ function createDriveRoutes(options) {
         const result = await drive.finishAuthorization({ state: query('state'), code: query('code'), error: query('error') });
         drive.sync().catch(() => {});
         return page(200, `Gekoppeld met Google Drive${result.account ? ` (${result.account})` : ''}.`, '/app/beheer/google-drive/');
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.name !== 'DriveError') throw error;
         return page(400, `Koppelen is niet gelukt: ${error.message}`, '/app/beheer/google-drive/');
       }
@@ -154,7 +156,8 @@ function createDriveRoutes(options) {
       try {
         const result = await drive.sync();
         return respond(req, res, 200, true, `Gesynchroniseerd: ${result.uploaded.length} geüpload, ${result.removed.length} oude verwijderd.`);
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         return respond(req, res, 502, false, `Synchroniseren mislukt: ${error.name === 'DriveError' ? error.message : 'onverwachte fout'}`);
       }
     } catch (error) {

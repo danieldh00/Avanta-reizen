@@ -15,6 +15,7 @@ const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const { createRateLimiter } = require('../security/rate-limit');
 const { createMediaLibrary, linkImportedMedia, mediaUrl, TEXT_LIMITS } = require('./library');
 const { ImageError, MAX_UPLOAD_BYTES } = require('./images');
+const { asError } = require('../shared/errors');
 
 /** Basispad van de bibliotheek. */
 const BASE = '/app/fotobibliotheek/';
@@ -301,7 +302,8 @@ function createMediaRoutes(options) {
       const back = tripReturnPath(form.fields.terug);
       if (back) return res.redirect(303, `${back}?geupload=${stored}#fotos`);
       return res.redirect(303, `${BASE}?geupload=${stored}`);
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       if (error.status === 403) return res.status(403).set('Connection', 'close').type('text').send('Verzoek geweigerd. Laad de pagina opnieuw en probeer het nog eens.');
       if (error.status === 400) return res.status(400).type('text').send('Het formulier kon niet gelezen worden.');
       return next(error);

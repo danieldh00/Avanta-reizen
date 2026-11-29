@@ -11,6 +11,7 @@ const { isoDate } = require('../site/format');
 const { addInitialCharges } = require('../payments/payments');
 const { fullyBookedSql } = require('../trips/seats');
 const { localDay } = require('../shared/dates');
+const { asError } = require('../shared/errors');
 
 /** Hoe vaak een nieuwe referentie wordt geprobeerd bij een botsing. */
 const REFERENCE_ATTEMPTS = 3;
@@ -99,7 +100,8 @@ function createBookingSaver(options) {
     for (let attempt = 1; ; attempt++) {
       try {
         return await saveOnce(newReference(now()), booking);
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         if (error.code !== '23505' || error.constraint !== 'bookings_reference_key' || attempt >= REFERENCE_ATTEMPTS) throw error;
       }
     }

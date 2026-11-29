@@ -15,6 +15,7 @@
  */
 const { BLOCKS } = require('./persons');
 const { TIME_ZONE, localDay } = require('../shared/dates');
+const { asError } = require('../shared/errors');
 
 /** Naam van een geanonimiseerde persoon en aanmelding (op het scherm en in exports). */
 const ANONYMIZED_NAME = '(verwijderd)';
@@ -226,7 +227,8 @@ function createRetention(options) {
           });
           if (outcome === 'ok') done++;
           if (outcome === 'mislukt') failed++;
-        } catch (error) {
+        } catch (caught) {
+          const error = asError(caught);
           console.error(`AVG-opschoning: ${rule} ${id} mislukt (${error.code || error.name})`);
           failed++;
         }
@@ -309,7 +311,8 @@ function createRetention(options) {
       )).length;
       counts.contact = (await db.query(`DELETE FROM contact_messages WHERE created_at < ${cutoff} RETURNING id`, [today, term.contact])).length;
       await db.query("DELETE FROM retention_runs WHERE started_at < now() - interval '24 months'");
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       // Alleen de soort fout: een melding kan waarden bevatten.
       errorText = String(error.code || error.name || 'fout').slice(0, 100);
       console.error(`AVG-opschoning mislukt (${errorText})`);

@@ -10,6 +10,7 @@
  * via `page.evaluate` in de pagina gezet, zodat de strenge CSP van de app niet versoepeld hoeft te worden.
  */
 const fs = require('node:fs');
+const { asError } = require('../../src/shared/errors');
 
 /** WCAG-niveaus waarop axe controleert. */
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -92,7 +93,7 @@ async function runAccessibilityChecks(page) {
     );
     return violationsToFindings(violations);
   } catch (error) {
-    return [{ check: 'fout', severity: 'midden', selector: '', message: `axe: ${String(error.message).slice(0, 200)}`, rect: null }];
+    return [{ check: 'fout', severity: 'midden', selector: '', message: `axe: ${String(asError(error).message).slice(0, 200)}`, rect: null }];
   }
 }
 
