@@ -77,6 +77,7 @@ niet deze tabel (alleen een nieuwe map krijgt hier een regel).
 | `app/public/` | `css/site.css` (huisstijl van de huidige site via `--av-*`-variabelen, breekpunten 1024/768), `css/crm.css` (opmaak van het CRM en Beheer, bouwstenen voor lijsten uit `crm/ui.js`, alleen daar geladen na `site.css`; breekpunt 800), `js/site.js` (kop, mobiel menu, zoekvenster), `js/rich-editor.js` + `js/rich-text-clean.js` (teksteditor van het CRM op elk `textarea.cms-richtext`), `images/theme/` (texturen uit het oude thema), fonts en logo lokaal |
 | `app/tools/import-wordpress.js` | import van de huidige site (`tools/import/parse.js`, `sanitize.js`) |
 | `app/tools/design-check/` | design-controle met Playwright op 1440/375: `seed.js` (testgegevens), `check.js` (`--full` of `--paths=`), `changed-screens.js` (gewijzigde bestanden → schermen voor de CI-job `design`; nieuwe module met schermen = regel in `SCREEN_RULES`), `ci-summary.js` (samenvatting bij de job), `page-checks.js` (metingen in de browser), `accessibility.js` (axe, `--axe`), `report.js` (.xlsx), `overview.js` (schermafbeeldingen per soort scherm), `login.js`, `credentials.js` (alleen lokaal), `guards.js` (alleen lokale database en app) |
+| `app/tools/typecheck.js` | `npm run typecheck`: `tsc` foutloos plus `noImplicitAny` per bestand binnen `app/typecheck-baseline.json` (alleen omlaag, `npm run typecheck:update`) |
 | `app/tools/minify-public.js` | verkleint `public/css` en `public/js` bij het bouwen van het image (Dockerfile, stap `minify`); niet in de draaiende app |
 | `app/tools/layout-compare.js` | DOM-meting nieuw tegen live op 1440/375 (referentie `test/fixtures/layout-live.json`, test met `LAYOUT_BASE_URL`) |
 | `app/test/` | `node --test`, één `<onderwerp>.test.js` per module of scherm (bijv. `payments.test.js`, `cms-faq.test.js`); `units.test.js` zonder database, de rest met PostgreSQL via `TEST_DATABASE_URL`; `helpers/`, `fixtures/` |
@@ -129,7 +130,9 @@ Regels:
 - **Lint en typecontrole**: `npm run lint` (ESLint, `app/eslint.config.js`) moet schoon zijn. Elk bestand onder
   `app/src/` en `app/tools/` begint met `// @ts-check` (de test `test/ts-check.test.js` bewaakt het, `@ts-nocheck`
   mag niet); `npm run typecheck` controleert ze op hun JSDoc. Typ in JSDoc met `any` of een echte vorm, niet met
-  `object` (daar kun je geen velden van lezen). Uitzondering op een regel alleen met
+  `object` (daar kun je geen velden van lezen). `npm run typecheck` (`tools/typecheck.js`) bewaakt ook `noImplicitAny`
+  per bestand tegen `app/typecheck-baseline.json`: nieuwe code krijgt types, een bestand mag er niet meer meldingen bij
+  krijgen; daalt het aantal, dan faalt de controle tot je dat vastlegt met `npm run typecheck:update` (SC07). Uitzondering op een regel alleen met
   `// eslint-disable-next-line <regel>` en de reden erboven.
 - **Dekking**: CI draait `npm run test:coverage` met een drempel (regels 95%, takken 85%, functies 93%); nieuwe code
   krijgt tests zodat de dekking niet zakt.

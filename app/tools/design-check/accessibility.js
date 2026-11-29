@@ -19,6 +19,7 @@ const IMPACT_SEVERITY = { critical: 'hoog', serious: 'hoog', moderate: 'laag', m
 /**
  * Regels die nu nog niet laten falen, met de reden. Hun bevindingen krijgen ernst "midden": ze staan in het rapport maar
  * blokkeren geen PR. Haal een regel hier weg zodra het punt op de wachtlijst is opgelost, zodat het niet terugkomt.
+ * @type {Record<string, string>}
  */
 const PENDING_RULES = {
   // Kleurcontrast van de huisstijl op de publieke site (bovenschriften, links, FAQ-koppen) en de ontwikkelbalk: wacht

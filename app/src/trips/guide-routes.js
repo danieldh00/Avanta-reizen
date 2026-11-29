@@ -30,7 +30,10 @@ const GUIDE_ACTION_LABELS = {
   'reisleider.verwijderd': 'Reisleider verwijderd',
 };
 
-/** Meldingen op het bewerkscherm (`?opgeslagen=<n>`). */
+/**
+ * Meldingen op het bewerkscherm (`?opgeslagen=<n>`).
+ * @type {Record<string, string>}
+ */
 const NOTICES = {
   1: 'Opgeslagen.',
   2: 'Opgeslagen. Het oude adres verwijst automatisch door naar het nieuwe.',
@@ -436,6 +439,7 @@ function createGuideRoutes(options) {
     if (req.body.zeker !== 'ja') return res.status(422).send(renderEdit(req, guide, { error: 'Vink aan dat je wilt verwijderen.' }));
     const outcome = await guides.remove(guide.id, { userId: req.user.id, audit: contextFor(req, guide, 'reisleider.verwijderd').audit });
     if (outcome.status === 'weg') return notFound(req, res);
+    /** @type {Record<string, string>} */
     const refusals = {
       online: 'Haal de reisleider eerst offline.',
       import: 'Deze reisleider komt van de huidige site en zou bij een nieuwe import terugkomen. Haal hem offline.',

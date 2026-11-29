@@ -30,7 +30,10 @@ const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, mobile: false },
   { name: 'mobiel', width: 375, height: 812, mobile: true },
 ];
-/** Ernst per soort controle: hoog = zichtbaar kapot, midden = scheef of rommelig, laag = toegankelijkheid/verfijning. */
+/**
+ * Ernst per soort controle: hoog = zichtbaar kapot, midden = scheef of rommelig, laag = toegankelijkheid/verfijning.
+ * @type {Record<string, string>}
+ */
 const SEVERITY = { ingekort: 'midden', overloop: 'hoog', overlap: 'hoog', afgekapt: 'hoog', afbeelding: 'hoog', knophoogte: 'midden', uitlijning: 'midden', rand: 'midden', 'kleine-tekst': 'laag', klikdoel: 'laag' };
 /** Links onder /app/ die de controle nooit opent: uitloggen, downloads en het mailvoorbeeld van een infobrief (geen CRM-scherm). */
 const SKIP_LINK = /\/uitloggen\/|\/app\/infobrieven\/\d+\/voorbeeld\/|\.xlsx|\/download\/|\/export\/|\/media\/|\/voorbeeld\/.*\.(jpg|webp)$/;

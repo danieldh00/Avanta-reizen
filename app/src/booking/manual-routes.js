@@ -30,7 +30,10 @@ const ROUTE = '/aanmeldingen/nieuw/';
 /** Rechten die nodig zijn naast `aanmeldingen` (voor alle reizen). */
 const MANUAL_RIGHTS = ['deelnemers.wijzigen', 'gegevens.identiteit', 'gegevens.gezondheid'];
 
-/** Hoe een aanmelding binnenkwam; komt in de historie van de aanmelding. */
+/**
+ * Hoe een aanmelding binnenkwam; komt in de historie van de aanmelding.
+ * @type {Record<string, string>}
+ */
 const SOURCES = {
   telefoon: 'Telefonisch',
   papier: 'Papieren formulier',
@@ -41,7 +44,10 @@ const SOURCES = {
 /** Maximale lengte van de toelichting bij het invoeren. */
 const NOTE_MAX = 1000;
 
-/** Teksten van de vinkjes voor kantoor: kantoor legt vast wat de deelnemer of ouder zelf heeft gegeven. */
+/**
+ * Teksten van de vinkjes voor kantoor: kantoor legt vast wat de deelnemer of ouder zelf heeft gegeven.
+ * @type {Record<string, string>}
+ */
 const OFFICE_LABELS = {
   consent: 'De deelnemer (of de ouder of voogd) gaat akkoord met de algemene voorwaarden en de privacyverklaring.',
   consent_religion: 'De deelnemer heeft zelf uitdrukkelijk toestemming gegeven om het kerkgenootschap vast te leggen.',

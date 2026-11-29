@@ -6,7 +6,10 @@
 const { html } = require('../site/html');
 const { formatDateTime } = require('../crm/layout');
 
-/** Uitkomsten in gewone taal. */
+/**
+ * Uitkomsten in gewone taal.
+ * @type {Record<string, string>}
+ */
 const OUTCOME_LABELS = {
   ok: 'Goedgekeurd (niet in lekken gevonden)',
   lokaal: 'Geweigerd: te makkelijk te raden',

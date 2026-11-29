@@ -14,9 +14,15 @@ const { SettingsError } = require('./settings');
 const { DEFAULT_MESSAGE } = require('../system/maintenance');
 const { asError } = require('../shared/errors');
 
-/** Omschrijving van de stand van een uitrol. */
+/**
+ * Omschrijving van de stand van een uitrol.
+ * @type {Record<string, string>}
+ */
 const STATE_LABELS = { idle: 'Nog geen uitrol vanuit de app', bezig: 'Bezig', geslaagd: 'Geslaagd', mislukt: 'Mislukt', geweigerd: 'Geweigerd' };
-/** Omschrijving van de stappen van een uitrol. */
+/**
+ * Omschrijving van de stappen van een uitrol.
+ * @type {Record<string, string>}
+ */
 const STEP_LABELS = {
   ophalen: 'nieuwe versie ophalen en bouwen', onderhoud: 'onderhoudsmodus aan', 'back-up': 'back-up maken', herstarten: 'nieuwe versie starten',
   controleren: 'controleren', terugzetten: 'terugzetten naar de vorige versie', klaar: 'klaar',

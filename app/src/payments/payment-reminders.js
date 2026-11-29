@@ -28,7 +28,10 @@ const SENDING = 'bezig met versturen';
 const FIRST_RUN_MS = 10 * 60 * 1000;
 const INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-/** Naam van de termijn in de mail en op het scherm. */
+/**
+ * Naam van de termijn in de mail en op het scherm.
+ * @type {Record<string, string>}
+ */
 const KIND_LABELS = { aanbetaling: 'aanbetaling', restant: 'restant' };
 
 /**

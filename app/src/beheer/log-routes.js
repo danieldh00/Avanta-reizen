@@ -12,8 +12,12 @@ const { LEVELS, SOURCE_LABELS, sourceLabel } = require('../system/app-log');
 
 /** Bronnen in het filter, op naam gesorteerd (een onbekende bron blijft via "Alle bronnen" zichtbaar). */
 const SOURCE_OPTIONS = Object.entries(SOURCE_LABELS).sort(([, first], [, second]) => first.localeCompare(second, 'nl'));
+/** @type {Record<string, string>} */
 const LEVEL_LABELS = { info: 'Info', warn: 'Waarschuwing', error: 'Fout' };
-/** Kleur van het niveau (de labels van de bewaking: `monitor-state--…` in crm.css). */
+/**
+ * Kleur van het niveau (de labels van de bewaking: `monitor-state--…` in crm.css).
+ * @type {Record<string, string>}
+ */
 const LEVEL_STATES = { info: 'info', warn: 'warn', error: 'error' };
 const PAGE_SIZE = 50;
 

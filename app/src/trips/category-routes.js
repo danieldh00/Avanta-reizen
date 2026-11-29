@@ -28,7 +28,10 @@ const CATEGORY_ACTION_LABELS = {
   'categorie.verwijderd': 'Reistype of land verwijderd',
 };
 
-/** Meervoud van de soorten voor de koppen van de lijst. */
+/**
+ * Meervoud van de soorten voor de koppen van de lijst.
+ * @type {Record<string, string>}
+ */
 const KIND_TITLES = { type: 'Reistypes', bestemming: 'Landen', overig: 'Overige categorieën' };
 
 /**

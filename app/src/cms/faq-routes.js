@@ -24,7 +24,10 @@ const FAQ_ACTION_LABELS = {
   'faq.categorie-verwijderd': 'FAQ-categorie verwijderd',
 };
 
-/** Meldingen op het overzicht (`?melding=<n>`). */
+/**
+ * Meldingen op het overzicht (`?melding=<n>`).
+ * @type {Record<string, string>}
+ */
 const NOTICES = {
   1: 'Opgeslagen.',
   2: 'De vraag is verwijderd.',

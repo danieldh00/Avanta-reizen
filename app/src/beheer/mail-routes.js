@@ -14,7 +14,10 @@ const { renderMail, LOGO_CID } = require('../mail/layout');
 const { createRateLimiter } = require('../security/rate-limit');
 const { asError } = require('../shared/errors');
 
-/** Omschrijving van de soorten mail in het overzicht. */
+/**
+ * Omschrijving van de soorten mail in het overzicht.
+ * @type {Record<string, string>}
+ */
 const KIND_LABELS = { testmail: 'Testmail', 'melding-contact': 'Melding contactbericht', 'melding-aanmelding': 'Melding aanmelding', 'bevestiging-aanmelding': 'Bevestiging aan reiziger', 'bevestiging-ouder': 'Bevestiging aan ouder of voogd' };
 
 /**

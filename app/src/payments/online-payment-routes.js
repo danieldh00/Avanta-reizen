@@ -21,7 +21,10 @@ const START_WINDOW_MS = 10 * 60 * 1000;
 /** Webhook en terugkeerpagina: hoogstens zoveel per bezoeker per minuut. */
 const WEBHOOK_LIMIT = 120;
 
-/** Meldingen op de betaalpagina. */
+/**
+ * Meldingen op de betaalpagina.
+ * @type {Record<string, string>}
+ */
 const MESSAGES = {
   uit: 'Online betalen is op dit moment niet beschikbaar. Maak het bedrag over zoals in de bevestiging staat.',
   geannuleerd: 'Voor deze aanmelding kan niet (meer) online betaald worden. Neem bij vragen contact met ons op.',

@@ -283,6 +283,7 @@ function createMonitor(options) {
    * @returns {Promise<{mail: (boolean|null), webhook: (boolean|null)}>} Per kanaal: gelukt, mislukt of niet ingesteld (null).
    */
   const deliver = async (notice) => {
+    /** @type {Record<string, string>} */
     const STATUS_TEXT = { geopend: 'Nieuw', verergerd: 'Ernstiger', herinnering: 'Nog open', opgelost: 'Opgelost', test: 'Test' };
     const lines = notice.items.map((item) => `${STATUS_TEXT[item.status] || item.status}: ${CHECK_LABELS[item.key] || item.key}: ${item.message}`);
     const link = pageUrl();
