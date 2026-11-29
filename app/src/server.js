@@ -116,7 +116,7 @@ function parseTrustProxy(value) {
 /**
  * Bouwt de Express-app.
  * @param {{db: any, masterKey: Buffer, previousKeys?: Buffer[], settings?: any, appLog?: any, systemUpdate?: any, updateStatusDir?: string, updateRequestDir?: string, mailer?: any, wanIp?: any, captcha?: any, captchaFetch?: Function, backups?: any, databaseUrl?: string, backupDir?: string, pgDumpPath?: string, googleFetch?: Function, statfs?: Function, monitorRequest?: Function, monitorDataDir?: string, retentionToday?: () => string, indexable?: boolean, siteUrl?: string, trustProxy?: string, setupCode?: string, secureCookies?: boolean, passwordCheckFetch?: Function, now?: () => number,
- *   mediaLimits?: any, paymentOverviewMaxRows?: number, auditExportMax?: number}} options Database,
+ *   mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number, auditExportMax?: number}} options Database,
  *   hoofdsleutel, de instellingen (standaard uit de database, `beheer/settings.js`), het logboek (standaard
  *   `system/app-log.js`; wegschrijven start pas met `appLog.start()` in `start()`), de koppeling met het updatescript
  *   (standaard `system/system-update.js` met de mappen uit `updateStatusDir`/`updateRequestDir` of UPDATE_STATUS_DIR/UPDATE_REQUEST_DIR), de mailer en WAN-IP-opzoeker (standaard `mail/`), de captcha (standaard `security/captcha.js`, met `captchaFetch` als eigen fetch), de back-updienst (standaard `backup/backups.js` met `databaseUrl`, `backupDir` en `pgDumpPath`; zonder `databaseUrl` geen back-ups), een eigen fetch voor Google Drive (`googleFetch`, tests) en voor de controle op gelekte wachtwoorden (`passwordCheckFetch`, tests), of de site geïndexeerd mag worden, het basisadres (standaard `SITE_URL`), welke proxy vertrouwd wordt
@@ -129,7 +129,7 @@ function createApp(options) {
   // Alle diensten (instellingen, logboek, mail, back-ups, bewaking, …) staan in `services.js`. `app.locals` geeft ze
   // door aan `start()` en aan de tests.
   const services = createServices(options);
-  const { vault, settings, appLog, captcha, passwordCheck, menus, systemUpdate, hostTasks, redirects, mediaDir, mediaLibrary, imageFormats, mailer, wanIp, notifications, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, listHeaders, accounts } = services;
+  const { vault, settings, appLog, captcha, passwordCheck, menus, systemUpdate, redirects, mediaDir, mediaLibrary, imageFormats, mailer, notifications, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, listHeaders, accounts } = services;
   Object.assign(app.locals, { services, settings, appLog, captcha, passwordCheck, menus, systemUpdate, redirects, mediaLibrary, mailer, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, accounts });
   app.disable('x-powered-by');
   const trustedProxy = parseTrustProxy(options.trustProxy ?? process.env.TRUST_PROXY);
@@ -226,7 +226,19 @@ function createApp(options) {
   app.use('/media', express.static(mediaDir, { maxAge: '30d', index: false, redirect: false, fallthrough: true }));
 
 
-  app.use('/app', createCrmRouter({ db: options.db, masterKey: options.masterKey, vault, settings, passwordCheck, redirects, mailer, wanIp, notifications, captcha, backups, drive, restoreTests, systemUpdate, hostTasks, appLog, monitor, retention, paymentReminders, onlinePayments, infobriefSender, mediaLibrary, menus, listHeaders, mediaLimits: options.mediaLimits, paymentOverviewMaxRows: options.paymentOverviewMaxRows, auditExportMax: options.auditExportMax, setupCode: options.setupCode, secureCookies: options.secureCookies, now: options.now }));
+  // De CRM-router krijgt alle diensten in één keer; een nieuwe dienst in `services.js` hoeft hier niet bij.
+  app.use('/app', createCrmRouter({
+    ...services,
+    db: options.db,
+    masterKey: options.masterKey,
+    mediaLimits: options.mediaLimits,
+    paymentOverviewMaxRows: options.paymentOverviewMaxRows,
+    paymentOverviewPageSize: options.paymentOverviewPageSize,
+    auditExportMax: options.auditExportMax,
+    setupCode: options.setupCode,
+    secureCookies: options.secureCookies,
+    now: options.now,
+  }));
 
   const formKey = crypto.createHmac('sha256', options.masterKey).update('formulier-token').digest();
   // Eén lezer van `site-content.json` voor de site en het aanmeldformulier (kop van /aanmelden/).

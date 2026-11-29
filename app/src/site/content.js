@@ -76,12 +76,32 @@ function today() {
 }
 
 /**
+ * Laat gelijke aanroepen die tegelijk lopen dezelfde query delen. De homepage vraagt de reistypes en de komende reizen
+ * op meer plekken tegelijk op (zoekbalk, blokken, secties); zo gaat er per soort één query naar de database. Er wordt
+ * niets bewaard: zodra de query klaar is, haalt een volgende aanroep de gegevens opnieuw op. Elke aanroeper krijgt een
+ * eigen lijst (de rijen zelf zijn gedeeld en worden alleen gelezen).
+ * @param {(...args: any[]) => Promise<any[]>} load De query.
+ * @returns {(...args: any[]) => Promise<any[]>} Dezelfde functie, gedeeld per gelijke argumenten.
+ */
+function shareWhileLoading(load) {
+  const loading = new Map();
+  return async (...args) => {
+    const key = JSON.stringify(args);
+    if (!loading.has(key)) {
+      const pending = load(...args).finally(() => loading.delete(key));
+      loading.set(key, pending);
+    }
+    return [...(await loading.get(key))];
+  };
+}
+
+/**
  * Maakt de queryfuncties voor de content.
  * @param {{query: Function}} db Database.
  * @returns {any} Queryfuncties.
  */
 function createContent(db) {
-  return {
+  const content = {
     /**
      * Toekomstige reizen, op vertrekdatum, optioneel gefilterd.
      * @param {{destination?: string, type?: string, departure?: string, search?: string, limit?: number, onlyAvailable?: boolean, before?: string, newFirst?: boolean}} [filter] Filters (categorieslugs, datum); `newFirst` zet nieuwe reizen bovenaan.
@@ -362,6 +382,9 @@ function createContent(db) {
       return { trips, posts, pages };
     },
   };
+  content.upcomingTrips = shareWhileLoading(content.upcomingTrips.bind(content));
+  content.categories = shareWhileLoading(content.categories.bind(content));
+  return content;
 }
 
 module.exports = { createContent, guideExtra, today, VISIBLE_POST_SQL };
