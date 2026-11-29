@@ -105,6 +105,21 @@ Niet "normaliseren" zonder besluit; deze dubbelingen zijn met opzet:
   volgende nummer, pas `id` en `laatste-migratie.txt` aan.
 - Een migratie die op `main` staat verandert nooit meer. Er loopt hoogstens één migratie-PR tegelijk, omdat twee
   migraties elkaars tabellen kunnen raken.
+- **Achterwaarts compatibel.** Elke migratie werkt ook met de vorige versie van de code. Start een nieuwe versie niet
+  goed, dan zet `deploy/apps01/update.sh` de vorige versie terug, maar de database niet: de migratie is dan al
+  gedraaid en de oude code draait op het nieuwe schema. (Een oudere versie start gewoon op een database met
+  migraties die ze niet kent; ze slaat die over.) Daarom in twee stappen, *expand* en *contract*:
+  - **Nu (expand)**: alleen toevoegen. Nieuwe tabel, kolom die leeg mag zijn of een `DEFAULT` heeft, index,
+    constraint met `NOT VALID`. De nieuwe code schrijft eventueel naar oud en nieuw tegelijk.
+  - **In een latere release (contract)**: weghalen, hernoemen, type wijzigen of `SET NOT NULL`, pas als geen code op
+    `main` het oude nog leest of schrijft en die versie al draait.
+  - Een hernoeming wordt dus: nieuwe kolom toevoegen en vullen, code naar de nieuwe kolom, daarna in een volgende
+    migratie de oude weghalen.
+  - `test/migrations-compatible.test.js` weigert in een nieuwe migratie `DROP COLUMN`/`DROP TABLE`, `RENAME`,
+    `ALTER COLUMN … TYPE`, `SET NOT NULL` en een nieuwe `NOT NULL`-kolom zonder `DEFAULT`. Is de stap de bewuste
+    contract-stap, zet dan in het migratiebestand naast `id`, `name` en `sql` een veld `contract` met de reden,
+    bijvoorbeeld `contract: 'kolom title sinds 0.37.2 niet meer gebruikt (migratie 36 voegde name toe)'`. De lader
+    gebruikt dat veld niet; het is er voor de test en de review. Migraties 1 tot en met 35 vallen buiten de test.
 
 ## 4. Regels voor parallel werken
 
