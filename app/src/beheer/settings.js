@@ -154,7 +154,7 @@ function validateValue(key, definition, raw) {
 
 /**
  * Maakt de instellingenlaag.
- * @param {{db: any, vault: {seal: Function, open: Function}, env?: any, fields?: any}} options Database, kluis
+ * @param {{db: AvantaDb, vault: {seal: Function, open: Function}, env?: any, fields?: any}} options Database, kluis
  *   voor geheimen, omgevingsvariabelen (standaard `process.env`) en (voor tests) een eigen lijst instellingen.
  * @returns {any} Functies: `load`, `ready`, `get`, `source`, `view`, `update`, `fields`.
  */

@@ -32,7 +32,7 @@ function paymentState(status) {
 
 /**
  * Maakt de functies voor Mijn reizen.
- * @param {{db: any}} options De database.
+ * @param {{db: AvantaDb}} options De database.
  * @returns {{bookingsOf: Function, ownDetailsOf: Function, overview: Function, details: Function, exportXlsx: Function}} Functies.
  */
 function createMyTrips(options) {

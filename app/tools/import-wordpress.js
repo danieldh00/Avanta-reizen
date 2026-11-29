@@ -155,7 +155,7 @@ async function readSitemaps(fetchText) {
  * Maakt de afbeeldingenbeheerder: verzamelt URL's, downloadt ze één keer en geeft het nieuwe pad.
  * @param {{media: boolean}} options Of afbeeldingen gedownload worden.
  * @returns {{local: (url: string) => (string|null), poster: (videoId: string) => (string|null),
- *   download: (db: any) => Promise<{ok: number, failed: string[]}>, count: () => number}} Beheerder.
+ *   download: (db: AvantaDb) => Promise<{ok: number, failed: string[]}>, count: () => number}} Beheerder.
  */
 function createMediaStore(options) {
   const wanted = new Map();
@@ -181,7 +181,7 @@ function createMediaStore(options) {
 
   /**
    * Downloadt alle onthouden afbeeldingen die nog niet lokaal staan (twee tegelijk).
-   * @param {any} db Database (tabel media).
+   * @param {AvantaDb} db Database (tabel media).
    * @returns {Promise<{ok: number, failed: string[]}>} Resultaat.
    */
   const download = async (db) => {
@@ -530,7 +530,7 @@ async function collect(fetchText, media) {
 
 /**
  * Schrijft alle gegevens in één transactie naar de database (bijwerken op slug of pad).
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @param {any} data Resultaat van collect().
  * @returns {Promise<Record<string, number>>} Aantallen per soort.
  */
@@ -690,7 +690,7 @@ async function readParsedPages(fetchText, urls, parser, warnings) {
 /**
  * Importeert alleen de vaste inhoud, altijd vers (niet uit de cache): homepage, lijstkoppen, reisleiders en de
  * fotogalerijen onder berichten en pagina's. Schrijft `homepage.json` en `site-content.json` en meldt de uitkomst.
- * @param {any} db Database (voor de categorieën van de homepage en de fotobibliotheek).
+ * @param {AvantaDb} db Database (voor de categorieën van de homepage en de fotobibliotheek).
  * @param {any} media Afbeeldingen van de import (`createMediaStore`).
  * @param {any} options Opties van de opdrachtregel.
  * @returns {Promise<void>}
@@ -720,7 +720,7 @@ async function importFixedContent(db, media, options) {
 /**
  * Zet de geschreven vaste inhoud meteen over naar de database (`site/content-transfer.js`; een deel dat al eerder is
  * overgezet blijft zoals het is) en meldt wat er is gebeurd.
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @param {any} written Inhoud zoals in `site-content.json` geschreven.
  * @param {any|null} homepage Inhoud zoals in `homepage.json` geschreven, of null als er geen homepage is gelezen.
  * @returns {Promise<void>}

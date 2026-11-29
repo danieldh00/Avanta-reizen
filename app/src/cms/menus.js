@@ -70,7 +70,7 @@ function buildMenus(rows) {
 
 /**
  * Maakt de functies voor menu's.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies: `ready`, `reload`, `current`, `list`, `create`, `update`, `remove`.
  */
 function createMenus(options) {
@@ -121,7 +121,7 @@ function createMenus(options) {
   /**
    * Controleert het bovenliggende item (bestaat, zelf geen submenu-item, in het hoofdmenu, niet het item zelf) en het
    * maximum aantal items. Binnen de transactie, met een slot op de items van het menu.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any} values Waarden uit `validateMenuItem`.
    * @param {(number|null)} selfId Id van het item dat je wijzigt (of null bij een nieuw item).
    * @returns {Promise<(any|null)>} Fouten, of null als het klopt.
@@ -170,7 +170,7 @@ function createMenus(options) {
    */
   const update = async (id, values, context) => {
     if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const outcome = await db.transaction(async (client) => {
+    const outcome = await db.transaction(/** @returns {Promise<{status: ('ok'|'weg'|'fout'), errors?: any}>} */ async (client) => {
       // Eerst de sloten per menu (altijd beide, in vaste volgorde), dan pas de rij: zelfde volgorde als `create`
       // (slot → rijen), zodat gelijktijdig wijzigen en toevoegen nooit op elkaar wachten in een kring.
       for (const menu of Object.keys(MENUS).sort()) await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`menu:${menu}`]);

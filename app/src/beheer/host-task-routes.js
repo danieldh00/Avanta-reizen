@@ -9,10 +9,11 @@ const { html } = require('../site/html');
 const { formatDateTime } = require('../crm/layout');
 const { createRateLimiter } = require('../security/rate-limit');
 const { TASK_ID } = require('../system/host-tasks');
+const { queryText } = require('../shared/text');
 
 /**
  * Maakt de routes.
- * @param {{auth: any, guard: Function, settings: any, hostTasks: any, renderBeheerPage: Function, notFound: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, settings: any, hostTasks: any, renderBeheerPage: Function, notFound: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, instellingen, de servertakenlaag, de weergave van een Beheer-pagina, de 404 binnen
  *   Beheer en (voor tests) de klok van de limiet.
  * @returns {express.Router} Router.
@@ -69,7 +70,7 @@ function createHostTaskRoutes(options) {
   router.post('/beheer/servertaken/:id/', guard, auth.checkCsrf, async (req, res, next) => {
     try {
       await settings.ready();
-      const { id } = req.params;
+      const id = queryText(req.params.id);
       if (!TASK_ID.test(id) || !hostTasks.known(id)) return options.notFound(req, res);
       if (req.body.done !== 'ja' && req.body.done !== 'nee') return res.status(400).send(renderPage(req, 'Ongeldige keuze; vernieuw de pagina en probeer het opnieuw.'));
       if (!changeLimiter.hit(`gebruiker:${req.user.id}`)) return res.status(429).send(renderPage(req, 'Te vaak gewijzigd. Probeer het over een uur opnieuw.'));

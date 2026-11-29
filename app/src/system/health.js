@@ -59,9 +59,9 @@ function isInternalRequest(req, trustedProxy) {
 
 /**
  * Maakt de route voor `/api/health`.
- * @param {{db: {query: Function}, version: string, trustedProxy: string}} options De database, het versienummer van
+ * @param {{db: AvantaDbClient, version: string, trustedProxy: string}} options De database, het versienummer van
  *   de app en de vertrouwde proxy (zie `isInternalRequest`).
- * @returns {Function} Express-handler.
+ * @returns {import('express').RequestHandler} Express-handler.
  */
 function createHealthRoute({ db, version, trustedProxy }) {
   return async (req, res) => {

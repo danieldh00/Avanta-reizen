@@ -13,7 +13,7 @@ const { guideWindowFrom } = require('../trips/guide-window');
 
 /**
  * Bouwt de route van het overzicht.
- * @param {{db: any, auth: any, twoFactor: any, settings: any, monitor?: any, backups?: any, systemUpdate?: any, appLog?: any, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, settings: any, monitor?: any, backups?: any, systemUpdate?: any, appLog?: any, now?: () => number}} options
  *   Database, sessies, tweestapsverificatie en de diensten waar het overzicht de stand van toont.
  * @returns {express.Router} Router, te koppelen binnen `/app`.
  */

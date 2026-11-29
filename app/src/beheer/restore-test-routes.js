@@ -16,7 +16,7 @@ const TRIGGER_LABELS = { schema: 'wekelijks', handmatig: 'handmatig' };
 
 /**
  * Maakt de routes van de hersteltest.
- * @param {{auth: any, guard: Function, settings: any, restoreTests: any, renderBeheerPage: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, settings: any, restoreTests: any, renderBeheerPage: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, instellingen, de hersteltests (`backup/restore-test.js`), de weergave van een
  *   Beheer-pagina en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router.

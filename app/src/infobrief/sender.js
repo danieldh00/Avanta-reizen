@@ -28,7 +28,7 @@ const STALE_NOTE = 'afgebroken tijdens het versturen; niet zeker verzonden';
 
 /**
  * Maakt de verzender.
- * @param {{db: any, mailer: {configured: () => boolean, send: Function}, settings: {get: (key: string) => any}, persons: {openBlock: Function}, now?: () => number}} options
+ * @param {{db: AvantaDb, mailer: {configured: () => boolean, send: Function}, settings: {get: (key: string) => any}, persons: {openBlock: Function}, now?: () => number}} options
  *   Database, mailer, instellingen, personen (voor het adres van de ouder) en (voor tests) de klok.
  * @returns {{runOnce: () => Promise<{sent: number, failed: number, skipped: number}>, kick: () => void, start: () => NodeJS.Timeout, idle: () => Promise<void>}}
  *   Een ronde draaien, een ronde aanstoten (na het in de wachtrij zetten), de timer starten en (voor tests) wachten tot
@@ -80,10 +80,12 @@ function createInfobriefSender(options) {
      * @param {string} note Opmerking (zonder adres).
      * @returns {Promise<void>}
      */
-    const settle = (status, note) => db.query(
-      'UPDATE infobrief_recipients SET status = $2, note = $3, sent_at = $4, updated_at = $5 WHERE id = $1',
-      [row.id, status, note.slice(0, 300), status === 'verzonden' ? new Date(now()).toISOString() : null, new Date(now()).toISOString()],
-    );
+    const settle = async (status, note) => {
+      await db.query(
+        'UPDATE infobrief_recipients SET status = $2, note = $3, sent_at = $4, updated_at = $5 WHERE id = $1',
+        [row.id, status, note.slice(0, 300), status === 'verzonden' ? new Date(now()).toISOString() : null, new Date(now()).toISOString()],
+      );
+    };
     if (!row.booking_id) {
       await settle('overgeslagen', 'aanmelding verwijderd');
       return 'skipped';

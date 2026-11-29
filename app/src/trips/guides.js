@@ -120,7 +120,7 @@ function arrangedPositions(body, count) {
  * Zet de gegevens uit `site-content.json` van één reisleider in de database en zet hem op beheerd in het CRM: profiel-
  * velden, portret en tweede foto (alleen als het bestand er een heeft) en de galerij als die in de database nog leeg is.
  * Gebruikt bij het overzetten van de vaste inhoud (`site/content-transfer.js`).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} guideId Id.
  * @param {any} [extra] Gegevens uit het bestand (`surname`, `city`, `since`, `quote`, `portrait`, `image`,
  *   `galleryTitle`, `gallerySubtitle`, `gallery`).
@@ -143,7 +143,7 @@ async function adoptFixedGuide(client, guideId, extra) {
 
 /**
  * Maakt de functies voor reisleiders.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createGuides(options) {
@@ -182,7 +182,7 @@ function createGuides(options) {
 
   /**
    * Of een slug al door een andere reisleider wordt gebruikt.
-   * @param {any} client Client.
+   * @param {AvantaDbClient} client Client.
    * @param {string} slug Slug.
    * @param {(number|null)} exceptId Eigen id.
    * @returns {Promise<boolean>} Bezet.
@@ -306,7 +306,7 @@ function createGuides(options) {
 
   /**
    * Vergrendelt een reisleider voor een wijziging aan de galerij.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {(number|string)} id Id.
    * @returns {Promise<(any|null)>} Id en galerij, of null.
    */
@@ -319,7 +319,7 @@ function createGuides(options) {
 
   /**
    * Schrijft de galerij en zet de reisleider op beheerd in het CRM.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} guideId Id.
    * @param {any[]} gallery Nieuwe galerij.
    * @param {{userId: number, audit: Function}} context Gebruiker en audit.

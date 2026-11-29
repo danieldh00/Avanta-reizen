@@ -19,7 +19,7 @@ const PAGE_SIZE = 50;
 
 /**
  * Maakt de routes.
- * @param {{db: any, guard: Function, settings: any, appLog?: any, renderBeheerPage: Function, now?: () => number}} options
+ * @param {{db: AvantaDb, guard: import('express').RequestHandler, settings: any, appLog?: any, renderBeheerPage: Function, now?: () => number}} options
  *   Database, rechtencontrole, instellingen, het logboek (om de buffer eerst weg te schrijven), de weergave van een
  *   Beheer-pagina en (voor tests) de klok van de limiet.
  * @returns {express.Router} Router.

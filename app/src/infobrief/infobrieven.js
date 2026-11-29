@@ -89,7 +89,7 @@ function readyToSend(infobrief) {
 /**
  * De reizen waarvoor een nieuwe infobrief kan worden gemaakt: met minstens één aanmelding die niet geannuleerd is,
  * eerst de komende vertrekken (vroegste eerst), dan de vertrekken van de laatste twee maanden.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<Array<{id: number, title: string, trip_code: string, departure_date: any, participant_count: number}>>} Reizen.
  */
 async function listTrips(db) {
@@ -106,7 +106,7 @@ async function listTrips(db) {
 
 /**
  * Een pagina infobrieven, nieuwste eerst, eventueel van één reis, met de tellingen van het versturen.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{tripId?: (number|null), page?: number}} filter Reis en paginanummer (vanaf 1).
  * @returns {Promise<{rows: any[], hasNext: boolean}>} Regels en of er een volgende pagina is.
  */
@@ -128,7 +128,7 @@ async function listInfobrieven(db, filter) {
 
 /**
  * Leest één infobrief met de reis en de namen van de medewerkers.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {number} id Id.
  * @param {{lock?: boolean}} [options] De infobrief vergrendelen (binnen een transactie).
  * @returns {Promise<any>} Infobrief of null.
@@ -148,7 +148,7 @@ async function findInfobrief(client, id, options = {}) {
 
 /**
  * Maakt een leeg concept voor een reis.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {{tripId: number, userId: number}} input Reis en medewerker.
  * @returns {Promise<(number|null)>} Id van het concept, of null als de reis niet bestaat.
  */
@@ -163,7 +163,7 @@ async function createInfobrief(client, input) {
 
 /**
  * Slaat een concept op. Alleen een concept verandert: na het versturen ligt de inhoud vast.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {number} id Id.
  * @param {{subject: string, bodyHtml: string, includeNew: boolean, includeGuardians: boolean}} values Waarden uit `parseInput`.
  * @param {number} userId Medewerker.
@@ -180,7 +180,7 @@ async function updateInfobrief(client, id, values, userId) {
 
 /**
  * Verwijdert een concept (een verstuurde infobrief blijft altijd bewaard, met zijn verzendoverzicht).
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {number} id Id.
  * @returns {Promise<boolean>} Waar als het concept is verwijderd.
  */
@@ -211,7 +211,7 @@ function guardianAddress(persons, row) {
  * Bepaalt de ontvangers van een infobrief zoals ze nu zijn: per aanmelding de deelnemer en (als dat aan staat en er een
  * is) de ouder of voogd, met wie wordt overgeslagen en waarom. Hetzelfde adres (ook deelnemer en ouder) telt één keer.
  * De adressen blijven in het geheugen en gaan niet mee naar buiten.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {{trip_id: number, include_new: boolean, include_guardians: boolean}} infobrief De infobrief.
  * @param {{openBlock: Function}} persons Personen (`persons/persons.js`).
  * @returns {Promise<{list: Array<{bookingId: number, role: string, name: string, status: string, note: string}>, tooMany: boolean}>}
@@ -277,7 +277,7 @@ function countCandidates(list) {
  * Zet een concept in de wachtrij: schrijft de ontvangers weg (zonder adressen) en zet de status op *verzenden*. Moet
  * binnen een transactie draaien met de infobrief vergrendeld (`findInfobrief` met `lock`); de unieke sleutel op
  * ontvanger en de statuscontrole maken dubbel versturen onmogelijk.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} id Id van de infobrief.
  * @param {Array<{bookingId: number, role: string, status: string, note: string}>} list Ontvangers.
  * @param {number} userId Wie verstuurt.
@@ -308,7 +308,7 @@ async function queueInfobrief(client, id, list, userId) {
 /**
  * Zet de mislukte ontvangers van een verstuurde infobrief opnieuw in de wachtrij (niet de onzekere: die zijn misschien
  * wel aangekomen).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} id Id van de infobrief.
  * @returns {Promise<number>} Aantal ontvangers dat opnieuw in de wachtrij staat.
  */
@@ -326,7 +326,7 @@ async function retryFailed(client, id) {
 /**
  * Het verzendoverzicht: elke ontvanger met naam, rol, status, opmerking en tijdstip, en de tellingen per status.
  * Zonder adressen.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {number} id Id van de infobrief.
  * @returns {Promise<{rows: any[], counts: Record<string, number>}>} Regels (op naam) en aantallen per status.
  */

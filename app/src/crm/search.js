@@ -164,7 +164,7 @@ function canSearch(role) {
 
 /**
  * Zoekt in alle bronnen die de rol mag zien.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {string} role Rol van de gebruiker.
  * @param {*} value Zoekterm uit de querystring.
  * @returns {Promise<{text: string, tooShort: boolean, groups: {source: any, rows: any[], more: boolean}[]}>}

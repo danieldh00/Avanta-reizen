@@ -74,7 +74,7 @@ function mediaUrl(media, minWidth = 0) {
  * Vergrendelt een foto die ergens gebruikt gaat worden (reis, reistype, land) met `SELECT … FOR SHARE`, zodat hij niet
  * tegelijk verwijderd kan worden (`remove` neemt `FOR UPDATE` op dezelfde rij). Aanroepen in de transactie die de
  * verwijzing opslaat; een verdwenen foto of iets anders dan een afbeelding geeft null.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {(number|string)} id Id van de foto.
  * @returns {Promise<(any|null)>} De foto (id, local_name, variants, alt_text) of null.
  */
@@ -91,7 +91,7 @@ async function lockMediaForUse(client, id) {
  * Koppelt foto's uit de import die nog geen land hebben automatisch aan landen (CMS-pakket F3): een foto die in een
  * reis staat (kop-, kaart- of galerijfoto of in de tekst) krijgt de landen van die reis, een foto die de kopfoto of in
  * de tekst van een landpagina staat krijgt dat land. Foto's met al een land (ook met de hand gekozen) blijven ongemoeid.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @returns {Promise<{linked: number, links: number}>} Aantal foto's dat een land kreeg en aantal koppelingen.
  */
 async function linkImportedMedia(client) {
@@ -156,7 +156,7 @@ function fileNamesOf(media) {
 
 /**
  * Maakt de fotobibliotheek.
- * @param {{db: any, mediaDir: string, appLog?: any}} options Database, map met de bestanden en het logboek van
+ * @param {{db: AvantaDb, mediaDir: string, appLog?: any}} options Database, map met de bestanden en het logboek van
  *   de app (`system/app-log.js`, voor de meldingen van het onderhoud; zonder logboek naar de console).
  * @returns {any} Functies van de bibliotheek.
  */
@@ -175,7 +175,7 @@ function createMediaLibrary(options) {
 
   /**
    * Houdt alleen bestaande landen over uit een lijst id's.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {*} ids Lijst id's (tekst of getallen).
    * @returns {Promise<number[]>} Geldige id's van landen.
    */
@@ -292,7 +292,7 @@ function createMediaLibrary(options) {
 
   /**
    * Waar een foto gebruikt wordt: reizen, berichten, pagina's, reisleiders, koppen van lijstpagina's, blogcategorieën en -tags en reiscategorieën.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {{id?: number, local_name: string, variants?: any}} media Foto.
    * @returns {Promise<{kind: string, title: string, href: string}[]>} Plekken (hoogstens `USAGE_LIMIT`).
    */
@@ -327,7 +327,7 @@ function createMediaLibrary(options) {
    * @returns {Promise<{status: ('weg'|'import'|'gebruikt'|'ok'), places?: any[]}>} Uitkomst.
    */
   const remove = async (id, audit) => {
-    const outcome = await db.transaction(async (client) => {
+    const outcome = await db.transaction(/** @returns {Promise<{status: ('weg'|'import'|'gebruikt'|'ok'), places?: any[], files?: string[]}>} */ async (client) => {
       const [row] = await client.query("SELECT id, local_name, variants, source FROM media WHERE id = $1 AND content_type LIKE 'image/%' FOR UPDATE", [Number(id)]);
       if (!row) return { status: 'weg' };
       if (row.source !== 'upload') return { status: 'import' };
@@ -339,10 +339,10 @@ function createMediaLibrary(options) {
     });
     if (outcome.status === 'ok') {
       // Alleen eigen bestandsnamen (bib-…webp), nooit een pad uit de database blind volgen.
-      await Promise.all(outcome.files.filter((name) => /^bib-[0-9a-f]{16}-\d{1,5}\.webp$/.test(name)).map((name) => fs.rm(path.join(mediaDir, name), { force: true })));
+      await Promise.all((outcome.files || []).filter((name) => /^bib-[0-9a-f]{16}-\d{1,5}\.webp$/.test(name)).map((name) => fs.rm(path.join(mediaDir, name), { force: true })));
       return { status: 'ok' };
     }
-    return outcome;
+    return { status: outcome.status, places: outcome.places };
   };
 
   /**

@@ -16,6 +16,7 @@ const { roleHasRight } = require('../crm/rights');
 const { PLAIN_FIELDS, BLOCKS, BLOCK_RIGHTS, BLOCK_CONSENTS, LEGACY_ART9_TEXT_VERSION, LEGACY_ART9_PURGE_ACTION } = require('./persons');
 const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const ui = require('../crm/ui');
+const { queryText } = require('../shared/text');
 
 /** Aantal personen per pagina van de lijst. */
 const PAGE_SIZE = 50;
@@ -108,7 +109,7 @@ function renderEditField(field, value, error) {
 
 /**
  * Laadt één pagina van de deelnemerslijst, met de aantallen voor de filterknoppen (binnen de zoektekst).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{patterns: string[], onlyDuplicates: boolean, page: number}} filter Zoekpatronen (`searchPatterns`), alleen
  *   mogelijk dubbele personen, en het paginanummer.
  * @returns {Promise<{rows: any[], totals: {total: number, duplicates: number}}>} Hoogstens `PAGE_SIZE + 1` rijen (de
@@ -177,7 +178,7 @@ function renderPersonList({ rows, totals, text, onlyDuplicates, page }) {
 
 /**
  * Maakt de routes voor deelnemers.
- * @param {{db: any, auth: any, persons: any, now?: () => number}} options Database, sessie- en rechtenlaag, de personen (`persons/persons.js`) en (voor tests) de klok van de limieten.
+ * @param {{db: AvantaDb, auth: any, persons: any, now?: () => number}} options Database, sessie- en rechtenlaag, de personen (`persons/persons.js`) en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router.
  */
 function createPersonRoutes(options) {
@@ -221,7 +222,7 @@ function createPersonRoutes(options) {
   /**
    * Of er voor een art. 9-blok een geldige (niet ingetrokken) toestemming is. Een regel uit een omgezette oude
    * aanmelding (`LEGACY_ART9_TEXT_VERSION`) telt niet: die toestemming is nooit los gegeven.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} personId Id van de persoon.
    * @param {string} block Naam van het blok.
    * @returns {Promise<boolean>} Waar als het blok geen toestemming vraagt of er een is.
@@ -239,7 +240,7 @@ function createPersonRoutes(options) {
     try {
       const { text, patterns } = searchPatterns(req.query.q);
       const onlyDuplicates = req.query.dubbel === '1';
-      const page = Math.min(Math.max(Number.parseInt(req.query.pagina, 10) || 1, 1), 10000);
+      const page = Math.min(Math.max(Number.parseInt(queryText(req.query.pagina), 10) || 1, 1), 10000);
       const { rows, totals } = await loadPersonList(db, { patterns, onlyDuplicates, page });
       return res.send(renderCrmPage({
         title: 'Deelnemers',

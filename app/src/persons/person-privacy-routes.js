@@ -164,7 +164,7 @@ function renderPrivacyPanel(req, person, error) {
 
 /**
  * Maakt de routes voor inzage en wissen.
- * @param {{db: any, auth: any, persons: any, renderPerson: Function, now?: () => number}} options Database,
+ * @param {{db: AvantaDb, auth: any, persons: any, renderPerson: Function, now?: () => number}} options Database,
  *   sessie- en rechtenlaag, de personen (`persons/persons.js`), de weergave van de deelnemerspagina (voor een fout bij
  *   wissen) en (voor tests) de klok.
  * @returns {express.Router} Router.

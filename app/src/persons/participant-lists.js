@@ -115,7 +115,7 @@ const BOOKING_EXTRA = ['travel_with', 'earlier_trip', 'credit_card', 'driver_int
 
 /**
  * Leest de reis en de deelnemers (aanmeldingen die niet geannuleerd zijn) van één vertrek, in één query.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {number} tripId Id van de reis.
  * @param {number} max Hoogstens zoveel rijen; er komt er één meer terug als de reis er meer heeft (dan weigeren).
  * @returns {Promise<Array<any>>} Rijen op achternaam; `plain` bevat de NAW-velden (persoon, anders formulier).

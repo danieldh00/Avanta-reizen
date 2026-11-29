@@ -146,7 +146,7 @@ function renderPageAddressPanel({ page, pageUrl, hiddenFields, parents, placemen
 
 /**
  * Maakt de routes voor pagina's.
- * @param {{db: any, auth: any, library?: any, mediaDir?: string, redirects?: any, menus?: any}} options
+ * @param {{db: AvantaDb, auth: any, library?: any, mediaDir?: string, redirects?: any, menus?: any}} options
  *   Database, sessie- en rechtenlaag, de fotobibliotheek en doorverwijzingen en menu's (opnieuw laden na verplaatsen).
  * @returns {express.Router} Router.
  */

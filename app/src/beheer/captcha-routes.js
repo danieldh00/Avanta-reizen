@@ -31,7 +31,7 @@ const SECRET_RESULTS = {
 
 /**
  * Maakt de routes en het paneel van de captcha.
- * @param {{auth: any, guard: Function, captcha: any, renderSettingsSection: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, captcha: any, renderSettingsSection: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, captcha-dienst (`security/captcha.js`), de weergave van een instellingensectie en
  *   (voor tests) de klok van de limiet.
  * @returns {{router: express.Router, renderPanel: Function}} Router en paneel (voor onder het formulier).

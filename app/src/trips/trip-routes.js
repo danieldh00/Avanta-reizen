@@ -23,6 +23,7 @@ const { roleHasRight } = require('../crm/rights');
 const { MAX_FILES } = require('../media/routes');
 const { MAX_UPLOAD_BYTES } = require('../media/images');
 const { seatSummary } = require('./seats');
+const { allowedKey, queryText } = require('../shared/text');
 
 /** Basispad van het scherm. */
 const BASE = '/app/reizen/';
@@ -163,7 +164,7 @@ function defaultCapacity(settings) {
 
 /**
  * Maakt de routes voor reizen.
- * @param {{db: any, auth: any, redirects?: any, settings?: any, library?: any, mediaDir?: string}} options Database,
+ * @param {{db: AvantaDb, auth: any, redirects?: any, settings?: any, library?: any, mediaDir?: string}} options Database,
  *   sessie- en rechtenlaag, doorverwijzingen, de instellingen (standaard aantal plaatsen) en de fotobibliotheek (of de
  *   map met bestanden om er een te maken).
  * @returns {express.Router} Router.
@@ -196,9 +197,9 @@ function createTripRoutes(options) {
 
   router.get('/reizen/', guard, async (req, res, next) => {
     try {
-      const status = Object.hasOwn(STATUS_FILTERS, req.query.status) ? req.query.status : 'komend';
+      const status = allowedKey(STATUS_FILTERS, req.query.status, 'komend');
       const { text, patterns } = searchPatterns(req.query.q);
-      const page = Math.min(Math.max(Number.parseInt(req.query.pagina, 10) || 1, 1), 1000);
+      const page = Math.min(Math.max(Number.parseInt(queryText(req.query.pagina), 10) || 1, 1), 1000);
       const rows = await trips.list({ status, patterns, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE });
       const items = rows.slice(0, PAGE_SIZE);
       return res.send(renderCrmPage({
@@ -444,7 +445,7 @@ function createTripRoutes(options) {
       const trip = await trips.get(req.params.id);
       if (!trip) return notFound(req, res);
       const notices = { 1: 'De reis is opgeslagen.', 2: 'De reis is opgeslagen. Het oude adres verwijst automatisch door naar het nieuwe.', 3: 'De foto\'s zijn opgeslagen.', 4: 'Dit is een kopie als concept. Vul de vertrekdatum in, pas zo nodig de slug en de reiscode aan en publiceer de reis.' };
-      const uploaded = Number.parseInt(req.query.geupload, 10);
+      const uploaded = Number.parseInt(queryText(req.query.geupload), 10);
       if (Number.isInteger(uploaded) && uploaded > 0 && uploaded <= MAX_FILES) notices.upload = `${uploaded} ${uploaded === 1 ? 'foto' : 'foto\'s'} geüpload. Kies ze hieronder om ze toe te voegen.`;
       return res.send(await renderForm(req, { trip, values: formValues(trip), notice: notices[req.query.opgeslagen] || notices.upload || '' }));
     } catch (error) {

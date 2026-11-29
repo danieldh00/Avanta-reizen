@@ -29,7 +29,7 @@ function summarize(counts) {
 
 /**
  * Maakt de routes en het paneel van de AVG-opschoning.
- * @param {{auth: any, guard: Function, retention: any, renderSettingsSection: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, retention: any, renderSettingsSection: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, de opschoning (`persons/retention.js`), de weergave van een instellingensectie en (voor
  *   tests) de klok van de limieten.
  * @returns {{router: express.Router, renderPanel: Function}} Router en paneel (voor onder het formulier).

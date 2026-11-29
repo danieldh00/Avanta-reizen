@@ -135,7 +135,7 @@ function referrerHostOf(referrer, ownHost) {
 
 /**
  * Maakt de laag voor doorverwijzingen en de 404-lijst.
- * @param {{db: any, settings?: any}} options Database en de instellingen (bewaartermijn van de 404-lijst).
+ * @param {{db: AvantaDb, settings?: any}} options Database en de instellingen (bewaartermijn van de 404-lijst).
  * @returns {any} Functies: `ready`, `reload`, `middleware`, `recordNotFound`, `flush`, `purge`, `forgetKnownNotFound`,
  *   `startTimers`.
  */

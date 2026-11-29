@@ -146,7 +146,7 @@ function createBackupServices(options, settings) {
  * Start het achtergrondwerk van de diensten: opschonen van sessies, tellers, back-ups, kopie naar Google Drive,
  * hersteltest, bewaking, AVG-opschoning, betaalherinneringen, infobrieven, opruimen van foto's en de koppeling met het updatescript.
  * @param {any} services De diensten uit `createServices`.
- * @param {any} db De database.
+ * @param {AvantaDb} db De database.
  * @returns {void}
  */
 function startBackgroundTasks(services, db) {

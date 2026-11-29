@@ -25,7 +25,7 @@ const MEDIA_PREFIX = '/media/';
 /**
  * Welke van deze adressen horen bij een foto in de bibliotheek (bestand of een van zijn varianten)? Eén lookup op de
  * unieke index van `local_name`; alleen voor de adressen die daarna nog over zijn één controle op de varianten.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {string[]} urls Adressen.
  * @returns {Promise<Set<string>>} De adressen die in de bibliotheek staan.
  */
@@ -48,7 +48,7 @@ async function libraryUrls(client, urls) {
 
 /**
  * De foto's van een reis die niet in de bibliotheek staan (uit de import): kop, kaart en galerij-items.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {number} tripId Id van de reis.
  * @returns {Promise<{hero: (string|null), card: (string|null), gallery: any[]}>} Adressen en galerij-items.
  */
@@ -65,7 +65,7 @@ async function importedImages(client, tripId) {
  * Schrijft de afgeleide fotokolommen van een reis opnieuw uit `trip_media`. Foto's die niet in de bibliotheek staan
  * (uit de import) blijven staan: een kop- of kaartfoto zolang er geen gekozen foto voor die rol is, galerij-items
  * achter de gekozen galerijfoto's. Met `keepImported: false` gaan die weg (knop *Foto's uit de import weghalen*).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} tripId Id van de reis.
  * @param {(number|null)} userId Gebruiker die de wijziging deed.
  * @param {{keepImported?: boolean}} [options] Opties.
@@ -92,7 +92,7 @@ async function syncTripImages(client, tripId, userId, options = {}) {
 
 /**
  * Maakt de functies voor foto's bij reizen.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createTripMedia(options) {
@@ -119,7 +119,7 @@ function createTripMedia(options) {
    * @param {(client: any, tripId: number) => Promise<Outcome>} change Geeft 'ok' of een andere uitkomst.
    * @param {{sync?: boolean, keepImported?: boolean}} [options] `sync: false` laat de afgeleide fotokolommen staan
    *   (alleen tekst gewijzigd); `keepImported: false` haalt foto's die niet in de bibliotheek staan weg.
-   * @returns {Promise<(Outcome|'weg')>} 'ok', 'weg' (geen reis) of de uitkomst van de wijziging.
+   * @returns {Promise<(Outcome|'ok'|'weg')>} 'ok', 'weg' (geen reis) of de uitkomst van de wijziging.
    */
   const withTrip = (tripId, context, change, options = {}) => db.transaction(async (client) => {
     const [trip] = await client.query('SELECT id FROM trips WHERE id = $1 FOR UPDATE', [Number(tripId)]);

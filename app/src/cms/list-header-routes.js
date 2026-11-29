@@ -34,7 +34,7 @@ const SOURCE_LABELS = { standaard: 'Standaardtekst', bestand: 'Overgenomen van d
 
 /**
  * Maakt de routes voor de koppen van de lijstpagina's.
- * @param {{db: any, auth: any, listHeaders?: any, library?: any, mediaDir?: string}} options Database,
+ * @param {{db: AvantaDb, auth: any, listHeaders?: any, library?: any, mediaDir?: string}} options Database,
  *   sessie- en rechtenlaag, de gedeelde koppen (`createListHeaders`, zodat de site meteen de nieuwe tekst toont) en de
  *   fotobibliotheek.
  * @returns {express.Router} Router.

@@ -38,7 +38,7 @@ const ONLINE_STATES = {
 
 /**
  * Maakt de functies voor online betalen.
- * @param {{db: any, settings: any, mollie: any, masterKey: Buffer, previousKeys?: Buffer[], appLog?: any, now?: () => number}} options
+ * @param {{db: AvantaDb, settings: any, mollie: any, masterKey: Buffer, previousKeys?: Buffer[], appLog?: any, now?: () => number}} options
  *   Database, instellingen, Mollie-koppeling, hoofdsleutel (plus vorige sleutels: betaallinks uit mails van vóór een
  *   sleutelrotatie blijven geldig), logboek en klok.
  * @returns {any} Functies.
@@ -122,7 +122,7 @@ function createOnlinePayments(options) {
 
   /**
    * Leest een aanmelding met haar stand.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} bookingId Id.
    * @param {boolean} [lock] De aanmelding vergrendelen.
    * @returns {Promise<(any|null)>} `{booking, summary, kind, amountCents}` of null.

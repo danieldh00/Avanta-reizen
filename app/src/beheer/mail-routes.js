@@ -19,7 +19,7 @@ const KIND_LABELS = { testmail: 'Testmail', 'melding-contact': 'Melding contactb
 
 /**
  * Maakt de routes en het paneel van de mailserver.
- * @param {{auth: any, guard: Function, settings: any, mailer: any, wanIp: any, renderSettingsSection: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, settings: any, mailer: any, wanIp: any, renderSettingsSection: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, instellingen, mailer (`mail/mailer.js`), WAN-IP-opzoeker (`mail/wan-ip.js`), de
  *   weergave van een instellingensectie en (voor tests) de klok van de limiet.
  * @returns {{router: express.Router, renderPanel: Function, renderLayoutPanel: Function}} Router en panelen (voor onder

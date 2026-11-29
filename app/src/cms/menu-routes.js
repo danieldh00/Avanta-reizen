@@ -87,7 +87,7 @@ function renderItemFields(values, errors, rows, selfId, pageRows) {
 
 /**
  * Maakt de routes voor menu's.
- * @param {{db: any, auth: any, menus?: any}} options Database, sessie- en rechtenlaag en de menu's.
+ * @param {{db: AvantaDb, auth: any, menus?: any}} options Database, sessie- en rechtenlaag en de menu's.
  * @returns {express.Router} Router.
  */
 function createMenuRoutes(options) {
@@ -106,7 +106,7 @@ function createMenuRoutes(options) {
    * Audit voor een menu-item.
    * @param {any} req Express-verzoek.
    * @param {string} action Actie.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {(number|string)} [id] Id (anders uit de URL).
    * @returns {Promise<void>} Klaar.
    */

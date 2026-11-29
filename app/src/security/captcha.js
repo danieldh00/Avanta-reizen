@@ -45,7 +45,7 @@ const MESSAGES = {
 
 /**
  * De Content-Security-Policy met de adressen van reCAPTCHA erbij.
- * @param {string} baseCsp De policy (richtlijnen gescheiden door "; ").
+ * @param {string|undefined} baseCsp De policy (richtlijnen gescheiden door "; ").
  * @returns {string} De uitgebreide policy.
  */
 function cspWith(baseCsp) {
@@ -56,7 +56,7 @@ function cspWith(baseCsp) {
     // Het script van reCAPTCHA plaatst zijn eigen opmaak voor het label in de pagina; alleen op de formulierpagina's.
     'style-src-elem': ["'unsafe-inline'"],
   };
-  const directives = baseCsp.split('; ');
+  const directives = String(baseCsp || '').split('; ').filter(Boolean);
   for (const [name, sources] of Object.entries(additions)) {
     const index = directives.findIndex((directive) => directive.split(' ')[0] === name);
     if (index === -1) directives.push(`${name} 'self' ${sources.join(' ')}`);

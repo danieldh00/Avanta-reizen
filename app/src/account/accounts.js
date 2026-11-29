@@ -60,7 +60,7 @@ function tokenShapeOk(token) {
 
 /**
  * Maakt de opslag van reizigersaccounts.
- * @param {{db: any}} options De database.
+ * @param {{db: AvantaDb}} options De database.
  * @returns {any} Functies, zie onder.
  */
 function createAccounts(options) {
@@ -69,7 +69,7 @@ function createAccounts(options) {
   /**
    * Zoekt een account op e-mailadres.
    * @param {string} email Genormaliseerd e-mailadres.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<(any|null)>} Account (id, email, password_hash, verified) of null.
    */
   const findByEmail = async (email, client = db) => {
@@ -103,7 +103,7 @@ function createAccounts(options) {
    * Of er dit uur al te veel links of codes van een soort voor een account zijn gemaakt.
    * @param {number} accountId Account.
    * @param {string} purpose Soort.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @returns {Promise<boolean>} Waar als de limiet bereikt is.
    */
   const overLimit = async (accountId, purpose, client) => {
@@ -178,7 +178,7 @@ function createAccounts(options) {
    * @param {number} accountId Account.
    * @param {string} passwordHash Nieuwe hash.
    * @param {string} keepTokenHash Hash van de sessie die blijft.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<void>}
    */
   const changePassword = async (accountId, passwordHash, keepTokenHash, client) => {
@@ -216,7 +216,7 @@ function createAccounts(options) {
    * Zoekt een geldige (niet verlopen, niet gebruikte) link met het account erbij.
    * @param {string} token Token uit de link.
    * @param {string} purpose Soort.
-   * @param {{query: Function}} [client] Database of transactie-client; met `lock` vergrendeld tot het einde van de transactie.
+   * @param {AvantaDbClient} [client] Database of transactie-client; met `lock` vergrendeld tot het einde van de transactie.
    * @param {{lock?: boolean}} [mode] Vergrendelen (binnen een transactie, vóór het verbruiken).
    * @returns {Promise<(any|null)>} `{token_hash, account_id, email, password_hash, verified}` of null.
    */
@@ -234,7 +234,7 @@ function createAccounts(options) {
 
   /**
    * Verbruikt alle open links van een soort voor een account (na gebruik van één ervan).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} accountId Account.
    * @param {string} purpose Soort.
    * @returns {Promise<void>}
@@ -246,7 +246,7 @@ function createAccounts(options) {
   /**
    * Maakt een nieuwe sessie.
    * @param {number} accountId Account.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<{token: string, maxAgeSeconds: number}>} Het token voor de cookie en de levensduur.
    */
   const startSession = async (accountId, client = db) => {
@@ -292,7 +292,7 @@ function createAccounts(options) {
 
   /**
    * Beëindigt alle sessies van een account (na een nieuw wachtwoord).
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} accountId Account.
    * @returns {Promise<void>}
    */

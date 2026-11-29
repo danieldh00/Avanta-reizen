@@ -23,7 +23,7 @@ const SOON_DAYS = 30;
 
 /**
  * Haalt het profiel en de eigen vertrekken van de reisleider op.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{userId: number, window: {daysBefore: number, daysAfter: number}}} input Gebruiker en het venster uit Beheer.
  * @returns {Promise<{guideName: (string|null), trips: any[], window: any}>} Naam van het gekoppelde profiel (null
  *   zonder koppeling) en de vertrekken (id, title, trip_code, departure_date, return_date, opens_on, closes_on,

@@ -39,7 +39,7 @@ const PARTICIPANT_LIST_ACTION_LABELS = {
 
 /**
  * Maakt de routes voor deelnemerslijsten.
- * @param {{db: any, auth: any, persons: any, settings?: any, now?: () => number}} options Database, sessie-
+ * @param {{db: AvantaDb, auth: any, persons: any, settings?: any, now?: () => number}} options Database, sessie-
  *   en rechtenlaag, personen (`persons/persons.js`), de instellingen (venster van de reisleider) en (voor tests) de
  *   klok van de limiet.
  * @returns {express.Router} Router.

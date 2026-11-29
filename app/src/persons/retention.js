@@ -117,7 +117,7 @@ const CANDIDATES = {
 /**
  * Wist de persoonsvelden van aanmeldingen, de notities in hun historie en de toelichtingen bij betalingen en bedragen
  * (die kunnen persoonsgegevens bevatten). Reis, bedragen, betalingen, status en tijdstippen blijven.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number[]} bookingIds Ids van de aanmeldingen.
  * @returns {Promise<number>} Aantal geanonimiseerde aanmeldingen.
  */
@@ -144,7 +144,7 @@ async function anonymizeBookings(client, bookingIds) {
  * Anonimiseert een persoon: naam, adres, contact en alle versleutelde blokken weg, een `match_key` die nergens meer op
  * past, geen markering als dubbel; de aanmeldingen van de persoon worden ook geanonimiseerd. Toestemmingen blijven
  * (zonder persoonsgegevens) als bewijs. Wordt ook gebruikt voor een verwijderverzoek. Vergrendel de persoon vooraf.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} personId Id van de persoon.
  * @returns {Promise<{bookings: number}>} Aantal geanonimiseerde aanmeldingen.
  */
@@ -164,7 +164,7 @@ async function anonymizePerson(client, personId) {
 
 /**
  * Maakt de opschoning.
- * @param {{db: any, persons: any, settings: any, today?: () => string}} options Database, de personen
+ * @param {{db: AvantaDb, persons: any, settings: any, today?: () => string}} options Database, de personen
  *   (`persons/persons.js`, voor het openen van het identiteitsblok), de instellingen (termijnen) en (voor tests) de datum van vandaag.
  * @returns {any} `run`, `preview`, `view`, `refresh`, `tick` en `start`.
  */
@@ -189,7 +189,7 @@ function createRetention(options) {
 
   /**
    * Zoekt de volgende ids voor een regel.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {string} rule Naam van de regel (sleutel van CANDIDATES).
    * @param {{today: string, term: number, limit: number, onlyId?: number, afterId?: number}} params Parameters.
    * @returns {Promise<number[]>} Ids.
@@ -240,7 +240,7 @@ function createRetention(options) {
   /**
    * Wist de blokken van één persoon; van het identiteitsblok blijft alleen de geboortedatum. Is het identiteitsblok niet
    * te openen (andere hoofdsleutel), dan blijft het staan en telt de persoon als mislukt; de rest wordt wel gewist.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} personId Id van de persoon.
    * @returns {Promise<boolean>} Waar als alles is gewist.
    */

@@ -95,7 +95,7 @@ function infobriefFacts(infobrief) {
 
 /**
  * Maakt de routes voor de infobrieven.
- * @param {{db: any, auth: any, persons: {openBlock: Function}, settings: {get: (key: string) => any}, mailer: {configured: () => boolean, send: Function}, sender: {kick: () => void}, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, persons: {openBlock: Function}, settings: {get: (key: string) => any}, mailer: {configured: () => boolean, send: Function}, sender: {kick: () => void}, now?: () => number}} options
  *   Database, sessie- en rechtenlaag, personen, instellingen, mailer, de verzender in de achtergrond en (voor tests)
  *   de klok van de limieten.
  * @returns {express.Router} Router.
@@ -385,7 +385,7 @@ function createInfobriefRoutes(options) {
       if (!infobrief) return undefined;
       if (req.body.bevestig !== 'ja') return res.status(422).send(await renderInfobrief(req, infobrief, { error: 'Vink aan dat je de infobrief wilt versturen.' }));
       if (!mailer.configured()) return res.status(409).send(await renderInfobrief(req, infobrief, { error: 'Er is nog geen mailserver ingesteld (Beheer > E-mail > Mailserver).' }));
-      const outcome = await db.transaction(async (client) => {
+      const outcome = await db.transaction(/** @returns {Promise<({ok: true}|{ok?: undefined, error: string, status: number})>} */ async (client) => {
         // Onder het slot van de infobrief: twee keer op de knop drukken (of twee tabbladen) zet hem één keer in de wachtrij.
         const locked = await infobrieven.findInfobrief(client, infobrief.id, { lock: true });
         if (!locked || locked.status !== 'concept') return { error: 'Deze infobrief is al verstuurd.', status: 409 };

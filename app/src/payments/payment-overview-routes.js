@@ -66,7 +66,7 @@ const OVERVIEW_SQL = `SELECT b.id, b.reference, b.trip_id, b.trip_title, b.trip_
  * Het openstaande bedrag per reis: per aanmelding die niet geannuleerd is het verwachte bedrag (regels die niet zijn
  * weggehaald) min wat betaald is, alleen waar nog iets te betalen is. Dit zijn dezelfde tabellen en voorwaarden als
  * `OVERVIEW_SQL` in de weergave *Nog te betalen*, dus de som is gelijk aan *openstaand* op `/app/betalingen/?reis=<id>`.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {number[]} tripIds Reizen waarvoor het bedrag gevraagd wordt.
  * @returns {Promise<Map<number, number>>} Per reis het openstaande bedrag in centen; een reis zonder openstaand bedrag ontbreekt.
  */
@@ -90,7 +90,7 @@ async function outstandingByTrip(db, tripIds) {
 
 /**
  * Leest de aanmeldingen voor het overzicht en rekent per aanmelding de stand uit.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{view: string, tripId: (number|null), terms: any, today: string, maxRows?: number}} filter Weergave, reis,
  *   termijnen, vandaag en (voor tests) het maximum aantal aanmeldingen.
  * @returns {Promise<{rows: any[], truncated: boolean, scanCapped: boolean}>} Regels met `summary`, of de lijst is
@@ -175,7 +175,7 @@ function buildOverviewWorkbook(input) {
 
 /**
  * Maakt de routes voor het betaaloverzicht.
- * @param {{db: any, auth: any, settings: any, now?: () => number, maxRows?: number, pageSize?: number}} options Database, sessie-
+ * @param {{db: AvantaDb, auth: any, settings: any, now?: () => number, maxRows?: number, pageSize?: number}} options Database, sessie-
  *   en rechtenlaag, instellingen (termijnen), en voor tests de klok, het maximum aantal aanmeldingen en het aantal per pagina.
  * @returns {express.Router} Router.
  */

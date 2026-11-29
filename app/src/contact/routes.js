@@ -29,9 +29,9 @@ function tripSlugFrom(value) {
 
 /**
  * Bouwt het contactformulier met verwerking.
- * @param {{db: any, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number}} options Database,
+ * @param {{db: AvantaDb, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number}} options Database,
  *   sleutel voor het formuliertoken, de meldingen aan kantoor, de captcha en (voor tests) de klok.
- * @returns {{middleware: Function[], findTrip: Function, renderForm: Function, renderThanks: Function, submit: Function}} Het formulier.
+ * @returns {{middleware: import('express').RequestHandler[], findTrip: Function, renderForm: Function, renderThanks: Function, submit: Function}} Het formulier.
  */
 function createContactForm(options) {
   const content = createContent(options.db);

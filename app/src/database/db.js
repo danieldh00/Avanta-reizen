@@ -51,7 +51,7 @@ function poolOptions(connectionString, env = process.env) {
  * @param {string|undefined} connectionString Verbindings-URL (DATABASE_URL); ontbreekt hij, dan volgt een fout.
  * @param {{statementTimeoutMs?: number}} [options] `statementTimeoutMs`: eigen tijdslimiet per query; `0` = geen limiet.
  *   De opdrachtregel (back-up, sleutelrotatie, testdata, import) geeft `0` mee: die doet bewust lang werk.
- * @returns {{query: Function, transaction: Function, migrate: Function, close: Function, pool: Pool}} De database.
+ * @returns {AvantaDb} De database.
  */
 function createDatabase(connectionString, options = {}) {
   if (!connectionString) throw new Error('DATABASE_URL ontbreekt');
@@ -61,13 +61,13 @@ function createDatabase(connectionString, options = {}) {
   const pool = new Pool(settings);
   // Een verbinding die in rust wegvalt (herstart van PostgreSQL) mag het proces niet laten crashen; de pool maakt bij
   // het volgende verzoek een nieuwe. Alleen de foutcode loggen, nooit de verbindings-URL.
-  pool.on('error', (error) => console.error(`database: verbinding in rust weggevallen (${error.code || 'onbekend'})`));
+  pool.on('error', (error) => console.error(`database: verbinding in rust weggevallen (${asError(error).code || 'onbekend'})`));
 
   /**
    * Voert één query uit met gebonden parameters.
    * @param {string} sql SQL met $1, $2, ...
-   * @param {Array} [params] Parameters.
-   * @returns {Promise<object[]>} De rijen.
+   * @param {unknown[]} [params] Parameters.
+   * @returns {Promise<any[]>} De rijen.
    */
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
 
@@ -94,8 +94,9 @@ function createDatabase(connectionString, options = {}) {
 
   /**
    * Voert een functie uit binnen één transactie; bij een fout wordt alles teruggedraaid.
-   * @param {(client: {query: Function}) => Promise<*>} work Het werk, krijgt een client met query().
-   * @returns {Promise<*>} Wat het werk teruggeeft.
+   * @template T
+   * @param {(client: AvantaDbClient) => Promise<T>} work Het werk, krijgt een client met query().
+   * @returns {Promise<T>} Wat het werk teruggeeft.
    */
   const transaction = async (work) => {
     const client = await pool.connect();

@@ -67,4 +67,26 @@ function isoOrEmpty(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : '';
 }
 
-module.exports = { CONTROL_CHARACTERS, textField, cleanLine, cleanValue, normalizeEmail, validId, isoOrEmpty };
+/**
+ * Een waarde uit de querystring als tekst. Express geeft bij `?a=1&a=2` een lijst en bij `?a[b]=1` een object; die
+ * tellen hier als leeg, zodat een route alleen met één gewone tekst verder werkt.
+ * @param {unknown} value Waarde uit `req.query` (of `req.params`).
+ * @returns {string} De tekst, of leeg als het geen tekst is.
+ */
+function queryText(value) {
+  return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Kiest een sleutel uit een vaste lijst: de waarde als die een eigen sleutel van `allowed` is, anders de standaard.
+ * Voor filters in de querystring (`?status=nieuw`).
+ * @param {Record<string, unknown>} allowed Toegestane sleutels.
+ * @param {unknown} value Waarde uit de querystring.
+ * @param {string} fallback Standaard (ook bij een lijst of object).
+ * @returns {string} Een sleutel van `allowed`, of de standaard.
+ */
+function allowedKey(allowed, value, fallback) {
+  return typeof value === 'string' && Object.hasOwn(allowed, value) ? value : fallback;
+}
+
+module.exports = { CONTROL_CHARACTERS, textField, cleanLine, cleanValue, normalizeEmail, validId, isoOrEmpty, queryText, allowedKey };

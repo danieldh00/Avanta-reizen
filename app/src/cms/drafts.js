@@ -27,7 +27,7 @@ function safeImageUrl(value) {
 
 /**
  * Zoekt de foto in de bibliotheek bij een adres onder `/media/` (het bestand zelf of een van zijn formaten).
- * @param {any} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {string} url Adres.
  * @returns {Promise<({id: number, alt_text: string}|null)>} Foto, of null (bijv. een los bestand uit de import).
  */
@@ -44,7 +44,7 @@ async function mediaByUrl(client, url) {
 
 /**
  * Of een menu-item nog naar een adres wijst (ook zonder slash aan het eind, of met een anker of zoekdeel erachter).
- * @param {any} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {string} href Adres op de site (`/pad/`).
  * @returns {Promise<boolean>} Er is zo'n menu-item.
  */
@@ -62,7 +62,7 @@ async function hasMenuItemFor(client, href) {
 
 /**
  * Maakt de gedeelde functies voor één soort inhoud.
- * @param {{db: any, table: string, revisionTable: string, revisionKey: string, columns: string,
+ * @param {{db: AvantaDb, table: string, revisionTable: string, revisionKey: string, columns: string,
  *   editableState: (row: any) => any, subject: string, refuse?: (state: any) => string, offlineSql?: string}} config
  *   `table` en `revisionTable` met de kolom `revisionKey` die naar de inhoud wijst; `columns` met alias `p`;
  *   `editableState` maakt van een rij de stand die je bewerkt; `subject` voor meldingen ("Een pagina"); `refuse` geeft
@@ -101,7 +101,7 @@ function createDraftStore(config) {
 
   /**
    * Vergrendelt de rij en controleert de versie van het concept.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {(number|string)} id Id.
    * @param {(number|string)} version De versie van het concept waar het formulier van uitging.
    * @returns {Promise<{status?: ('weg'|'verouderd'), row?: any}>} De rij, of waarom het niet kan.
@@ -165,7 +165,7 @@ function createDraftStore(config) {
    */
   const discardDraft = (id, version, context) => db.transaction(async (client) => {
     const locked = await lockRow(client, id, version);
-    if (!locked.row) return locked;
+    if (!locked.row) return { status: locked.status === 'verouderd' ? 'verouderd' : 'weg' };
     if (!locked.row.draft) return { status: 'geen-concept' };
     await client.query(`UPDATE ${table} SET draft = NULL, draft_version = draft_version + 1, updated_at = now(), updated_by = $2 WHERE id = $1`, [locked.row.id, context.userId]);
     await context.audit(client);
@@ -176,7 +176,7 @@ function createDraftStore(config) {
    * Eerste helft van publiceren, binnen de transactie van de aanroeper: vergrendelt de rij, controleert de versie en
    * of er een concept is, controleert en vergrendelt de gebruikte foto's (een verdwenen foto weigert) en bepaalt het
    * nummer van de laatste versie.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {(number|string)} id Id.
    * @param {(number|string)} version Versie van het concept.
    * @returns {Promise<{status?: ('weg'|'verouderd'|'geen-concept'|'foto-weg'), row?: any, state?: any, latest?: number,

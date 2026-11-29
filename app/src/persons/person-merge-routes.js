@@ -65,7 +65,7 @@ function readChoices(body, role) {
 
 /**
  * Maakt de routes voor samenvoegen en "geen dubbel".
- * @param {{db: any, auth: any, persons: any}} options Database, sessie- en rechtenlaag en de personen.
+ * @param {{db: AvantaDb, auth: any, persons: any}} options Database, sessie- en rechtenlaag en de personen.
  * @returns {express.Router} Router.
  */
 function createPersonMergeRoutes(options) {
@@ -86,7 +86,7 @@ function createPersonMergeRoutes(options) {
 
   /**
    * Zoekt het dubbel uit de URL en de persoon waarvan het een dubbel is.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {string} id Id uit de URL.
    * @param {{lock?: boolean}} [mode] Rijen vergrendelen.
    * @returns {Promise<({duplicate: any, original: any}|null)>} Beide personen, of null.
@@ -182,7 +182,7 @@ function createPersonMergeRoutes(options) {
   router.post(routePath('/deelnemers/:id(\\d{1,9})/samenvoegen/'), ...canEdit, auth.checkCsrf, async (req, res, next) => {
     try {
       const choices = readChoices(req.body, req.user.role);
-      const outcome = await db.transaction(async (client) => {
+      const outcome = await db.transaction(/** @returns {Promise<({status: 'weg'}|{status: 'gewijzigd', pair: any}|{status: 'ok', keepId: number})>} */ async (client) => {
         const pair = await findPair(client, req.params.id, { lock: true });
         if (!pair) return { status: 'weg' };
         // Het formulier hoort bij dit paar: is de markering intussen veranderd, dan niet blind samenvoegen.

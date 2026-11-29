@@ -71,7 +71,7 @@ function validateCategory(body) {
 
 /**
  * Maakt de functies voor reistypes en landen.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createCategories(options) {

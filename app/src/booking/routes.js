@@ -48,7 +48,7 @@ function renderFormControl(field, { id, value, error, common }) {
 
 /**
  * Bouwt de router voor aanmeldingen.
- * @param {{db: any, vault: any, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number, listHeaders?: {get: (key: string) => any}, prefill?: Function, customerFor?: Function}} options
+ * @param {{db: AvantaDb, vault: any, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number, listHeaders?: {get: (key: string) => any}, prefill?: Function, customerFor?: Function}} options
  *   Database, kluis, sleutel voor het formuliertoken, de meldingen aan kantoor, de captcha, een functie die bij een
  *   ingelogde reiziger de gewone gegevens van de vorige aanmelding geeft (`req => Promise<waarden>`, reizigersaccount
  *   J4), een functie die de ingelogde reiziger geeft (`req => Promise<{accountId, email}|null>`) en de koppen van de

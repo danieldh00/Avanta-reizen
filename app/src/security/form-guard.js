@@ -39,7 +39,7 @@ function isCrossSite(req) {
  * Maakt de bescherming voor één formulier.
  * @param {{purpose: string, formKey: Buffer, limit: number, windowMs: number, limitMessage: string, now?: () => number}} options
  *   Doel (scheidt de tokens per formulier), sleutel voor het token, limiet per venster, tekst bij 429 en (voor tests) de klok.
- * @returns {{signToken: Function, checkToken: Function, hiddenFields: Function, isBot: Function, tokenProblem: Function, protect: Function}} De bescherming.
+ * @returns {{signToken: Function, checkToken: Function, hiddenFields: Function, isBot: Function, tokenProblem: Function, protect: import('express').RequestHandler}} De bescherming.
  */
 function createFormGuard(options) {
   const now = options.now || Date.now;

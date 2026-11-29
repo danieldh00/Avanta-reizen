@@ -46,7 +46,7 @@ function maskEmail(email) {
 
 /**
  * Herstelt de toegang van een beheerder.
- * @param {{query: Function, transaction: Function}} db Database.
+ * @param {AvantaDb} db Database.
  * @param {string} emailInput Het e-mailadres van de beheerder (hoofdletters en spaties maken niet uit).
  * @returns {Promise<({ok: true, userId: number, password: string, activation: string}|{ok: false, admins: string[]})>}
  *   De nieuwe gegevens, of de gemaskeerde adressen van de actieve beheerders als er geen beheerder met dit adres is.

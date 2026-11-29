@@ -97,7 +97,7 @@ function shareWhileLoading(load) {
 
 /**
  * Maakt de queryfuncties voor de content.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {any} Queryfuncties.
  */
 function createContent(db) {
