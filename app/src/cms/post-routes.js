@@ -24,6 +24,7 @@ const { createPostTerms, TERM_KINDS } = require('./post-terms');
 const { createPosts, validatePostFields, editablePostState, postStatus, toLocalDateTime, fromLocalDateTime, POST_LIMITS } = require('./posts');
 const { slugify, MAX_SLUG_LENGTH } = require('../trips/slugs');
 const { renderPageArticle } = require('./page-render');
+const { createDraftScreen } = require('./draft-routes');
 const { createContent } = require('../site/content');
 
 /** Basispad van het scherm. */
@@ -141,41 +142,33 @@ function createPostRoutes(options) {
   const router = express.Router();
   const guard = auth.requireRight('content');
 
-  /**
-   * 404-pagina binnen het CRM.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @returns {void}
-   */
-  const notFound = (req, res) => {
-    res.status(404).send(renderCrmPage({
-      title: 'Niet gevonden', user: req.user, csrf: req.session.csrf, path: BASE, body: html`<p>Dit bericht of dit blok bestaat niet. <a href="${BASE}">Naar het blog</a></p>`,
-    }));
-  };
-
-  /**
-   * Audit voor een actie op een bericht.
-   * @param {any} req Express-verzoek.
-   * @param {string} action Actie.
-   * @returns {Function} `(client) => Promise`.
-   */
-  const auditFor = (req, action) => (client) => auth.audit(req, { userId: req.user.id, action, entity: 'posts', entityId: req.params.id }, client);
-
-  /**
-   * Context voor een wijziging.
-   * @param {any} req Express-verzoek.
-   * @param {string} [action] Actie in de auditlog.
-   * @returns {{userId: number, audit: Function}} Context.
-   */
-  const contextFor = (req, action = 'blog.concept') => ({ userId: req.user.id, audit: auditFor(req, action) });
-
-  /**
-   * Verborgen velden van elk formulier op het bewerkscherm.
-   * @param {any} req Express-verzoek.
-   * @param {any} post Bericht.
-   * @returns {any} HTML.
-   */
-  const hidden = (req, post) => html`<input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="versie" value="${post.draft_version}">`;
+  const screen = createDraftScreen({
+    base: BASE,
+    route: '/blog/',
+    entity: 'posts',
+    actionPrefix: 'blog',
+    auth,
+    guard,
+    store: posts,
+    notices: NOTICES,
+    renderEditor: (req, post, state) => renderEditor(req, post, state),
+    publishNotice: (outcome) => (outcome.scheduled ? 12 : 2),
+    afterRemove: async () => {
+      if (options.redirects) await options.redirects.reload().catch(() => {});
+    },
+    texts: {
+      notFound: html`<p>Dit bericht of dit blok bestaat niet. <a href="${BASE}">Naar het blog</a></p>`,
+      stale: STALE_MESSAGE,
+      neverPublished: 'Dit bericht is nog nooit gepubliceerd; gebruik Publiceren om het online te zetten.',
+      confirmDelete: 'Vink aan dat je het bericht wilt verwijderen.',
+      removeRefusals: {
+        online: 'Haal het bericht eerst offline.',
+        import: 'Een bericht van de oude site kun je alleen offline halen.',
+        'in-menu': 'Dit bericht staat nog in een menu; haal het eerst uit het menu (Menu\'s).',
+      },
+    },
+  });
+  const { notFound, contextFor, hidden, loadOr404, finish } = screen;
 
   router.get('/blog/', guard, async (req, res, next) => {
     try {
@@ -293,47 +286,6 @@ function createPostRoutes(options) {
     };
   };
 
-  /**
-   * Haalt het bericht uit de URL op, of stuurt een 404.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @returns {Promise<(any|null)>} Bericht, of null als de 404 al verstuurd is.
-   */
-  const loadOr404 = async (req, res) => {
-    const post = await posts.get(req.params.id);
-    if (!post) notFound(req, res);
-    return post;
-  };
-
-  /**
-   * Verwerkt de uitkomst van een wijziging: doorsturen bij succes, anders het scherm met de melding.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @param {any} outcome Uitkomst van `posts.*`.
-   * @param {{notice: number, anchor?: string, block?: string, onError?: (post: any) => Promise<string>}} next Melding en
-   *   anker bij succes; eigen scherm bij een fout (standaard het bewerkscherm met de melding).
-   * @returns {Promise<void>}
-   */
-  const finish = async (req, res, outcome, next) => {
-    if (outcome.status === 'weg') return notFound(req, res);
-    if (outcome.status === 'ok') {
-      const query = new URLSearchParams({ opgeslagen: String(next.notice), ...(next.block ? { blok: next.block } : {}) });
-      return res.redirect(303, `${BASE}${Number(req.params.id)}/?${query}${next.anchor ? `#${next.anchor}` : ''}`);
-    }
-    const post = await loadOr404(req, res);
-    if (!post) return undefined;
-    const messages = {
-      verouderd: [409, STALE_MESSAGE],
-      'geen-concept': [409, 'Er is geen concept (meer); misschien is het al gepubliceerd of weggegooid.'],
-      'foto-weg': [409, 'Een foto in het concept bestaat niet meer in de fotobibliotheek. Kies een andere foto en publiceer opnieuw.'],
-      'blok-weg': [404, 'Dit blok bestaat niet (meer) in het concept.'],
-      'versie-weg': [404, 'Deze versie bestaat niet.'],
-    };
-    if (outcome.errors && next.onError) return res.status(422).send(await next.onError(post));
-    const [status, message] = messages[outcome.status] || [422, outcome.message || 'Controleer de velden.'];
-    return res.status(status).send(await renderEditor(req, post, { error: message }));
-  };
-
   const editor = createBlockEditor({
     base: BASE,
     route: '/blog/',
@@ -352,16 +304,7 @@ function createPostRoutes(options) {
     coverLabel: 'Uitgelichte afbeelding',
   });
   editor.addRoutes(router);
-
-  router.get(routePath('/blog/:id(\\d{1,9})/'), guard, async (req, res, next) => {
-    try {
-      const post = await loadOr404(req, res);
-      if (!post) return undefined;
-      return res.send(await renderEditor(req, post, { notice: NOTICES[req.query.opgeslagen] || '' }));
-    } catch (error) {
-      return next(error);
-    }
-  });
+  screen.addRoutes(router);
 
   router.post(routePath('/blog/:id(\\d{1,9})/gegevens/'), guard, auth.checkCsrf, async (req, res, next) => {
     try {
@@ -408,33 +351,6 @@ function createPostRoutes(options) {
         header: html`${bar}${renderPageHeader({ title: current.title, date, imageUrl: current.imageUrl, backLink: '/blog/', single: true })}`,
         body: html`<article class="content-main">${article.body}</article>`,
       }));
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/blog/:id(\\d{1,9})/publiceren/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await posts.publish(req.params.id, req.body.versie, contextFor(req, 'blog.gepubliceerd'));
-      return await finish(req, res, outcome, { notice: outcome.scheduled ? 12 : 2 });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/blog/:id(\\d{1,9})/concept-weggooien/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await posts.discardDraft(req.params.id, req.body.versie, contextFor(req, 'blog.concept-weg'));
-      return await finish(req, res, outcome, { notice: 3 });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/blog/:id(\\d{1,9})/versies/:version(\\d{1,9})/terugzetten/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await posts.restoreRevision(req.params.id, req.params.version, req.body.versie, contextFor(req, 'blog.versie-terug'));
-      return await finish(req, res, outcome, { notice: 4, anchor: 'blokken' });
     } catch (error) {
       return next(error);
     }
@@ -500,38 +416,6 @@ function createPostRoutes(options) {
       if (options.redirects) await options.redirects.reload().catch(() => {});
       if (options.menus) await options.menus.reload().catch(() => {});
       return res.redirect(303, `${BASE}${Number(req.params.id)}/?opgeslagen=8#adres`);
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/blog/:id(\\d{1,9})/online/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const online = req.body.stand === 'online';
-      if (!online && req.body.stand !== 'offline') return await finish(req, res, { status: 'fout', message: 'Onbekende actie.' }, { notice: 1 });
-      const outcome = await posts.setOnline(req.params.id, online, contextFor(req, online ? 'blog.online' : 'blog.offline'));
-      if (outcome.status === 'nooit-gepubliceerd') {
-        return await finish(req, res, { status: 'fout', message: 'Dit bericht is nog nooit gepubliceerd; gebruik Publiceren om het online te zetten.' }, { notice: 1 });
-      }
-      return await finish(req, res, outcome, { notice: online ? 10 : 9, anchor: 'adres' });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/blog/:id(\\d{1,9})/verwijderen/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      if (req.body.zeker !== 'ja') return await finish(req, res, { status: 'fout', message: 'Vink aan dat je het bericht wilt verwijderen.' }, { notice: 1 });
-      const outcome = await posts.remove(req.params.id, { audit: auditFor(req, 'blog.verwijderd') });
-      const messages = {
-        online: 'Haal het bericht eerst offline.',
-        import: 'Een bericht van de oude site kun je alleen offline halen.',
-        'in-menu': 'Dit bericht staat nog in een menu; haal het eerst uit het menu (Menu\'s).',
-      };
-      if (messages[outcome.status]) return await finish(req, res, { status: 'fout', message: messages[outcome.status] }, { notice: 1 });
-      if (outcome.status === 'weg') return notFound(req, res);
-      if (options.redirects) await options.redirects.reload().catch(() => {});
-      return res.redirect(303, `${BASE}?melding=1`);
     } catch (error) {
       return next(error);
     }

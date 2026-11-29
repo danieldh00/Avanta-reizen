@@ -9,8 +9,9 @@
  * Alle vragen met gebonden parameters.
  */
 const { parse } = require('node-html-parser');
-const { cleanText, lockMediaForUse } = require('../media/library');
-const { BLOCK_TYPES, normalizeBlocks, publishedBlocks, mediaIdsOf, MAX_BLOCKS, MAX_TRIP_BLOCKS } = require('./blocks');
+const { cleanText } = require('../media/library');
+const { BLOCK_TYPES, normalizeBlocks, publishedBlocks } = require('./blocks');
+const { createDraftStore, mediaByUrl, hasMenuItemFor, safeImageUrl, ID_PATTERN } = require('./drafts');
 const { isValidSlug, recordMove } = require('../trips/slugs');
 const { RESERVED_SEGMENTS } = require('./pages');
 const { postSummary } = require('../site/format');
@@ -140,7 +141,7 @@ function editablePostState(post) {
     title: typeof source.title === 'string' && source.title ? source.title.slice(0, POST_LIMITS.title) : post.title,
     intro: string(source.intro, POST_LIMITS.intro),
     excerpt: string(source.excerpt, POST_LIMITS.excerpt),
-    imageUrl: typeof source.imageUrl === 'string' && /^(\/media\/[A-Za-z0-9._-]+|https:\/\/[^\s"]+)$/.test(source.imageUrl) ? source.imageUrl : null,
+    imageUrl: safeImageUrl(source.imageUrl),
     imageMediaId: Number.isInteger(source.imageMediaId) ? source.imageMediaId : null,
     blocks: normalizeBlocks(source.blocks),
     seoTitle: string(source.seoTitle, POST_LIMITS.seoTitle),
@@ -166,6 +167,20 @@ function postStatus(post) {
  */
 function createPosts(options) {
   const { db } = options;
+  // Concept, versies en offline/online werken voor pagina's en blog hetzelfde (`cms/drafts.js`). Offline is ook niet
+  // meer uitgelicht: anders blijft het vinkje aan terwijl de site stil niets uitlicht.
+  const drafts = createDraftStore({
+    db,
+    table: 'posts',
+    revisionTable: 'post_revisions',
+    revisionKey: 'post_id',
+    columns: POST_COLUMNS,
+    editableState: editablePostState,
+    subject: 'Een bericht',
+    refuse: (state) => (state.blocks.some((block) => BLOCK_TYPES[block.type].homeOnly) ? 'Homepage-secties kunnen niet in een bericht.' : ''),
+    offlineSql: 'featured = featured AND $2',
+  });
+  const { get, revisions, changeDraft, discardDraft, setOnline } = drafts;
 
   /**
    * Alle berichten (nieuwste eerst), met of er een concept openstaat en het aantal versies; optioneel gefilterd op
@@ -191,64 +206,6 @@ function createPosts(options) {
   );
 
   /**
-   * Eén bericht met de naam van wie het het laatst wijzigde.
-   * @param {(number|string)} id Id.
-   * @returns {Promise<(any|null)>} Bericht of null.
-   */
-  const get = async (id) => {
-    if (!/^\d{1,9}$/.test(String(id))) return null;
-    const [row] = await db.query(
-      `SELECT ${POST_COLUMNS}, u.name AS updated_by_name FROM posts p LEFT JOIN users u ON u.id = p.updated_by WHERE p.id = $1`,
-      [Number(id)],
-    );
-    return row || null;
-  };
-
-  /**
-   * De versies van een bericht, nieuwste eerst.
-   * @param {number} id Id van het bericht.
-   * @returns {Promise<any[]>} Versies (versie, notitie, moment, door wie).
-   */
-  const revisions = (id) => db.query(
-    `SELECT r.version, r.note, r.published_at, u.name AS published_by_name
-       FROM post_revisions r LEFT JOIN users u ON u.id = r.published_by
-      WHERE r.post_id = $1 ORDER BY r.version DESC LIMIT 100`,
-    [Number(id)],
-  );
-
-  /**
-   * Wijzigt het concept in één transactie: vergrendelt het bericht, controleert de versie van het concept, laat
-   * `change` de stand aanpassen en slaat die op (met audit).
-   * @param {(number|string)} id Id van het bericht.
-   * @param {(number|string)} version De versie van het concept waar het formulier van uitging.
-   * @param {(state: any, client: any) => Promise<(any|undefined)>} change Past de stand aan; geeft eventueel
-   *   `{errors}` of `{status}` terug om niet op te slaan.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit (`(client) => Promise`).
-   * @returns {Promise<{status: string, version?: number, errors?: any}>} `ok`, `weg`, `verouderd` of wat `change` teruggaf.
-   */
-  const changeDraft = (id, version, change, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [post] = await client.query(`SELECT ${POST_COLUMNS} FROM posts p WHERE p.id = $1 FOR UPDATE`, [Number(id)]);
-    if (!post) return { status: 'weg' };
-    if (String(post.draft_version) !== String(version)) return { status: 'verouderd' };
-    const state = editablePostState(post);
-    const outcome = await change(state, client);
-    if (outcome && (outcome.errors || outcome.status)) return { status: 'fout', ...outcome };
-    if (state.blocks.length > MAX_BLOCKS) return { status: 'fout', message: `Een bericht heeft hoogstens ${MAX_BLOCKS} blokken.` };
-    if (state.blocks.some((block) => BLOCK_TYPES[block.type].homeOnly)) return { status: 'fout', message: 'Homepage-secties kunnen niet in een bericht.' };
-    if (state.blocks.filter((block) => block.type === 'reizen').length > MAX_TRIP_BLOCKS) {
-      return { status: 'fout', message: `Een bericht heeft hoogstens ${MAX_TRIP_BLOCKS} blokken met reizen.` };
-    }
-    const [saved] = await client.query(
-      `UPDATE posts SET draft = $2, draft_version = draft_version + 1, updated_at = now(), updated_by = $3
-        WHERE id = $1 RETURNING draft_version`,
-      [post.id, JSON.stringify(state), context.userId],
-    );
-    await context.audit(client);
-    return { status: 'ok', version: saved.draft_version };
-  });
-
-  /**
    * Publiceert het concept: controleert en vergrendelt de gebruikte foto's (een verdwenen foto weigert), schrijft de
    * gepubliceerde kolommen en een nieuwe versie, zet het bericht online en maakt het concept leeg. De publicatiedatum
    * is die uit het concept, anders de bestaande, anders nu; ligt hij in de toekomst, dan is het bericht ingepland. Een
@@ -260,20 +217,11 @@ function createPosts(options) {
    * @returns {Promise<{status: ('ok'|'weg'|'verouderd'|'geen-concept'|'foto-weg'), version?: number, scheduled?: boolean}>} Uitkomst.
    */
   const publish = (id, version, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [post] = await client.query(`SELECT ${POST_COLUMNS} FROM posts p WHERE p.id = $1 FOR UPDATE`, [Number(id)]);
-    if (!post) return { status: 'weg' };
-    if (String(post.draft_version) !== String(version)) return { status: 'verouderd' };
-    if (!post.draft) return { status: 'geen-concept' };
-    const state = editablePostState(post);
-    const mediaIds = mediaIdsOf(state.blocks);
-    if (state.imageMediaId) mediaIds.push(state.imageMediaId);
-    for (const mediaId of mediaIds) {
-      if (!(await lockMediaForUse(client, mediaId))) return { status: 'foto-weg' };
-    }
-    const [{ latest }] = await client.query('SELECT coalesce(max(version), 0)::int AS latest FROM post_revisions WHERE post_id = $1', [post.id]);
+    const locked = await drafts.lockDraftForPublish(client, id, version);
+    if (!locked.row) return locked;
+    const { row: post, state, latest } = locked;
     let next = latest + 1;
-    if (latest === 0 && (post.published || post.legacy_id !== null)) {
+    if (locked.keepsEarlier) {
       await client.query(
         `INSERT INTO post_revisions (post_id, version, title, intro, excerpt, image_url, blocks, seo_title, seo_description, post_date, note, published_by)
          VALUES ($1, 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL)`,
@@ -310,24 +258,6 @@ function createPosts(options) {
   });
 
   /**
-   * Gooit het concept weg (het gepubliceerde bericht blijft).
-   * @param {(number|string)} id Id.
-   * @param {(number|string)} version Versie van het concept.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit.
-   * @returns {Promise<{status: ('ok'|'weg'|'verouderd'|'geen-concept')}>} Uitkomst.
-   */
-  const discardDraft = (id, version, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [post] = await client.query('SELECT id, draft IS NOT NULL AS has_draft, draft_version FROM posts WHERE id = $1 FOR UPDATE', [Number(id)]);
-    if (!post) return { status: 'weg' };
-    if (String(post.draft_version) !== String(version)) return { status: 'verouderd' };
-    if (!post.has_draft) return { status: 'geen-concept' };
-    await client.query('UPDATE posts SET draft = NULL, draft_version = draft_version + 1, updated_at = now(), updated_by = $2 WHERE id = $1', [post.id, context.userId]);
-    await context.audit(client);
-    return { status: 'ok' };
-  });
-
-  /**
    * Zet een eerdere versie terug als concept (publiceren blijft een aparte stap).
    * @param {(number|string)} id Id van het bericht.
    * @param {(number|string)} revision Nummer van de versie.
@@ -336,20 +266,14 @@ function createPosts(options) {
    * @returns {Promise<{status: string}>} `ok`, `weg`, `versie-weg`, `verouderd`.
    */
   const restoreRevision = (id, revision, version, context) => changeDraft(id, version, async (state, client) => {
-    if (!/^\d{1,9}$/.test(String(revision))) return { status: 'versie-weg' };
+    if (!ID_PATTERN.test(String(revision))) return { status: 'versie-weg' };
     const [row] = await client.query(
       `SELECT title, intro, excerpt, image_url, blocks, seo_title, seo_description, post_date
          FROM post_revisions WHERE post_id = $1 AND version = $2`,
       [Number(id), Number(revision)],
     );
     if (!row) return { status: 'versie-weg' };
-    const [media] = row.image_url ? await client.query(
-      `SELECT m.id FROM media m
-        WHERE m.content_type LIKE 'image/%'
-          AND ('/media/' || m.local_name = $1 OR EXISTS (SELECT 1 FROM jsonb_each_text(m.variants) AS variant WHERE '/media/' || variant.value = $1))
-        ORDER BY m.id LIMIT 1`,
-      [row.image_url],
-    ) : [];
+    const media = row.image_url ? await mediaByUrl(client, row.image_url) : null;
     Object.assign(state, editablePostState({
       title: row.title,
       draft: {
@@ -418,7 +342,7 @@ function createPosts(options) {
    * @returns {Promise<{status: ('ok'|'weg'|'fout'|'gelijk'), errors?: any}>} Uitkomst.
    */
   const changeSlug = (id, slug, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
+    if (!ID_PATTERN.test(String(id))) return { status: 'weg' };
     const [post] = await client.query('SELECT id, slug FROM posts WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!post) return { status: 'weg' };
     if (post.slug === slug) return { status: 'gelijk' };
@@ -443,29 +367,6 @@ function createPosts(options) {
   });
 
   /**
-   * Zet een bericht offline of weer online. Online kan alleen als het eerder gepubliceerd is of uit de import komt (een
-   * nieuw bericht gaat online met *Publiceren*).
-   * @param {(number|string)} id Id.
-   * @param {boolean} online Gewenste stand.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit.
-   * @returns {Promise<{status: ('ok'|'weg'|'nooit-gepubliceerd')}>} Uitkomst.
-   */
-  const setOnline = (id, online, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [post] = await client.query(
-      `SELECT p.id, p.legacy_id, EXISTS (SELECT 1 FROM post_revisions r WHERE r.post_id = p.id) AS has_revisions
-         FROM posts p WHERE p.id = $1 FOR UPDATE`,
-      [Number(id)],
-    );
-    if (!post) return { status: 'weg' };
-    if (online && !post.has_revisions && post.legacy_id === null) return { status: 'nooit-gepubliceerd' };
-    // Offline is ook niet meer uitgelicht: anders blijft het vinkje aan terwijl de site stil niets uitlicht.
-    await client.query('UPDATE posts SET published = $2, featured = featured AND $2, updated_at = now(), updated_by = $3 WHERE id = $1', [post.id, online, context.userId]);
-    await context.audit(client);
-    return { status: 'ok' };
-  });
-
-  /**
    * Verwijdert een bericht dat offline staat en niet uit de import komt (dat zou bij een nieuwe import terugkomen; zet
    * het offline) en niet in een menu staat. Versies gaan mee, doorverwijzingen naar het bericht vervallen (ON DELETE CASCADE).
    * @param {(number|string)} id Id.
@@ -474,20 +375,12 @@ function createPosts(options) {
    *   naar het bericht).
    */
   const remove = (id, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
+    if (!ID_PATTERN.test(String(id))) return { status: 'weg' };
     const [post] = await client.query('SELECT id, slug, published, legacy_id FROM posts WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!post) return { status: 'weg' };
     if (post.published) return { status: 'online' };
     if (post.legacy_id !== null) return { status: 'import' };
-    const [menuItem] = await client.query(
-      `SELECT id FROM menu_items
-        WHERE href = $1 OR href = rtrim($1, '/')
-           OR left(href, length($1) + 1) IN ($1 || '#', $1 || '?')
-           OR left(href, length(rtrim($1, '/')) + 1) IN (rtrim($1, '/') || '#', rtrim($1, '/') || '?')
-        LIMIT 1`,
-      [`/${post.slug}/`],
-    );
-    if (menuItem) return { status: 'in-menu' };
+    if (await hasMenuItemFor(client, `/${post.slug}/`)) return { status: 'in-menu' };
     await client.query('DELETE FROM posts WHERE id = $1', [post.id]);
     // Doorverwijzingen naar het verwijderde adres (van eerdere adreswijzigingen) zouden op een 404 uitkomen.
     await client.query('DELETE FROM redirects WHERE to_url = $1', [`/${post.slug}/`]);

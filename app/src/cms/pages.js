@@ -7,8 +7,9 @@
  * kolommen. Elke wijziging controleert `draft_version` (twee tabbladen overschrijven elkaar niet) en schrijft de audit
  * in dezelfde transactie. Alle vragen met gebonden parameters.
  */
-const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
-const { normalizeBlocks, normalizeImage, publishedBlocks, mediaIdsOf, newBlock, MAX_BLOCKS, MAX_TRIP_BLOCKS } = require('./blocks');
+const { cleanText, mediaUrl } = require('../media/library');
+const { normalizeBlocks, normalizeImage, publishedBlocks, newBlock } = require('./blocks');
+const { createDraftStore, mediaByUrl, hasMenuItemFor, safeImageUrl, ID_PATTERN } = require('./drafts');
 const { isValidSlug, recordMove } = require('../trips/slugs');
 
 /** Maximale lengtes van de gegevens van een pagina. */
@@ -94,7 +95,7 @@ function editableState(page) {
     title: typeof source.title === 'string' ? source.title : page.title,
     pretitle: typeof source.pretitle === 'string' ? source.pretitle : '',
     intro: typeof source.intro === 'string' ? source.intro : '',
-    imageUrl: typeof source.imageUrl === 'string' && /^(\/media\/[A-Za-z0-9._-]+|https:\/\/[^\s"]+)$/.test(source.imageUrl) ? source.imageUrl : null,
+    imageUrl: safeImageUrl(source.imageUrl),
     imageMediaId: Number.isInteger(source.imageMediaId) ? source.imageMediaId : null,
     blocks: normalizeBlocks(source.blocks),
     seoTitle: typeof source.seoTitle === 'string' ? source.seoTitle.slice(0, PAGE_LIMITS.seoTitle) : '',
@@ -109,23 +110,6 @@ function editableState(page) {
  */
 function imageFromMedia(media) {
   return normalizeImage({ mediaId: media.id, url: mediaUrl(media, IMAGE_WIDTH), alt: media.alt_text || '' });
-}
-
-/**
- * Zoekt de foto in de bibliotheek bij een adres onder `/media/` (het bestand zelf of een van zijn formaten).
- * @param {any} client Database of transactie-client.
- * @param {string} url Adres.
- * @returns {Promise<({id: number, alt_text: string}|null)>} Foto, of null (bijv. een los bestand uit de import).
- */
-async function mediaByUrl(client, url) {
-  const [media] = await client.query(
-    `SELECT m.id, m.alt_text FROM media m
-      WHERE m.content_type LIKE 'image/%'
-        AND ('/media/' || m.local_name = $1 OR EXISTS (SELECT 1 FROM jsonb_each_text(m.variants) AS variant WHERE '/media/' || variant.value = $1))
-      ORDER BY m.id LIMIT 1`,
-    [url],
-  );
-  return media || null;
 }
 
 /**
@@ -176,6 +160,11 @@ async function homepageBlocks(home, client) {
  */
 function createPages(options) {
   const { db } = options;
+  // Concept, versies en offline/online werken voor pagina's en blog hetzelfde (`cms/drafts.js`).
+  const drafts = createDraftStore({
+    db, table: 'pages', revisionTable: 'page_revisions', revisionKey: 'page_id', columns: PAGE_COLUMNS, editableState, subject: 'Een pagina',
+  });
+  const { get, revisions, changeDraft, discardDraft, setOnline } = drafts;
 
   /**
    * Alle pagina's, met of er een concept openstaat en het aantal versies. Optioneel gefilterd op titel of pad.
@@ -192,63 +181,6 @@ function createPages(options) {
   );
 
   /**
-   * Eén pagina met de naam van wie hem het laatst wijzigde.
-   * @param {(number|string)} id Id.
-   * @returns {Promise<(any|null)>} Pagina of null.
-   */
-  const get = async (id) => {
-    if (!/^\d{1,9}$/.test(String(id))) return null;
-    const [row] = await db.query(
-      `SELECT ${PAGE_COLUMNS}, u.name AS updated_by_name FROM pages p LEFT JOIN users u ON u.id = p.updated_by WHERE p.id = $1`,
-      [Number(id)],
-    );
-    return row || null;
-  };
-
-  /**
-   * De versies van een pagina, nieuwste eerst.
-   * @param {number} id Id van de pagina.
-   * @returns {Promise<any[]>} Versies (versie, notitie, moment, door wie).
-   */
-  const revisions = (id) => db.query(
-    `SELECT r.version, r.note, r.published_at, u.name AS published_by_name
-       FROM page_revisions r LEFT JOIN users u ON u.id = r.published_by
-      WHERE r.page_id = $1 ORDER BY r.version DESC LIMIT 100`,
-    [Number(id)],
-  );
-
-  /**
-   * Wijzigt het concept in één transactie: vergrendelt de pagina, controleert de versie van het concept, laat `change`
-   * de stand aanpassen en slaat die op (met audit).
-   * @param {(number|string)} id Id van de pagina.
-   * @param {(number|string)} version De versie van het concept waar het formulier van uitging.
-   * @param {(state: any, client: any) => Promise<(any|undefined)>} change Past de stand aan; geeft eventueel
-   *   `{errors}` of `{status}` terug om niet op te slaan.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit (`(client) => Promise`).
-   * @returns {Promise<{status: string, version?: number, errors?: any}>} `ok`, `weg`, `verouderd` of wat `change` teruggaf.
-   */
-  const changeDraft = (id, version, change, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [page] = await client.query(`SELECT ${PAGE_COLUMNS} FROM pages p WHERE p.id = $1 FOR UPDATE`, [Number(id)]);
-    if (!page) return { status: 'weg' };
-    if (String(page.draft_version) !== String(version)) return { status: 'verouderd' };
-    const state = editableState(page);
-    const outcome = await change(state, client);
-    if (outcome && (outcome.errors || outcome.status)) return { status: 'fout', ...outcome };
-    if (state.blocks.length > MAX_BLOCKS) return { status: 'fout', message: `Een pagina heeft hoogstens ${MAX_BLOCKS} blokken.` };
-    if (state.blocks.filter((block) => block.type === 'reizen').length > MAX_TRIP_BLOCKS) {
-      return { status: 'fout', message: `Een pagina heeft hoogstens ${MAX_TRIP_BLOCKS} blokken met reizen.` };
-    }
-    const [saved] = await client.query(
-      `UPDATE pages SET draft = $2, draft_version = draft_version + 1, updated_at = now(), updated_by = $3
-        WHERE id = $1 RETURNING draft_version`,
-      [page.id, JSON.stringify(state), context.userId],
-    );
-    await context.audit(client);
-    return { status: 'ok', version: saved.draft_version };
-  });
-
-  /**
    * Publiceert het concept (en zet de pagina online): controleert en vergrendelt de gebruikte foto's (een verdwenen foto weigert), schrijft de
    * gepubliceerde kolommen en een nieuwe versie, en maakt het concept leeg. De eerste publicatie van een geïmporteerde
    * pagina bewaart eerst de stand van de import als versie 1.
@@ -258,21 +190,11 @@ function createPages(options) {
    * @returns {Promise<{status: ('ok'|'weg'|'verouderd'|'geen-concept'|'foto-weg'), version?: number}>} Uitkomst.
    */
   const publish = (id, version, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [page] = await client.query(`SELECT ${PAGE_COLUMNS} FROM pages p WHERE p.id = $1 FOR UPDATE`, [Number(id)]);
-    if (!page) return { status: 'weg' };
-    if (String(page.draft_version) !== String(version)) return { status: 'verouderd' };
-    if (!page.draft) return { status: 'geen-concept' };
-    const state = editableState(page);
-    const mediaIds = mediaIdsOf(state.blocks);
-    if (state.imageMediaId) mediaIds.push(state.imageMediaId);
-    for (const mediaId of mediaIds) {
-      if (!(await lockMediaForUse(client, mediaId))) return { status: 'foto-weg' };
-    }
-    const [{ latest }] = await client.query('SELECT coalesce(max(version), 0)::int AS latest FROM page_revisions WHERE page_id = $1', [page.id]);
+    const locked = await drafts.lockDraftForPublish(client, id, version);
+    if (!locked.row) return locked;
+    const { row: page, state, latest } = locked;
     let next = latest + 1;
-    // Een nieuwe pagina (nog nooit online, niet uit de import) heeft geen eerdere stand om te bewaren.
-    if (latest === 0 && (page.published || page.legacy_id !== null)) {
+    if (locked.keepsEarlier) {
       await client.query(
         `INSERT INTO page_revisions (page_id, version, title, pretitle, intro, image_url, blocks, note, published_by, seo_title, seo_description)
          VALUES ($1, 1, $2, $3, $4, $5, $6, $7, NULL, $8, $9)`,
@@ -297,24 +219,6 @@ function createPages(options) {
   });
 
   /**
-   * Gooit het concept weg (de gepubliceerde pagina blijft).
-   * @param {(number|string)} id Id.
-   * @param {(number|string)} version Versie van het concept.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit.
-   * @returns {Promise<{status: ('ok'|'weg'|'verouderd'|'geen-concept')}>} Uitkomst.
-   */
-  const discardDraft = (id, version, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [page] = await client.query('SELECT id, draft IS NOT NULL AS has_draft, draft_version FROM pages WHERE id = $1 FOR UPDATE', [Number(id)]);
-    if (!page) return { status: 'weg' };
-    if (String(page.draft_version) !== String(version)) return { status: 'verouderd' };
-    if (!page.has_draft) return { status: 'geen-concept' };
-    await client.query('UPDATE pages SET draft = NULL, draft_version = draft_version + 1, updated_at = now(), updated_by = $2 WHERE id = $1', [page.id, context.userId]);
-    await context.audit(client);
-    return { status: 'ok' };
-  });
-
-  /**
    * Zet een eerdere versie terug als concept (publiceren blijft een aparte stap).
    * @param {(number|string)} id Id van de pagina.
    * @param {(number|string)} revision Nummer van de versie.
@@ -323,7 +227,7 @@ function createPages(options) {
    * @returns {Promise<{status: string}>} `ok`, `weg`, `versie-weg`, `verouderd`.
    */
   const restoreRevision = (id, revision, version, context) => changeDraft(id, version, async (state, client) => {
-    if (!/^\d{1,9}$/.test(String(revision))) return { status: 'versie-weg' };
+    if (!ID_PATTERN.test(String(revision))) return { status: 'versie-weg' };
     const [row] = await client.query(
       'SELECT title, pretitle, intro, image_url, blocks, seo_title, seo_description FROM page_revisions WHERE page_id = $1 AND version = $2',
       [Number(id), Number(revision)],
@@ -426,7 +330,7 @@ function createPages(options) {
    * @returns {Promise<{status: ('ok'|'weg'|'fout'|'gelijk'), errors?: any, path?: string}>} Uitkomst.
    */
   const move = (id, values, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
+    if (!ID_PATTERN.test(String(id))) return { status: 'weg' };
     const [page] = await client.query('SELECT id, path FROM pages WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!page) return { status: 'weg' };
     if (page.path === '/') return { status: 'fout', errors: { slug: 'De homepage blijft op /.' } };
@@ -472,28 +376,6 @@ function createPages(options) {
   });
 
   /**
-   * Zet een pagina offline of weer online. Online kan alleen als de pagina eerder online stond of uit de import komt
-   * (een nieuwe pagina gaat online met *Publiceren*).
-   * @param {(number|string)} id Id.
-   * @param {boolean} online Gewenste stand.
-   * @param {{userId: number, audit: Function}} context Gebruiker en audit.
-   * @returns {Promise<{status: ('ok'|'weg'|'nooit-gepubliceerd')}>} Uitkomst.
-   */
-  const setOnline = (id, online, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
-    const [page] = await client.query(
-      `SELECT p.id, p.legacy_id, EXISTS (SELECT 1 FROM page_revisions r WHERE r.page_id = p.id) AS has_revisions
-         FROM pages p WHERE p.id = $1 FOR UPDATE`,
-      [Number(id)],
-    );
-    if (!page) return { status: 'weg' };
-    if (online && !page.has_revisions && page.legacy_id === null) return { status: 'nooit-gepubliceerd' };
-    await client.query('UPDATE pages SET published = $2, updated_at = now(), updated_by = $3 WHERE id = $1', [page.id, online, context.userId]);
-    await context.audit(client);
-    return { status: 'ok' };
-  });
-
-  /**
    * Verwijdert een pagina die offline staat, niet uit de import komt (die zou bij een nieuwe import terugkomen; zet hem
    * offline), geen pagina's onder zich heeft en niet in een menu staat. Versies gaan mee (ON DELETE CASCADE).
    * @param {(number|string)} id Id.
@@ -502,22 +384,14 @@ function createPages(options) {
    *   nog naar de pagina).
    */
   const remove = (id, context) => db.transaction(async (client) => {
-    if (!/^\d{1,9}$/.test(String(id))) return { status: 'weg' };
+    if (!ID_PATTERN.test(String(id))) return { status: 'weg' };
     const [page] = await client.query('SELECT id, path, published, legacy_id FROM pages WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!page) return { status: 'weg' };
     if (page.published) return { status: 'online' };
     if (page.legacy_id !== null) return { status: 'import' };
     const [child] = page.path === '/' ? [] : await client.query('SELECT id FROM pages WHERE left(path, length($1)) = $1 AND id <> $2 LIMIT 1', [page.path, page.id]);
     if (child) return { status: 'onderliggend' };
-    const [menuItem] = await client.query(
-      `SELECT id FROM menu_items
-        WHERE href = $1 OR href = rtrim($1, '/')
-           OR left(href, length($1) + 1) IN ($1 || '#', $1 || '?')
-           OR left(href, length(rtrim($1, '/')) + 1) IN (rtrim($1, '/') || '#', rtrim($1, '/') || '?')
-        LIMIT 1`,
-      [page.path],
-    );
-    if (menuItem) return { status: 'in-menu' };
+    if (await hasMenuItemFor(client, page.path)) return { status: 'in-menu' };
     await client.query('DELETE FROM pages WHERE id = $1', [page.id]);
     await context.audit(client);
     return { status: 'ok' };
@@ -547,4 +421,4 @@ function createPages(options) {
   return { list, get, revisions, changeDraft, publish, discardDraft, restoreRevision, sourceOptions, parentOptions, create, createHomepage, move, setOnline, remove };
 }
 
-module.exports = { createPages, homepageBlocks, mediaByUrl, validatePageFields, buildPagePath, editableState, imageFromMedia, PAGE_LIMITS, IMAGE_WIDTH, RESERVED_SEGMENTS };
+module.exports = { createPages, homepageBlocks, validatePageFields, buildPagePath, editableState, imageFromMedia, PAGE_LIMITS, IMAGE_WIDTH, RESERVED_SEGMENTS };

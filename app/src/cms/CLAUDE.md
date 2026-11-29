@@ -7,7 +7,9 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 ## Bestanden
 - pagina's in blokken (recht `content`): `blocks.js` (`BLOCK_TYPES` met vaste velden, `STYLE_OPTIONS` uit de huisstijl, `validateBlockForm`, samenvatting per blok in `BLOCK_SUMMARIES`)
 - `block-render.js` (blokken tekenen voor site en voorbeeld: `BLOCK_RENDERERS` per type, `renderBlocks`, `loadBlockData`; nieuw bloktype = velden in `blocks.js` + renderer hier + CSS `cms-*`)
-- `pages.js` (concept in `pages.draft` met `draft_version` tegen overschrijven, `publish` → `page_revisions`, terugzetten)
+- `drafts.js` (gedeelde opslag voor pagina's en blog: concept in de kolom `draft` met `draft_version` tegen overschrijven, versies, concept weggooien, offline/online, eerste helft van publiceren; `mediaByUrl`, `hasMenuItemFor`)
+- `draft-routes.js` (gedeelde schermlogica voor pagina's en blog: 404, audit, `finish`, en de routes bewerkscherm, publiceren, concept weggooien, versie terugzetten, offline/online, verwijderen; een wijziging hier geldt voor beide)
+- `pages.js` (eigen deel van pagina's: velden, adres, `publish` → `page_revisions`, terugzetten, homepage)
 - `page-routes.js` (`/app/paginas/`: ook nieuw, adres wijzigen met `recordMove`, offline, verwijderen, SEO-velden)
 - `page-render.js` (site en voorbeeld)
 - `menus.js` + `menu-routes.js` (`/app/menus/`: hoofd- en voetmenu in `menu_items`, site via `res.locals.site.menus`, vast menu als terugval)
