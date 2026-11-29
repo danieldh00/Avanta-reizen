@@ -447,7 +447,9 @@ function validatePlainField(field, input) {
  * @returns {any[]} De overgebleven foto's in de nieuwe volgorde.
  */
 function imagesFromForm(field, images, body) {
-  const removed = new Set([].concat(body[`f_${field.name}_weg`] || []).filter((value) => typeof value === 'string'));
+  /** @type {unknown[]} */
+  const ticked = [].concat(body[`f_${field.name}_weg`] || []);
+  const removed = new Set(ticked.filter((value) => typeof value === 'string'));
   const current = images.map((image, index) => {
     const position = Number.parseInt(formText(body, `f_${field.name}_${index}_volgorde`), 10);
     return { image, index, position: Number.isFinite(position) ? position : index + 1 };

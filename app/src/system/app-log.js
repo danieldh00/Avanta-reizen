@@ -222,8 +222,10 @@ function createAppLog({ db, settings, flushMs = 2000, batchSize = 50, perMinuteL
   let buffer = [];
   const bySource = new Map();
   const timers = [];
+  /** @type {Promise<void>|null} */
   let flushing = null;
   let flushScheduled = false;
+  /** @type {(() => void)|null} */
   let restoreConsole = null;
 
   /**
@@ -354,12 +356,13 @@ function createAppLog({ db, settings, flushMs = 2000, batchSize = 50, perMinuteL
     };
     console.warn = wrap('warn', original.warn);
     console.error = wrap('error', original.error);
-    restoreConsole = () => {
+    const restore = () => {
       console.warn = original.warn;
       console.error = original.error;
       restoreConsole = null;
     };
-    return restoreConsole;
+    restoreConsole = restore;
+    return restore;
   }
 
   return {

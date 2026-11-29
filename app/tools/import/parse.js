@@ -7,7 +7,7 @@ const { parse } = require('node-html-parser');
 
 /**
  * Maakt van tekst met witruimte één nette regel.
- * @param {string} text De tekst.
+ * @param {string|null} [text] De tekst (ontbrekend: leeg).
  * @returns {string} Opgeschoonde tekst.
  */
 function cleanText(text) {
@@ -40,7 +40,7 @@ function parseDutchDate(text) {
 
 /**
  * Haalt de URL uit een CSS-achtergrond (`background-image: url(...)`).
- * @param {string} style De style-attribuutwaarde.
+ * @param {string|null} [style] De style-attribuutwaarde (ontbrekend: geen URL).
  * @returns {(string|null)} De URL of null.
  */
 function backgroundUrl(style) {
@@ -123,10 +123,11 @@ function parseCommon(markup) {
  * @returns {Record<string, any>} De `dd`-knoop per label (bijv. `reiscode`, `vertrek`, `reisleider`).
  */
 function readTripFacts(root) {
+  /** @type {Record<string, any>} */
   const facts = {};
   const list = root.querySelector('.trip__meta dl');
   if (!list) return facts;
-  let label = null;
+  let label = '';
   for (const node of list.childNodes) {
     if (node.nodeType !== 1) continue;
     if (node.rawTagName.toLowerCase() === 'dt') label = cleanText(node.text).toLowerCase();
@@ -290,6 +291,7 @@ function parseBlogTags(markup) {
   const root = parse(markup, { comment: false });
   const featuredLink = root.querySelector('.featured-post a.post-teaser');
   const tags = [];
+  /** @type {{label: string, href: string}|null} */
   let archiveLink = null;
   for (const link of root.querySelectorAll('.tags a.tags__item')) {
     const href = link.getAttribute('href') || '';
@@ -306,7 +308,7 @@ function parseBlogTags(markup) {
 /**
  * Een tagpagina van het weblog: de kopfoto en de berichten (slugs) in volgorde.
  * @param {string} markup HTML van `/tag/<slug>/`.
- * @returns {{image: string, posts: string[]}} Foto en berichten.
+ * @returns {{image: (string|null), posts: string[]}} Foto (null zonder foto) en berichten.
  */
 function parseTagPage(markup) {
   const root = parse(markup, { comment: false });

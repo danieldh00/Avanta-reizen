@@ -195,6 +195,7 @@ function createListHeaders(options) {
    * @returns {Promise<string>} `ok`, `weg` of `foto-weg`.
    */
   const setImage = (key, mediaId, context) => write(key, async (client) => {
+    /** @type {string|null} */
     let url = null;
     if (mediaId !== null) {
       /** @type {any} */

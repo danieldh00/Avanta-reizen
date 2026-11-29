@@ -614,7 +614,9 @@ function createSeeder({ vault, today, terms }) {
     const guideIds = await insertGuides(client);
     const trips = await insertTrips(client, categoryIds, guideIds);
     const userIds = await insertUsers(client, passwordHash, guideIds);
-    const { bookings, payments } = await insertBookings(client, trips, userIds.get('kantoor'));
+    const officeId = Number(userIds.get('kantoor'));
+    const editorId = Number(userIds.get('redacteur'));
+    const { bookings, payments } = await insertBookings(client, trips, officeId);
     const [{ count: personCount }] = await client.query('SELECT count(*)::int AS count FROM persons WHERE email LIKE $1', [EMAIL_PATTERN]);
     return {
       'reistypes en landen': categoryIds.size,
@@ -624,10 +626,10 @@ function createSeeder({ vault, today, terms }) {
       personen: personCount,
       aanmeldingen: bookings,
       betalingen: payments,
-      blogberichten: await insertPosts(client, userIds.get('redacteur')),
-      'veelgestelde vragen': await insertFaqs(client, userIds.get('redacteur')),
-      "pagina's": await insertPages(client, userIds.get('redacteur')),
-      berichten: await insertMessages(client, trips, userIds.get('kantoor')),
+      blogberichten: await insertPosts(client, editorId),
+      'veelgestelde vragen': await insertFaqs(client, editorId),
+      "pagina's": await insertPages(client, editorId),
+      berichten: await insertMessages(client, trips, officeId),
     };
   };
 

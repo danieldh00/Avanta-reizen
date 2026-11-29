@@ -84,6 +84,7 @@ function validateCharge(body) {
   const kind = payments.MANUAL_CHARGE_KINDS.includes(body.soort) ? body.soort : '';
   const amount = payments.parseAmount(body.bedrag);
   const description = cleanLine(body.omschrijving, payments.DESCRIPTION_MAX);
+  /** @type {{kind: string, description: string, amountText: string, amountCents: number|null}} */
   const values = { kind, description, amountText: cleanLine(body.bedrag, 20), amountCents: null };
   if (!kind) return { values, error: 'Kies het soort bedrag.' };
   if (amount === null || amount === 0) return { values, error: 'Vul een bedrag in, bijvoorbeeld 50,00.' };

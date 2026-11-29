@@ -31,7 +31,10 @@ const PENDING_RULES = {
 /** Maximaal aantal elementen per overtreding in de uitslag (de rest staat als aantal in de melding). */
 const MAX_NODES = 3;
 
-/** De broncode van axe-core, één keer gelezen. */
+/**
+ * De broncode van axe-core, één keer gelezen.
+ * @type {string|null}
+ */
 let axeSource = null;
 
 /**
@@ -47,8 +50,9 @@ function loadAxeSource() {
   } catch (error) {
     throw new Error('axe-core ontbreekt: npm install --no-save axe-core (alleen voor de design-controle).', { cause: error });
   }
-  axeSource = fs.readFileSync(file, 'utf8');
-  return axeSource;
+  const source = fs.readFileSync(file, 'utf8');
+  axeSource = source;
+  return source;
 }
 
 /**

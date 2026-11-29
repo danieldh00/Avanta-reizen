@@ -54,11 +54,12 @@ function statusLabel(status) {
 
 /**
  * De acties rechts van de paginatitel (knoppen en links).
- * @param {{label: string, href: string, primary?: boolean}[]} actions Acties; lege waarden worden overgeslagen.
+ * @param {Array<{label: string, href: string, primary?: boolean}|null|undefined|false|0|''>} actions Acties; lege
+ *   waarden (een actie die niet van toepassing is) worden overgeslagen.
  * @returns {(object|string)} HTML, of een lege tekst als er geen acties zijn.
  */
 function renderActions(actions) {
-  const list = (actions || []).filter(Boolean);
+  const list = (actions || []).filter((action) => Boolean(action)).map((action) => /** @type {{label: string, href: string, primary?: boolean}} */ (action));
   if (!list.length) return '';
   return html`<div class="crm-actions">${list.map((action) => html`<a class="btn btn--small${action.primary ? '' : ' btn--outline'}" href="${action.href}">${action.label}</a>`)}</div>`;
 }
@@ -152,12 +153,12 @@ function checkedTabKey(key) {
  * De tabbladen van een bewerkscherm: links naar de panelen op dezelfde pagina. Het omsluitende element krijgt
  * `data-tabs`; `public/js/crm.js` toont dan één paneel tegelijk. Zonder JavaScript staan alle panelen onder elkaar en
  * springen de links naar het paneel.
- * @param {{key: string, label: string, count?: number}[]} tabs De tabbladen in volgorde; lege waarden vallen weg.
+ * @param {Array<{key: string, label: string, count?: number}|null>} tabs De tabbladen in volgorde; lege waarden vallen weg.
  * @param {string} [label] Naam van de navigatie voor schermlezers.
  * @returns {object} HTML.
  */
 function renderTabNav(tabs, label = 'Onderdelen') {
-  return html`<nav class="crm-tabs crm-tabs--edit" aria-label="${label}"><ul>${tabs.filter(Boolean).map((tab) => html`<li>
+  return html`<nav class="crm-tabs crm-tabs--edit" aria-label="${label}"><ul>${tabs.filter((tab) => tab !== null).map((tab) => html`<li>
     <a href="#tab-${checkedTabKey(tab.key)}" data-tab="${checkedTabKey(tab.key)}">${tab.label}${Number.isInteger(tab.count) ? html` <span class="crm-tabs-count">${tab.count}</span>` : ''}</a>
   </li>`)}</ul></nav>`;
 }

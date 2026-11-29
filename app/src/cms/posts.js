@@ -64,7 +64,7 @@ function toLocalDateTime(value) {
 function fromLocalDateTime(value) {
   if (!isLocalDateTime(value)) return null;
   const asUtc = (text) => {
-    const [, year, month, day, hour, minute] = LOCAL_DATE_TIME.exec(text).map(Number);
+    const [, year, month, day, hour, minute] = (LOCAL_DATE_TIME.exec(text) || []).map(Number);
     return Date.UTC(year, month - 1, day, hour, minute);
   };
   const wanted = asUtc(value);

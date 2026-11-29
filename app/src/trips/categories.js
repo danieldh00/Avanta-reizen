@@ -183,6 +183,7 @@ function createCategories(options) {
   const setImage = (id, mediaId, audit) => db.transaction(async (client) => {
     const [current] = await client.query('SELECT id FROM trip_categories WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!current) return 'weg';
+    /** @type {string|null} */
     let url = null;
     if (mediaId !== null) {
       const photo = await lockMediaForUse(client, mediaId);

@@ -68,7 +68,7 @@ function validatePageFields(body) {
  * Bouwt en controleert het pad van een pagina uit een slug en het pad van de bovenliggende pagina (`/` = hoofdniveau).
  * @param {string} slug Laatste deel van het adres.
  * @param {string} parentPath Pad van de bovenliggende pagina (met slash aan beide kanten) of `/`.
- * @returns {{path?: string, error?: string}} Pad, of een foutmelding.
+ * @returns {{path: string, error?: undefined}|{path?: undefined, error: string}} Pad, of een foutmelding.
  */
 function buildPagePath(slug, parentPath) {
   if (!isValidSlug(slug)) return { error: 'Gebruik kleine letters, cijfers en streepjes (bijv. onze-reizen).' };
@@ -304,7 +304,7 @@ function createPages(options) {
       const [parent] = await client.query('SELECT id FROM pages WHERE path = $1', [values.parentPath]);
       if (!parent) errors.parent = 'Kies een bovenliggende pagina uit de lijst.';
     }
-    if (!errors.slug && !errors.parent) {
+    if (built.path && !errors.slug && !errors.parent) {
       // Slot op het pad: twee gelijktijdige nieuwe pagina's op hetzelfde adres krijgen niet allebei een id.
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`pagina:${built.path}`]);
       const taken = await pathTaken(client, built.path, null);
@@ -335,7 +335,7 @@ function createPages(options) {
     if (!page) return { status: 'weg' };
     if (page.path === '/') return { status: 'fout', errors: { slug: 'De homepage blijft op /.' } };
     const built = buildPagePath(values.slug, values.parentPath);
-    if (built.error) return { status: 'fout', errors: { slug: built.error } };
+    if (built.error !== undefined) return { status: 'fout', errors: { slug: built.error } };
     if (built.path === page.path) return { status: 'gelijk' };
     if (built.path.startsWith(page.path)) return { status: 'fout', errors: { parent: 'Een pagina kan niet onder zichzelf staan.' } };
     if (values.parentPath !== '/') {

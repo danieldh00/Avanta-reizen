@@ -43,7 +43,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function generateSetupCode() {
   const bytes = crypto.randomBytes(20);
   const characters = Array.from(bytes, (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join('');
-  return characters.match(/.{5}/g).join('-');
+  return (characters.match(/.{5}/g) || []).join('-');
 }
 
 /**

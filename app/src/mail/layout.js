@@ -13,7 +13,10 @@ const { PUBLIC_DIR } = require('../paths');
 /** Content-ID van het ingebedde logo. */
 const LOGO_CID = 'logo@avantareizen';
 
-/** Het logo van de site, één keer gelezen (leeg als het bestand ontbreekt). */
+/**
+ * Het logo van de site, één keer gelezen (leeg als het bestand ontbreekt).
+ * @type {Buffer|null}
+ */
 let logoCache = null;
 
 /**
@@ -28,7 +31,8 @@ function logoBuffer() {
       logoCache = Buffer.alloc(0);
     }
   }
-  return logoCache.length ? logoCache : null;
+  const logo = logoCache;
+  return logo.length ? logo : null;
 }
 
 /**

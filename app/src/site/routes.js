@@ -60,13 +60,14 @@ function createSiteRouter(options) {
   const router = express.Router({ strict: true });
   const content = createContent(options.db);
   const listHeaders = options.listHeaders || createListHeaders({ db: options.db });
+  /** @type {{key: string, builtAt: number, xml: string}|null} */
   let sitemapCache = null;
 
   /**
    * Gegevens voor de SEO-tags van een pagina, nog met relatieve paden: `send` maakt ze absoluut met het basisadres uit
    * Beheer. JSON-LD mag een functie `(site) => object` zijn, die pas bij het versturen wordt aangeroepen.
    * @param {string} canonicalPath Echte pad van de pagina (niet het menupad), eventueel met querystring.
-   * @param {{imageUrl?: string, type?: string, structuredData?: Array<(any|Function)>}} [extra] Afbeelding, og:type en JSON-LD.
+   * @param {{imageUrl?: (string|null), type?: string, structuredData?: Array<(any|Function)>}} [extra] Afbeelding, og:type en JSON-LD.
    * @returns {any} Gegevens voor `send`.
    */
   const seoFor = (canonicalPath, extra = {}) => ({

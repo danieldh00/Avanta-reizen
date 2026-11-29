@@ -63,7 +63,7 @@ const activationHash = (value) => crypto.createHash('sha256').update(normalizeAc
  */
 function generateActivationCode() {
   const characters = Array.from(crypto.randomBytes(20), (byte) => ACTIVATION_ALPHABET[byte % ACTIVATION_ALPHABET.length]).join('');
-  return characters.match(/.{5}/g).join('-');
+  return (characters.match(/.{5}/g) || []).join('-');
 }
 
 /** Melding bij een verkeerde code. */
@@ -83,17 +83,28 @@ const contextOf = (userId) => `users:totp:${userId}`;
  * @param {string} secret Geheim in base32.
  * @returns {string} Bijv. `ABCD EFGH …`.
  */
-const groupSecret = (secret) => secret.match(/.{1,4}/g).join(' ');
+const groupSecret = (secret) => (secret.match(/.{1,4}/g) || []).join(' ');
 
 /**
  * Maakt de opslag voor tweestapsverificatie.
- * @param {{db: any, vault: {seal: Function, open: Function}, now?: () => number}} options Database, kluis en (voor
- *   tests) de klok.
+ * @param {{db: any, vault: ({seal: Function, open: Function}|null), now?: () => number}} options Database, kluis en (voor
+ *   tests) de klok. Zonder kluis (opdrachtregel: 2FA uitzetten, activatiecode) kan het geheim niet gelezen of bewaard
+ *   worden.
  * @returns {any} Functies, zie onder.
  */
 function createTwoFactor(options) {
-  const { db, vault } = options;
+  const { db } = options;
   const clock = options.now || Date.now;
+
+  /**
+   * De kluis voor het geheim.
+   * @returns {{seal: Function, open: Function}} Kluis.
+   * @throws {Error} Als de opslag zonder kluis is gemaakt.
+   */
+  const vault = () => {
+    if (!options.vault) throw new Error('Tweestapsverificatie zonder sleutelkluis: het geheim is niet beschikbaar.');
+    return options.vault;
+  };
 
   /**
    * De 2FA-gegevens van een gebruiker.
@@ -112,7 +123,7 @@ function createTwoFactor(options) {
    * @param {string} sealed Versleuteld geheim.
    * @returns {string} Geheim in base32.
    */
-  const secretOf = (userId, sealed) => vault.open(sealed, contextOf(userId));
+  const secretOf = (userId, sealed) => vault().open(sealed, contextOf(userId));
 
   /**
    * Of 2FA aan staat en hoeveel herstelcodes er nog zijn.
@@ -134,7 +145,7 @@ function createTwoFactor(options) {
     const secret = totp.newSecret();
     const rows = await db.query(
       "UPDATE users SET totp_secret = $2, totp_enabled_at = NULL, totp_last_step = NULL, totp_recovery = '{}' WHERE id = $1 AND totp_enabled_at IS NULL RETURNING id",
-      [userId, vault.seal(secret, contextOf(userId))],
+      [userId, vault().seal(secret, contextOf(userId))],
     );
     return rows.length > 0;
   };
@@ -342,6 +353,19 @@ function createTwoFactorRoutes(options) {
   };
 
   /**
+   * Het account van een verzoek dat `requireAccount` al heeft doorgelaten.
+   * @param {any} req Express-verzoek.
+   * @returns {{id: number, email: string, name: string, role: string, csrf: string, pending: boolean, tokenHash?: string,
+   *   setupOk?: boolean}} Account.
+   * @throws {Error} Als er geen account is (een route zonder `requireAccount`: een fout in de code).
+   */
+  const currentAccount = (req) => {
+    const account = accountOf(req);
+    if (!account) throw new Error('Tweestaps-scherm zonder account; requireAccount ontbreekt.');
+    return account;
+  };
+
+  /**
    * Of dit account 2FA mag instellen: pas nadat deze sessie de activatiecode van de beheerder heeft gegeven. Dat geldt
    * ook voor een ingelogde gebruiker zonder 2FA: die sessie bewijst alleen het wachtwoord, en een gelekt wachtwoord mag
    * nooit genoeg zijn om een eigen app te koppelen.
@@ -490,7 +514,7 @@ function createTwoFactorRoutes(options) {
    * @returns {Promise<string>} HTML-pagina.
    */
   const renderOverview = async (req, state = {}) => {
-    const account = accountOf(req);
+    const account = currentAccount(req);
     const errors = state.errors || {};
     const current = await twoFactor.stateOf(account.id);
     const required = auth.mfaRequiredFor(account.role);
@@ -558,7 +582,7 @@ function createTwoFactorRoutes(options) {
 
   router.post('/tweestaps/activeren/', sameSiteOnly, requireAccount, auth.checkCsrf, async (req, res, next) => {
     try {
-      const account = accountOf(req);
+      const account = currentAccount(req);
       if (mayConfigure(account)) return res.redirect(303, '/app/tweestaps/');
       const failureKey = `activeren:${account.id}`;
       // Tel vooraf, zodat gelijktijdige pogingen de limiet niet omzeilen; een goede code wist de teller.
@@ -580,7 +604,7 @@ function createTwoFactorRoutes(options) {
   router.post('/tweestaps/instellen/', sameSiteOnly, requireAccount, auth.checkCsrf, async (req, res, next) => {
     try {
       if (!mayConfigure(accountOf(req))) return res.redirect(303, '/app/tweestaps/');
-      await twoFactor.startSetup(accountOf(req).id);
+      await twoFactor.startSetup(currentAccount(req).id);
       return res.redirect(303, '/app/tweestaps/instellen/');
     } catch (error) {
       return next(error);
@@ -595,7 +619,7 @@ function createTwoFactorRoutes(options) {
    * @returns {string} HTML-pagina.
    */
   const renderSetup = (req, setup, error) => {
-    const account = accountOf(req);
+    const account = currentAccount(req);
     // De QR-code als data-adres (de CSP staat `img-src data:` toe); het geheim gaat nergens anders heen.
     const image = `data:image/svg+xml;base64,${Buffer.from(qrCode.svg(setup.uri, { label: 'QR-code voor je authenticator-app' })).toString('base64')}`;
     return page(account, 'Tweestapsverificatie instellen', html`<div class="crm-narrow">
@@ -617,7 +641,7 @@ function createTwoFactorRoutes(options) {
 
   router.get('/tweestaps/instellen/', requireAccount, async (req, res, next) => {
     try {
-      const account = accountOf(req);
+      const account = currentAccount(req);
       const setup = mayConfigure(account) ? await twoFactor.pendingSetup(account) : null;
       if (!setup) return res.redirect(303, '/app/tweestaps/');
       return res.send(renderSetup(req, setup));
@@ -628,7 +652,7 @@ function createTwoFactorRoutes(options) {
 
   router.post('/tweestaps/bevestigen/', sameSiteOnly, requireAccount, auth.checkCsrf, async (req, res, next) => {
     try {
-      const account = accountOf(req);
+      const account = currentAccount(req);
       if (!mayConfigure(account)) return res.redirect(303, '/app/tweestaps/');
       const failureKey = `instellen:${account.id}`;
       // Tel vooraf, zodat gelijktijdige pogingen de limiet niet omzeilen; een goede code wist de teller.
@@ -680,7 +704,7 @@ function createTwoFactorRoutes(options) {
         await auth.audit(req, { userId: req.user.id, action: 'tweestaps.herstelcodes', entity: 'users', entityId: req.user.id }, client);
         return created;
       });
-      return res.send(page(accountOf(req), 'Nieuwe herstelcodes', html`<div class="crm-narrow">
+      return res.send(page(currentAccount(req), 'Nieuwe herstelcodes', html`<div class="crm-narrow">
         ${renderRecoveryCodes(codes)}
         <p><a class="btn" href="/app/tweestaps/">Ik heb de codes bewaard</a></p>
       </div>`));

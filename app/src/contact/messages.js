@@ -43,7 +43,7 @@ function messageNote(value) {
  *   of er een volgende pagina is, het aantal per status (binnen de zoektekst) en de gebruikte zoektekst.
  */
 async function listMessages(db, filter) {
-  const status = Object.hasOwn(MESSAGE_STATUSES, filter.status) ? filter.status : '';
+  const status = filter.status && Object.hasOwn(MESSAGE_STATUSES, filter.status) ? filter.status : '';
   const page = Math.min(Math.max(Number.parseInt(String(filter.page), 10) || 1, 1), 10000);
   const { text, patterns } = searchPatterns(filter.q);
   const matches = `NOT EXISTS (SELECT 1 FROM unnest($1::text[]) AS term WHERE ${SEARCH_TEXT} NOT LIKE term)`;

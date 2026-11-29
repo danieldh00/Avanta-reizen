@@ -225,20 +225,21 @@ function cssImageUrl(url) {
 /**
  * Maakt de paginakop zoals op de huidige site: foto over de volle breedte met verloop, cursieve pretitel en titel in
  * Playfair 900. Met `destinations` (reis) staat de titel links met de landen erboven en een knop "Naar overzicht".
- * @param {{title?: string, pretitle?: string, date?: (Date|null), subtitle?: string, imageUrl?: string, backLink?: string, destinations?: string[], bare?: boolean, single?: boolean}} header Gegevens van de kop (`bare`: alleen de knop "Naar overzicht", zoals bij een reisleider; `date`: datum
+ * @param {{title?: string, pretitle?: string, date?: (Date|null), subtitle?: string, imageUrl?: (string|null), backLink?: string, destinations?: string[], bare?: boolean, single?: boolean}} header Gegevens van de kop (`bare`: alleen de knop "Naar overzicht", zoals bij een reisleider; `date`: datum
  *   van een blogbericht als pretitel, dd/mm/jjjj; `single`: blogbericht, op mobiel staat "Naar overzicht" als balk boven de kop).
  * @returns {any} HTML van de kop.
  */
 function renderPageHeader(header) {
   // Volle breedte: de versie van 1600 pixels is scherp genoeg en veel lichter dan een groot origineel.
-  const imageUrl = cssImageUrl(sizedImageUrl(header.imageUrl, 1600));
+  const imageUrl = cssImageUrl(sizedImageUrl(header.imageUrl || '', 1600));
   const back = header.backLink ? html`<a class="to-archive" href="${header.backLink}">${icon('chevron-left')}<span class="to-archive__label">Naar overzicht</span></a>` : '';
   // Zonder titel en foto (reisleider): alleen de knop "Naar overzicht", zoals op de huidige site.
   if (header.bare) return html`<section class="page-header page-header--bare"><div class="layout-container">${back}</div></section>`;
-  const isTrip = Array.isArray(header.destinations);
+  const { destinations } = header;
+  const isTrip = Array.isArray(destinations);
   const titleBlock = isTrip
     ? html`<div class="page-header__title-block">
-        ${header.destinations.length ? html`<p class="page-header__destination">${header.destinations.join(', ')}</p>` : ''}
+        ${destinations.length ? html`<p class="page-header__destination">${destinations.join(', ')}</p>` : ''}
         <h1 class="page-header__title">${header.title}</h1>
       </div>`
     : html`${header.date ? html`<p class="page-header__pretitle"><time datetime="${header.date.toISOString()}">${formatDate(header.date).replace(/-/g, '/')}</time></p>` : ''}

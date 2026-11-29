@@ -91,7 +91,7 @@ function renderPlacementFields(parents, placement, errors, prefix) {
 
 /**
  * Het tabblad *Inhoud* van een pagina: titel, bovenkop, inleiding, vindbaarheid en de kopfoto.
- * @param {{page: any, pageUrl: string, hiddenFields: any, values: any, errors: any, imageUrl: string}} panel
+ * @param {{page: any, pageUrl: string, hiddenFields: any, values: any, errors: any, imageUrl: (string|null)}} panel
  *   Pagina, adres van het bewerkscherm, verborgen velden, ingevulde waarden, fouten en de huidige kopfoto.
  * @returns {any} HTML.
  */

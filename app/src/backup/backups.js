@@ -78,6 +78,16 @@ function dateOfName(name) {
 }
 
 /**
+ * Het tijdstip uit de naam van een back-up als ISO-tekst, voor de lijst en de uitkomst van een back-up.
+ * @param {string} name Bestandsnaam van een back-up.
+ * @returns {string} ISO-tijdstip, of leeg bij een andere naam.
+ */
+function createdAtOf(name) {
+  const date = dateOfName(name);
+  return date ? date.toISOString() : '';
+}
+
+/**
  * Of een naam de vorm van een back-upbestand heeft.
  * @param {string} name Bestandsnaam.
  * @returns {boolean} Waar bij `avanta-JJJJMMDD-UUMMSS.dump.enc`.
@@ -115,7 +125,7 @@ function pgEnvironment(connectionString) {
 
 /**
  * Maakt van een foutmelding van een extern programma een korte, veilige tekst (geen regeleinden, ingekort).
- * @param {string} text Ruwe tekst.
+ * @param {string} [text] Ruwe tekst (leeg of ontbrekend geeft een lege tekst).
  * @returns {string} Hoogstens 300 tekens.
  */
 function shortMessage(text) {
@@ -242,6 +252,7 @@ async function createBackup(options) {
   // finally de stroom en het .part-bestand altijd opruimt.
   const env = { PATH: process.env.PATH, ...pgEnvironment(options.connectionString) };
   const output = fs.createWriteStream(partFile, { mode: 0o600 });
+  /** @type {NodeJS.Timeout|null} */
   let timer = null;
   try {
     const child = spawn(pgDump, ['--format=custom', '--no-owner', '--no-acl', `--schema=${schema}`], {
@@ -273,7 +284,7 @@ async function createBackup(options) {
     fs.rmSync(partFile, { force: true });
   }
   const { size } = fs.statSync(path.join(dir, name));
-  return { name, size, createdAt: dateOfName(name).toISOString() };
+  return { name, size, createdAt: createdAtOf(name) };
 }
 
 /**
@@ -290,7 +301,7 @@ function listBackups(dir) {
     throw error;
   }
   return names
-    .map((name) => ({ name, size: fs.statSync(path.join(dir, name)).size, createdAt: dateOfName(name).toISOString() }))
+    .map((name) => ({ name, size: fs.statSync(path.join(dir, name)).size, createdAt: createdAtOf(name) }))
     .sort((left, right) => right.name.localeCompare(left.name));
 }
 
@@ -399,6 +410,7 @@ function writeStatus(dir, run) {
 function createBackupService(options) {
   const { db, settings, dir, masterKey } = options;
   const now = options.now || Date.now;
+  /** @type {Promise<{name: string, size: number, createdAt: string}>|null} */
   let running = null;
 
   /**
@@ -417,14 +429,15 @@ function createBackupService(options) {
    * @throws {Error} Als de back-up mislukt (ook vastgelegd in de status).
    */
   const run = (context = {}) => {
-    if (!available()) return Promise.reject(new Error('Back-ups zijn niet beschikbaar (geen DATABASE_URL).'));
+    const { connectionString } = options;
+    if (!connectionString) return Promise.reject(new Error('Back-ups zijn niet beschikbaar (geen DATABASE_URL).'));
     if (running) return running;
     const trigger = context.trigger || 'automatisch';
     running = (async () => {
       const at = new Date(now()).toISOString();
       let backup;
       try {
-        backup = await createBackup({ db, connectionString: options.connectionString, dir, masterKey, pgDumpPath: options.pgDumpPath, now });
+        backup = await createBackup({ db, connectionString, dir, masterKey, pgDumpPath: options.pgDumpPath, now });
         writeStatus(dir, { at, ok: true, trigger, name: backup.name });
       } catch (error) {
         writeStatus(dir, { at, ok: false, trigger, message: asError(error).message });
@@ -444,7 +457,8 @@ function createBackupService(options) {
         console.error(`Auditregel voor de back-up mislukt: ${shortMessage(asError(error).message)}`);
       }
       running = null;
-      if (options.onCreated) Promise.resolve().then(() => options.onCreated(backup, trigger)).catch(() => {});
+      const { onCreated } = options;
+      if (onCreated) Promise.resolve().then(() => onCreated(backup, trigger)).catch(() => {});
       return backup;
     })();
     return running;

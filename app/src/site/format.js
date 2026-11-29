@@ -21,7 +21,7 @@ function formatPrice(cents) {
 
 /**
  * Zet een datum (Date of jjjj-mm-dd) om naar een Date op 12:00 lokale tijd, tegen verschuiving door tijdzones.
- * @param {(Date|string)} value De datum.
+ * @param {(Date|string|null)} value De datum (leeg: geen datum).
  * @returns {(Date|null)} De datum of null.
  */
 function toDate(value) {
@@ -33,7 +33,7 @@ function toDate(value) {
 
 /**
  * Datum als "03-12-2026", zoals op de huidige site.
- * @param {(Date|string)} value De datum.
+ * @param {(Date|string|null)} value De datum (leeg: geen datum).
  * @returns {string} Opgemaakte datum.
  */
 function formatDate(value) {
@@ -44,7 +44,7 @@ function formatDate(value) {
 
 /**
  * Datum als jjjj-mm-dd (voor formulieren en URL's).
- * @param {(Date|string)} value De datum.
+ * @param {(Date|string|null)} value De datum (leeg: geen datum).
  * @returns {string} ISO-datum of leeg.
  */
 function isoDate(value) {

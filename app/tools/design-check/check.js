@@ -193,6 +193,7 @@ async function checkUrl(context, url, options = {}) {
  */
 async function screenshotFindings(context, url, viewportName, shots) {
   const viewport = VIEWPORTS.find((entry) => entry.name === viewportName);
+  if (!viewport) throw new Error(`Onbekende schermbreedte: ${viewportName}`);
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   try {

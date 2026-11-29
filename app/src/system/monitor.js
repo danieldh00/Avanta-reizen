@@ -230,11 +230,15 @@ function createMonitor(options) {
     systemUpdate: options.systemUpdate, dataDir: options.dataDir, statfs: options.statfs || fs.statfsSync,
   };
   let lastChecks = [];
+  /** @type {Date|null} */
   let lastRunAt = null;
+  /** @type {{at: Date, ok: boolean, message: string}|null} */
   let lastHeartbeat = null;
+  /** @type {Promise<{checks: any[], notified: number}>|null} */
   let running = null;
   let timers = [];
   /** Open incidenten en de laatste gesloten, na elke ronde opnieuw gelezen (zodat de pagina niet hoeft te wachten). */
+  /** @type {{open: any[], closed: any[]}} */
   let cached = { open: [], closed: [] };
   /** Laatste meldingen, nieuwste eerst: `{at, channel, kind, ok, message}` (nooit adressen of URL's). */
   const deliveries = [];
@@ -282,6 +286,7 @@ function createMonitor(options) {
     const STATUS_TEXT = { geopend: 'Nieuw', verergerd: 'Ernstiger', herinnering: 'Nog open', opgelost: 'Opgelost', test: 'Test' };
     const lines = notice.items.map((item) => `${STATUS_TEXT[item.status] || item.status}: ${CHECK_LABELS[item.key] || item.key}: ${item.message}`);
     const link = pageUrl();
+    /** @type {{mail: boolean|null, webhook: boolean|null}} */
     const result = { mail: null, webhook: null };
     const to = settings.get('monitorEmail') || settings.get('notifyEmail');
     if (to && options.mailer && options.mailer.configured()) {
@@ -330,16 +335,18 @@ function createMonitor(options) {
   const heartbeat = async () => {
     const url = settings.get('monitorHeartbeatUrl');
     if (!url) return null;
+    let beat;
     try {
       const response = await request(url, { method: 'GET' });
       const ok = response.status >= 200 && response.status < 300;
-      lastHeartbeat = { at: new Date(now()), ok, message: ok ? `HTTP ${response.status}` : `Geweigerd (HTTP ${response.status})` };
+      beat = { at: new Date(now()), ok, message: ok ? `HTTP ${response.status}` : `Geweigerd (HTTP ${response.status})` };
     } catch (caught) {
       const error = asError(caught);
-      lastHeartbeat = { at: new Date(now()), ok: false, message: error.code ? error.message : 'Niet bereikbaar.' };
+      beat = { at: new Date(now()), ok: false, message: error.code ? error.message : 'Niet bereikbaar.' };
     }
-    if (!lastHeartbeat.ok) log('warn', `Heartbeat mislukt: ${lastHeartbeat.message}`);
-    return lastHeartbeat.ok;
+    lastHeartbeat = beat;
+    if (!beat.ok) log('warn', `Heartbeat mislukt: ${beat.message}`);
+    return beat.ok;
   };
 
   /**

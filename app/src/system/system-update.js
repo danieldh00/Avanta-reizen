@@ -140,6 +140,7 @@ function writeJsonFile(dir, name, value) {
  */
 function parseChangelog(text) {
   const releases = [];
+  /** @type {{version: string, date: string, title: string, items: string[]}|null} */
   let current = null;
   for (const line of String(text || '').split(/\r?\n/)) {
     const heading = /^##\s+(\d{1,4}\.\d{1,4}\.\d{1,4})\s*(?:[—–-]\s*([0-9-]{10}))?\s*(?:[—–-]\s*(.*))?$/.exec(line);

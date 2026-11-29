@@ -75,7 +75,9 @@ function buildMenus(rows) {
  */
 function createMenus(options) {
   const { db } = options;
+  /** @type {{hoofd: any[], voet: any[]}|null} */
   let menus = null;
+  /** @type {Promise<void>|null} */
   let loading = null;
   let reloadCounter = 0;
 

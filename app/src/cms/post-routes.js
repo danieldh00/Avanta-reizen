@@ -74,7 +74,7 @@ const STALE_MESSAGE = 'Het bericht is intussen gewijzigd (in een ander tabblad o
 /**
  * Het tabblad *Inhoud* van een bericht: titel, publicatiedatum, inleiding, samenvatting, vindbaarheid en de
  * uitgelichte afbeelding.
- * @param {{postUrl: string, hiddenFields: any, values: any, errors: any, imageUrl: string}} panel Adres van het
+ * @param {{postUrl: string, hiddenFields: any, values: any, errors: any, imageUrl: (string|null)}} panel Adres van het
  *   bewerkscherm, verborgen velden, ingevulde waarden, fouten en de huidige afbeelding.
  * @returns {any} HTML.
  */

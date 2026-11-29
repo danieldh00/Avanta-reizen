@@ -219,6 +219,7 @@ async function sha256(file) {
 function createRestoreTests(options) {
   const { dir, masterKey, drive } = options;
   const now = options.now || Date.now;
+  /** @type {Promise<any>|null} */
   let driveRunning = null;
 
   /**
@@ -230,8 +231,9 @@ function createRestoreTests(options) {
   const runDriveTest = (context = {}) => {
     if (driveRunning) return driveRunning;
     driveRunning = (async () => {
+      const trigger = context.trigger || '';
       const run = {
-        state: 'mislukt', trigger: TRIGGERS.includes(context.trigger) ? context.trigger : 'schema', startedAt: new Date(now()).toISOString(),
+        state: 'mislukt', trigger: TRIGGERS.includes(trigger) ? trigger : 'schema', startedAt: new Date(now()).toISOString(),
         finishedAt: '', backup: '', schemaVersion: null, tables: 0, rows: 0, differences: [], appOk: false, message: '',
       };
       const target = path.join(dir, `.drive-hersteltest-${crypto.randomBytes(6).toString('hex')}.part`);

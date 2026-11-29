@@ -196,7 +196,9 @@ function createMediaStore(options) {
      */
     const worker = async () => {
       while (queue.length) {
-        const [url, name] = queue.shift();
+        const next = queue.shift();
+        if (!next) break;
+        const [url, name] = next;
         const file = path.join(MEDIA_DIR, name);
         if (fs.existsSync(file)) { ok++; continue; }
         try {
@@ -337,6 +339,7 @@ async function collectArchives(fetchText, warnings) {
   const archives = {};
   let guideOrder = [];
   let blogTags = [];
+  /** @type {{label: string, href: string}|null} */
   let blogArchiveLink = null;
   let featuredPost = '';
   for (const [key, urlPath] of ARCHIVE_PAGES) {

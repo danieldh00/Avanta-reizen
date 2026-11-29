@@ -5,15 +5,18 @@
  * automatische keuze van het masker (strafpunten volgens ISO/IEC 18004).
  * Hier alleen aan de serverkant: de pagina krijgt een SVG als data-adres.
  */
-/** Per versie (1-10) bij foutcorrectie M: codewoorden foutcorrectie per blok en de blokken [aantal, datacodewoorden]. */
+/**
+ * Per versie (1-10) bij foutcorrectie M: codewoorden foutcorrectie per blok en de blokken [aantal, datacodewoorden].
+ * Plaats 0 is leeg (versie 0 bestaat niet), zodat de index gelijk is aan de versie.
+ */
 const BLOCKS_M = [
-  null,
+  { ecc: 0, groups: [] },
   { ecc: 10, groups: [[1, 16]] }, { ecc: 16, groups: [[1, 28]] }, { ecc: 26, groups: [[1, 44]] }, { ecc: 18, groups: [[2, 32]] },
   { ecc: 24, groups: [[2, 43]] }, { ecc: 16, groups: [[4, 27]] }, { ecc: 18, groups: [[4, 31]] }, { ecc: 22, groups: [[2, 38], [2, 39]] },
   { ecc: 22, groups: [[3, 36], [2, 37]] }, { ecc: 26, groups: [[4, 43], [1, 44]] },
 ];
-/** Plaats van de uitlijnpatronen per versie. */
-const ALIGNMENT = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+/** Plaats van de uitlijnpatronen per versie (plaats 0 leeg: versie 0 bestaat niet). */
+const ALIGNMENT = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
 
 // Rekenen in GF(256) met het veelterm 0x11d, voor Reed-Solomon.
 const EXP = new Array(512);
@@ -319,10 +322,10 @@ function matrix(text, { mask } = {}) {
   const bytes = Array.from(new TextEncoder().encode(String(text)));
   const version = versionFor(bytes.length);
   const words = codewords(bytes, version);
-  if (Number.isInteger(mask)) return build(words, version, mask);
-  let best = null;
-  let bestScore = Infinity;
-  for (let candidate = 0; candidate < 8; candidate++) {
+  if (mask !== undefined && Number.isInteger(mask)) return build(words, version, mask);
+  let best = build(words, version, 0);
+  let bestScore = penalty(best);
+  for (let candidate = 1; candidate < 8; candidate++) {
     const modules = build(words, version, candidate);
     const score = penalty(modules);
     if (score < bestScore) { best = modules; bestScore = score; }

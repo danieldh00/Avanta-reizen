@@ -289,9 +289,11 @@ function createPersons(options) {
    */
   const recordConsents = async (client, consent) => {
     const kinds = ['voorwaarden'];
-    for (const field of FIELDS.filter((item) => item.consentFor)) {
-      const block = Object.keys(BLOCKS).find((name) => BLOCKS[name].includes(field.consentFor));
-      if (consent.values[field.name] === 'ja' && consent.values[field.consentFor]) kinds.push(BLOCK_CONSENTS[block]);
+    for (const field of FIELDS) {
+      const { consentFor } = field;
+      if (!consentFor) continue;
+      const block = Object.keys(BLOCKS).find((name) => BLOCKS[name].includes(consentFor));
+      if (block && consent.values[field.name] === 'ja' && consent.values[consentFor]) kinds.push(BLOCK_CONSENTS[block]);
     }
     const byGuardian = consent.values.consent_guardian === 'ja';
     if (byGuardian) kinds.push(GUARDIAN_CONSENT);

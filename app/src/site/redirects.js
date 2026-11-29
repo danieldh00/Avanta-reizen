@@ -143,12 +143,14 @@ function createRedirects(options) {
   const { db } = options;
   /** Doorverwijzingen per genormaliseerd pad. */
   let table = new Map();
+  /** @type {Promise<void>|null} */
   let loading = null;
   /** Gebruik van doorverwijzingen sinds de laatste keer wegschrijven (id → aantal). */
   const pendingHits = new Map();
   /** 404's sinds de laatste keer wegschrijven (pad → {hits, referrerHost}). */
   const pendingNotFound = new Map();
   /** Paden die al in de 404-lijst staan (na de eerste keer wegschrijven); die tellen ook door als het geheugen vol is. */
+  /** @type {Set<string>|null} */
   let knownNotFound = null;
 
   /**

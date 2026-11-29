@@ -94,7 +94,10 @@ function passwordProblem(password, context = {}) {
   return '';
 }
 
-/** Hash van een willekeurig wachtwoord (lui berekend), zie `getDummyHash`. */
+/**
+ * Hash van een willekeurig wachtwoord (lui berekend), zie `getDummyHash`.
+ * @type {Promise<string>|null}
+ */
 let dummyHash = null;
 
 /**
