@@ -109,13 +109,17 @@ Niet "normaliseren" zonder besluit; deze dubbelingen zijn met opzet:
   goed, dan zet `deploy/apps01/update.sh` de vorige versie terug, maar de database niet: de migratie is dan al
   gedraaid en de oude code draait op het nieuwe schema. (Een oudere versie start gewoon op een database met
   migraties die ze niet kent; ze slaat die over.) Daarom in twee stappen, *expand* en *contract*:
-  - **Nu (expand)**: alleen toevoegen. Nieuwe tabel, kolom die leeg mag zijn of een `DEFAULT` heeft, index,
-    constraint met `NOT VALID`. De nieuwe code schrijft eventueel naar oud en nieuw tegelijk.
+  - **Nu (expand)**: alleen toevoegen. Nieuwe tabel, kolom die leeg mag zijn of een `DEFAULT` heeft, index. De nieuwe
+    code schrijft eventueel naar oud en nieuw tegelijk.
+  - **Nieuwe constraint of unieke index**: alleen als de vorige versie er al aan voldoet (de code schreef het al zo, zoals
+    bij migratie 35). `NOT VALID` slaat alleen de controle van bestaande rijen over; nieuwe en gewijzigde rijen van de
+    vorige versie worden wél gecontroleerd. De test kan dit niet beoordelen: dit is een vast punt voor de review.
   - **In een latere release (contract)**: weghalen, hernoemen, type wijzigen of `SET NOT NULL`, pas als geen code op
     `main` het oude nog leest of schrijft en die versie al draait.
   - Een hernoeming wordt dus: nieuwe kolom toevoegen en vullen, code naar de nieuwe kolom, daarna in een volgende
     migratie de oude weghalen.
-  - `test/migrations-compatible.test.js` weigert in een nieuwe migratie `DROP COLUMN`/`DROP TABLE`, `RENAME`,
+  - `test/migrations-compatible.test.js` weigert in een nieuwe migratie `DROP COLUMN`/`DROP TABLE`,
+    `DROP CONSTRAINT`/`DROP INDEX`, `RENAME`,
     `ALTER COLUMN … TYPE`, `SET NOT NULL` en een nieuwe `NOT NULL`-kolom zonder `DEFAULT`. Is de stap de bewuste
     contract-stap, zet dan in het migratiebestand naast `id`, `name` en `sql` een veld `contract` met de reden,
     bijvoorbeeld `contract: 'kolom title sinds 0.37.2 niet meer gebruikt (migratie 36 voegde name toe)'`. De lader

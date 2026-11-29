@@ -20,6 +20,7 @@ const LAST_MIGRATION_BEFORE_RULE = 35;
  */
 const BREAKING_STEPS = [
   { pattern: /\bDROP\s+(?:COLUMN|TABLE)\b/i, reason: 'kolom of tabel weghalen (de vorige versie leest hem nog)' },
+  { pattern: /\bDROP\s+(?:CONSTRAINT|INDEX)\b/i, reason: 'constraint of index weghalen (de vorige versie kan erop steunen, bijv. ON CONFLICT)' },
   { pattern: /\bRENAME\b/i, reason: 'hernoemen (de vorige versie zoekt de oude naam)' },
   { pattern: /\bALTER\s+COLUMN\s+\w+\s+(?:SET\s+DATA\s+)?TYPE\b/i, reason: 'type van een kolom wijzigen' },
   { pattern: /\bSET\s+NOT\s+NULL\b/i, reason: 'bestaande kolom verplicht maken (de vorige versie laat hem soms leeg)' },
@@ -132,6 +133,8 @@ test('migraties: elke brekende stap wordt herkend', () => {
   const cases = {
     'ALTER TABLE trips DROP COLUMN old_price': 'kolom of tabel weghalen',
     'DROP TABLE IF EXISTS old_notes': 'kolom of tabel weghalen',
+    'ALTER TABLE trips DROP CONSTRAINT trips_price_check': 'constraint of index weghalen',
+    'DROP INDEX IF EXISTS trip_guides_trip_key': 'constraint of index weghalen',
     'ALTER TABLE trips RENAME COLUMN title TO name': 'hernoemen',
     'ALTER TABLE trips RENAME TO journeys': 'hernoemen',
     'ALTER TABLE trips ALTER COLUMN price TYPE NUMERIC': 'type van een kolom',
