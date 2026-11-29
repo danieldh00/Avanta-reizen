@@ -64,8 +64,14 @@ test('runTypecheck: afsluitcode en meldingen per situatie', () => {
   assert.equal(runTypecheck({ run: crashed, update: true, write: () => { wrote = true; }, log }), 1, 'geen grens wegschrijven na een crash');
   assert.equal(wrote, false);
 
+  let raised = false;
+  logs.length = 0;
+  assert.equal(runTypecheck({ run: run(0), update: true, read: () => ({ 'src/a.js': 1, 'src/b.js': 1 }), write: () => { raised = true; }, log }), 1, 'boven de grens: niet vastleggen');
+  assert.equal(raised, false, 'de grens gaat nooit omhoog');
+  assert.match(logs.join('\n'), /alleen omlaag/);
+
   let written = null;
-  assert.equal(runTypecheck({ run: run(0), update: true, write: (baseline) => { written = baseline; }, log }), 0, 'grens vastleggen');
+  assert.equal(runTypecheck({ run: run(0), update: true, read: () => ({ 'src/a.js': 5, 'src/b.js': 1 }), write: (baseline) => { written = baseline; }, log }), 0, 'lagere grens vastleggen');
   assert.deepEqual(written, { 'src/a.js': 2, 'src/b.js': 1 });
 });
 

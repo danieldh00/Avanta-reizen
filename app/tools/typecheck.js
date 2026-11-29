@@ -4,7 +4,7 @@
  * 1. `tsc` met `tsconfig.json`: moet foutloos zijn.
  * 2. `tsc` met daarbovenop `noImplicitAny` (de laatste stap naar `strict`, SC07): per bestand mag het aantal meldingen
  *    niet hoger worden dan in `typecheck-baseline.json`. Een nieuw bestand begint op nul. Daalt het aantal in een
- *    bestand, dan faalt de controle ook tot `npm run typecheck:update` de nieuwe grens vastlegt; zo gaat de grens alleen
+ *    bestand, dan faalt de controle ook tot `npm run typecheck:update` de nieuwe grens vastlegt (`--update` weigert als een bestand boven de grens zit); zo gaat de grens alleen
  *    omlaag en kan een bestand geen nieuwe meldingen krijgen tot de oude grens.
  * Staat de grens overal op nul, dan kan `noImplicitAny` (of `strict: true`) gewoon aan in `tsconfig.json` en verdwijnt
  * de tweede stap.
@@ -141,16 +141,18 @@ function runTypecheck(options = {}) {
   }
   const { counts } = parsed;
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const { worse, better } = compareWithBaseline(read(), counts);
+  for (const entry of worse) log(`${entry.file}: ${entry.count} meldingen zonder type (grens ${entry.limit}). Geef de nieuwe code een type in JSDoc.`);
+  if (worse.length) {
+    // Ook met --update: de grens mag alleen omlaag, dus een bestand boven de grens wordt nooit vastgelegd.
+    log('Meer meldingen voor noImplicitAny dan de grens. Zie ze met: npx tsc -p tsconfig.json --noImplicitAny');
+    if (options.update) log('Grens niet bijgewerkt: die kan alleen omlaag.');
+    return 1;
+  }
   if (options.update) {
     write(baselineFrom(counts));
     log(`Grens voor noImplicitAny vastgelegd: ${total} meldingen in ${Object.keys(counts).length} bestanden.`);
     return 0;
-  }
-  const { worse, better } = compareWithBaseline(read(), counts);
-  for (const entry of worse) log(`${entry.file}: ${entry.count} meldingen zonder type (grens ${entry.limit}). Geef de nieuwe code een type in JSDoc.`);
-  if (worse.length) {
-    log('Meer meldingen voor noImplicitAny dan de grens. Zie ze met: npx tsc -p tsconfig.json --noImplicitAny');
-    return 1;
   }
   if (better.length) {
     // Ook falen bij minder meldingen: anders kan een bestand later nieuwe meldingen krijgen tot de oude grens.
