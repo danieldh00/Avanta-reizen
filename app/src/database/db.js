@@ -48,11 +48,15 @@ function poolOptions(connectionString, env = process.env) {
 /**
  * Maakt een verbinding met PostgreSQL.
  * @param {string} connectionString Verbindings-URL (DATABASE_URL).
+ * @param {{statementTimeoutMs?: number}} [options] `statementTimeoutMs`: eigen tijdslimiet per query; `0` = geen limiet.
+ *   De opdrachtregel (back-up, sleutelrotatie, testdata, import) geeft `0` mee: die doet bewust lang werk.
  * @returns {{query: Function, transaction: Function, migrate: Function, close: Function, pool: Pool}} De database.
  */
-function createDatabase(connectionString) {
+function createDatabase(connectionString, options = {}) {
   if (!connectionString) throw new Error('DATABASE_URL ontbreekt');
-  const pool = new Pool(poolOptions(connectionString));
+  const settings = /** @type {any} */ (poolOptions(connectionString));
+  if (options.statementTimeoutMs !== undefined) settings.statement_timeout = options.statementTimeoutMs;
+  const pool = new Pool(settings);
   // Een verbinding die in rust wegvalt (herstart van PostgreSQL) mag het proces niet laten crashen; de pool maakt bij
   // het volgende verzoek een nieuwe. Alleen de foutcode loggen, nooit de verbindings-URL.
   pool.on('error', (error) => console.error(`database: verbinding in rust weggevallen (${error.code || 'onbekend'})`));

@@ -173,6 +173,10 @@ test('deelnemers in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbre
     const bad = await request(path, { cookie: sessions.kantoor.cookie, form: { _csrf: sessions.kantoor.csrf, ...plain, email: 'geen-adres' } });
     assert.equal(bad.status, 422);
     assert.match(bad.text, /geldig e-mailadres/);
+    // Een geslacht buiten de vaste keuzes strandt op de controle (422), niet op de CHECK in de database (500).
+    const wrongGender = await request(path, { cookie: sessions.kantoor.cookie, form: { _csrf: sessions.kantoor.csrf, ...plain, gender: 'anders' } });
+    assert.equal(wrongGender.status, 422);
+    assert.match(wrongGender.text, /Kies een van de opties/);
     const before = (await db.query('SELECT match_key FROM persons WHERE id = $1', [personId]))[0].match_key;
     const saved = await request(path, { cookie: sessions.kantoor.cookie, form: { _csrf: sessions.kantoor.csrf, ...plain, email: 'Griet.Nieuw@example.nl', city: 'Vlissingen' } });
     assert.equal(saved.status, 303);

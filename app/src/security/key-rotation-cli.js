@@ -59,7 +59,7 @@ async function main(args, overrides = {}) {
   const masterKey = overrides.masterKey || existingMasterKey();
   const previousKeys = overrides.previousKeys || loadPreviousKeys();
   const vault = createVault(masterKey, { previousKeys });
-  const db = /** @type {any} */ (overrides.db || createDatabase(connectionString()));
+  const db = /** @type {any} */ (overrides.db || createDatabase(connectionString(), { statementTimeoutMs: 0 }));
   try {
     const persons = /** @type {any} */ (createPersons({ vault }));
     const rotation = createKeyRotation({ db, vault, persons });

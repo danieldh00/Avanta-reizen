@@ -144,7 +144,7 @@ async function main() {
   // Playwright is geen dependency van de app; het staat in de ontwikkelomgeving.
   // @ts-ignore -- zonder Playwright in node_modules zijn er geen typen; het pakket wordt alleen hier geladen.
   const { chromium } = require('playwright');
-  const db = createDatabase(process.env.DATABASE_URL);
+  const db = createDatabase(process.env.DATABASE_URL, { statementTimeoutMs: 0 });
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();

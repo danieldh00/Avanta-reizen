@@ -51,7 +51,7 @@ async function create(beforeUpdate) {
   const { createSettings } = require('../beheer/settings');
   const masterKey = existingMasterKey();
   const url = connectionString();
-  const db = createDatabase(url);
+  const db = createDatabase(url, { statementTimeoutMs: 0 });
   try {
     const settings = createSettings({ db, vault: createVault(masterKey) });
     await settings.ready();

@@ -148,22 +148,32 @@ test('databasepool: tijdslimiet per query en naam van de verbinding', { skip: SK
   // Een query die te lang duurt wordt afgebroken (57014 = query_canceled); de pool blijft daarna bruikbaar.
   await assert.rejects(db.query('SELECT pg_sleep(2)'), { code: '57014' });
   assert.deepEqual(await db.query('SELECT 1 AS ok'), [{ ok: 1 }]);
+
+  // De opdrachtregel (back-up, sleutelrotatie, import) vraagt om geen limiet: lang werk wordt daar niet afgebroken.
+  const unlimited = createDatabase(DATABASE_URL, { statementTimeoutMs: 0 });
+  testContext.after(() => unlimited.close());
+  assert.deepEqual(await unlimited.query("SELECT current_setting('statement_timeout') AS timeout"), [{ timeout: '0' }]);
 });
 
 test('transactie: valt de verbinding weg, dan komt de oorspronkelijke fout terug en blijft de pool bruikbaar', { skip: SKIP }, async (testContext) => {
   const db = createDatabase(DATABASE_URL);
   testContext.after(() => db.close());
   const own = new Error('eigen fout van het werk');
+  let brokenPid = 0;
   await assert.rejects(db.transaction(async (client) => {
+    [{ pid: brokenPid }] = await client.query('SELECT pg_backend_pid() AS pid');
     // De database beëindigt deze verbinding; de ROLLBACK daarna kan dus niet meer lukken.
     await client.query('SELECT pg_terminate_backend(pg_backend_pid())').catch(() => {});
     throw own;
   }), (error) => error === own);
-  assert.deepEqual(await db.query('SELECT 1 AS ok'), [{ ok: 1 }]);
+  // De kapotte verbinding komt niet terug in de pool: de volgende query loopt over een andere.
+  const [{ pid: nextPid }] = await db.query('SELECT pg_backend_pid() AS pid');
+  assert.ok(brokenPid && nextPid !== brokenPid);
   // Een gewone fout draait de transactie terug en geeft de verbinding heel terug.
   await assert.rejects(db.transaction(async (client) => {
     await client.query('CREATE TEMP TABLE transactie_test (id int) ON COMMIT DROP');
     throw own;
   }), (error) => error === own);
-  assert.equal(db.pool.totalCount, 1, 'de kapotte verbinding is gesloten, de hele is hergebruikt');
+  // Na een gewone fout is de verbinding heel teruggegeven en opnieuw te gebruiken.
+  assert.deepEqual(await db.query('SELECT pg_backend_pid() AS pid'), [{ pid: nextPid }]);
 });
