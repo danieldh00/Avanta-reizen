@@ -7,6 +7,7 @@
  * dezelfde transactie. Alle vragen met gebonden parameters.
  */
 const { cleanText } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { slugify, isValidSlug, recordMove } = require('../trips/slugs');
 
 /** Soorten met hun naam en het adres op de site. */
@@ -18,25 +19,35 @@ const TERM_KINDS = Object.freeze({
 /** Maximale lengtes en aantallen. */
 const TERM_LIMITS = { name: 100, intro: 1000, terms: 200 };
 
+/** Velden van een categorie of tag (Zod via `shared/form-schema.js`). */
+const TERM_FIELDS = /** @type {const} */ ([
+  { name: 'name', required: true, max: TERM_LIMITS.name, messages: { required: 'Vul een naam in.' } },
+  { name: 'slug' },
+  { name: 'intro', max: TERM_LIMITS.intro },
+  { name: 'sort_order', type: 'integer', min: -999_999, max: 999_999, messages: { invalid: 'Vul een heel getal in.' } },
+]);
+
 /**
- * Leest en controleert de gegevens van een categorie of tag uit een formulier.
- * @param {any} body Ingezonden velden.
- * @returns {{values: {name: string, slug: string, intro: string, sortOrder: number}, errors: any}} Waarden en fouten.
+ * De slug van een categorie of tag: de ingevulde, anders gemaakt uit de naam.
+ * @param {{slug: string, name: string}} values Schone waarden.
+ * @returns {string} Slug.
+ */
+const termSlug = (values) => values.slug || slugify(values.name);
+
+/** Het schema van een categorie of tag: de regels uit `TERM_FIELDS`, plus de vorm van de (afgeleide) slug. */
+const TERM_SCHEMA = schemaFromFields(TERM_FIELDS).superRefine((values, issues) => {
+  if (!isValidSlug(termSlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: 'Gebruik kleine letters, cijfers en streepjes (bijv. jongerenreizen).' });
+});
+
+/**
+ * Leest en controleert de gegevens van een categorie of tag met het Zod-schema `TERM_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {name: string, slug: string, intro: string, sortOrder: number}, errors: Record<string, string>}} Waarden en fouten.
  */
 function validateTermFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const name = cleanText(text('name'), TERM_LIMITS.name + 1);
-  if (!name) errors.name = 'Vul een naam in.';
-  else if (name.length > TERM_LIMITS.name) errors.name = `Maximaal ${TERM_LIMITS.name} tekens.`;
-  const slug = text('slug').trim() || slugify(name);
-  if (!isValidSlug(slug)) errors.slug = 'Gebruik kleine letters, cijfers en streepjes (bijv. jongerenreizen).';
-  const intro = cleanText(text('intro'), TERM_LIMITS.intro + 1);
-  if (intro.length > TERM_LIMITS.intro) errors.intro = `Maximaal ${TERM_LIMITS.intro} tekens.`;
-  const order = text('sort_order').trim();
-  if (order && !/^-?\d{1,6}$/.test(order)) errors.sort_order = 'Vul een heel getal in.';
+  const { values, errors } = parseForm(TERM_SCHEMA, TERM_FIELDS, body);
   return {
-    values: { name: name.slice(0, TERM_LIMITS.name), slug, intro: intro.slice(0, TERM_LIMITS.intro), sortOrder: order && !errors.sort_order ? Number(order) : 0 },
+    values: { name: values.name, slug: termSlug(values), intro: values.intro, sortOrder: values.sort_order && !errors.sort_order ? Number(values.sort_order) : 0 },
     errors,
   };
 }

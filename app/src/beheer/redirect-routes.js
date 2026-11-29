@@ -8,7 +8,7 @@ const express = require('express');
 const { routePath } = require('../route-path');
 const { html } = require('../site/html');
 const { renderAlert, formatDateTime } = require('../crm/layout');
-const { validateRedirect, normalizePath, MAX_NOT_FOUND_ROWS, NOT_FOUND_RETENTION_DAYS } = require('../site/redirects');
+const { validateRedirect, normalizePath, MAX_REDIRECT_NOTE_LENGTH, MAX_NOT_FOUND_ROWS, NOT_FOUND_RETENTION_DAYS } = require('../site/redirects');
 const { asError } = require('../shared/errors');
 
 /** Hoogste aantal doorverwijzingen (ze staan allemaal in het geheugen). */
@@ -18,7 +18,7 @@ const MAX_REDIRECTS = 5000;
 const LIST_LIMIT = 200;
 
 /** Hoogste lengte van een notitie bij een doorverwijzing. */
-const MAX_NOTE_LENGTH = 200;
+const MAX_NOTE_LENGTH = MAX_REDIRECT_NOTE_LENGTH;
 
 /**
  * Een pad leesbaar voor het scherm (procentcodering terug naar tekens als ë).
@@ -231,13 +231,8 @@ function createRedirectRoutes(options) {
 
   router.post('/beheer/doorverwijzingen/', guard, auth.checkCsrf, async (req, res, next) => {
     try {
-      const input = { from: bodyText(req.body, 'from'), to: bodyText(req.body, 'to'), status: bodyText(req.body, 'status'), note: bodyText(req.body, 'note') };
-      const { values, errors } = validateRedirect(input);
-      const note = input.note.trim();
-      if (note.length > MAX_NOTE_LENGTH) errors.note = `Hoogstens ${MAX_NOTE_LENGTH} tekens.`;
-      // eslint-disable-next-line no-control-regex
-      if (/[\u0000-\u001f\u007f]/.test(note)) errors.note = 'Gebruik geen regeleinden of stuurtekens.';
-      if (!errors.from && values.fromPath === '/') errors.from = 'De homepage kan niet worden doorverwezen.';
+      const { values, errors, form: input } = validateRedirect(req.body);
+      const note = values.note;
       if (Object.keys(errors).length) return res.status(422).send(await renderRedirectsPage(req, { values: input, errors }));
       // Controle en opslaan in één transactie onder een vaste advisory lock: twee gelijktijdige toevoegingen kunnen zo
       // geen keten, lus of overschrijding van het maximum maken.

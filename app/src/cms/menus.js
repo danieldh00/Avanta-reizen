@@ -4,7 +4,7 @@
  * voettekst, in de tabel `menu_items`. De site leest ze uit het geheugen (`current()`); na elke wijziging in het CRM
  * worden ze opnieuw geladen. Alle vragen met gebonden parameters; elke wijziging met audit in dezelfde transactie.
  */
-const { cleanText } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { isSafeUrl } = require('../../tools/import/sanitize');
 
 /** De menu's met hun naam voor het scherm. */
@@ -25,28 +25,30 @@ function isMenuHref(href) {
   return typeof href === 'string' && href.length <= MENU_LIMITS.href && isSafeUrl(href) && /^(\/(?!\/)[^\s"<>\\]*|https:\/\/[^\s"<>\\/][^\s"<>\\]*)$/.test(href);
 }
 
+/** Velden van een menu-item (Zod via `shared/form-schema.js`). */
+const MENU_ITEM_FIELDS = /** @type {const} */ ([
+  { name: 'menu', required: true, options: Object.keys(MENUS).map((value) => ({ value })), messages: { required: 'Kies een menu.', invalid: 'Kies een menu.' } },
+  { name: 'label', required: true, max: MENU_LIMITS.label, messages: { required: 'Vul de tekst in.' } },
+  { name: 'href', required: true, check: isMenuHref, messages: { required: 'Gebruik een adres op deze site (begint met /) of https://.', invalid: 'Gebruik een adres op deze site (begint met /) of https://.' } },
+  { name: 'parent_id', type: 'integer', min: 0, max: 999_999_999, messages: { invalid: 'Kies een bovenliggend item uit de lijst.' } },
+  { name: 'sort_order', type: 'integer', min: -9999, max: 9999, messages: { invalid: 'Vul een heel getal in tussen -9999 en 9999.' } },
+]);
+
+/** Het schema van een menu-item: de regels uit `MENU_ITEM_FIELDS`, plus een submenu alleen in het hoofdmenu. */
+const MENU_ITEM_SCHEMA = schemaFromFields(MENU_ITEM_FIELDS).superRefine((values, issues) => {
+  if (values.parent_id && values.menu !== 'hoofd') issues.addIssue({ code: 'custom', path: ['parent_id'], message: 'Alleen het hoofdmenu heeft een submenu.' });
+});
+
 /**
- * Leest en controleert de velden van een menu-item.
- * @param {any} body Ingezonden velden.
- * @returns {{values: {menu: string, parentId: (number|null), label: string, href: string, sortOrder: number}, errors: any}} Waarden en fouten.
+ * Leest en controleert de velden van een menu-item met het Zod-schema `MENU_ITEM_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {menu: string, parentId: (number|null), label: string, href: string, sortOrder: number}, errors: Record<string, string>}} Waarden en fouten.
  */
 function validateMenuItem(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const menu = text('menu');
-  if (!Object.hasOwn(MENUS, menu)) errors.menu = 'Kies een menu.';
-  const label = cleanText(text('label'), MENU_LIMITS.label + 1);
-  if (!label) errors.label = 'Vul de tekst in.';
-  else if (label.length > MENU_LIMITS.label) errors.label = `Maximaal ${MENU_LIMITS.label} tekens.`;
-  const href = text('href').trim();
-  if (!isMenuHref(href)) errors.href = 'Gebruik een adres op deze site (begint met /) of https://.';
-  const parentText = text('parent_id');
-  const parentId = /^\d{1,9}$/.test(parentText) ? Number(parentText) : null;
-  if (parentText && parentId === null) errors.parent_id = 'Kies een bovenliggend item uit de lijst.';
-  if (parentId !== null && menu !== 'hoofd') errors.parent_id = 'Alleen het hoofdmenu heeft een submenu.';
-  const sortText = text('sort_order').trim() || '0';
-  if (!/^-?\d{1,4}$/.test(sortText)) errors.sort_order = 'Vul een heel getal in tussen -9999 en 9999.';
-  return { values: { menu, parentId, label: label.slice(0, MENU_LIMITS.label), href, sortOrder: Number(sortText) || 0 }, errors };
+  const { values, errors } = parseForm(MENU_ITEM_SCHEMA, MENU_ITEM_FIELDS, body);
+  const parentId = values.parent_id && !errors.parent_id ? Number(values.parent_id) : null;
+  const sortOrder = values.sort_order && !errors.sort_order ? Number(values.sort_order) : 0;
+  return { values: { menu: values.menu, parentId, label: values.label, href: values.href, sortOrder }, errors };
 }
 
 /**

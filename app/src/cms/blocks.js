@@ -10,6 +10,7 @@
  */
 const crypto = require('node:crypto');
 const { sanitizeHtml, isSafeUrl } = require('../../tools/import/sanitize');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 
 /** Maximaal aantal blokken op één pagina. */
 const MAX_BLOCKS = 60;
@@ -391,51 +392,169 @@ function formText(body, name) {
   return typeof body[name] === 'string' ? body[name] : '';
 }
 
+/** Vaste meldingen van de blokvelden. */
+const BLOCK_MESSAGES = {
+  required: 'Vul dit veld in.',
+  link: 'Gebruik een adres op deze site (begint met /), https://, mailto: of tel:.',
+  youtube: 'Dit is geen YouTube-adres. Plak het adres van de video (youtube.com/watch?v=… of youtu.be/…).',
+  source: 'Kies een waarde uit de lijst.',
+  tooLong: 'De tekst is te lang.',
+};
+
 /**
- * Controleert één veld (geen `image` of `repeat`).
- * @param {any} field Velddefinitie.
- * @param {string} input Ingezonden tekst.
- * @returns {{value: *, error?: string}} Waarde en eventueel een fout.
+ * Of een link in een blok mag: naar deze site, https, mailto of tel (geen http).
+ * @param {string} value Schone invoer.
+ * @returns {boolean} Waar als het mag.
  */
-function validateField(field, input) {
-  if (field.kind === 'select') {
-    return Object.hasOwn(field.choices, input) ? { value: input } : { value: defaultValue(field) };
+const isBlockLink = (value) => isSafeUrl(value) && !/^http:/i.test(value);
+
+/**
+ * Het veld voor het Zod-schema (`shared/form-schema.js`) bij één blokveld (geen `image`, `images` of `repeat`).
+ * Gewone tekst: zonder stuurtekens, witruimte samengevoegd (behalve in een tekstvak), hoogstens `max` tekens; een link
+ * alleen naar deze site, https, mailto of tel; opgemaakte tekst is verplicht als er na `sanitizeHtml` iets overblijft.
+ * Een keuzelijst geeft geen melding: een onbekende keuze wordt de standaard (`blockFieldValue`).
+ * @param {any} field Velddefinitie uit `BLOCK_TYPES`.
+ * @param {string} name Naam in het formulier (`f_<naam>` of `f_<naam>_<regel>_<subveld>`).
+ * @returns {import('../shared/form-schema').FormField} Veld.
+ */
+function formFieldOf(field, name) {
+  const required = Boolean(field.required);
+  switch (field.kind) {
+    case 'select': return { name };
+    case 'youtube': return { name, required, check: (value) => Boolean(youtubeId(value)), messages: { required: BLOCK_MESSAGES.required, invalid: BLOCK_MESSAGES.youtube } };
+    case 'source': return { name, check: (value) => SOURCE_PATTERNS[field.source].test(value), messages: { invalid: BLOCK_MESSAGES.source } };
+    case 'richtext': return {
+      name, type: 'richtext', required, max: field.max, check: (value) => !required || Boolean(sanitizeHtml(value)),
+      messages: { required: BLOCK_MESSAGES.required, max: BLOCK_MESSAGES.tooLong, invalid: BLOCK_MESSAGES.required },
+    };
+    case 'link': return { name, required, max: field.max, check: isBlockLink, messages: { required: BLOCK_MESSAGES.required, invalid: BLOCK_MESSAGES.link } };
+    case 'textarea': return { name, type: 'textarea', required, max: field.max, messages: { required: BLOCK_MESSAGES.required } };
+    default: return { name, required, max: field.max, messages: { required: BLOCK_MESSAGES.required } };
   }
-  if (field.kind === 'youtube') {
-    if (!field.required && !input.trim()) return { value: '' };
-    const id = youtubeId(input);
-    if (!id) return { value: '', error: input.trim() ? 'Dit is geen YouTube-adres. Plak het adres van de video (youtube.com/watch?v=… of youtu.be/…).' : 'Vul dit veld in.' };
-    return { value: id };
-  }
-  if (field.kind === 'source') {
-    const value = input.trim();
-    return !value || SOURCE_PATTERNS[field.source].test(value) ? { value } : { value: '', error: 'Kies een waarde uit de lijst.' };
-  }
-  if (field.kind === 'richtext') {
-    if (input.length > field.max) return { value: '', error: 'De tekst is te lang.' };
-    const value = sanitizeHtml(input);
-    return field.required && !value ? { value, error: 'Vul dit veld in.' } : { value };
-  }
-  return validatePlainField(field, input);
 }
 
 /**
- * Controleert een veld met gewone tekst (tekst, tekstvak of link): zonder stuurtekens, witruimte samengevoegd (behalve
- * in een tekstvak), hoogstens `max` tekens en een link alleen naar deze site, https, mailto of tel.
+ * De waarde die in het blok komt voor een gecontroleerd veld: een keuze uit de lijst (anders de standaard), het id van
+ * een YouTube-video, opgeschoonde opgemaakte tekst; bij een fout een lege waarde (behalve gewone tekst, die blijft
+ * staan om opnieuw te tonen).
  * @param {any} field Velddefinitie.
- * @param {string} input Ingezonden tekst.
- * @returns {{value: string, error?: string}} Waarde en eventueel een fout.
+ * @param {string} value Schone invoer.
+ * @param {(string|undefined)} error Melding bij het veld.
+ * @returns {*} Waarde.
  */
-function validatePlainField(field, input) {
-  // eslint-disable-next-line no-control-regex
-  const withoutControls = input.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '');
-  const value = field.kind === 'textarea' ? withoutControls.trim() : withoutControls.replace(/\s+/g, ' ').trim();
-  if (value.length > field.max) return { value: value.slice(0, field.max), error: `Maximaal ${field.max} tekens.` };
-  if (field.required && !value) return { value, error: 'Vul dit veld in.' };
-  if (field.kind === 'link' && value && (!isSafeUrl(value) || /^http:/i.test(value))) {
-    return { value, error: 'Gebruik een adres op deze site (begint met /), https://, mailto: of tel:.' };
+function blockFieldValue(field, value, error) {
+  if (field.kind === 'select') return Object.hasOwn(field.choices, value) ? value : defaultValue(field);
+  if (field.kind === 'youtube') return error || !value ? '' : youtubeId(value);
+  if (field.kind === 'source') return error ? '' : value;
+  if (field.kind === 'richtext') return error ? '' : sanitizeHtml(value);
+  return value;
+}
+
+/**
+ * De velden van het formulier van een bloktype, op naam in het formulier, met hun definitie (en bij een herhaalveld
+ * het veld en de regel).
+ * @param {any} definition Bloktype uit `BLOCK_TYPES`.
+ * @returns {Array<{form: import('../shared/form-schema').FormField, field: any, parent?: any, index?: number}>} Velden.
+ */
+function blockFormFields(definition) {
+  const entries = [];
+  for (const field of definition.fields) {
+    if (field.kind === 'image' || field.kind === 'images') continue;
+    if (field.kind !== 'repeat') {
+      entries.push({ form: formFieldOf(field, `f_${field.name}`), field });
+      continue;
+    }
+    for (let index = 0; index < field.count; index++) {
+      for (const sub of field.fields) entries.push({ form: formFieldOf(sub, `f_${field.name}_${index}_${sub.name}`), field: sub, parent: field, index });
+    }
   }
-  return { value };
+  return entries;
+}
+
+/**
+ * De gegevens van een blok uit gecontroleerde waarden (zonder foto's). Een regel van een herhaalveld telt alleen mee
+ * als minstens één subveld dat geen keuzelijst is een waarde heeft.
+ * @param {any} definition Bloktype.
+ * @param {ReturnType<typeof blockFormFields>} entries Velden van het formulier.
+ * @param {Record<string, string>} values Schone waarden.
+ * @param {Record<string, string>} errors Meldingen per veld.
+ * @returns {Record<string, any>} Gegevens per veldnaam.
+ */
+function blockDataFrom(definition, entries, values, errors) {
+  /** @type {Record<string, any>} */
+  const data = {};
+  /** @type {Map<string, Array<{row: Record<string, any>, filled: boolean}>>} */
+  const repeats = new Map();
+  for (const { form, field, parent, index } of entries) {
+    const value = blockFieldValue(field, values[form.name], errors[form.name]);
+    if (!parent) {
+      data[field.name] = value;
+      continue;
+    }
+    const rows = repeats.get(parent.name) || [];
+    repeats.set(parent.name, rows);
+    const position = index ?? 0;
+    const slot = rows[position] || (rows[position] = { row: {}, filled: false });
+    slot.row[field.name] = value;
+    if (field.kind !== 'select' && value) slot.filled = true;
+  }
+  for (const field of definition.fields) {
+    if (field.kind === 'repeat') data[field.name] = (repeats.get(field.name) || []).filter((slot) => slot.filled).map((slot) => slot.row);
+  }
+  return data;
+}
+
+/**
+ * De regels over meer velden van een blok (knop met tekst én adres, kolom met titel of tekst, enzovoort).
+ * @param {string} type Bloktype.
+ * @param {Record<string, any>} data Gegevens van het blok.
+ * @param {(name: string, message: string) => void} report Meldt een fout bij een veld.
+ * @returns {void}
+ */
+function checkBlockRules(type, data, report) {
+  const pairMessage = (what) => `Vul zowel de tekst als het adres van de ${what} in, of geen van beide.`;
+  if (type === 'banner' && Boolean(data.knoptekst) !== Boolean(data.link)) report(data.knoptekst ? 'f_link' : 'f_knoptekst', pairMessage('knop'));
+  if (type === 'kolommen') {
+    data.kolommen.forEach((/** @type {any} */ row, /** @type {number} */ index) => {
+      if (!row.titel && !row.tekst) report(`f_kolommen_${index}_titel`, 'Geef de kolom een titel of tekst.');
+      if (row.linktekst && !row.link) report(`f_kolommen_${index}_link`, 'Vul het adres van de link in.');
+    });
+  }
+  if (type === 'knoppen') {
+    data.knoppen.forEach((/** @type {any} */ row, /** @type {number} */ index) => {
+      if (!row.tekst) report(`f_knoppen_${index}_tekst`, 'Vul de tekst van de knop in.');
+      if (!row.link) report(`f_knoppen_${index}_link`, 'Vul het adres van de knop in.');
+    });
+  }
+  if (type === 'home-slider' || type === 'home-inspiratie') {
+    data.dias.forEach((/** @type {any} */ row, /** @type {number} */ index) => {
+      if (!row.titel) report(`f_dias_${index}_titel`, 'Geef de dia een titel.');
+      if (type === 'home-slider' && Boolean(row.knoptekst) !== Boolean(row.link)) report(`f_dias_${index}_${row.knoptekst ? 'link' : 'knoptekst'}`, pairMessage('knop'));
+    });
+  }
+  if (type === 'home-over' && Boolean(data.linktekst) !== Boolean(data.link)) report(data.linktekst ? 'f_link' : 'f_linktekst', pairMessage('link'));
+}
+
+/** Het formulier per bloktype (velden en Zod-schema), één keer gemaakt. */
+const BLOCK_FORMS = new Map();
+
+/**
+ * Velden en Zod-schema van het formulier van een bloktype: per veld de regels uit `formFieldOf`, plus de regels over
+ * meer velden (`checkBlockRules`) als `superRefine`.
+ * @param {string} type Bloktype.
+ * @returns {{entries: ReturnType<typeof blockFormFields>, fields: import('../shared/form-schema').FormField[], schema: import('zod').ZodType<Record<string, string>>}} Formulier.
+ */
+function blockForm(type) {
+  if (!BLOCK_FORMS.has(type)) {
+    const definition = BLOCK_TYPES[type];
+    const entries = blockFormFields(definition);
+    const fields = entries.map((entry) => entry.form);
+    const schema = schemaFromFields(fields).superRefine((values, issues) => {
+      checkBlockRules(type, blockDataFrom(definition, entries, values, {}), (name, message) => issues.addIssue({ code: 'custom', path: [name], message }));
+    });
+    BLOCK_FORMS.set(type, { entries, fields, schema });
+  }
+  return BLOCK_FORMS.get(type);
 }
 
 /**
@@ -460,80 +579,26 @@ function imagesFromForm(field, images, body) {
 }
 
 /**
- * Leest de regels van een herhaalveld (`repeat`) uit het formulier (`f_<naam>_<regel>_<subveld>`). Een regel telt
- * alleen mee als minstens één subveld dat geen keuzelijst is een waarde heeft.
- * @param {any} field Velddefinitie met `count` en `fields`.
- * @param {any} body Ingezonden velden.
- * @param {any} errors Fouten per veldnaam; deze functie vult ze aan.
- * @returns {any[]} De ingevulde regels.
- */
-function repeatRowsFromForm(field, body, errors) {
-  const rows = [];
-  for (let index = 0; index < field.count; index++) {
-    const row = {};
-    let filled = false;
-    for (const sub of field.fields) {
-      const name = `f_${field.name}_${index}_${sub.name}`;
-      const result = validateField(sub, formText(body, name));
-      row[sub.name] = result.value;
-      if (result.error) errors[name] = result.error;
-      if (sub.kind !== 'select' && result.value) filled = true;
-    }
-    if (filled) rows.push(row);
-  }
-  return rows;
-}
-
-/**
- * Controleert de ingezonden velden van een blok. Velden heten `f_<naam>` (bij `repeat`: `f_<naam>_<regel>_<subveld>`),
- * stijlopties `s_<naam>`. Een foto (`image`) wijzigt hier niet: die komt van het fotoscherm en blijft zoals hij was.
+ * Controleert de ingezonden velden van een blok met het Zod-schema van zijn type (`blockForm`). Velden heten
+ * `f_<naam>` (bij `repeat`: `f_<naam>_<regel>_<subveld>`), stijlopties `s_<naam>`. Een foto (`image`) wijzigt hier
+ * niet: die komt van het fotoscherm en blijft zoals hij was.
  * @param {any} block Het huidige blok.
- * @param {any} body Ingezonden velden.
- * @returns {{block: any, errors: any}} Het nieuwe blok en fouten per veldnaam.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{block: any, errors: Record<string, string>}} Het nieuwe blok en fouten per veldnaam.
  */
 function validateBlockForm(block, body) {
   const definition = BLOCK_TYPES[block.type];
+  const { entries, fields, schema } = blockForm(block.type);
+  const { values, errors } = parseForm(schema, fields, body);
+  const parsed = blockDataFrom(definition, entries, values, errors);
+  /** @type {Record<string, any>} */
   const data = {};
-  const errors = {};
   for (const field of definition.fields) {
-    if (field.kind === 'image') {
-      data[field.name] = block.data[field.name] || null;
-    } else if (field.kind === 'images') {
-      data[field.name] = imagesFromForm(field, block.data[field.name] || [], body);
-    } else if (field.kind === 'repeat') {
-      data[field.name] = repeatRowsFromForm(field, body, errors);
-    } else {
-      const result = validateField(field, formText(body, `f_${field.name}`));
-      data[field.name] = result.value;
-      if (result.error) errors[`f_${field.name}`] = result.error;
-    }
+    if (field.kind === 'image') data[field.name] = block.data[field.name] || null;
+    else if (field.kind === 'images') data[field.name] = imagesFromForm(field, block.data[field.name] || [], body);
+    else data[field.name] = parsed[field.name];
   }
-  if (block.type === 'banner' && Boolean(data.knoptekst) !== Boolean(data.link)) {
-    errors[data.knoptekst ? 'f_link' : 'f_knoptekst'] = 'Vul zowel de tekst als het adres van de knop in, of geen van beide.';
-  }
-  if (block.type === 'kolommen') {
-    data.kolommen.forEach((row, index) => {
-      if (!row.titel && !row.tekst) errors[`f_kolommen_${index}_titel`] = 'Geef de kolom een titel of tekst.';
-      if (row.linktekst && !row.link) errors[`f_kolommen_${index}_link`] = 'Vul het adres van de link in.';
-    });
-  }
-  if (block.type === 'knoppen') {
-    data.knoppen.forEach((row, index) => {
-      if (!row.tekst) errors[`f_knoppen_${index}_tekst`] = 'Vul de tekst van de knop in.';
-      if (!row.link) errors[`f_knoppen_${index}_link`] = 'Vul het adres van de knop in.';
-    });
-  }
-  if (block.type === 'home-slider' || block.type === 'home-inspiratie') {
-    data.dias.forEach((row, index) => {
-      if (!row.titel) errors[`f_dias_${index}_titel`] = 'Geef de dia een titel.';
-      if (block.type === 'home-slider' && Boolean(row.knoptekst) !== Boolean(row.link)) {
-        errors[`f_dias_${index}_${row.knoptekst ? 'link' : 'knoptekst'}`] = 'Vul zowel de tekst als het adres van de knop in, of geen van beide.';
-      }
-    });
-  }
-  if (block.type === 'home-over' && Boolean(data.linktekst) !== Boolean(data.link)) {
-    errors[data.linktekst ? 'f_link' : 'f_linktekst'] = 'Vul zowel de tekst als het adres van de link in, of geen van beide.';
-  }
+  /** @type {Record<string, string>} */
   const style = {};
   for (const name of Object.keys(STYLE_OPTIONS)) style[name] = formText(body, `s_${name}`);
   return { block: { id: block.id, type: block.type, data, style: normalizeStyle(style) }, errors };
