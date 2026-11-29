@@ -50,7 +50,8 @@ en de path-unit `avanta-update-now.path` (start dezelfde service zodra de app ee
 - staat `deploy/apps01` nog niet op die branch, dan doet de timer niets.
 
 Logboek: `journalctl -u avanta-update`; status: `systemctl list-timers avanta-update.timer`.
-Migraties lopen alleen vooruit: een rollback zet de code terug, niet de database. Het commando van de pve opnieuw
+Migraties lopen alleen vooruit: een rollback zet de code terug, niet de database. Daarom werkt elke migratie ook met de
+vorige versie van de code (`docs/ARCHITECTUUR.md` §3, *Achterwaarts compatibel*). Het commando van de pve opnieuw
 draaien blijft mogelijk (bijv. met een vaste `<sha>`), maar de timer gaat daarna weer naar de laatste commit van
 `AVANTA_TRACK`.
 
