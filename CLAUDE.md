@@ -90,7 +90,8 @@ Regels:
   paspoort) alleen versleuteld opslaan via `vault.seal`, per blok bij de persoon (`persons/persons.js`, AAD
   `persons:<blok>:<id>`); art. 9-velden alleen met eigen toestemmingsvinkje (`consentFor`, tabel `consents`). Hoofdsleutel: `AVANTA_MASTER_KEY` of `DATA_DIR/master-key`.
 - **Invoercontrole van formulieren** met Zod: één schema per formulier, gemaakt uit de velddefinitie met
-  `schemaFromFields` (`shared/form-schema.js`), regels over meer velden met `superRefine`, controleren met `parseForm`;
+  `schemaFromFields` (`shared/form-schema.js`), regels over meer velden met `superRefine`, controleren met `parseForm` (`parseFormAsync` bij een wachtende controle,
+  zoals `newPasswordRule` voor een nieuw wachtwoord); eigen meldingen per veld via `messages`;
   het type van de waarden via `z.infer` in JSDoc. Geen losse controle per veld ernaast schrijven. Waarden uit de
   querystring via `queryText`/`allowedKey` (`shared/text.js`).
 - Openbare formulieren: limiet (`createRateLimiter`), herkomstcontrole, honeypot en ondertekend tijdstempel; plus

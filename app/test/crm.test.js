@@ -218,6 +218,10 @@ test('CRM: installatie, inloggen, rechten en gebruikersbeheer', { skip: !DATABAS
     const invalid = await request('/app/gebruikers/nieuw/', { cookie: adminSession.cookie, form: { ...form, role: 'superheld', password: 'kort' } });
     assert.equal(invalid.status, 422);
     assert.match(invalid.text, /Kies een rol/);
+    const fieldErrors = await request('/app/gebruikers/nieuw/', { cookie: adminSession.cookie, form: { ...form, name: 'x'.repeat(101), email: 'geen-adres' } });
+    assert.equal(fieldErrors.status, 422);
+    assert.match(fieldErrors.text, /Maximaal 100 tekens/, 'te lange naam: melding bij het veld in plaats van stil inkorten');
+    assert.match(fieldErrors.text, /Vul een geldig e-mailadres in/);
     const created = await request('/app/gebruikers/nieuw/', { cookie: adminSession.cookie, form });
     assert.equal(created.status, 303);
     const duplicate = await request('/app/gebruikers/nieuw/', { cookie: adminSession.cookie, form: { ...form, email: 'KEES@example.nl' } });

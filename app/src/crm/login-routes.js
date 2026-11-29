@@ -12,7 +12,27 @@ const { ipPrefix } = require('./auth');
 const { hashPassword, verifyPassword, needsRehash, getDummyHash, MAX_LENGTH } = require('./passwords');
 const { renderCrmPage, renderInput, renderAlert } = require('./layout');
 const { SETUP_ACTIVATION_DAYS } = require('./two-factor');
-const { normalizeEmail, textField } = require('../shared/text');
+const { newPasswordRule, NEW_PASSWORD_FIELDS } = require('../security/password-check');
+const { schemaFromFields, parseForm, parseFormAsync } = require('../shared/form-schema');
+
+/** Melding bij een leeg of ongeldig e-mailadres. */
+const EMAIL_MESSAGE = 'Vul een geldig e-mailadres in.';
+
+/** Het e-mailadres in de formulieren (verplicht; kleine letters na de controle). */
+const EMAIL_FIELD = /** @type {const} */ ({ name: 'email', type: 'email', required: true, max: 200, messages: { required: EMAIL_MESSAGE, invalid: EMAIL_MESSAGE, max: EMAIL_MESSAGE } });
+
+/** Velden van inloggen, de installatie en wachtwoord wijzigen (Zod via `shared/form-schema.js`). */
+const LOGIN_FIELDS = /** @type {const} */ ([EMAIL_FIELD, { name: 'password', type: 'password' }]);
+const SETUP_FIELDS = /** @type {const} */ ([
+  { name: 'code', type: 'password' },
+  { name: 'name', required: true, max: 100, messages: { required: 'Vul een naam in.' } },
+  EMAIL_FIELD,
+  ...NEW_PASSWORD_FIELDS,
+]);
+const CHANGE_PASSWORD_FIELDS = /** @type {const} */ ([{ name: 'current', type: 'password' }, ...NEW_PASSWORD_FIELDS]);
+
+/** Schema van inloggen (zonder meldingen op het scherm: een mislukte login zegt nooit waarom). */
+const LOGIN_SCHEMA = schemaFromFields(LOGIN_FIELDS);
 
 /**
  * Hoogstens zoveel mislukte pogingen op één account vanuit één IP-reeks (/24 of /48) per venster van zoveel minuten
@@ -76,6 +96,8 @@ function failedLoginAction(user, blocked) {
  */
 function createLoginRoutes(options) {
   const { db, auth, twoFactor, passwordCheck } = options;
+  /** Schema van de installatie: het wachtwoord mag niet het opgegeven e-mailadres zijn. */
+  const setupSchema = schemaFromFields(SETUP_FIELDS).superRefine(newPasswordRule(passwordCheck, (values) => (values.email || '').toLowerCase()));
   const router = express.Router();
   const setupCodeHash = options.setupCode ? crypto.createHash('sha256').update(normalizeSetupCode(options.setupCode)).digest() : null;
   const loginLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, now: options.now });
@@ -157,8 +179,9 @@ function createLoginRoutes(options) {
 
   router.post('/inloggen/', sameSiteOnly, limit(loginLimiter), async (req, res, next) => {
     try {
-      const email = normalizeEmail(req.body.email);
-      const password = typeof req.body.password === 'string' ? req.body.password : '';
+      const form = parseForm(LOGIN_SCHEMA, LOGIN_FIELDS, req.body);
+      const email = form.errors.email ? '' : form.values.email.toLowerCase();
+      const password = form.values.password;
       const [user] = email
         ? await db.query('SELECT id, role, password_hash, active, (totp_enabled_at IS NOT NULL) AS mfa_enabled FROM users WHERE lower(email) = $1', [email])
         : [];
@@ -169,7 +192,7 @@ function createLoginRoutes(options) {
       if (!user || !user.active || blocked || !passwordOk) {
         const action = failedLoginAction(user, blocked);
         await auth.audit(req, { userId: user ? user.id : null, action, entity: 'users', entityId: user ? user.id : undefined });
-        return res.status(401).send(renderLogin({ email: textField(req.body.email, 200), error: LOGIN_FAILED }));
+        return res.status(401).send(renderLogin({ email: form.values.email, error: LOGIN_FAILED }));
       }
       failedLoginLimiter.clear(failureKey);
       accountFailureLimiter.clear(accountKey);
@@ -254,21 +277,18 @@ function createLoginRoutes(options) {
   router.post('/installatie/', sameSiteOnly, limit(setupLimiter), async (req, res, next) => {
     try {
       if (!setupCodeHash || await hasUsers()) return setupClosed(res);
-      const values = { code: textField(req.body.code, 64), name: textField(req.body.name, 100), email: textField(req.body.email, 200) };
-      const errors = {};
-      const givenHash = crypto.createHash('sha256').update(normalizeSetupCode(req.body.code)).digest();
+      const form = await parseFormAsync(setupSchema, SETUP_FIELDS, req.body);
+      const errors = form.errors;
+      const values = { code: form.values.code.slice(0, 64), name: form.values.name, email: form.values.email };
+      const givenHash = crypto.createHash('sha256').update(normalizeSetupCode(form.values.code)).digest();
+      // De code is geen veld van het schema: hij wordt in constante tijd vergeleken met de hash.
       if (!crypto.timingSafeEqual(givenHash, setupCodeHash)) errors.code = 'Deze installatiecode klopt niet.';
-      if (!values.name) errors.name = 'Vul een naam in.';
-      const email = normalizeEmail(req.body.email);
-      if (!email) errors.email = 'Vul een geldig e-mailadres in.';
-      const problem = await passwordCheck.problem(req.body.password, { email });
-      if (problem) errors.password = problem;
-      else if (req.body.password !== req.body.password2) errors.password2 = 'De wachtwoorden zijn niet gelijk.';
+      const email = errors.email ? '' : form.values.email.toLowerCase();
       if (Object.keys(errors).length) {
         await auth.audit(req, { action: errors.code ? 'installatie.mislukt' : 'installatie.ongeldig' });
         return res.status(422).send(renderSetup({ values, errors }));
       }
-      const passwordHash = await hashPassword(req.body.password);
+      const passwordHash = await hashPassword(form.values.password);
       const created = await db.transaction(async (client) => {
         // Slot tegen twee gelijktijdige installaties: binnen de transactie opnieuw controleren dat er niemand is.
         await client.query('SELECT pg_advisory_xact_lock(727002)');
@@ -325,14 +345,12 @@ function createLoginRoutes(options) {
 
   router.post('/wachtwoord/', auth.requireLogin, auth.checkCsrf, limit(passwordLimiter), async (req, res, next) => {
     try {
-      const errors = {};
+      const schema = schemaFromFields(CHANGE_PASSWORD_FIELDS).superRefine(newPasswordRule(passwordCheck, () => req.user.email));
+      const { values, errors } = await parseFormAsync(schema, CHANGE_PASSWORD_FIELDS, req.body);
       const [user] = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
-      if (!user || !(await verifyPassword(req.body.current, user.password_hash))) errors.current = 'Je huidige wachtwoord klopt niet.';
-      const problem = await passwordCheck.problem(req.body.password, { email: req.user.email });
-      if (problem) errors.password = problem;
-      else if (req.body.password !== req.body.password2) errors.password2 = 'De wachtwoorden zijn niet gelijk.';
+      if (!user || !(await verifyPassword(values.current, user.password_hash))) errors.current = 'Je huidige wachtwoord klopt niet.';
       if (Object.keys(errors).length) return res.status(422).send(renderPasswordPage(req, { errors }));
-      const passwordHash = await hashPassword(req.body.password);
+      const passwordHash = await hashPassword(values.password);
       await db.transaction(async (client) => {
         await client.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [req.user.id, passwordHash]);
         await auth.endSessionsOf(req.user.id, req.session.tokenHash, client);

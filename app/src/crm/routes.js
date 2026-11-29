@@ -17,7 +17,7 @@ const { createLoginRoutes, generateSetupCode, normalizeSetupCode, MAX_FAILED_LOG
 const { createDashboardRoutes } = require('./dashboard-routes');
 const { createWhatsNewRoutes } = require('./whats-new-routes');
 const { createSearchRoutes } = require('./search-routes');
-const { normalizeEmail, textField } = require('../shared/text');
+const { normalizeEmail } = require('../shared/text');
 const { createUserRoutes } = require('./users');
 const { createAuditRoutes } = require('./audit-routes');
 const { createPersonsModuleRoutes } = require('../persons');
@@ -97,7 +97,7 @@ function createCrmRouter(options) {
   router.use(createDashboardRoutes({ db, auth, twoFactor, settings: options.settings, monitor: options.monitor, backups: options.backups, systemUpdate: options.systemUpdate, appLog: options.appLog, now: options.now }));
   router.use(createSearchRoutes({ db, auth }));
   router.use(createTwoFactorRoutes({ db, auth, twoFactor, now: options.now }));
-  router.use(createUserRoutes({ db, auth, twoFactor, passwordCheck, normalizeEmail, textField }));
+  router.use(createUserRoutes({ db, auth, twoFactor, passwordCheck }));
   router.use(createAuditRoutes({ db, auth, now: options.now, exportMax: options.auditExportMax }));
   // De modules met een eigen ingang: elk koppelt zijn eigen routes (`<module>/index.js`). Elke module heeft eigen
   // adressen (`/deelnemers/`, `/aanmeldingen/`, `/betalingen/`, …), dus de volgorde tussen modules maakt niet uit.

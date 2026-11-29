@@ -1,7 +1,7 @@
 // Tests van shared/form-schema.js: Zod-schema uit velddefinities, schoonmaken en de eerste melding per veld.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fieldSchema, schemaFromFields, parseForm, cleanFieldInput, isValidDate } = require('../src/shared/form-schema');
+const { fieldSchema, schemaFromFields, parseForm, parseFormAsync, cleanFieldInput, isValidDate, idList } = require('../src/shared/form-schema');
 
 const FIELDS = [
   { name: 'naam', required: true, max: 5 },
@@ -57,4 +57,66 @@ test('fieldSchema zonder eigen melding gebruikt de standaardmelding bij een vink
 test('parseForm: een melding zonder veld komt onder _form', () => {
   const schema = schemaFromFields([{ name: 'a' }]).superRefine((_values, issues) => issues.addIssue({ code: 'custom', path: [], message: 'Algemeen.' }));
   assert.deepEqual(parseForm(schema, [{ name: 'a' }], {}).errors, { _form: 'Algemeen.' });
+});
+
+test('cleanFieldInput: opgemaakte tekst en wachtwoorden blijven ongewijzigd, vinkje met eigen waarde', () => {
+  assert.equal(cleanFieldInput({ type: 'richtext' }, '  <p>a  b</p>\r\n'), '  <p>a  b</p>\r\n');
+  assert.equal(cleanFieldInput({ type: 'password' }, ' geheim  wachtwoord '), ' geheim  wachtwoord ');
+  assert.equal(cleanFieldInput({ type: 'checkbox', checkedValue: '1' }, '1'), '1');
+  assert.equal(cleanFieldInput({ type: 'checkbox', checkedValue: '1' }, 'ja'), '');
+});
+
+test('parseForm: heel getal, eigen controle en eigen meldingen per veld', () => {
+  const fields = [
+    { name: 'aantal', type: 'integer', min: 0, max: 10 },
+    { name: 'volgorde', type: 'integer', min: -5, max: 5, messages: { invalid: 'Vul een heel getal in.' } },
+    { name: 'slug', check: (value) => /^[a-z-]+$/.test(value), messages: { invalid: 'Alleen kleine letters.' } },
+    { name: 'titel', required: true, max: 3, messages: { required: 'Vul een titel in.', max: 'Te lang.' } },
+    { name: 'vrij', check: () => false },
+  ];
+  const schema = schemaFromFields(fields);
+  assert.deepEqual(parseForm(schema, fields, { aantal: '11', volgorde: '1,5', slug: 'A', vrij: 'x' }).errors, {
+    aantal: 'Vul een heel getal in van 0 tot en met 10.',
+    volgorde: 'Vul een heel getal in.',
+    slug: 'Alleen kleine letters.',
+    titel: 'Vul een titel in.',
+    vrij: 'Deze waarde klopt niet.',
+  });
+  assert.deepEqual(parseForm(schema, fields, { titel: 'lang' }).errors, { titel: 'Te lang.' }, 'de lengte geldt niet voor een getal');
+  assert.deepEqual(parseForm(schema, fields, { aantal: '10', volgorde: '-5', slug: 'a-b', titel: 'ok' }).errors, {});
+});
+
+test('parseForm: alleen eigen velden van de invoer tellen', () => {
+  const fields = [{ name: 'toString', required: true }];
+  assert.deepEqual(parseForm(schemaFromFields(fields), fields, {}).errors, { toString: 'Dit veld is verplicht.' });
+  assert.deepEqual(parseForm(schemaFromFields(fields), fields, undefined).errors, { toString: 'Dit veld is verplicht.' });
+});
+
+test('parseFormAsync wacht op een controle die moet wachten', async () => {
+  const fields = [{ name: 'code' }];
+  const schema = schemaFromFields(fields).superRefine(async (values, issues) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    if (values.code !== 'goed') issues.addIssue({ code: 'custom', path: ['code'], message: 'Fout.' });
+  });
+  assert.deepEqual((await parseFormAsync(schema, fields, { code: 'mis' })).errors, { code: 'Fout.' });
+  assert.deepEqual((await parseFormAsync(schema, fields, { code: 'goed' })).errors, {});
+});
+
+test('idList: alleen gehele getallen, zonder dubbele', () => {
+  assert.deepEqual(idList(['3', '3', '12', 'x', '1234567890', 5]), [3, 12]);
+  assert.deepEqual(idList('7'), [7]);
+  assert.deepEqual(idList(undefined), []);
+});
+
+test('newPasswordRule: eerst de wachtwoordcontrole, dan de herhaling', async () => {
+  const { newPasswordRule, NEW_PASSWORD_FIELDS } = require('../src/security/password-check');
+  const seen = [];
+  const passwordCheck = { problem: async (password, context) => { seen.push(context.email); return password === 'zwak' ? 'Te zwak.' : ''; } };
+  const schema = schemaFromFields(NEW_PASSWORD_FIELDS).superRefine(newPasswordRule(passwordCheck, () => 'jan@example.com'));
+  assert.deepEqual((await parseFormAsync(schema, NEW_PASSWORD_FIELDS, { password: 'zwak', password2: 'anders' })).errors, { password: 'Te zwak.' });
+  assert.deepEqual((await parseFormAsync(schema, NEW_PASSWORD_FIELDS, { password: 'sterk genoeg', password2: 'anders' })).errors, { password2: 'De wachtwoorden zijn niet gelijk.' });
+  assert.deepEqual((await parseFormAsync(schema, NEW_PASSWORD_FIELDS, { password: ' sterk genoeg ', password2: ' sterk genoeg ' })).errors, {});
+  assert.deepEqual(seen, ['jan@example.com', 'jan@example.com', 'jan@example.com']);
+  const single = schemaFromFields([{ name: 'password', type: 'password' }]).superRefine(newPasswordRule(passwordCheck, () => '', { repeat: false }));
+  assert.deepEqual((await parseFormAsync(single, [{ name: 'password', type: 'password' }], { password: 'sterk genoeg' })).errors, {});
 });

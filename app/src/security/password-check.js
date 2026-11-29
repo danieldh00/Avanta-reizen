@@ -254,4 +254,34 @@ function createPasswordCheck(options) {
   return { problem, recent: () => events.slice(), active };
 }
 
-module.exports = { createPasswordCheck, commonPasswordProblem, breachCount, MESSAGES };
+/** Velden van een nieuw wachtwoord met herhaling, voor `parseFormAsync` (`shared/form-schema.js`). */
+const NEW_PASSWORD_FIELDS = /** @type {const} */ ([
+  { name: 'password', type: 'password' },
+  { name: 'password2', type: 'password' },
+]);
+
+/** Melding als de herhaling niet gelijk is aan het nieuwe wachtwoord. */
+const MISMATCH_MESSAGE = 'De wachtwoorden zijn niet gelijk.';
+
+/**
+ * De regel voor een nieuw wachtwoord in een Zod-schema (als `superRefine`): eerst de wachtwoordcontrole (vaste regels,
+ * lokale lijst, eventueel Have I Been Pwned), en alleen als die goed is of de herhaling gelijk is. Eén regel voor elk
+ * formulier met een nieuw wachtwoord (CRM en reizigersaccount).
+ * @param {{problem: (password: unknown, context?: {email?: string}) => Promise<string>}} passwordCheck De
+ *   wachtwoordcontrole (`createPasswordCheck`).
+ * @param {(values: Record<string, string>) => string} emailOf Het e-mailadres van de gebruiker (het wachtwoord mag
+ *   dat niet zijn); uit het formulier zelf of uit de sessie.
+ * @param {{repeat?: boolean}} [options] `repeat: false` voor een formulier zonder herhaling (startwachtwoord).
+ * @returns {(values: Record<string, string>, context: import('zod').RefinementCtx) => Promise<void>} De regel.
+ */
+function newPasswordRule(passwordCheck, emailOf, options = {}) {
+  const repeat = options.repeat !== false;
+  return async (values, context) => {
+    const problem = await passwordCheck.problem(values.password, { email: emailOf(values) });
+    const mismatch = repeat && values.password !== values.password2;
+    if (problem) context.addIssue({ code: 'custom', path: ['password'], message: problem });
+    else if (mismatch) context.addIssue({ code: 'custom', path: ['password2'], message: MISMATCH_MESSAGE });
+  };
+}
+
+module.exports = { createPasswordCheck, commonPasswordProblem, breachCount, newPasswordRule, NEW_PASSWORD_FIELDS, MESSAGES };
