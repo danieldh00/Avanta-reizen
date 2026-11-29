@@ -9,7 +9,8 @@
  * hier ververst hem meteen. Ontbreekt een rij, dan geldt de standaardtekst hieronder. Gebonden parameters, audit in
  * dezelfde transactie.
  */
-const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
+const { lockMediaForUse, mediaUrl } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { asError } = require('../shared/errors');
 
 /** De lijstpagina's: naam in het CRM en het adres op de site (leeg: het aanmeldformulier hangt aan een reis). */
@@ -48,29 +49,24 @@ function isListKey(key) {
   return typeof key === 'string' && Object.hasOwn(LIST_PAGES, key);
 }
 
+/** Velden van een kop (Zod via `shared/form-schema.js`). */
+const LIST_HEADER_FIELDS = /** @type {const} */ ([
+  { name: 'pretitle', max: LIST_HEADER_LIMITS.pretitle },
+  { name: 'title', required: true, max: LIST_HEADER_LIMITS.title, messages: { required: 'Vul een titel in.' } },
+  { name: 'introduction', max: LIST_HEADER_LIMITS.introduction },
+]);
+
+/** Het schema van een kop. */
+const LIST_HEADER_SCHEMA = schemaFromFields(LIST_HEADER_FIELDS);
+
 /**
- * Leest en controleert de velden van een kop uit een formulier.
- * @param {Record<string, *>} body Ingezonden velden.
+ * Leest en controleert de velden van een kop met het Zod-schema `LIST_HEADER_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
  * @returns {{values: {pretitle: string, title: string, introduction: string}, errors: Record<string, string>}} Waarden en
  *   fouten per veld.
  */
 function validateListHeaderFields(body) {
-  /** @type {Record<string, string>} */
-  const errors = {};
-  /**
-   * Eén tekstveld met maximale lengte.
-   * @param {('pretitle'|'title'|'introduction')} name Veld.
-   * @returns {string} Opgeschoonde tekst.
-   */
-  const field = (name) => {
-    const max = LIST_HEADER_LIMITS[name];
-    const value = cleanText(body[name], max + 1);
-    if (value.length > max) errors[name] = `Maximaal ${max} tekens.`;
-    return value.slice(0, max);
-  };
-  const values = { pretitle: field('pretitle'), title: field('title'), introduction: field('introduction') };
-  if (!values.title && !errors.title) errors.title = 'Vul een titel in.';
-  return { values, errors };
+  return parseForm(LIST_HEADER_SCHEMA, LIST_HEADER_FIELDS, body);
 }
 
 /**

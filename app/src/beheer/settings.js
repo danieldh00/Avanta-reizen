@@ -9,6 +9,7 @@
  * - De waarden staan in het geheugen (één proces per database); `update()` schrijft de database en het geheugen bij.
  */
 
+const { z } = require('zod');
 const { SETTING_GROUPS, mergeFields } = require('./instellingen');
 
 /** Hoogste lengte van een tekstwaarde als de instelling zelf geen maximum noemt. */
@@ -61,95 +62,118 @@ function coerce(definition, raw) {
   }
   if (definition.type === 'enum') return definition.values.includes(raw) ? raw : definition.default;
   if (typeof raw !== 'string') return definition.default;
-  try {
-    return validateText('', definition, raw);
-  } catch (_) {
-    return definition.default;
-  }
+  const result = schemaFor(definition).safeParse(raw);
+  return result.success ? result.data : definition.default;
 }
 
 /**
  * Controleert een webadres en maakt het eenvormig: alleen http(s), zonder gebruikersnaam of wachtwoord, zonder slash
  * achteraan het pad en zonder anker.
- * @param {string} key Naam van de instelling (voor de fout).
  * @param {string} value Ingevoerd adres (niet leeg).
- * @returns {string} Het adres als `origin` + pad + zoekdeel.
- * @throws {SettingsError} Bij een ongeldig adres.
+ * @returns {{url: string, error?: undefined}|{url?: undefined, error: string}} Het adres als `origin` + pad + zoekdeel,
+ *   of een melding.
  */
-function normalizeUrl(key, value) {
+function normalizeUrl(value) {
   let url;
   try {
     url = new URL(value);
   } catch (_) {
-    throw new SettingsError(key, 'Vul een volledig webadres in, beginnend met https://.');
+    return { error: 'Vul een volledig webadres in, beginnend met https://.' };
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new SettingsError(key, 'Vul een webadres in dat begint met https://.');
-  if (url.username || url.password) throw new SettingsError(key, 'Een webadres met een gebruikersnaam of wachtwoord kan niet.');
-  return `${url.origin}${url.pathname.replace(/\/+$/, '')}${url.search}`;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { error: 'Vul een webadres in dat begint met https://.' };
+  if (url.username || url.password) return { error: 'Een webadres met een gebruikersnaam of wachtwoord kan niet.' };
+  return { url: `${url.origin}${url.pathname.replace(/\/+$/, '')}${url.search}` };
 }
 
+/** Melding bij een waarde van het verkeerde soort (geen tekst, geen ja/nee). */
+const INVALID_MESSAGE = 'Ongeldige waarde.';
+
 /**
- * Controleert een tekstwaarde (tekst, e-mail, URL, tekstvak, geheim) en maakt hem schoon.
- * @param {string} key Naam van de instelling (voor de fout).
+ * Het Zod-schema van een tekstinstelling (tekst, e-mail, URL, tekstvak, geheim). Volgorde: witruimte aan de randen weg
+ * (regeleinden als `\n` in een tekstvak), lengte, ongeldige tekens, verplicht, minimale lengte van een geheim, e-mail
+ * (kleine letters), webadres (eenvormig), `pattern` en tot slot de eigen controle `validate`.
  * @param {any} definition Beschrijving uit `SETTING_FIELDS`.
- * @param {string} raw Ingevoerde tekst.
- * @returns {string} Schone tekst (zonder witruimte aan de randen; e-mail in kleine letters; URL zonder slash achteraan).
- * @throws {SettingsError} Bij een ongeldige waarde.
+ * @returns {import('zod').ZodType<string, string>} Schema dat de schone tekst geeft.
  */
-function validateText(key, definition, raw) {
-  let value = String(raw).trim();
-  if (definition.type === 'textarea') value = value.replace(/\r\n?/g, '\n');
+function textSettingSchema(definition) {
   const max = definition.max || DEFAULT_MAX_LENGTH;
-  if (value.length > max) throw new SettingsError(key, `Gebruik hoogstens ${max} tekens.`);
-  if (CONTROL_CHARACTERS.test(value) || (definition.type !== 'textarea' && /[\r\n]/.test(value))) {
-    throw new SettingsError(key, 'Deze tekst bevat ongeldige tekens.');
-  }
-  if (!value) {
-    if (definition.required) throw new SettingsError(key, 'Vul dit veld in.');
-    return '';
-  }
-  if (definition.type === 'secret' && definition.min && value.length < definition.min) {
-    throw new SettingsError(key, `Gebruik minimaal ${definition.min} tekens.`);
-  }
-  if (definition.type === 'email') {
-    value = value.toLowerCase();
-    if (!EMAIL_PATTERN.test(value)) throw new SettingsError(key, 'Vul een geldig e-mailadres in.');
-  }
-  if (definition.type === 'url') value = normalizeUrl(key, value);
-  if (definition.pattern && !definition.pattern.test(value)) throw new SettingsError(key, definition.patternMessage || 'Deze waarde klopt niet.');
-  const problem = definition.validate ? definition.validate(value) : '';
-  if (problem) throw new SettingsError(key, problem);
-  return value;
+  return z.string({ error: INVALID_MESSAGE }).transform((raw, context) => {
+    /**
+     * Meldt een fout en stopt.
+     * @param {string} message Melding.
+     * @returns {never} Geen waarde.
+     */
+    const fail = (message) => {
+      context.addIssue({ code: 'custom', message });
+      return z.NEVER;
+    };
+    let value = raw.trim();
+    if (definition.type === 'textarea') value = value.replace(/\r\n?/g, '\n');
+    if (value.length > max) return fail(`Gebruik hoogstens ${max} tekens.`);
+    if (CONTROL_CHARACTERS.test(value) || (definition.type !== 'textarea' && /[\r\n]/.test(value))) return fail('Deze tekst bevat ongeldige tekens.');
+    if (!value) return definition.required ? fail('Vul dit veld in.') : '';
+    if (definition.type === 'secret' && definition.min && value.length < definition.min) return fail(`Gebruik minimaal ${definition.min} tekens.`);
+    if (definition.type === 'email') {
+      value = value.toLowerCase();
+      if (!EMAIL_PATTERN.test(value)) return fail('Vul een geldig e-mailadres in.');
+    }
+    if (definition.type === 'url') {
+      const normalized = normalizeUrl(value);
+      if (normalized.error !== undefined) return fail(normalized.error);
+      value = normalized.url;
+    }
+    if (definition.pattern && !definition.pattern.test(value)) return fail(definition.patternMessage || 'Deze waarde klopt niet.');
+    const problem = definition.validate ? definition.validate(value) : '';
+    return problem ? fail(problem) : value;
+  });
 }
 
 /**
- * Controleert een ingevoerde waarde voor een instelling.
+ * Het Zod-schema van een instelling, naar haar type: ja/nee (`true`/`false`, of `ja`/leeg uit een formulier), een
+ * geheel getal tussen `min` en `max`, een keuze uit `values`, of een tekst (`textSettingSchema`).
+ * @param {any} definition Beschrijving uit `SETTING_FIELDS`.
+ * @returns {import('zod').ZodType<any>} Schema dat de waarde in het juiste type geeft.
+ */
+function settingSchema(definition) {
+  if (definition.type === 'bool') {
+    return z.union([z.boolean(), z.enum(['ja', '']).transform((value) => value === 'ja')], { error: INVALID_MESSAGE });
+  }
+  if (definition.type === 'int') {
+    const message = `Kies een geheel getal van ${definition.min} tot ${definition.max}.`;
+    return z.string({ error: INVALID_MESSAGE }).trim().regex(/^-?\d{1,9}$/, { error: message }).transform(Number)
+      .pipe(z.number().min(definition.min, { error: message }).max(definition.max, { error: message }));
+  }
+  if (definition.type === 'enum') {
+    return z.string({ error: INVALID_MESSAGE }).refine((value) => definition.values.includes(value), { error: 'Kies een van de mogelijkheden.' });
+  }
+  return textSettingSchema(definition);
+}
+
+/** De schema's per beschrijving, één keer gemaakt. */
+const SETTING_SCHEMAS = new WeakMap();
+
+/**
+ * Het (bewaarde) schema van een instelling.
+ * @param {any} definition Beschrijving uit `SETTING_FIELDS`.
+ * @returns {import('zod').ZodType<any>} Schema.
+ */
+function schemaFor(definition) {
+  if (!SETTING_SCHEMAS.has(definition)) SETTING_SCHEMAS.set(definition, settingSchema(definition));
+  return SETTING_SCHEMAS.get(definition);
+}
+
+/**
+ * Controleert een ingevoerde waarde voor een instelling met haar Zod-schema.
  * @param {string} key Naam van de instelling.
  * @param {any} definition Beschrijving uit `SETTING_FIELDS`.
  * @param {*} raw Ingevoerde waarde (uit het formulier: tekst; bij `bool` ook true/false).
  * @returns {*} De waarde in het juiste type.
- * @throws {SettingsError} Bij een ongeldige waarde.
+ * @throws {SettingsError} Bij een ongeldige waarde, met de eerste melding.
  */
 function validateValue(key, definition, raw) {
-  if (definition.type === 'bool') {
-    if (typeof raw === 'boolean') return raw;
-    if (raw === 'ja' || raw === '') return raw === 'ja';
-    throw new SettingsError(key, 'Ongeldige waarde.');
-  }
-  if (typeof raw !== 'string') throw new SettingsError(key, 'Ongeldige waarde.');
-  if (definition.type === 'int') {
-    const text = raw.trim();
-    const number = /^-?\d{1,9}$/.test(text) ? Number(text) : NaN;
-    if (!Number.isInteger(number) || number < definition.min || number > definition.max) {
-      throw new SettingsError(key, `Kies een geheel getal van ${definition.min} tot ${definition.max}.`);
-    }
-    return number;
-  }
-  if (definition.type === 'enum') {
-    if (!definition.values.includes(raw)) throw new SettingsError(key, 'Kies een van de mogelijkheden.');
-    return raw;
-  }
-  return validateText(key, definition, raw);
+  const result = schemaFor(definition).safeParse(raw);
+  if (!result.success) throw new SettingsError(key, result.error.issues[0]?.message || INVALID_MESSAGE);
+  return result.data;
 }
 
 /**

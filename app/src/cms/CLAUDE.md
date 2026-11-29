@@ -5,7 +5,8 @@ Indeling in modules en parallel werken: `docs/ARCHITECTUUR.md`. Wie in deze map 
 een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de root).
 
 ## Bestanden
-- pagina's in blokken (recht `content`): `blocks.js` (`BLOCK_TYPES` met vaste velden, `STYLE_OPTIONS` uit de huisstijl, `validateBlockForm`, samenvatting per blok in `BLOCK_SUMMARIES`)
+- elk formulier van het CMS heeft een Zod-schema uit zijn velddefinitie (`*_FIELDS` + `schemaFromFields` in het bestand van zijn onderdeel)
+- pagina's in blokken (recht `content`): `blocks.js` (`BLOCK_TYPES` met vaste velden, `STYLE_OPTIONS` uit de huisstijl, `validateBlockForm` met per bloktype een Zod-schema uit de velden (`formFieldOf`, regels over meer velden in `checkBlockRules`), samenvatting per blok in `BLOCK_SUMMARIES`)
 - `block-render.js` (blokken tekenen voor site en voorbeeld: `BLOCK_RENDERERS` per type, `renderBlocks`, `loadBlockData`; nieuw bloktype = velden in `blocks.js` + renderer hier + CSS `cms-*`)
 - `drafts.js` (gedeelde opslag voor pagina's en blog: concept in de kolom `draft` met `draft_version` tegen overschrijven, versies, concept weggooien, offline/online, eerste helft van publiceren; `mediaByUrl`, `hasMenuItemFor`)
 - `draft-routes.js` (gedeelde schermlogica voor pagina's en blog: 404, audit, `finish`, en de routes bewerkscherm, publiceren, concept weggooien, versie terugzetten, offline/online, verwijderen; een wijziging hier geldt voor beide)

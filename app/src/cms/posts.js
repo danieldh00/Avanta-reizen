@@ -9,7 +9,7 @@
  * Alle vragen met gebonden parameters.
  */
 const { parse } = require('node-html-parser');
-const { cleanText } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { BLOCK_TYPES, normalizeBlocks, publishedBlocks } = require('./blocks');
 const { createDraftStore, mediaByUrl, hasMenuItemFor, safeImageUrl, ID_PATTERN } = require('./drafts');
 const { isValidSlug, recordMove } = require('../trips/slugs');
@@ -74,33 +74,39 @@ function fromLocalDateTime(value) {
   return new Date(time);
 }
 
+/** Velden van de gegevens van een bericht (Zod via `shared/form-schema.js`). */
+const POST_FIELDS = /** @type {const} */ ([
+  { name: 'title', required: true, max: POST_LIMITS.title, messages: { required: 'Vul een titel in.' } },
+  { name: 'intro', type: 'textarea', max: POST_LIMITS.intro },
+  { name: 'excerpt', max: POST_LIMITS.excerpt },
+  { name: 'seo_title', max: POST_LIMITS.seoTitle },
+  { name: 'seo_description', max: POST_LIMITS.seoDescription },
+  { name: 'post_date', check: isLocalDateTime, messages: { invalid: 'Vul een geldige datum en tijd in.' } },
+]);
+
+/** Het schema van de gegevens van een bericht. */
+const POST_SCHEMA = schemaFromFields(POST_FIELDS);
+
+/** Alleen de titel, voor een nieuw bericht. */
+const POST_TITLE_FIELDS = /** @type {const} */ ([POST_FIELDS[0]]);
+const POST_TITLE_SCHEMA = schemaFromFields(POST_TITLE_FIELDS);
+
 /**
- * Leest en controleert de gegevens van een bericht uit een formulier.
- * @param {any} body Ingezonden velden.
- * @returns {{values: {title: string, intro: string, excerpt: string, seoTitle: string, seoDescription: string, postDate: string}, errors: any}}
+ * Leest en controleert de gegevens van een bericht met het Zod-schema `POST_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {title: string, intro: string, excerpt: string, seoTitle: string, seoDescription: string, postDate: string}, errors: Record<string, string>}}
  *   Waarden en fouten.
  */
 function validatePostFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const limited = (name, key, value) => {
-    if (value.length > POST_LIMITS[key]) errors[name] = `Maximaal ${POST_LIMITS[key]} tekens.`;
-    return value.slice(0, POST_LIMITS[key]);
-  };
-  const title = cleanText(text('title'), POST_LIMITS.title + 1);
-  if (!title) errors.title = 'Vul een titel in.';
-  // eslint-disable-next-line no-control-regex
-  const intro = text('intro').replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim();
-  const postDate = text('post_date').trim();
-  if (postDate && !isLocalDateTime(postDate)) errors.post_date = 'Vul een geldige datum en tijd in.';
+  const { values, errors } = parseForm(POST_SCHEMA, POST_FIELDS, body);
   return {
     values: {
-      title: limited('title', 'title', title),
-      intro: limited('intro', 'intro', intro),
-      excerpt: limited('excerpt', 'excerpt', cleanText(text('excerpt'), POST_LIMITS.excerpt + 1)),
-      seoTitle: limited('seo_title', 'seoTitle', cleanText(text('seo_title'), POST_LIMITS.seoTitle + 1)),
-      seoDescription: limited('seo_description', 'seoDescription', cleanText(text('seo_description'), POST_LIMITS.seoDescription + 1)),
-      postDate: errors.post_date ? '' : postDate,
+      title: values.title,
+      intro: values.intro,
+      excerpt: values.excerpt,
+      seoTitle: values.seo_title,
+      seoDescription: values.seo_description,
+      postDate: errors.post_date ? '' : values.post_date,
     },
     errors,
   };
@@ -316,10 +322,7 @@ function createPosts(options) {
    * @returns {Promise<{id?: number, errors?: any}>} Nieuw id of fouten.
    */
   const create = (values, context) => db.transaction(async (client) => {
-    const title = cleanText(values.title || '', POST_LIMITS.title + 1);
-    const errors = {};
-    if (!title) errors.title = 'Vul een titel in.';
-    else if (title.length > POST_LIMITS.title) errors.title = `Maximaal ${POST_LIMITS.title} tekens.`;
+    const { values: { title }, errors } = parseForm(POST_TITLE_SCHEMA, POST_TITLE_FIELDS, values);
     const taken = await slugTaken(client, values.slug, null, true);
     if (taken) errors.slug = taken;
     if (Object.keys(errors).length) return { errors };

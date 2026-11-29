@@ -53,7 +53,11 @@ test('doorverwijzingen: paden normaliseren en controleren', () => {
   }
 
   const ok = validateRedirect({ from: '/oude-reis', to: '/reis/albanie/?bron=oud', status: '302' });
-  assert.deepEqual(ok, { values: { fromPath: '/oude-reis', toUrl: '/reis/albanie/?bron=oud', status: 302 }, errors: {} });
+  assert.deepEqual(ok.values, { fromPath: '/oude-reis', toUrl: '/reis/albanie/?bron=oud', status: 302, note: '' });
+  assert.deepEqual(ok.errors, {});
+  assert.equal(validateRedirect({ from: '/', to: '/reizen/' }).errors.from, 'De homepage kan niet worden doorverwezen.');
+  assert.equal(validateRedirect({ from: '/x/', to: '/y/', note: 'n'.repeat(201) }).errors.note, 'Hoogstens 200 tekens.');
+  assert.equal(validateRedirect({ from: '/x/' }).errors.to, 'Vul een pad op de site in (begint met /) of een volledig adres dat met https:// begint.');
   assert.equal(validateRedirect({ from: '/x/', to: 'https://example.org/pad', status: 'iets' }).values.status, 301);
   assert.equal(validateRedirect({ from: '/x/', to: 'https://example.org/pad' }).values.toUrl, 'https://example.org/pad');
   for (const to of ['http://example.org/', 'javascript:alert(1)', '//evil.example/', 'https://user:pw@example.org/', '/a b', '/x?<b>', '', `https://example.org/${'x'.repeat(500)}`]) {

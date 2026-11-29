@@ -73,6 +73,8 @@ test('blokken: velden controleren, opschonen en veilige links', () => {
   assert.ok(validateBlockForm(newBlock('knoppen'), { f_knoppen_0_tekst: 'Zonder adres' }).errors.f_knoppen_0_link);
   assert.ok(validateBlockForm(newBlock('citaat'), { f_tekst: 'x'.repeat(1001) }).errors.f_tekst);
   assert.equal(validateBlockForm(newBlock('citaat'), { f_tekst: ['a', 'b'] }).errors.f_tekst, 'Vul dit veld in.', 'herhaald veld telt als leeg');
+  assert.deepEqual(Object.keys(validateBlockForm(newBlock('banner'), {}).block.data), Object.keys(newBlock('banner').data), 'gegevens in de volgorde van de velddefinitie');
+  assert.equal(validateBlockForm(newBlock('citaat'), { f_tekst: 'x'.repeat(1001) }).errors.f_tekst, 'Maximaal 1000 tekens.');
 
   const fields = validatePageFields({ title: '  Over ons  ', pretitle: '', intro: 'Hallo\r\nwereld' });
   assert.deepEqual(fields.errors, {});

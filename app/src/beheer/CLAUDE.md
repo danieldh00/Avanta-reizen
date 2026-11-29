@@ -6,7 +6,7 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 
 ## Bestanden
 - Beheer onder `/app/beheer/` (recht `systeem`): `instellingen/<groep>.js` (per groep van Beheer de instellingen `FIELDS` en de secties `GROUP`; `index.js` noemt de groepen)
-- `settings.js` (`SETTING_FIELDS` = alle groepen samen, database → env → standaard, geheimen via vault)
+- `settings.js` (`SETTING_FIELDS` = alle groepen samen, database → env → standaard, geheimen via vault; controle per soort instelling met een Zod-schema, `settingSchema`)
 - `indeling.js` (`GROUPS` + zoeken)
 - `routes.js` (startpagina met stand en kaarten, systeemoverzicht, lijst met alle instellingen, formulieren)
 - `redirect-routes.js` (doorverwijzingen, 404-lijst)

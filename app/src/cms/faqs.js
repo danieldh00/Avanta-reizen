@@ -6,7 +6,7 @@
  * gemaakt of gewijzigd krijgt `managed_in_crm`, zodat de WordPress-import hem laat staan. Elke wijziging schrijft de
  * audit in dezelfde transactie. Alle vragen met gebonden parameters.
  */
-const { cleanText } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { slugify } = require('../trips/slugs');
 const { sanitizeHtml } = require('../../tools/import/sanitize');
 const { validId } = require('../shared/text');
@@ -14,61 +14,65 @@ const { validId } = require('../shared/text');
 /** Maximale lengtes en aantallen. */
 const FAQ_LIMITS = { category: 120, question: 300, answer: 20_000, categories: 50, questions: 500 };
 
+/** Volgorde in de lijst: een heel getal, leeg = 0. */
+const SORT_ORDER_FIELD = /** @type {const} */ ({ name: 'sort_order', type: 'integer', min: -999_999, max: 999_999, messages: { invalid: 'Vul een heel getal in.' } });
+
 /**
- * Leest een volgorde (heel getal, mag leeg).
- * @param {string} text Ingevulde tekst.
- * @param {any} errors Fouten (wordt aangevuld).
+ * De volgorde uit een gecontroleerd formulier.
+ * @param {string} value Schone waarde.
+ * @param {(string|undefined)} error Melding bij het veld.
  * @returns {number} Volgorde (0 als leeg of ongeldig).
  */
-function readSortOrder(text, errors) {
-  const order = text.trim();
-  if (order && !/^-?\d{1,6}$/.test(order)) {
-    errors.sort_order = 'Vul een heel getal in.';
-    return 0;
-  }
-  return order ? Number(order) : 0;
-}
+const sortOrderOf = (value, error) => (value && !error ? Number(value) : 0);
 
 /**
- * Leest en controleert een categorie uit een formulier. De naam mag geen `<` of `>` bevatten (het FAQ-blok kiest een
- * categorie op naam).
- * @param {any} body Ingezonden velden.
- * @returns {{values: {name: string, sortOrder: number}, errors: any}} Waarden en fouten.
+ * Velden van een FAQ-categorie (Zod via `shared/form-schema.js`). De naam mag geen `<` of `>` bevatten (het FAQ-blok
+ * kiest een categorie op naam).
+ */
+const CATEGORY_FIELDS = /** @type {const} */ ([
+  { name: 'name', required: true, max: FAQ_LIMITS.category, check: (/** @type {string} */ value) => !/[<>]/.test(value), messages: { required: 'Vul een naam in.', invalid: 'Gebruik geen < of >.' } },
+  SORT_ORDER_FIELD,
+]);
+const CATEGORY_SCHEMA = schemaFromFields(CATEGORY_FIELDS);
+
+/**
+ * Leest en controleert een categorie met het Zod-schema `CATEGORY_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {name: string, sortOrder: number}, errors: Record<string, string>}} Waarden en fouten.
  */
 function validateCategoryFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const name = cleanText(text('name'), FAQ_LIMITS.category + 1);
-  if (!name) errors.name = 'Vul een naam in.';
-  else if (name.length > FAQ_LIMITS.category) errors.name = `Maximaal ${FAQ_LIMITS.category} tekens.`;
-  else if (/[<>]/.test(name)) errors.name = 'Gebruik geen < of >.';
-  const sortOrder = readSortOrder(text('sort_order'), errors);
-  return { values: { name: name.slice(0, FAQ_LIMITS.category), sortOrder }, errors };
+  const { values, errors } = parseForm(CATEGORY_SCHEMA, CATEGORY_FIELDS, body);
+  return { values: { name: values.name, sortOrder: sortOrderOf(values.sort_order, errors.sort_order) }, errors };
 }
 
+/** Velden van een vraag; het antwoord is opgemaakte tekst en gaat door `sanitizeHtml`. */
+const QUESTION_FIELDS = /** @type {const} */ ([
+  { name: 'question', required: true, max: FAQ_LIMITS.question, messages: { required: 'Vul een vraag in.' } },
+  { name: 'category_id', required: true, check: validId, messages: { required: 'Kies een categorie.', invalid: 'Kies een categorie.' } },
+  { name: 'answer', type: 'richtext', max: FAQ_LIMITS.answer },
+  SORT_ORDER_FIELD,
+]);
+
+/** Het schema van een vraag: de regels uit `QUESTION_FIELDS`, plus een antwoord dat na het opschonen niet leeg is. */
+const QUESTION_SCHEMA = schemaFromFields(QUESTION_FIELDS).superRefine((values, issues) => {
+  if (values.answer.length <= FAQ_LIMITS.answer && !sanitizeHtml(values.answer)) issues.addIssue({ code: 'custom', path: ['answer'], message: 'Vul een antwoord in.' });
+});
+
 /**
- * Leest en controleert een vraag uit een formulier; het antwoord gaat door `sanitizeHtml`.
- * @param {any} body Ingezonden velden.
- * @returns {{values: {question: string, categoryId: string, answerHtml: string, answerInput: string, sortOrder: number}, errors: any}} Waarden en fouten.
+ * Leest en controleert een vraag met het Zod-schema `QUESTION_SCHEMA`; het antwoord gaat door `sanitizeHtml`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {question: string, categoryId: string, answerHtml: string, answerInput: string, sortOrder: number}, errors: Record<string, string>}} Waarden en fouten.
  */
 function validateQuestionFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const question = cleanText(text('question'), FAQ_LIMITS.question + 1);
-  if (!question) errors.question = 'Vul een vraag in.';
-  else if (question.length > FAQ_LIMITS.question) errors.question = `Maximaal ${FAQ_LIMITS.question} tekens.`;
-  const categoryId = text('category_id').trim();
-  if (!/^\d{1,9}$/.test(categoryId)) errors.category_id = 'Kies een categorie.';
-  const answerInput = text('answer');
-  let answerHtml = '';
-  if (answerInput.length > FAQ_LIMITS.answer) errors.answer = `Maximaal ${FAQ_LIMITS.answer} tekens.`;
-  else {
-    answerHtml = sanitizeHtml(answerInput);
-    if (!answerHtml) errors.answer = 'Vul een antwoord in.';
-  }
-  const sortOrder = readSortOrder(text('sort_order'), errors);
+  const { values, errors } = parseForm(QUESTION_SCHEMA, QUESTION_FIELDS, body);
   return {
-    values: { question: question.slice(0, FAQ_LIMITS.question), categoryId, answerHtml, answerInput: answerInput.slice(0, FAQ_LIMITS.answer), sortOrder },
+    values: {
+      question: values.question,
+      categoryId: values.category_id,
+      answerHtml: errors.answer ? '' : sanitizeHtml(values.answer),
+      answerInput: values.answer,
+      sortOrder: sortOrderOf(values.sort_order, errors.sort_order),
+    },
     errors,
   };
 }

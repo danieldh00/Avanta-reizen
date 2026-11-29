@@ -9,6 +9,7 @@
  *   een bot nooit een schrijfactie per verzoek kost. De lijst groeit tot hoogstens `MAX_NOT_FOUND_ROWS` regels en
  *   regels die de bewaartermijn (instelling `notFoundRetentionDays`, standaard `NOT_FOUND_RETENTION_DAYS`) niet meer zijn gezien, worden opgeruimd.
  */
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 
 /** Hoogste aantal regels in de 404-lijst; daarna worden alleen bestaande regels nog bijgeteld. */
 const MAX_NOT_FOUND_ROWS = 5000;
@@ -81,39 +82,79 @@ function isNoisePath(path) {
   return NOISE_EXTENSIONS.test(lower.replace(/\/+$/, ''));
 }
 
+/** Hoogste lengte van de notitie bij een doorverwijzing. */
+const MAX_REDIRECT_NOTE_LENGTH = 200;
+
+/** Melding bij een ongeldig oud pad. */
+const FROM_MESSAGE = 'Vul een pad in dat met / begint, zonder spaties (de querystring telt niet mee).';
+
+/** Velden van het formulier voor een nieuwe doorverwijzing (Zod via `shared/form-schema.js`). */
+const REDIRECT_FIELDS = /** @type {const} */ ([
+  { name: 'from', required: true, check: (/** @type {string} */ value) => Boolean(normalizePath(value)), messages: { required: FROM_MESSAGE, invalid: FROM_MESSAGE } },
+  { name: 'to', required: true, messages: { required: 'Vul een pad op de site in (begint met /) of een volledig adres dat met https:// begint.' } },
+  { name: 'status' },
+  // Een tekstvak houdt regeleinden en tabs, zodat ze een melding geven in plaats van stil een spatie te worden.
+  {
+    name: 'note', type: 'textarea', max: MAX_REDIRECT_NOTE_LENGTH, check: (/** @type {string} */ value) => !/[\n\t]/.test(value),
+    messages: { max: `Hoogstens ${MAX_REDIRECT_NOTE_LENGTH} tekens.`, invalid: 'Gebruik geen regeleinden of stuurtekens.' },
+  },
+]);
+
 /**
- * Controleert een nieuwe doorverwijzing.
- * @param {{from: *, to: *, status: *}} input Invoer uit het formulier.
- * @returns {{values: {fromPath: string, toUrl: string, status: number}, errors: any}} Schone waarden en fouten per veld.
+ * Het nieuwe adres van een doorverwijzing: een pad op de site (met querystring) of een volledig https-adres.
+ * @param {string} to Schone invoer.
+ * @returns {{url: string, error?: undefined}|{url?: undefined, error: string}} Het adres, of een melding.
  */
-function validateRedirect(input) {
-  const errors = {};
-  const fromPath = typeof input.from === 'string' ? normalizePath(input.from) : '';
-  if (!fromPath) errors.from = 'Vul een pad in dat met / begint, zonder spaties (de querystring telt niet mee).';
-  else if (isReservedPath(fromPath)) errors.from = 'Adressen onder /app/ en /api/ kunnen niet worden doorverwezen.';
-  let toUrl = '';
-  const to = typeof input.to === 'string' ? input.to.trim() : '';
+function redirectTarget(to) {
+  let url;
   if (to.startsWith('/') && !to.startsWith('//')) {
     const [pathPart, ...rest] = to.split('?');
     const path = normalizePath(pathPart);
     const query = rest.join('?');
-    if (!path || /[\s<>"#\\]/.test(query)) errors.to = 'Dit pad klopt niet.';
-    else toUrl = query ? `${path}?${query}` : path;
+    if (!path || /[\s<>"#\\]/.test(query)) return { error: 'Dit pad klopt niet.' };
+    url = query ? `${path}?${query}` : path;
   } else if (/^https:\/\//i.test(to)) {
     try {
-      const url = new URL(to);
-      if (url.username || url.password) errors.to = 'Een adres met een gebruikersnaam of wachtwoord kan niet.';
-      else toUrl = url.toString();
+      const parsed = new URL(to);
+      if (parsed.username || parsed.password) return { error: 'Een adres met een gebruikersnaam of wachtwoord kan niet.' };
+      url = parsed.toString();
     } catch (_) {
-      errors.to = 'Dit adres klopt niet.';
+      return { error: 'Dit adres klopt niet.' };
     }
   } else {
-    errors.to = 'Vul een pad op de site in (begint met /) of een volledig adres dat met https:// begint.';
+    return { error: 'Vul een pad op de site in (begint met /) of een volledig adres dat met https:// begint.' };
   }
-  if (toUrl.length > 500) errors.to = 'Dit adres is te lang.';
-  if (!errors.from && !errors.to && toUrl.split('?')[0] === fromPath) errors.to = 'Het nieuwe adres is gelijk aan het oude.';
-  const status = input.status === '302' ? 302 : 301;
-  return { values: { fromPath, toUrl, status }, errors };
+  return url.length > 500 ? { error: 'Dit adres is te lang.' } : { url };
+}
+
+/**
+ * Het schema van een nieuwe doorverwijzing: de regels per veld, plus geen adres van het CRM, de API of de homepage als
+ * oud pad, een geldig nieuw adres en niet gelijk aan het oude.
+ */
+const REDIRECT_SCHEMA = schemaFromFields(REDIRECT_FIELDS).superRefine((values, issues) => {
+  const fromPath = normalizePath(values.from);
+  const fromProblem = !fromPath ? '' : (isReservedPath(fromPath) && 'Adressen onder /app/ en /api/ kunnen niet worden doorverwezen.') || (fromPath === '/' && 'De homepage kan niet worden doorverwezen.');
+  if (fromProblem) issues.addIssue({ code: 'custom', path: ['from'], message: fromProblem });
+  if (!values.to) return;
+  const target = redirectTarget(values.to);
+  if (target.error) issues.addIssue({ code: 'custom', path: ['to'], message: target.error });
+  else if (fromPath && !fromProblem && (target.url || '').split('?')[0] === fromPath) issues.addIssue({ code: 'custom', path: ['to'], message: 'Het nieuwe adres is gelijk aan het oude.' });
+});
+
+/**
+ * Controleert een nieuwe doorverwijzing met het Zod-schema `REDIRECT_SCHEMA`.
+ * @param {Record<string, unknown>} input Invoer uit het formulier (`from`, `to`, `status`, `note`).
+ * @returns {{values: {fromPath: string, toUrl: string, status: number, note: string}, errors: Record<string, string>, form: Record<string, string>}}
+ *   Schone waarden, fouten per veld en de schone invoer (om het formulier opnieuw te tonen).
+ */
+function validateRedirect(input) {
+  const { values: form, errors } = parseForm(REDIRECT_SCHEMA, REDIRECT_FIELDS, input);
+  const target = errors.to ? { url: '' } : redirectTarget(form.to);
+  return {
+    values: { fromPath: errors.from ? '' : normalizePath(form.from), toUrl: target.url || '', status: form.status === '302' ? 302 : 301, note: form.note },
+    errors,
+    form,
+  };
 }
 
 /**
@@ -302,6 +343,6 @@ function createRedirects(options) {
 }
 
 module.exports = {
-  createRedirects, validateRedirect, normalizePath, isReservedPath, isNoisePath, referrerHostOf, MAX_NOT_FOUND_ROWS,
+  createRedirects, validateRedirect, normalizePath, MAX_REDIRECT_NOTE_LENGTH, isReservedPath, isNoisePath, referrerHostOf, MAX_NOT_FOUND_ROWS,
   MAX_PENDING_PATHS, NOT_FOUND_RETENTION_DAYS,
 };

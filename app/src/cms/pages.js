@@ -7,7 +7,8 @@
  * kolommen. Elke wijziging controleert `draft_version` (twee tabbladen overschrijven elkaar niet) en schrijft de audit
  * in dezelfde transactie. Alle vragen met gebonden parameters.
  */
-const { cleanText, mediaUrl } = require('../media/library');
+const { mediaUrl } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { normalizeBlocks, normalizeImage, publishedBlocks, newBlock } = require('./blocks');
 const { createDraftStore, mediaByUrl, hasMenuItemFor, safeImageUrl, ID_PATTERN } = require('./drafts');
 const { isValidSlug, recordMove } = require('../trips/slugs');
@@ -31,35 +32,32 @@ const IMAGE_WIDTH = 1600;
 const PAGE_COLUMNS = `p.id, p.path, p.title, p.pretitle, p.intro, p.image_url, p.blocks, p.body_html, p.published, p.draft, p.draft_version,
   p.managed_in_crm, p.created_at, p.updated_at, p.legacy_id, p.seo_title, p.seo_description`;
 
+/** Velden van de gegevens van een pagina (Zod via `shared/form-schema.js`). */
+const PAGE_FIELDS = /** @type {const} */ ([
+  { name: 'title', required: true, max: PAGE_LIMITS.title, messages: { required: 'Vul een titel in.' } },
+  { name: 'pretitle', max: PAGE_LIMITS.pretitle },
+  { name: 'intro', type: 'textarea', max: PAGE_LIMITS.intro },
+  { name: 'seo_title', max: PAGE_LIMITS.seoTitle },
+  { name: 'seo_description', max: PAGE_LIMITS.seoDescription },
+]);
+
+/** Het schema van de gegevens van een pagina. */
+const PAGE_SCHEMA = schemaFromFields(PAGE_FIELDS);
+
+/** Alleen de titel, voor een nieuwe pagina. */
+const PAGE_TITLE_FIELDS = /** @type {const} */ ([PAGE_FIELDS[0]]);
+const PAGE_TITLE_SCHEMA = schemaFromFields(PAGE_TITLE_FIELDS);
+
 /**
- * Leest en controleert de gegevens van een pagina (titel, bovenkop, inleiding) uit een formulier.
- * @param {any} body Ingezonden velden.
+ * Leest en controleert de gegevens van een pagina (titel, bovenkop, inleiding, SEO) met het Zod-schema `PAGE_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
  * @returns {{values: {title: string, pretitle: string, intro: string, seoTitle: string, seoDescription: string},
- *   errors: any}} Waarden en fouten.
+ *   errors: Record<string, string>}} Waarden en fouten.
  */
 function validatePageFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const title = cleanText(text('title'), PAGE_LIMITS.title + 1);
-  if (!title) errors.title = 'Vul een titel in.';
-  else if (title.length > PAGE_LIMITS.title) errors.title = `Maximaal ${PAGE_LIMITS.title} tekens.`;
-  const pretitle = cleanText(text('pretitle'), PAGE_LIMITS.pretitle + 1);
-  if (pretitle.length > PAGE_LIMITS.pretitle) errors.pretitle = `Maximaal ${PAGE_LIMITS.pretitle} tekens.`;
-  // eslint-disable-next-line no-control-regex
-  const intro = text('intro').replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim();
-  if (intro.length > PAGE_LIMITS.intro) errors.intro = `Maximaal ${PAGE_LIMITS.intro} tekens.`;
-  const seoTitle = cleanText(text('seo_title'), PAGE_LIMITS.seoTitle + 1);
-  if (seoTitle.length > PAGE_LIMITS.seoTitle) errors.seo_title = `Maximaal ${PAGE_LIMITS.seoTitle} tekens.`;
-  const seoDescription = cleanText(text('seo_description'), PAGE_LIMITS.seoDescription + 1);
-  if (seoDescription.length > PAGE_LIMITS.seoDescription) errors.seo_description = `Maximaal ${PAGE_LIMITS.seoDescription} tekens.`;
+  const { values, errors } = parseForm(PAGE_SCHEMA, PAGE_FIELDS, body);
   return {
-    values: {
-      title: title.slice(0, PAGE_LIMITS.title),
-      pretitle: pretitle.slice(0, PAGE_LIMITS.pretitle),
-      intro: intro.slice(0, PAGE_LIMITS.intro),
-      seoTitle: seoTitle.slice(0, PAGE_LIMITS.seoTitle),
-      seoDescription: seoDescription.slice(0, PAGE_LIMITS.seoDescription),
-    },
+    values: { title: values.title, pretitle: values.pretitle, intro: values.intro, seoTitle: values.seo_title, seoDescription: values.seo_description },
     errors,
   };
 }
@@ -294,10 +292,7 @@ function createPages(options) {
    * @returns {Promise<{id?: number, errors?: any}>} Nieuw id of fouten.
    */
   const create = (values, context) => db.transaction(async (client) => {
-    const title = cleanText(values.title || '', PAGE_LIMITS.title + 1);
-    const errors = {};
-    if (!title) errors.title = 'Vul een titel in.';
-    else if (title.length > PAGE_LIMITS.title) errors.title = `Maximaal ${PAGE_LIMITS.title} tekens.`;
+    const { values: { title }, errors } = parseForm(PAGE_TITLE_SCHEMA, PAGE_TITLE_FIELDS, values);
     const built = buildPagePath(values.slug, values.parentPath);
     if (built.error) errors.slug = built.error;
     if (!built.error && values.parentPath !== '/') {
