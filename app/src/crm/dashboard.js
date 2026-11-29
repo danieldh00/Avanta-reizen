@@ -229,7 +229,7 @@ function renderTodo(data) {
     data.latePayments === undefined ? null : { count: data.latePayments === FAILED ? FAILED : data.latePayments.count, atLeast: data.latePayments !== FAILED && data.latePayments.atLeast, label: 'Te late betalingen', href: '/app/betalingen/?weergave=te-laat' },
     data.duplicates === undefined ? null : { count: data.duplicates, label: 'Mogelijk dubbele deelnemers', href: '/app/deelnemers/?dubbel=1' },
     data.draftTrips === undefined ? null : { count: data.draftTrips, label: 'Reizen in concept', href: '/app/reizen/?status=concept' },
-  ].filter(Boolean);
+  ].filter((tile) => tile !== null);
   if (!tiles.length) return '';
   return html`<section class="crm-panel" aria-labelledby="overzicht-te-doen">
     <h2 id="overzicht-te-doen">Te doen</h2>
@@ -262,7 +262,7 @@ function renderDepartures(data) {
       },
     },
     access.payments ? { label: 'Openstaand', numeric: true, cell: (trip) => payments.formatAmount(Number(trip.outstanding_cents)) } : null,
-  ].filter(Boolean);
+  ].filter((column) => column !== null);
   return html`<section class="crm-panel" aria-labelledby="overzicht-vertrekken">
     <h2 id="overzicht-vertrekken">Komende vertrekken</h2>
     ${data.departures === FAILED ? renderFailed() : ui.renderTable({ caption: 'Komende vertrekken', empty: 'Er staan geen vertrekken gepland.', rows: data.departures, columns })}

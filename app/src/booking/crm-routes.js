@@ -219,6 +219,7 @@ function createBookingRoutes(options) {
    */
   const renderBooking = async (req, booking, state = {}) => {
     const showPayments = roleHasGlobalRight(req.user.role, 'betalingen');
+    /** @type {any} */
     let paymentSummary = null;
     if (showPayments) {
       const summary = payments.summarize({ booking, ...(await payments.loadLines(db, booking.id)), terms: payments.termsFrom(settings), today: payments.localDay(now()) });

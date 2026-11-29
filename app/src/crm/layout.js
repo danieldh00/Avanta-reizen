@@ -100,7 +100,7 @@ const BEHEER_ICONS = {
 
 /**
  * Formatteert een tijdstip in Europe/Amsterdam (dd-mm-jjjj uu:mm).
- * @param {(Date|string|null)} value Tijdstip.
+ * @param {(Date|string|null|undefined)} value Tijdstip (leeg: een streepje).
  * @returns {string} Tekst, of een streepje.
  */
 function formatDateTime(value) {

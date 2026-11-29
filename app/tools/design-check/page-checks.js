@@ -73,7 +73,7 @@ function runPageChecks(context) {
    */
   const describe = (element) => {
     const parts = [];
-    for (let current = element; current && current !== document.body && parts.length < 3; current = current.parentElement) {
+    for (let current = /** @type {Element|null} */ (element); current && current !== document.body && parts.length < 3; current = current.parentElement) {
       let part = current.tagName.toLowerCase();
       if (current.id && !/\d{3,}/.test(current.id)) part += `#${current.id}`;
       const classes = [...current.classList].filter((name) => !/\d{3,}/.test(name)).slice(0, 2);
@@ -111,7 +111,7 @@ function runPageChecks(context) {
    * @returns {boolean} In een vaste laag.
    */
   const inFixedLayer = (element) => {
-    for (let current = element; current; current = current.parentElement) {
+    for (let current = /** @type {Element|null} */ (element); current; current = current.parentElement) {
       const position = getComputedStyle(current).position;
       if (position === 'fixed' || position === 'sticky') return true;
     }
@@ -201,7 +201,7 @@ function runPageChecks(context) {
     if (element.matches(controlSelector)) return [element.getBoundingClientRect()];
     const rects = [];
     for (const node of element.childNodes) {
-      if (node.nodeType !== 3 || !node.textContent.trim()) continue;
+      if (node.nodeType !== 3 || !(node.textContent || '').trim()) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 1 && rect.height > 1));
@@ -261,7 +261,7 @@ function runPageChecks(context) {
   }
 
   // 5. Bijna-gelijke linkerranden van onder elkaar gestapelde blokken (zelfde ouder) en van formuliervelden.
-  const parents = new Set(visible.map((element) => element.parentElement).filter(Boolean));
+  const parents = new Set(visible.map((element) => element.parentElement).filter((parent) => parent !== null));
   for (const parent of parents) {
     const children = [...parent.children].filter((child) => isVisible(child) && !inFixedLayer(child) && getComputedStyle(child).position !== 'absolute' && getComputedStyle(child).float === 'none');
     if (children.length < 2) continue;

@@ -27,7 +27,7 @@ const ADDRESS_IN_TEXT = /[^\s<>()"',;:@]+@[^\s<>()"',;:@]+/g;
  * Of een waarde een bruikbaar e-mailadres is. Het domein wordt eerst naar zijn ASCII-vorm (punycode) omgezet, zodat
  * ook internationale domeinnamen kloppen.
  * @param {*} value De waarde.
- * @returns {boolean} Waar bij een geldig e-mailadres (hoogstens 200 tekens).
+ * @returns {value is string} Waar bij een geldig e-mailadres (hoogstens 200 tekens).
  */
 function validEmail(value) {
   if (typeof value !== 'string' || value.length > 200) return false;

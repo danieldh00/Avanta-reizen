@@ -142,9 +142,12 @@ function createDrive(options) {
   /** Lopende koppelverzoeken: state → {userId, expires}. */
   const pending = new Map();
   /** Toegangstoken in het geheugen (nooit op schijf): {token, expires}. */
+  /** @type {{token: string, expires: number}|null} */
   let access = null;
   /** Lopende synchronisatie, en de synchronisatie die erna nog moet lopen (een aanvraag tijdens een lopende). */
+  /** @type {Promise<{skipped?: string, uploaded?: string[], removed?: string[]}>|null} */
   let syncing = null;
+  /** @type {Promise<{skipped?: string, uploaded?: string[], removed?: string[]}>|null} */
   let queued = null;
   /** Telt koppelen en ontkoppelen: een synchronisatie die daarvóór begon, schrijft haar uitkomst niet meer weg. */
   let generation = 0;

@@ -25,7 +25,7 @@ const CATEGORIES = {
 };
 
 /** Keuzelijsten van het formulier (waarde → label), voor leesbare cellen. */
-const OPTION_LABELS = Object.fromEntries(FIELDS.filter((field) => field.options).map((field) => [field.name, Object.fromEntries(field.options.map((option) => [option.value, option.label]))]));
+const OPTION_LABELS = Object.fromEntries(FIELDS.flatMap((field) => (field.options ? [[field.name, Object.fromEntries(field.options.map((option) => [option.value, option.label]))]] : [])));
 
 /** Tekst in een cel als een blok niet te ontsleutelen is (andere hoofdsleutel of beschadigd). */
 const UNREADABLE = '(niet te openen)';

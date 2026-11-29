@@ -16,6 +16,7 @@ const { createRateLimiter } = require('../security/rate-limit');
 const { createMediaLibrary, linkImportedMedia, mediaUrl, TEXT_LIMITS } = require('./library');
 const { ImageError, MAX_UPLOAD_BYTES } = require('./images');
 const { asError } = require('../shared/errors');
+const { MEDIA_DIR } = require('../paths');
 
 /** Basispad van de bibliotheek. */
 const BASE = '/app/fotobibliotheek/';
@@ -55,7 +56,7 @@ function readMultipart(req, tokenValid) {
     try {
       busboy = Busboy({ headers: req.headers, limits: { files: MAX_FILES, fileSize: MAX_UPLOAD_BYTES, fields: 10, fieldSize: 1024, parts: MAX_FILES + 10 } });
     } catch (error) {
-      reject(Object.assign(error, { status: 400 }));
+      reject(Object.assign(asError(error), { status: 400 }));
       return;
     }
     const fields = {};
@@ -90,6 +91,7 @@ function readMultipart(req, tokenValid) {
         return;
       }
       const chunks = [];
+      /** @type {{filename: string, buffer: Buffer|null, truncated: boolean}} */
       const entry = { filename: String(info.filename || ''), buffer: null, truncated: false };
       files.push(entry);
       stream.on('data', (chunk) => chunks.push(chunk));
@@ -130,13 +132,14 @@ function tripReturnPath(value) {
  * Maakt de routes van de fotobibliotheek.
  * @param {{db: any, auth: any, library?: any, mediaDir?: string, now?: () => number,
  *   limits?: {uploadsPerHour?: number, maxParallelUploads?: number, linksPerMinute?: number}}} options
- *   Database, sessie- en rechtenlaag, de fotobibliotheek (of de map met bestanden om er een te maken) en (voor tests)
+ *   Database, sessie- en rechtenlaag, de fotobibliotheek (of de map met bestanden om er een te maken, standaard
+ *   `DATA_DIR/media`) en (voor tests)
  *   de klok en andere grenzen.
  * @returns {express.Router} Router.
  */
 function createMediaRoutes(options) {
   const { db, auth } = options;
-  const library = options.library || createMediaLibrary({ db, mediaDir: options.mediaDir });
+  const library = options.library || createMediaLibrary({ db, mediaDir: options.mediaDir || MEDIA_DIR });
   const router = express.Router();
   const guard = auth.requireRight('media');
   const uploadsPerHour = options.limits?.uploadsPerHour ?? UPLOADS_PER_HOUR;

@@ -118,8 +118,8 @@ function createAuditRoutes(options) {
     const id = String(row.entity_id || '');
     const shortId = id.length > RECORD_ID_MAX ? `${id.slice(0, RECORD_ID_MAX - 1)}…` : id;
     const label = id ? `${name} #${shortId}` : name;
-    const link = entity && entity.href && /^\d{1,18}$/.test(id);
-    return html`<span class="crm-audit-record"${shortId === id ? '' : html` title="${id}"`}>${link ? html`<a href="${entity.href(id)}">${label}</a>` : label}</span>`;
+    const href = entity && entity.href && /^\d{1,18}$/.test(id) ? entity.href(id) : '';
+    return html`<span class="crm-audit-record"${shortId === id ? '' : html` title="${id}"`}>${href ? html`<a href="${href}">${label}</a>` : label}</span>`;
   };
 
   router.get('/auditlog/', guard, async (req, res, next) => {

@@ -164,7 +164,10 @@ function createSettings(options) {
   const fields = options.fields || SETTING_FIELDS;
   /** Waarden uit de database (geheimen ontsleuteld), per naam. */
   let stored = new Map();
-  /** Lopende of afgeronde eerste lading. */
+  /**
+   * Lopende of afgeronde eerste lading.
+   * @type {Promise<void>|null}
+   */
   let loading = null;
 
   /**

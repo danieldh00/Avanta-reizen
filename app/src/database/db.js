@@ -48,7 +48,7 @@ function poolOptions(connectionString, env = process.env) {
 
 /**
  * Maakt een verbinding met PostgreSQL.
- * @param {string} connectionString Verbindings-URL (DATABASE_URL).
+ * @param {string|undefined} connectionString Verbindings-URL (DATABASE_URL); ontbreekt hij, dan volgt een fout.
  * @param {{statementTimeoutMs?: number}} [options] `statementTimeoutMs`: eigen tijdslimiet per query; `0` = geen limiet.
  *   De opdrachtregel (back-up, sleutelrotatie, testdata, import) geeft `0` mee: die doet bewust lang werk.
  * @returns {{query: Function, transaction: Function, migrate: Function, close: Function, pool: Pool}} De database.

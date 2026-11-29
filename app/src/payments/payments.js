@@ -87,7 +87,8 @@ function formatAmount(cents) {
  */
 function initialCharges(booking) {
   const charges = [];
-  if (Number.isInteger(booking.priceCents) && booking.priceCents > 0) charges.push({ kind: 'reissom', amountCents: booking.priceCents });
+  const { priceCents } = booking;
+  if (priceCents !== null && Number.isInteger(priceCents) && priceCents > 0) charges.push({ kind: 'reissom', amountCents: priceCents });
   charges.push({ kind: 'sgr', amountCents: SGR_CENTS });
   if (booking.paymentChoice === 'aanbetaling') charges.push({ kind: 'boekingskosten', amountCents: BOOKING_FEE_CENTS });
   return charges;

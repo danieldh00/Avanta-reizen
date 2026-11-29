@@ -58,7 +58,7 @@ function bodyImage(node) {
  * `page-content__image` (gecentreerd, breder dan de tekst), een fotogalerij als strook en een YouTube-video op volle
  * breedte. De blokken zijn letterlijke stukken van de opgeschoonde HTML (geen nieuwe opmaak); alleen galerij en video
  * worden opnieuw opgebouwd uit gecontroleerde waarden.
- * @param {string} bodyHtml Opgeschoonde HTML uit de import.
+ * @param {(string|undefined)} bodyHtml Opgeschoonde HTML uit de import (ontbrekend: geen inhoud).
  * @param {string} title Titel van het bericht of de pagina (voor de video).
  * @returns {{blocks: any[], hasVideo: boolean}} De blokken en of er een video in staat (voor de CSP).
  */
@@ -112,7 +112,7 @@ function contentBlocks(bodyHtml, title) {
 
 /**
  * Inleiding boven de inhoud (grote Playfair-tekst), als die er is.
- * @param {string} text Inleiding.
+ * @param {string|null} [text] Inleiding.
  * @returns {(any|string)} HTML of leeg.
  */
 function introduction(text) {

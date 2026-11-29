@@ -23,7 +23,7 @@ const FORWARDING_HEADERS = ['forwarded', 'x-forwarded-for', 'x-real-ip', 'cf-con
 
 /**
  * Haalt het IPv4-deel uit een IPv4-adres in IPv6-vorm (`::ffff:172.18.0.1` → `172.18.0.1`).
- * @param {string} address Adres van de verbinding.
+ * @param {string} [address] Adres van de verbinding (ontbrekend: leeg).
  * @returns {string} Het adres in zijn eigen vorm.
  */
 function plainAddress(address) {

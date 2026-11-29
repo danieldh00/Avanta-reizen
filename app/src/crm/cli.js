@@ -31,7 +31,7 @@ const USAGE = 'Gebruik: node src/crm/cli.js beheerder-herstel <e-mailadres>';
 function temporaryPassword() {
   const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const characters = Array.from({ length: 24 }, () => alphabet[crypto.randomInt(alphabet.length)]);
-  return characters.join('').match(/.{4}/g).join('-');
+  return (characters.join('').match(/.{4}/g) || []).join('-');
 }
 
 /**

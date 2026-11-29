@@ -49,14 +49,15 @@ function createRetentionRoutes(options) {
    */
   const renderPanel = (req, state = {}) => {
     const view = retention.view();
+    const { preview } = state;
     const csrfField = html`<input type="hidden" name="_csrf" value="${req.session.csrf}">`;
     return html`<h2 id="opschonen">Opschonen</h2>
       ${state.result ? html`<p class="${state.result.ok ? 'notice' : 'form-alert'}" role="${state.result.ok ? 'status' : 'alert'}">${state.result.message}</p>` : ''}
       ${view.enabled ? html`<p>De opschoning draait elke dag automatisch.</p>` : html`<p class="form-alert" role="alert">Het automatisch opschonen staat uit: er wordt niets gewist tot je het weer aanzet of Nu opschonen kiest.</p>`}
       ${view.running ? html`<p class="notice" role="status">Er loopt nu een ronde.</p>` : ''}
-      ${state.preview ? html`<h3>Voorbeeld: wat er nu gewist zou worden</h3>
+      ${preview ? html`<h3>Voorbeeld: wat er nu gewist zou worden</h3>
         <div class="crm-table-wrap"><table class="crm-table">
-          <tbody>${Object.keys(COUNT_LABELS).map((key) => html`<tr><th scope="row">${COUNT_LABELS[key]}</th><td>${Number(state.preview[key] || 0)}</td></tr>`)}</tbody>
+          <tbody>${Object.keys(COUNT_LABELS).map((key) => html`<tr><th scope="row">${COUNT_LABELS[key]}</th><td>${Number(preview[key] || 0)}</td></tr>`)}</tbody>
         </table></div>` : ''}
       <form class="beheer-confirm" id="form-opschonen" method="post" action="/app/beheer/bewaartermijnen/opschonen/">${csrfField}
         <label class="choice"><input type="checkbox" name="bevestigen" value="ja" required> <span>Ik begrijp dat wissen niet terug te draaien is</span></label>

@@ -266,6 +266,7 @@ function createGuides(options) {
     if (!field || !validId(id)) return 'weg';
     const [guide] = await client.query('SELECT id FROM guides WHERE id = $1 FOR UPDATE', [Number(id)]);
     if (!guide) return 'weg';
+    /** @type {string|null} */
     let url = null;
     if (mediaId !== null) {
       const photo = await lockMediaForUse(client, mediaId);

@@ -355,6 +355,7 @@ function createBlockEditor(config) {
 
     router.post(routePath(blockRoute), guard, auth.checkCsrf, async (req, res, next) => {
       try {
+        /** @type {{id: any, block: any, errors: any}|null} */
         let failed = null;
         const outcome = await store.changeDraft(req.params.id, req.body.versie, async (state) => {
           const index = state.blocks.findIndex((item) => item.id === req.params.blockId);
@@ -422,7 +423,7 @@ function createBlockEditor(config) {
       try {
         const choice = chosenPhoto(req.body);
         const outcome = choice.valid ? await store.changeDraft(req.params.id, req.body.versie, async (state, client) => {
-          if (choice.none) {
+          if (choice.none || !choice.mediaId) {
             state.imageUrl = null;
             state.imageMediaId = null;
             return undefined;

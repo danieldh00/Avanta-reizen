@@ -72,9 +72,10 @@ async function safeRequest(address, options = {}) {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
+    /** @type {NodeJS.Timeout|null} */
     let deadline = null;
     const finish = (callback, value) => {
-      clearTimeout(deadline);
+      if (deadline) clearTimeout(deadline);
       callback(value);
     };
     const outgoing = request({

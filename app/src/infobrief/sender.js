@@ -39,7 +39,10 @@ function createInfobriefSender(options) {
   const now = options.now || Date.now;
   /** Tijdstippen van de verzendingen in het laatste venster (limiet per minuut). */
   let recent = [];
-  /** De lopende ronde, als die er is (nooit twee tegelijk in één proces). */
+  /**
+   * De lopende ronde, als die er is (nooit twee tegelijk in één proces).
+   * @type {Promise<{sent: number, failed: number, skipped: number}>|null}
+   */
   let running = null;
 
   /**

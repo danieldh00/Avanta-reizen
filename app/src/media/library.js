@@ -53,7 +53,7 @@ function cleanText(value, max) {
  * @returns {string} Titel.
  */
 function titleFromFilename(filename) {
-  const base = String(filename || '').split(/[\\/]/).pop().replace(/\.[A-Za-z0-9]{1,5}$/, '');
+  const base = (String(filename || '').split(/[\\/]/).pop() || '').replace(/\.[A-Za-z0-9]{1,5}$/, '');
   return cleanText(base.replace(/[_-]+/g, ' '), TEXT_LIMITS.title);
 }
 
@@ -413,6 +413,7 @@ function createMediaLibrary(options) {
     let missing = 0;
     for (const row of rows) {
       let data;
+      /** @type {number|null} */
       let width = null;
       try {
         const file = path.join(mediaDir, row.local_name);
@@ -451,6 +452,7 @@ function createMediaLibrary(options) {
     let missing = 0;
     for (const row of rows) {
       let data;
+      /** @type {number|null} */
       let width = null;
       try {
         const file = path.join(mediaDir, row.local_name);

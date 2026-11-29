@@ -61,7 +61,9 @@ function createWanIp(options = {}) {
   const fetch = options.fetch || fetchText;
   const now = options.now || Date.now;
   const sources = options.sources || SOURCES;
+  /** @type {{ip: string, at: number}|null} */
   let cached = null;
+  /** @type {Promise<void>|null} */
   let pending = null;
 
   /**
@@ -102,7 +104,9 @@ function createWanIp(options = {}) {
         .finally(() => { pending = null; });
     }
     await pending;
-    return { ip: cached.ip, checkedAt: new Date(cached.at) };
+    // Na een geslaagde opzoeking staat het adres in `cached` (een mislukte gooit hierboven al).
+    const found = /** @type {{ip: string, at: number}} */ (cached);
+    return { ip: found.ip, checkedAt: new Date(found.at) };
   };
 
   return { get, peek };
