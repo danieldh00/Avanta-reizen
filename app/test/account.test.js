@@ -117,6 +117,11 @@ test('reizigersaccount', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' 
     const common = await submitPublic('/account/registreren/', { email: 'anna@example.nl', password: 'Avantareizen2026!', password2: 'Avantareizen2026!' });
     assert.equal(common.status, 422);
     assert.match(common.text, /te makkelijk te raden/);
+    // Een fout e-mailadres en een zwak wachtwoord tegelijk: beide meldingen bij hun veld, in één keer.
+    const both = await submitPublic('/account/registreren/', { email: 'geen-adres', password: 'kort', password2: 'kort' });
+    assert.equal(both.status, 422);
+    assert.match(both.text, /Vul een geldig e-mailadres in/);
+    assert.match(both.text, /minimaal 12 tekens/);
     clock += 61 * 60 * 1000; // nieuw uur voor de limiet op registreren (5 per uur)
     const mismatch = await submitPublic('/account/registreren/', { email: 'anna@example.nl', password: PASSWORD, password2: `${PASSWORD}!` });
     assert.equal(mismatch.status, 422);
