@@ -15,18 +15,6 @@ const { MIGRATIONS_DIR } = require('../src/database/migrations');
 const LAST_MIGRATION_BEFORE_RULE = 35;
 
 /**
- * Stappen die de vorige versie van de code kunnen breken, met de uitleg die de test bij een treffer geeft.
- * @type {{ pattern: RegExp, reason: string }[]}
- */
-const BREAKING_STEPS = [
-  { pattern: /\bDROP\s+(?:COLUMN|TABLE)\b/i, reason: 'kolom of tabel weghalen (de vorige versie leest hem nog)' },
-  { pattern: /\bDROP\s+(?:CONSTRAINT|INDEX)\b/i, reason: 'constraint of index weghalen (de vorige versie kan erop steunen, bijv. ON CONFLICT)' },
-  { pattern: /\bRENAME\b/i, reason: 'hernoemen (de vorige versie zoekt de oude naam)' },
-  { pattern: /\bALTER\s+COLUMN\s+\w+\s+(?:SET\s+DATA\s+)?TYPE\b/i, reason: 'type van een kolom wijzigen' },
-  { pattern: /\bSET\s+NOT\s+NULL\b/i, reason: 'bestaande kolom verplicht maken (de vorige versie laat hem soms leeg)' },
-];
-
-/**
  * Haalt commentaar en tekst tussen enkele aanhalingstekens uit SQL, zodat een woord als RENAME in een uitleg of een
  * waarde geen treffer geeft. Eén doorloop met alternatieven, zodat `--` binnen een tekstwaarde geen commentaar wordt en
  * een aanhalingsteken in commentaar geen tekstwaarde opent. De inhoud van `$$ … $$`-blokken blijft staan: die SQL draait
@@ -38,44 +26,94 @@ function stripCommentsAndStrings(sql) {
   return sql.replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (match) => (match.startsWith("'") ? "''" : ' '));
 }
 
+/** Uitleg per soort brekende stap, zoals de test hem bij een treffer geeft. */
+const REASONS = {
+  dropObject: 'tabel, view of ander object weghalen (de vorige versie leest het nog)',
+  dropColumn: 'kolom weghalen (de vorige versie leest hem nog)',
+  dropConstraint: 'constraint of index weghalen (de vorige versie kan erop steunen, bijv. ON CONFLICT)',
+  dropDefault: 'standaardwaarde weghalen (INSERT van de vorige versie rekent erop)',
+  rename: 'hernoemen (de vorige versie zoekt de oude naam)',
+  changeType: 'type van een kolom wijzigen',
+  setNotNull: 'bestaande kolom verplicht maken (de vorige versie laat hem soms leeg)',
+  requiredColumn: 'nieuwe verplichte kolom zonder DEFAULT (INSERT van de vorige versie mislukt)',
+};
+
+/** `ADD` gevolgd door een van deze woorden voegt een constraint toe, geen kolom. */
+const ADD_CONSTRAINT_WORDS = /^ADD\s+(?:CONSTRAINT|PRIMARY|UNIQUE|CHECK|FOREIGN|EXCLUDE)\b/i;
+
 /**
- * Geeft per `ADD COLUMN` de kolomdefinitie: de tekst tot de eerstvolgende komma of puntkomma buiten haakjes, zodat
- * `NUMERIC(10,2) NOT NULL` of `CHECK (x IN (1, 2))` heel blijft.
- * @param {string} code SQL zonder commentaar en tekstwaarden.
- * @returns {string[]} De kolomdefinities.
+ * Splitst tekst op een scheidingsteken dat buiten haakjes staat, zodat `NUMERIC(10,2)` of `CHECK (x IN (1, 2))` heel
+ * blijft.
+ * @param {string} text De tekst.
+ * @param {string} separator Eén teken, bijvoorbeeld `,` of `;`.
+ * @returns {string[]} De delen, zonder witruimte eromheen en zonder lege delen.
  */
-function addColumnDefinitions(code) {
-  const definitions = [];
-  for (const match of code.matchAll(/\bADD\s+COLUMN\b/gi)) {
-    let depth = 0;
-    let end = match.index;
-    while (end < code.length) {
-      const character = code[end];
-      if (character === '(') depth += 1;
-      else if (character === ')') depth -= 1;
-      if (depth < 0 || (depth === 0 && (character === ',' || character === ';'))) break;
-      end += 1;
+function splitOutsideParentheses(text, separator) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '(') depth += 1;
+    else if (text[index] === ')') depth -= 1;
+    else if (depth === 0 && text[index] === separator) {
+      parts.push(text.slice(start, index));
+      start = index + 1;
     }
-    definitions.push(code.slice(match.index, end));
   }
-  return definitions;
+  parts.push(text.slice(start));
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * Beoordeelt één actie uit een `ALTER TABLE`-opdracht. In PostgreSQL is het woord `COLUMN` optioneel, dus
+ * `DROP naam`, `ADD naam type` en `ALTER naam TYPE` tellen ook.
+ * @param {string} action Bijvoorbeeld `DROP COLUMN old_price` of `ADD code TEXT NOT NULL`.
+ * @returns {string|null} De uitleg bij een brekende actie, anders null.
+ */
+function judgeAlterTableAction(action) {
+  if (/^DROP\s+CONSTRAINT\b/i.test(action)) return REASONS.dropConstraint;
+  if (/^DROP\b/i.test(action)) return REASONS.dropColumn;
+  if (/^ADD\b/i.test(action) && !ADD_CONSTRAINT_WORDS.test(action)) {
+    const required = /\bNOT\s+NULL\b/i.test(action) && !/\b(?:DEFAULT|GENERATED)\b/i.test(action);
+    return required ? REASONS.requiredColumn : null;
+  }
+  const alterColumn = /^ALTER\s+(?:COLUMN\s+)?\S+\s+(.*)$/is.exec(action);
+  if (!alterColumn) return null;
+  const change = alterColumn[1];
+  if (/^(?:SET\s+DATA\s+)?TYPE\b/i.test(change)) return REASONS.changeType;
+  if (/^SET\s+NOT\s+NULL\b/i.test(change)) return REASONS.setNotNull;
+  if (/^DROP\s+DEFAULT\b/i.test(change)) return REASONS.dropDefault;
+  return null;
+}
+
+/**
+ * Beoordeelt één SQL-opdracht (tekst tussen puntkomma's). Een `ALTER TABLE` mag ook binnen een `DO $$ … $$`-blok staan.
+ * @param {string} statement De opdracht, zonder commentaar en tekstwaarden.
+ * @returns {string[]} Uitleg per brekende stap.
+ */
+function judgeStatement(statement) {
+  const found = [];
+  if (/\bRENAME\b/i.test(statement)) found.push(REASONS.rename);
+  if (/\bDROP\s+INDEX\b/i.test(statement)) found.push(REASONS.dropConstraint);
+  else if (/(?:^|\bBEGIN\s+|\bTHEN\s+)DROP\s+\w+/i.test(statement)) found.push(REASONS.dropObject);
+  const alterTable = /\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?\S+\s+([\s\S]*)$/i.exec(statement);
+  if (alterTable) {
+    for (const action of splitOutsideParentheses(alterTable[1], ',')) {
+      const reason = judgeAlterTableAction(action);
+      if (reason && reason !== REASONS.rename) found.push(reason);
+    }
+  }
+  return found;
 }
 
 /**
  * Zoekt in een migratie de stappen die de vorige versie van de code kunnen breken.
  * @param {string} sql De SQL van een migratie.
- * @returns {string[]} Uitleg per gevonden stap; leeg als de migratie alleen toevoegt.
+ * @returns {string[]} Uitleg per gevonden stap (elke soort één keer); leeg als de migratie alleen toevoegt.
  */
 function findBreakingSteps(sql) {
-  const code = stripCommentsAndStrings(sql);
-  const found = BREAKING_STEPS.filter((step) => step.pattern.test(code)).map((step) => step.reason);
-  // Een nieuwe verplichte kolom zonder standaardwaarde laat elke INSERT van de vorige versie mislukken.
-  for (const segment of addColumnDefinitions(code)) {
-    if (/\bNOT\s+NULL\b/i.test(segment) && !/\bDEFAULT\b/i.test(segment) && !/\bGENERATED\b/i.test(segment)) {
-      found.push('nieuwe verplichte kolom zonder DEFAULT (INSERT van de vorige versie mislukt)');
-    }
-  }
-  return found;
+  const statements = splitOutsideParentheses(stripCommentsAndStrings(sql), ';');
+  return [...new Set(statements.flatMap(judgeStatement))];
 }
 
 /**
@@ -112,7 +150,9 @@ test('migraties: alleen toevoegen geeft geen treffer', () => {
     ALTER TABLE trips ADD COLUMN amount NUMERIC(10,2) NOT NULL DEFAULT 0, ADD COLUMN size INT CHECK (size IN (1, 2));
     ALTER TABLE trips ADD COLUMN slug_lower TEXT NOT NULL GENERATED ALWAYS AS (lower(slug)) STORED;
     CREATE INDEX notes_body_idx ON notes (body);
-    ALTER TABLE trips ADD CONSTRAINT trips_price_check CHECK (price >= 0) NOT VALID;`), []);
+    ALTER TABLE trips ADD CONSTRAINT trips_price_check CHECK (price >= 0) NOT VALID;
+    ALTER TABLE trips ADD UNIQUE (slug), ADD extra TEXT, ALTER COLUMN note SET DEFAULT '', ALTER note DROP NOT NULL;
+    DO $$ BEGIN IF NOT EXISTS (SELECT 1) THEN CREATE TABLE extra (id INT); END IF; END $$;`), []);
 });
 
 test('migraties: commentaar en tekstwaarden tellen niet mee', () => {
@@ -125,20 +165,26 @@ test('migraties: commentaar en tekstwaarden tellen niet mee', () => {
 
 test('migraties: een aanhalingsteken of streepjes in tekst verbergen de SQL erna niet', () => {
   assert.deepEqual(findBreakingSteps("INSERT INTO notes (body) VALUES ('a -- b'); ALTER TABLE trips DROP COLUMN old_price;"),
-    ['kolom of tabel weghalen (de vorige versie leest hem nog)']);
+    ['kolom weghalen (de vorige versie leest hem nog)']);
   assert.equal(findBreakingSteps("-- it's\nDO $$ BEGIN ALTER TABLE trips RENAME TO journeys; END $$;").length, 1);
 });
 
 test('migraties: elke brekende stap wordt herkend', () => {
   const cases = {
-    'ALTER TABLE trips DROP COLUMN old_price': 'kolom of tabel weghalen',
-    'DROP TABLE IF EXISTS old_notes': 'kolom of tabel weghalen',
+    'ALTER TABLE trips DROP COLUMN old_price': 'kolom weghalen',
+    'ALTER TABLE trips DROP old_price': 'kolom weghalen',
+    'DROP TABLE IF EXISTS old_notes': 'object weghalen',
+    'DROP VIEW IF EXISTS trip_overview': 'object weghalen',
+    'ALTER TABLE trips ALTER COLUMN price DROP DEFAULT': 'standaardwaarde weghalen',
     'ALTER TABLE trips DROP CONSTRAINT trips_price_check': 'constraint of index weghalen',
     'DROP INDEX IF EXISTS trip_guides_trip_key': 'constraint of index weghalen',
     'ALTER TABLE trips RENAME COLUMN title TO name': 'hernoemen',
     'ALTER TABLE trips RENAME TO journeys': 'hernoemen',
     'ALTER TABLE trips ALTER COLUMN price TYPE NUMERIC': 'type van een kolom',
     'ALTER TABLE trips ALTER COLUMN price SET DATA TYPE NUMERIC': 'type van een kolom',
+    'ALTER TABLE trips ALTER price TYPE NUMERIC': 'type van een kolom',
+    'ALTER TABLE trips ALTER title SET NOT NULL': 'verplicht maken',
+    'ALTER TABLE trips ADD code TEXT NOT NULL': 'zonder DEFAULT',
     'ALTER TABLE trips ALTER COLUMN title SET NOT NULL': 'verplicht maken',
     'ALTER TABLE trips ADD COLUMN code TEXT NOT NULL': 'zonder DEFAULT',
     'ALTER TABLE trips ADD COLUMN price NUMERIC(10,2) NOT NULL': 'zonder DEFAULT',
