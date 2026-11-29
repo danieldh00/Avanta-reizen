@@ -9,6 +9,10 @@ const { MIGRATIONS } = require('./migrations');
 const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
 /** Na zoveel ms zonder gebruik wordt een verbinding in de pool gesloten. */
 const IDLE_TIMEOUT_MS = 30000;
+/** Standaard tijdslimiet (ms) voor één query; daarna breekt PostgreSQL hem af en komt de verbinding weer vrij. */
+const DEFAULT_STATEMENT_TIMEOUT_MS = 30000;
+/** Naam waaronder de app in PostgreSQL te zien is (`pg_stat_activity`), om haar verbindingen te herkennen. */
+const APPLICATION_NAME = 'avanta-app';
 
 /**
  * Leest een positief geheel getal uit een omgevingsvariabele.
@@ -23,9 +27,11 @@ const positiveInteger = (value, fallback) => {
 
 /**
  * Instellingen voor de pool. Zonder `connectionTimeoutMillis` wacht een verzoek eindeloos als de database weg is of de
- * pool vol zit; nu faalt het na enkele seconden met een fout (500) en blijft de app bereikbaar.
+ * pool vol zit; nu faalt het na enkele seconden met een fout (500) en blijft de app bereikbaar. Zonder
+ * `statement_timeout` houdt een query die blijft hangen een verbinding bezet; nu breekt PostgreSQL hem na de limiet af.
  * @param {string} connectionString Verbindings-URL.
- * @param {Record<string, string | undefined>} [env] Omgeving (standaard `process.env`): `DATABASE_POOL_SIZE`, `DATABASE_CONNECT_TIMEOUT_MS`.
+ * @param {Record<string, string | undefined>} [env] Omgeving (standaard `process.env`): `DATABASE_POOL_SIZE`,
+ *   `DATABASE_CONNECT_TIMEOUT_MS`, `DATABASE_STATEMENT_TIMEOUT_MS`.
  * @returns {object} Opties voor `new Pool()`.
  */
 function poolOptions(connectionString, env = process.env) {
@@ -34,6 +40,8 @@ function poolOptions(connectionString, env = process.env) {
     max: positiveInteger(env.DATABASE_POOL_SIZE, 10),
     connectionTimeoutMillis: positiveInteger(env.DATABASE_CONNECT_TIMEOUT_MS, DEFAULT_CONNECT_TIMEOUT_MS),
     idleTimeoutMillis: IDLE_TIMEOUT_MS,
+    statement_timeout: positiveInteger(env.DATABASE_STATEMENT_TIMEOUT_MS, DEFAULT_STATEMENT_TIMEOUT_MS),
+    application_name: APPLICATION_NAME,
   };
 }
 
@@ -58,22 +66,49 @@ function createDatabase(connectionString) {
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
 
   /**
+   * Een verbinding die in gebruik is en wegvalt meldt dat met een `error`-event. Zonder luisteraar stopt Node het hele
+   * proces; de fout komt al bij de aanroeper terecht via de query die op dat moment liep, dus hier valt niets te doen.
+   */
+  const ignoreConnectionError = () => {};
+
+  /**
+   * Draait een transactie terug. Lukt dat niet (de verbinding is weggevallen), dan komt die fout terug in plaats van
+   * een exception: de aanroeper gooit zijn eigen, oorspronkelijke fout en geeft de verbinding als kapot terug aan de pool.
+   * @param {import('pg').PoolClient} client Verbinding met een open transactie.
+   * @returns {Promise<(Error|undefined)>} De fout van de ROLLBACK, of niets als het lukte.
+   */
+  const rollback = async (client) => {
+    try {
+      await client.query('ROLLBACK');
+      return undefined;
+    } catch (rollbackError) {
+      return /** @type {Error} */ (rollbackError);
+    }
+  };
+
+  /**
    * Voert een functie uit binnen één transactie; bij een fout wordt alles teruggedraaid.
    * @param {(client: {query: Function}) => Promise<*>} work Het werk, krijgt een client met query().
    * @returns {Promise<*>} Wat het werk teruggeeft.
    */
   const transaction = async (work) => {
     const client = await pool.connect();
+    /** @type {(Error|undefined)} */
+    let broken;
+    client.on('error', ignoreConnectionError);
     try {
       await client.query('BEGIN');
       const result = await work({ query: async (sql, params = []) => (await client.query(sql, params)).rows });
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      await client.query('ROLLBACK');
+      // De oorspronkelijke fout gaat naar de aanroeper, ook als de ROLLBACK zelf mislukt.
+      broken = await rollback(client);
       throw error;
     } finally {
-      client.release();
+      client.removeListener('error', ignoreConnectionError);
+      // Met een fout erbij sluit de pool deze verbinding in plaats van haar opnieuw uit te delen.
+      client.release(broken);
     }
   };
 
@@ -84,7 +119,12 @@ function createDatabase(connectionString) {
   const migrate = async () => {
     const client = await pool.connect();
     const applied = [];
+    /** @type {(Error|undefined)} */
+    let broken;
+    client.on('error', ignoreConnectionError);
     try {
+      // Een migratie mag langer duren dan een gewone query (grote tabel, nieuwe index); alleen op deze verbinding.
+      await client.query('SET statement_timeout = 0');
       await client.query('SELECT pg_advisory_lock(727001)');
       await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
       const done = new Set((await client.query('SELECT id FROM schema_migrations')).rows.map((row) => row.id));
@@ -97,13 +137,15 @@ function createDatabase(connectionString) {
           await client.query('COMMIT');
           applied.push(migration.id);
         } catch (error) {
-          await client.query('ROLLBACK');
+          broken = await rollback(client);
           throw new Error(`migratie ${migration.id} (${migration.name}) mislukt: ${error.message}`, { cause: error });
         }
       }
     } finally {
       await client.query('SELECT pg_advisory_unlock(727001)').catch(() => {});
-      client.release();
+      await client.query('RESET statement_timeout').catch(() => {});
+      client.removeListener('error', ignoreConnectionError);
+      client.release(broken);
     }
     return applied;
   };
@@ -117,4 +159,4 @@ function createDatabase(connectionString) {
   return { query, transaction, migrate, close, pool };
 }
 
-module.exports = { createDatabase, poolOptions, DEFAULT_CONNECT_TIMEOUT_MS };
+module.exports = { createDatabase, poolOptions, DEFAULT_CONNECT_TIMEOUT_MS, DEFAULT_STATEMENT_TIMEOUT_MS, APPLICATION_NAME };

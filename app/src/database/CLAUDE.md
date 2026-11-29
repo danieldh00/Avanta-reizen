@@ -5,6 +5,6 @@ Indeling in modules en parallel werken: `docs/ARCHITECTUUR.md`. Wie in deze map 
 een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de root).
 
 ## Bestanden
-- `db.js` (pool, transactie, migreren)
+- `db.js` (pool met tijdslimiet per query en verbindingsnaam, transactie die bij een weggevallen verbinding de oorspronkelijke fout teruggeeft, migreren zonder tijdslimiet)
 - `migrations.js` (lader van `MIGRATIONS`)
 - `migrations/NNN-korte-naam.js` (één bestand per migratie, positioneel)

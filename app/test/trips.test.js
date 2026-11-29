@@ -372,14 +372,14 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     assert.equal(await audits('reis.gekopieerd'), 4);
     const [entry] = await db.query("SELECT entity_id FROM audit_log WHERE action = 'reis.gekopieerd' ORDER BY id LIMIT 1");
     assert.equal(entry.entity_id, String(copyId));
-    // Een oude reis met twee reisleiders: kopiëren neemt alleen de eerste mee, opslaan laat alleen de gekozen over,
-    // en zonder keuze verdwijnt de koppeling.
-    await db.query('INSERT INTO trip_guides (trip_id, guide_id, sort_order) VALUES ($1, $2, 5)', [tripId, martijn.id]);
-    assert.deepEqual(await guidesOf(tripId), [eva.id, martijn.id]);
+    // Een reis heeft één reisleider (de database staat geen tweede toe): kopiëren neemt hem mee, opslaan vervangt hem
+    // door de gekozen reisleider, en zonder keuze verdwijnt de koppeling.
+    await assert.rejects(db.query('INSERT INTO trip_guides (trip_id, guide_id, sort_order) VALUES ($1, $2, 5)', [tripId, martijn.id]), { code: '23505' });
+    assert.deepEqual(await guidesOf(tripId), [eva.id]);
     const oneGuide = await request(`/app/reizen/${tripId}/kopieren/`, { cookie: kantoor.cookie, form: { _csrf: kantoor.csrf } });
     assert.equal(oneGuide.status, 303);
     const oneGuideId = Number(oneGuide.headers.get('location').match(/\/app\/reizen\/(\d+)\//)[1]);
-    assert.deepEqual(await guidesOf(oneGuideId), [eva.id], 'alleen de eerste reisleider gaat mee');
+    assert.deepEqual(await guidesOf(oneGuideId), [eva.id], 'de reisleider gaat mee');
     const [current] = await db.query('SELECT slug, published FROM trips WHERE id = $1', [tripId]);
     const keep = { slug: current.slug, published: current.published ? '1' : '0' };
     assert.equal((await request(`/app/reizen/${tripId}/`, { cookie: kantoor.cookie, form: tripForm({ ...keep, reisleider: String(martijn.id) }) })).status, 303);

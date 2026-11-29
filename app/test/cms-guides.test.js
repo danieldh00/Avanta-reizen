@@ -283,9 +283,11 @@ test('reisleiders in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbr
     assert.equal((await db.query("SELECT count(*)::int AS count FROM redirects WHERE from_path = '/reisleider/martijn/'"))[0].count, 0, 'oude doorverwijzing weg');
     assert.equal((await request('/reisleider/martijn/')).status, 404, 'offline');
 
-    await db.query('INSERT INTO trip_guides (trip_id, guide_id) VALUES ($1, $2)', [trip.id, fresh.id]);
+    // Een reis heeft één reisleider: de nieuwe neemt tijdelijk de plaats in van de huidige.
+    const [previous] = await db.query('SELECT guide_id FROM trip_guides WHERE trip_id = $1', [trip.id]);
+    await db.query('UPDATE trip_guides SET guide_id = $2 WHERE trip_id = $1', [trip.id, fresh.id]);
     assert.equal((await post(`/app/reisleiders/${fresh.id}/verwijderen/`, { zeker: 'ja' })).status, 409, 'hangt aan een reis');
-    await db.query('DELETE FROM trip_guides WHERE guide_id = $1', [fresh.id]);
+    await db.query('UPDATE trip_guides SET guide_id = $2 WHERE trip_id = $1', [trip.id, previous.guide_id]);
     assert.equal((await post(`/app/reisleiders/${fresh.id}/verwijderen/`, {})).status, 422, 'vinkje nodig');
     assert.equal((await post(`/app/reisleiders/${fresh.id}/verwijderen/`, { zeker: 'ja' })).status, 303);
     const gone = await request('/reisleider/martijn/');
