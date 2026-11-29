@@ -5,7 +5,7 @@ Indeling in modules en parallel werken: `docs/ARCHITECTUUR.md`. Wie in deze map 
 een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de root).
 
 ## Bestanden
-- aanmeldformulier: `fields.js` (velden + validatie)
+- aanmeldformulier: `fields.js` (velden + Zod-schema `bookingSchema`: regels per veld uit de velden, plus toestemmingsvinkje, geboortedatum en postcode; ook gebruikt door het CRM bij persoonsgegevens)
 - `routes.js` (`/aanmelden/`)
 - `save-booking.js` (`createBookingSaver`: een aanmelding opslaan, gedeeld door het formulier en kantoor; slot op de reis, persoon, bedragen, toestemmingen, nieuwe referentie bij een botsing)
 - aanmeldingen in het CRM (ingang `index.js`): `crm-routes.js` (`/app/aanmeldingen/`: lijst, status met vaste overgangen, notities, `booking_events`) en `manual-routes.js` (`/app/aanmeldingen/nieuw/`: aanmelding handmatig invoeren met dezelfde controle als het formulier)
