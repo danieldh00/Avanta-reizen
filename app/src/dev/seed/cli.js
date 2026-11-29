@@ -68,7 +68,7 @@ async function main(args) {
     console.error('Er is geen hoofdsleutel (AVANTA_MASTER_KEY of DATA_DIR/master-key); start de app eerst één keer.');
     return 2;
   }
-  const db = createDatabase(connectionString());
+  const db = createDatabase(connectionString(), { statementTimeoutMs: 0 });
   try {
     await db.migrate();
     const vault = createVault(loadMasterKey());

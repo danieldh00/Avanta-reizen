@@ -14,6 +14,10 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
 
 - **Databasepool**: `DATABASE_POOL_SIZE` (standaard 10) en `DATABASE_CONNECT_TIMEOUT_MS` (standaard 5000). Is de
   database weg of de pool vol, dan faalt een verzoek na die tijd met een foutpagina in plaats van eindeloos te wachten.
+  `DATABASE_STATEMENT_TIMEOUT_MS` (standaard 30000) is de tijdslimiet per query: een query die blijft hangen wordt
+  afgebroken en houdt geen verbinding bezet (migraties bij het starten en de opdrachtregel, zoals back-up,
+  sleutelrotatie en import, vallen erbuiten). De app is in PostgreSQL te
+  herkennen aan de naam `avanta-app` (`pg_stat_activity`).
 - De site staat op **noindex** tot go-live (`SITE_INDEXABLE=true` pas bij de overstap).
 - `SITE_URL` is het openbare basisadres (standaard `https://www.avantareizen.nl`, zonder slash aan het eind) voor de
   canonical-URL's, Open Graph-tags, de sitemap en de `Sitemap:`-regel in `robots.txt`.

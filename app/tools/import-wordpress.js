@@ -732,7 +732,7 @@ async function reportTransfer(db, written, homepage) {
  */
 async function main() {
   const options = readOptions(process.argv.slice(2));
-  const db = createDatabase(process.env.DATABASE_URL);
+  const db = createDatabase(process.env.DATABASE_URL, { statementTimeoutMs: 0 });
   try {
     await db.migrate();
     const media = createMediaStore(options);

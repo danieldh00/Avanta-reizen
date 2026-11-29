@@ -277,7 +277,7 @@ test('deelnemerslijsten in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL
     // Reis van een ander profiel: 404. Eigen reis buiten het venster: beperkt, zonder categorieën.
     await db.query('INSERT INTO trip_guides (trip_id, guide_id) VALUES ($1, $2)', [trip.id, otherGuide.id]);
     assert.equal((await request(exportPath, { cookie: relogged.cookie, form: { _csrf: relogged.csrf } })).status, 404);
-    await db.query('INSERT INTO trip_guides (trip_id, guide_id) VALUES ($1, $2)', [trip.id, guide.id]);
+    await db.query('UPDATE trip_guides SET guide_id = $2 WHERE trip_id = $1', [trip.id, guide.id]);
     const overview = await request('/app/deelnemerslijsten/', { cookie: relogged.cookie });
     assert.match(overview.text, /Albanië/);
     assert.doesNotMatch(overview.text, /name="gezondheid"/, 'buiten het venster geen categorieën');

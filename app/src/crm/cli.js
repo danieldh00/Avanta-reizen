@@ -98,7 +98,7 @@ async function main(args) {
     console.error(USAGE);
     return 2;
   }
-  const db = createDatabase(connectionString());
+  const db = createDatabase(connectionString(), { statementTimeoutMs: 0 });
   try {
     const result = await recoverAdmin(db, email);
     if (result.ok === false) {

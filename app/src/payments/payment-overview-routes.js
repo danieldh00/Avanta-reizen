@@ -69,13 +69,15 @@ const OVERVIEW_SQL = `SELECT b.id, b.reference, b.trip_id, b.trip_title, b.trip_
 async function outstandingByTrip(db, tripIds) {
   if (!tripIds.length) return new Map();
   const rows = await db.query(
-    `SELECT b.trip_id, sum(coalesce(c.total, 0) - coalesce(p.paid, 0))::bigint AS outstanding_cents
+    // LATERAL: de regels en betalingen alleen van de aanmeldingen van deze reizen optellen (index op booking_id), niet
+    // eerst van alle aanmeldingen in de database.
+    `SELECT b.trip_id, sum(c.total - p.paid)::bigint AS outstanding_cents
        FROM bookings b
-       LEFT JOIN (SELECT booking_id, sum(amount_cents) AS total FROM booking_charges WHERE removed_at IS NULL GROUP BY booking_id) c ON c.booking_id = b.id
-       LEFT JOIN (SELECT booking_id, sum(amount_cents) AS paid FROM payments GROUP BY booking_id) p ON p.booking_id = b.id
+       CROSS JOIN LATERAL (SELECT coalesce(sum(amount_cents), 0) AS total FROM booking_charges WHERE booking_id = b.id AND removed_at IS NULL) c
+       CROSS JOIN LATERAL (SELECT coalesce(sum(amount_cents), 0) AS paid FROM payments WHERE booking_id = b.id) p
       WHERE b.trip_id = ANY($1::int[])
         AND b.status <> 'geannuleerd'
-        AND coalesce(c.total, 0) > coalesce(p.paid, 0)
+        AND c.total > p.paid
       GROUP BY b.trip_id`,
     [tripIds],
   );
