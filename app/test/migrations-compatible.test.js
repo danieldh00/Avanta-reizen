@@ -27,15 +27,37 @@ const BREAKING_STEPS = [
 
 /**
  * Haalt commentaar en tekst tussen enkele aanhalingstekens uit SQL, zodat een woord als RENAME in een uitleg of een
- * waarde geen treffer geeft.
+ * waarde geen treffer geeft. Eén doorloop met alternatieven, zodat `--` binnen een tekstwaarde geen commentaar wordt en
+ * een aanhalingsteken in commentaar geen tekstwaarde opent. De inhoud van `$$ … $$`-blokken blijft staan: die SQL draait
+ * ook en wordt dus gecontroleerd.
  * @param {string} sql De SQL van een migratie.
  * @returns {string} De SQL zonder commentaar en zonder tekstwaarden.
  */
 function stripCommentsAndStrings(sql) {
-  return sql
-    .replace(/--[^\n]*/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/'(?:[^']|'')*'/g, "''");
+  return sql.replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (match) => (match.startsWith("'") ? "''" : ' '));
+}
+
+/**
+ * Geeft per `ADD COLUMN` de kolomdefinitie: de tekst tot de eerstvolgende komma of puntkomma buiten haakjes, zodat
+ * `NUMERIC(10,2) NOT NULL` of `CHECK (x IN (1, 2))` heel blijft.
+ * @param {string} code SQL zonder commentaar en tekstwaarden.
+ * @returns {string[]} De kolomdefinities.
+ */
+function addColumnDefinitions(code) {
+  const definitions = [];
+  for (const match of code.matchAll(/\bADD\s+COLUMN\b/gi)) {
+    let depth = 0;
+    let end = match.index;
+    while (end < code.length) {
+      const character = code[end];
+      if (character === '(') depth += 1;
+      else if (character === ')') depth -= 1;
+      if (depth < 0 || (depth === 0 && (character === ',' || character === ';'))) break;
+      end += 1;
+    }
+    definitions.push(code.slice(match.index, end));
+  }
+  return definitions;
 }
 
 /**
@@ -47,7 +69,7 @@ function findBreakingSteps(sql) {
   const code = stripCommentsAndStrings(sql);
   const found = BREAKING_STEPS.filter((step) => step.pattern.test(code)).map((step) => step.reason);
   // Een nieuwe verplichte kolom zonder standaardwaarde laat elke INSERT van de vorige versie mislukken.
-  for (const segment of code.match(/\bADD\s+COLUMN\b[^,;]*/gi) || []) {
+  for (const segment of addColumnDefinitions(code)) {
     if (/\bNOT\s+NULL\b/i.test(segment) && !/\bDEFAULT\b/i.test(segment) && !/\bGENERATED\b/i.test(segment)) {
       found.push('nieuwe verplichte kolom zonder DEFAULT (INSERT van de vorige versie mislukt)');
     }
@@ -86,6 +108,7 @@ test('migraties: alleen toevoegen geeft geen treffer', () => {
   assert.deepEqual(findBreakingSteps(`
     CREATE TABLE notes (id BIGSERIAL PRIMARY KEY, body TEXT NOT NULL);
     ALTER TABLE trips ADD COLUMN note TEXT, ADD COLUMN active BOOLEAN NOT NULL DEFAULT true;
+    ALTER TABLE trips ADD COLUMN amount NUMERIC(10,2) NOT NULL DEFAULT 0, ADD COLUMN size INT CHECK (size IN (1, 2));
     ALTER TABLE trips ADD COLUMN slug_lower TEXT NOT NULL GENERATED ALWAYS AS (lower(slug)) STORED;
     CREATE INDEX notes_body_idx ON notes (body);
     ALTER TABLE trips ADD CONSTRAINT trips_price_check CHECK (price >= 0) NOT VALID;`), []);
@@ -95,7 +118,14 @@ test('migraties: commentaar en tekstwaarden tellen niet mee', () => {
   assert.deepEqual(findBreakingSteps(`
     -- Later: DROP COLUMN old_name en RENAME naar new_name.
     /* SET NOT NULL volgt in een volgende release */
-    INSERT INTO settings (key, value) VALUES ('uitleg', 'DROP TABLE is hier tekst, geen opdracht');`), []);
+    INSERT INTO settings (key, value) VALUES ('uitleg', 'DROP TABLE is hier tekst, geen opdracht');
+    INSERT INTO settings (key, value) VALUES ('streepjes', 'a -- b'), ('it''s', 'RENAME niet');`), []);
+});
+
+test('migraties: een aanhalingsteken of streepjes in tekst verbergen de SQL erna niet', () => {
+  assert.deepEqual(findBreakingSteps("INSERT INTO notes (body) VALUES ('a -- b'); ALTER TABLE trips DROP COLUMN old_price;"),
+    ['kolom of tabel weghalen (de vorige versie leest hem nog)']);
+  assert.equal(findBreakingSteps("-- it's\nDO $$ BEGIN ALTER TABLE trips RENAME TO journeys; END $$;").length, 1);
 });
 
 test('migraties: elke brekende stap wordt herkend', () => {
@@ -108,6 +138,8 @@ test('migraties: elke brekende stap wordt herkend', () => {
     'ALTER TABLE trips ALTER COLUMN price SET DATA TYPE NUMERIC': 'type van een kolom',
     'ALTER TABLE trips ALTER COLUMN title SET NOT NULL': 'verplicht maken',
     'ALTER TABLE trips ADD COLUMN code TEXT NOT NULL': 'zonder DEFAULT',
+    'ALTER TABLE trips ADD COLUMN price NUMERIC(10,2) NOT NULL': 'zonder DEFAULT',
+    'ALTER TABLE trips ADD COLUMN size INT CHECK (size IN (1, 2)) NOT NULL, ADD COLUMN note TEXT': 'zonder DEFAULT',
   };
   for (const [sql, expected] of Object.entries(cases)) {
     const found = findBreakingSteps(sql);
