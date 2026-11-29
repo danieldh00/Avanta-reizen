@@ -132,7 +132,7 @@ Regels:
   mag niet); `npm run typecheck` controleert ze op hun JSDoc. Typ in JSDoc met `any` of een echte vorm, niet met
   `object` (daar kun je geen velden van lezen). `npm run typecheck` (`tools/typecheck.js`) bewaakt ook `noImplicitAny`
   per bestand tegen `app/typecheck-baseline.json`: nieuwe code krijgt types, een bestand mag er niet meer meldingen bij
-  krijgen; daalt het aantal, leg dat vast met `npm run typecheck:update` (SC07). Uitzondering op een regel alleen met
+  krijgen; daalt het aantal, dan faalt de controle tot je dat vastlegt met `npm run typecheck:update` (SC07). Uitzondering op een regel alleen met
   `// eslint-disable-next-line <regel>` en de reden erboven.
 - **Dekking**: CI draait `npm run test:coverage` met een drempel (regels 95%, takken 85%, functies 93%); nieuwe code
   krijgt tests zodat de dekking niet zakt.
