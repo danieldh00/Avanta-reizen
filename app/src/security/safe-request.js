@@ -8,6 +8,7 @@
 const https = require('node:https');
 const net = require('node:net');
 const { publicAddress } = require('./netguard');
+const { asError } = require('../shared/errors');
 
 /** Standaard tijdslimiet in milliseconden. */
 const DEFAULT_TIMEOUT_MS = 10 * 1000;
@@ -62,7 +63,7 @@ async function safeRequest(address, options = {}) {
   try {
     ip = await resolveHost(url.hostname);
   } catch (error) {
-    if (error.code === 'private_host') throw new SafeRequestError('private_host', 'Het adres wijst naar een intern netwerk; dat mag niet.');
+    if (asError(error).code === 'private_host') throw new SafeRequestError('private_host', 'Het adres wijst naar een intern netwerk; dat mag niet.');
     throw new SafeRequestError('network', 'De naam van de server is niet gevonden.');
   }
   const body = options.json ? Buffer.from(JSON.stringify(options.json)) : null;

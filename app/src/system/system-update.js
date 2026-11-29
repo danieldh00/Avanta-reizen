@@ -19,6 +19,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { cleanLine } = require('../shared/text');
+const { asError } = require('../shared/errors');
 
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -347,7 +348,7 @@ function createSystemUpdate({ statusDir = '', requestDir = '', currentVersion, n
       return true;
     } catch (error) {
       // Map niet schrijfbaar (verkeerde eigenaar): de host gaat dan uit van "aan"; zichtbaar in het log, nooit een crash.
-      console.warn(`Updates: automatisch bijwerken niet door te geven aan de server (${error.code || 'fout'}).`);
+      console.warn(`Updates: automatisch bijwerken niet door te geven aan de server (${asError(error).code || 'fout'}).`);
       return false;
     }
   }

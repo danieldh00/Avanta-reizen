@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isBackupName, verifyBackup } = require('./backups');
 const { cleanValue, isoOrEmpty } = require('../shared/text');
+const { asError } = require('../shared/errors');
 
 const HOST_FILE = 'restore-test.json';
 const DRIVE_FILE = 'drive-restore-test.json';
@@ -252,7 +253,7 @@ function createRestoreTests(options) {
           run.message = `De Drive-kopie is te ontsleutelen, bevat een volledige database-dump (${Math.round(bytes / 1024)} kB)${same}.`;
         }
       } catch (error) {
-        run.message = cleanText(error.message);
+        run.message = cleanText(asError(error).message);
       } finally {
         fs.rmSync(target, { force: true });
         run.finishedAt = new Date(now()).toISOString();

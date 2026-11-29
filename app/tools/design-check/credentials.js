@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { asError } = require('../../src/shared/errors');
 
 /** Eigen map voor het lokale wachtwoord (niet de gedeelde tijdelijke map). */
 const PASSWORD_DIR = path.join(os.homedir(), '.cache', 'avanta-design-check');
@@ -30,7 +31,7 @@ function assertOwnPath(target, kind) {
   try {
     stats = fs.lstatSync(target);
   } catch (error) {
-    if (error.code === 'ENOENT') return false;
+    if (asError(error).code === 'ENOENT') return false;
     throw error;
   }
   const rightKind = kind === 'map' ? stats.isDirectory() : stats.isFile();

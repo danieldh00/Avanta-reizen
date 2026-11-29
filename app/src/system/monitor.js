@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const { formatDateTime } = require('../crm/layout');
 const { renderMail } = require('../mail/layout');
 const { safeRequest } = require('../security/safe-request');
+const { asError } = require('../shared/errors');
 
 /** De controles in vaste volgorde. */
 const CHECKS = [
@@ -297,7 +298,7 @@ function createMonitor(options) {
         remember('mail', notice.kind, true, 'Verstuurd.');
       } catch (error) {
         result.mail = false;
-        remember('mail', notice.kind, false, error.code === 'not_configured' ? 'Geen mailserver ingesteld.' : 'Versturen mislukt; zie E-mail > Mailserver.');
+        remember('mail', notice.kind, false, asError(error).code === 'not_configured' ? 'Geen mailserver ingesteld.' : 'Versturen mislukt; zie E-mail > Mailserver.');
       }
     }
     const webhook = settings.get('monitorWebhookUrl');
@@ -313,7 +314,8 @@ function createMonitor(options) {
         });
         result.webhook = response.status >= 200 && response.status < 300;
         remember('webhook', notice.kind, result.webhook, result.webhook ? `Afgeleverd (HTTP ${response.status}).` : `Geweigerd (HTTP ${response.status}).`);
-      } catch (error) {
+      } catch (caught) {
+        const error = asError(caught);
         result.webhook = false;
         remember('webhook', notice.kind, false, error.code ? `${error.message}` : 'Versturen mislukt.');
       }
@@ -332,7 +334,8 @@ function createMonitor(options) {
       const response = await request(url, { method: 'GET' });
       const ok = response.status >= 200 && response.status < 300;
       lastHeartbeat = { at: new Date(now()), ok, message: ok ? `HTTP ${response.status}` : `Geweigerd (HTTP ${response.status})` };
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       lastHeartbeat = { at: new Date(now()), ok: false, message: error.code ? error.message : 'Niet bereikbaar.' };
     }
     if (!lastHeartbeat.ok) log('warn', `Heartbeat mislukt: ${lastHeartbeat.message}`);

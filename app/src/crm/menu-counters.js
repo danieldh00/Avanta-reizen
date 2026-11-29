@@ -8,6 +8,7 @@
  */
 const { roleHasGlobalRight } = require('./rights');
 const { countNewMessages } = require('../contact/messages');
+const { asError } = require('../shared/errors');
 
 /** De tellers: sleutel, het recht dat nodig is (voor alle records) en de functie die telt. */
 const MENU_COUNTERS = [
@@ -21,7 +22,7 @@ const MENU_COUNTERS = [
  */
 function createMenuCounters(options) {
   const counters = options.counters || MENU_COUNTERS;
-  return async (req, res, next) => {
+  return async (req, _res, next) => {
     if (req.method !== 'GET' || !req.user) return next();
     const allowed = counters.filter((counter) => roleHasGlobalRight(req.user.role, counter.right));
     if (!allowed.length) return next();
@@ -30,7 +31,7 @@ function createMenuCounters(options) {
       req.user.counters = Object.fromEntries(allowed.map((counter, index) => [counter.key, totals[index]]));
     } catch (error) {
       // Zonder teller is het menu nog bruikbaar; geen persoonsgegevens in de melding.
-      console.error(`Tellers in het menu mislukt: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
+      console.error(`Tellers in het menu mislukt: ${String(asError(error).message).replace(/[\r\n]/g, ' ')}`);
     }
     return next();
   };

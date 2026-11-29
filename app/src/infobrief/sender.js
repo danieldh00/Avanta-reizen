@@ -12,6 +12,7 @@
  */
 const { mailFailure } = require('../mail/mailer');
 const infobrieven = require('./infobrieven');
+const { asError } = require('../shared/errors');
 
 /** Elke zoveel milliseconden een ronde (de limiet per minuut telt over de laatste 60 seconden). */
 const TICK_MS = 15 * 1000;
@@ -99,7 +100,7 @@ function createInfobriefSender(options) {
       await mailer.send({ kind: 'infobrief', to: address, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
     } catch (error) {
       // mailFailure noemt nooit een e-mailadres of wachtwoord.
-      await settle('mislukt', mailFailure(error));
+      await settle('mislukt', mailFailure(asError(error)));
       return 'failed';
     }
     // Buiten het try: de mail is weg. Mislukt het vastleggen, dan blijft de regel op *bezig* (en wordt later *niet zeker

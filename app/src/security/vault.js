@@ -14,6 +14,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DATA_DIR } = require('../paths');
+const { asError } = require('../shared/errors');
 
 /** Oud formaat zonder sleutel-id: `v1.<iv>.<tag>.<data>`. Wordt nog gelezen, niet meer geschreven. */
 const LEGACY_VERSION = 'v1';
@@ -78,7 +79,7 @@ function loadMasterKey(options = {}) {
       hex = crypto.randomBytes(32).toString('hex');
       fs.writeFileSync(file, `${hex}\n`, { mode: 0o600, flag: 'wx' });
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
+      if (asError(error).code !== 'EEXIST') throw error;
       hex = fs.readFileSync(file, 'utf8').trim();
     }
   }

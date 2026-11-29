@@ -13,6 +13,7 @@ const { categoryPath } = require('../site/format');
 const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
 const { slugify, isValidSlug, isDuplicateSlug, recordMove } = require('./slugs');
 const { TODAY_SQL } = require('../shared/dates');
+const { asError } = require('../shared/errors');
 
 /** Soorten met hun naam voor het scherm. */
 const KINDS = { type: 'Reistype', bestemming: 'Land', overig: 'Overig' };
@@ -129,7 +130,7 @@ function createCategories(options) {
         return { id: row.id };
       });
     } catch (error) {
-      if (isDuplicateSlug(error)) return { errors: { slug: 'Deze slug is al in gebruik.' } };
+      if (isDuplicateSlug(asError(error))) return { errors: { slug: 'Deze slug is al in gebruik.' } };
       throw error;
     }
   };
@@ -166,7 +167,7 @@ function createCategories(options) {
         return { status: 'ok', moved };
       });
     } catch (error) {
-      if (isDuplicateSlug(error)) return { status: 'fout', errors: { slug: 'Deze slug is al in gebruik.' } };
+      if (isDuplicateSlug(asError(error))) return { status: 'fout', errors: { slug: 'Deze slug is al in gebruik.' } };
       throw error;
     }
   };

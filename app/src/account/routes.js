@@ -135,11 +135,11 @@ function createAccountRouter(options) {
   /**
    * Middleware: zoekt de sessie bij de cookie en zet `req.customer` (`{accountId, email, tokenHash, stepUp, csrf}`) of null.
    * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
+   * @param {any} _res Express-antwoord (niet gebruikt).
    * @param {Function} next Volgende stap.
    * @returns {Promise<void>}
    */
-  const loadCustomer = async (req, res, next) => {
+  const loadCustomer = async (req, _res, next) => {
     try {
       req.customer = null;
       const session = await accounts.loadSession(readCookie(req, COOKIE_NAME));
@@ -536,7 +536,7 @@ function createAccountRouter(options) {
   /** Melding na *wachtwoord vergeten*, gelijk voor bekende en onbekende adressen. */
   const FORGOT_DONE = 'Als er een account is met dit e-mailadres, staat er nu een mail klaar met een link om een nieuw wachtwoord in te stellen.';
 
-  router.get('/account/wachtwoord-vergeten/', (req, res) => sendForgot(res, {}));
+  router.get('/account/wachtwoord-vergeten/', (_req, res) => sendForgot(res, {}));
 
   router.post('/account/wachtwoord-vergeten/', forgotGuard.protect, async (req, res, next) => {
     try {

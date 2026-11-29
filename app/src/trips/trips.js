@@ -11,6 +11,7 @@ const { cleanText } = require('../media/library');
 const { slugify, isValidSlug, isDuplicateSlug, recordMove, MAX_SLUG_LENGTH } = require('./slugs');
 const { bookedSeatsSql } = require('./seats');
 const { TODAY_SQL } = require('../shared/dates');
+const { asError } = require('../shared/errors');
 
 /** Maximale lengtes van de tekstvelden. */
 const LIMITS = {
@@ -260,7 +261,7 @@ function createTrips(options) {
         return { id: row.id };
       });
     } catch (error) {
-      if (isDuplicateSlug(error)) return { errors: { slug: 'Deze slug is al in gebruik door een andere reis.' } };
+      if (isDuplicateSlug(asError(error))) return { errors: { slug: 'Deze slug is al in gebruik door een andere reis.' } };
       throw error;
     }
   };
@@ -294,7 +295,7 @@ function createTrips(options) {
         return { status: 'ok', moved };
       });
     } catch (error) {
-      if (isDuplicateSlug(error)) return { status: 'fout', errors: { slug: 'Deze slug is al in gebruik door een andere reis.' } };
+      if (isDuplicateSlug(asError(error))) return { status: 'fout', errors: { slug: 'Deze slug is al in gebruik door een andere reis.' } };
       throw error;
     }
   };
@@ -333,7 +334,7 @@ function createTrips(options) {
       try {
         return await copyOnce(id, context);
       } catch (error) {
-        if (!isDuplicateSlug(error) || attempt >= 3) throw error;
+        if (!isDuplicateSlug(asError(error)) || attempt >= 3) throw error;
       }
     }
   };

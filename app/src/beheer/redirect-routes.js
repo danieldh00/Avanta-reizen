@@ -9,6 +9,7 @@ const { routePath } = require('../route-path');
 const { html } = require('../site/html');
 const { renderAlert, formatDateTime } = require('../crm/layout');
 const { validateRedirect, normalizePath, MAX_NOT_FOUND_ROWS, NOT_FOUND_RETENTION_DAYS } = require('../site/redirects');
+const { asError } = require('../shared/errors');
 
 /** Hoogste aantal doorverwijzingen (ze staan allemaal in het geheugen). */
 const MAX_REDIRECTS = 5000;
@@ -255,7 +256,7 @@ function createRedirectRoutes(options) {
           return {};
         });
       } catch (error) {
-        if (error.code !== '23505') throw error;
+        if (asError(error).code !== '23505') throw error;
         problems = { from: TAKEN_MESSAGE };
       }
       if (Object.keys(problems).length) return res.status(422).send(await renderRedirectsPage(req, { values: input, errors: problems }));

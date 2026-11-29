@@ -13,6 +13,7 @@ const { mailFailure } = require('../mail/mailer');
 const { formatDate } = require('../site/format');
 const payments = require('./payments');
 const { loadOverview } = require('./payment-overview-routes');
+const { asError } = require('../shared/errors');
 
 /** Hoogstens zoveel automatische herinneringen per dagelijkse ronde. */
 const MAX_PER_RUN = 200;
@@ -153,7 +154,7 @@ function createPaymentReminders(options) {
       return { status: 'ok', kind };
     } catch (error) {
       // mailFailure noemt nooit een e-mailadres of wachtwoord.
-      const message = mailFailure(error).slice(0, 200);
+      const message = mailFailure(asError(error)).slice(0, 200);
       await db.query('UPDATE payment_reminders SET error = $2 WHERE id = $1', [rowId, message]);
       return { status: 'mislukt', kind, error: message };
     }

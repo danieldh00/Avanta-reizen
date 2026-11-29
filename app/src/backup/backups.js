@@ -21,6 +21,7 @@ const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { Writable } = require('node:stream');
 const { TIME_ZONE } = require('../shared/dates');
+const { asError } = require('../shared/errors');
 
 const MAGIC = Buffer.from('AVBK');
 const VERSION = 1;
@@ -175,7 +176,7 @@ async function decryptTo(file, masterKeys, target) {
   try {
     await pipeline(fs.createReadStream(file, { start: HEADER_LENGTH, end: parts.size - TAG_LENGTH - 1 }), decipher, target);
   } catch (error) {
-    throw new Error(`Ontsleutelen mislukt (beschadigde back-up of verkeerde sleutel): ${shortMessage(error.message)}`, { cause: error });
+    throw new Error(`Ontsleutelen mislukt (beschadigde back-up of verkeerde sleutel): ${shortMessage(asError(error).message)}`, { cause: error });
   }
 }
 
@@ -191,7 +192,7 @@ async function verifyBackup(file, masterKey) {
   let bytes = 0;
   let start = Buffer.alloc(0);
   const sink = new Writable({
-    write(chunk, encoding, callback) {
+    write(chunk, _encoding, callback) {
       if (start.length < DUMP_MAGIC.length) start = Buffer.concat([start, chunk.subarray(0, DUMP_MAGIC.length - start.length)]);
       bytes += chunk.length;
       callback();
@@ -285,7 +286,7 @@ function listBackups(dir) {
   try {
     names = fs.readdirSync(dir).filter(isBackupName);
   } catch (error) {
-    if (error.code === 'ENOENT') return [];
+    if (asError(error).code === 'ENOENT') return [];
     throw error;
   }
   return names
@@ -426,7 +427,7 @@ function createBackupService(options) {
         backup = await createBackup({ db, connectionString: options.connectionString, dir, masterKey, pgDumpPath: options.pgDumpPath, now });
         writeStatus(dir, { at, ok: true, trigger, name: backup.name });
       } catch (error) {
-        writeStatus(dir, { at, ok: false, trigger, message: error.message });
+        writeStatus(dir, { at, ok: false, trigger, message: asError(error).message });
         running = null;
         throw error;
       }
@@ -434,13 +435,13 @@ function createBackupService(options) {
       try {
         pruneBackups(dir, settings.get('backupKeepDays'), now());
       } catch (error) {
-        console.error(`Oude back-ups opruimen mislukt: ${shortMessage(error.message)}`);
+        console.error(`Oude back-ups opruimen mislukt: ${shortMessage(asError(error).message)}`);
       }
       try {
         if (context.audit) await context.audit(backup);
         else await db.query("INSERT INTO audit_log (user_id, action, entity, entity_id) VALUES (NULL, 'backup.gemaakt', 'backup', $1)", [backup.name]);
       } catch (error) {
-        console.error(`Auditregel voor de back-up mislukt: ${shortMessage(error.message)}`);
+        console.error(`Auditregel voor de back-up mislukt: ${shortMessage(asError(error).message)}`);
       }
       running = null;
       if (options.onCreated) Promise.resolve().then(() => options.onCreated(backup, trigger)).catch(() => {});

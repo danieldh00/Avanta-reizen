@@ -22,6 +22,7 @@ const { STATUSES } = require('../booking/crm-routes');
 const { loadOverview, outstandingByTrip } = require('../payments/payment-overview-routes');
 const payments = require('../payments/payments');
 const ui = require('./ui');
+const { asError } = require('../shared/errors');
 
 /** Hoeveel komende vertrekken het overzicht toont. */
 const DEPARTURE_LIMIT = 8;
@@ -176,7 +177,8 @@ async function loadDashboard(sources, { role, now }) {
     if (!allowed) return undefined;
     try {
       return await load();
-    } catch (error) {
+    } catch (caught) {
+      const error = asError(caught);
       // Alleen het onderdeel en de soort fout: de melding van de database kan waarden bevatten.
       if (sources.appLog) sources.appLog.error('overzicht', `onderdeel ${name} niet geladen (${error.code || error.name})`);
       return FAILED;

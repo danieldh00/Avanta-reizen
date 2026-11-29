@@ -21,6 +21,7 @@ const { HOMEPAGE_FILE, normalizeHomepage } = require('../src/site/homepage');
 const { SITE_CONTENT_FILE, SITE_CONTENT_VERSION, normalizeSiteContent } = require('../src/site/site-content');
 const { transferFixedContent } = require('../src/site/content-transfer');
 const { linkImportedMedia } = require('../src/media/library');
+const { asError } = require('../src/shared/errors');
 
 const SITE = 'https://www.avantareizen.nl';
 const USER_AGENT = 'Mozilla/5.0 (compatible; AvantaSiteImport/1.0)';
@@ -211,7 +212,7 @@ function createMediaStore(options) {
           );
           ok++;
         } catch (error) {
-          failed.push(`${url} (${error.message})`);
+          failed.push(`${url} (${asError(error).message})`);
         }
       }
     };
@@ -347,14 +348,14 @@ async function collectArchives(fetchText, warnings) {
       if (key === 'aanmelden') archives[key].introduction = '';
       if (key === 'blog') ({ tags: blogTags, archiveLink: blogArchiveLink, featured: featuredPost } = parsers.parseBlogTags(markup));
     } catch (error) {
-      warnings.push(`${urlPath}: ${error.message}`);
+      warnings.push(`${urlPath}: ${asError(error).message}`);
     }
   }
   for (const tag of blogTags) {
     try {
       Object.assign(tag, parsers.parseTagPage(await fetchText(`${SITE}/tag/${encodeURIComponent(tag.slug)}/`)));
     } catch (error) {
-      warnings.push(`/tag/${tag.slug}/: ${error.message}`);
+      warnings.push(`/tag/${tag.slug}/: ${asError(error).message}`);
     }
   }
   return { archives, guideOrder, blogTags: blogTags.filter((tag) => Array.isArray(tag.posts)), blogArchiveLink, featuredPost };
@@ -458,7 +459,7 @@ async function collect(fetchText, media) {
       try {
         items.push({ url, ...parser(await fetchText(url), url) });
       } catch (error) {
-        warnings.push(`${url}: ${error.message}`);
+        warnings.push(`${url}: ${asError(error).message}`);
       }
     }
     return items;
@@ -474,7 +475,7 @@ async function collect(fetchText, media) {
   try {
     home = parsers.parseHome(await fetchText(`${SITE}/`));
   } catch (error) {
-    warnings.push(`homepage: ${error.message}`);
+    warnings.push(`homepage: ${asError(error).message}`);
   }
 
   const typeSlugs = new Set(trips.flatMap((trip) => trip.types.map((type) => type.slug)));
@@ -677,7 +678,7 @@ async function readParsedPages(fetchText, urls, parser, warnings) {
     try {
       items.push(parser(await fetchText(url), url));
     } catch (error) {
-      warnings.push(`${url}: ${error.message}`);
+      warnings.push(`${url}: ${asError(error).message}`);
     }
   }
   return items;

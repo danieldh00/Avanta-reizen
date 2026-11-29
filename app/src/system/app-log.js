@@ -15,6 +15,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const util = require('node:util');
+const { asError } = require('../shared/errors');
 
 const LEVELS = ['info', 'warn', 'error'];
 
@@ -296,7 +297,7 @@ function createAppLog({ db, settings, flushMs = 2000, batchSize = 50, perMinuteL
       await flushing;
       return rows.length;
     } catch (error) {
-      fallback(`Logboek: wegschrijven mislukt (${cleanText(error.message, 200)}); ${rows.length} regel(s) alleen in de console.`);
+      fallback(`Logboek: wegschrijven mislukt (${cleanText(asError(error).message, 200)}); ${rows.length} regel(s) alleen in de console.`);
       for (const row of rows) fallback(`[${row.level}] [${row.source}] ${row.errorCode ? `foutcode ${row.errorCode} ` : ''}${row.message}`);
       return 0;
     } finally {

@@ -4,6 +4,7 @@
  */
 const { Pool } = require('pg');
 const { MIGRATIONS } = require('./migrations');
+const { asError } = require('../shared/errors');
 
 /** Standaard wachttijd (ms) op een verbinding uit de pool of een nieuwe verbinding met PostgreSQL. */
 const DEFAULT_CONNECT_TIMEOUT_MS = 5000;
@@ -143,7 +144,7 @@ function createDatabase(connectionString, options = {}) {
           applied.push(migration.id);
         } catch (error) {
           broken = await rollback(client);
-          throw new Error(`migratie ${migration.id} (${migration.name}) mislukt: ${error.message}`, { cause: error });
+          throw new Error(`migratie ${migration.id} (${migration.name}) mislukt: ${asError(error).message}`, { cause: error });
         }
       }
     } finally {
