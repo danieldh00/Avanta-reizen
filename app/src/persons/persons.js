@@ -36,7 +36,10 @@ const BLOCK_RIGHTS = {
   guardian_data: 'gegevens.gezondheid',
 };
 
-/** Toestemming die bij een blok met bijzondere gegevens (art. 9) hoort. */
+/**
+ * Toestemming die bij een blok met bijzondere gegevens (art. 9) hoort.
+ * @type {Record<string, string>}
+ */
 const BLOCK_CONSENTS = { special_data: 'art9_religie', health_data: 'art9_gezondheid' };
 
 /** Soort toestemming van de ouder of voogd voor de aanmelding van een deelnemer onder de 16 (migratie 29). */

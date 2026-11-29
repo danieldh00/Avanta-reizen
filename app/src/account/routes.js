@@ -76,7 +76,10 @@ const ACCOUNT_ACTION_LABELS = {
 /** Velden van het aanmeldformulier die bij een ingelogde reiziger vooraf worden ingevuld (alleen gewone gegevens). */
 const PREFILL_FIELDS = ['gender', 'first_names', 'call_name', 'last_name', 'mobile', 'phone', 'street', 'postal_code', 'city', 'occupation'];
 
-/** Waar de reiziger na de code heen kan (vaste lijst, geen vrije adressen). */
+/**
+ * Waar de reiziger na de code heen kan (vaste lijst, geen vrije adressen).
+ * @type {Record<string, string>}
+ */
 const STEP_UP_TARGETS = { gegevens: '/account/gegevens/', wachtwoord: '/account/wachtwoord/' };
 
 /**

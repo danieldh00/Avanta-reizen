@@ -12,7 +12,10 @@ const { STATUSES } = require('../booking/crm-routes');
 const { createXlsx } = require('../export/xlsx');
 const { localTimestamp } = require('../shared/dates');
 
-/** Leesbare betaalkeuze. */
+/**
+ * Leesbare betaalkeuze.
+ * @type {Record<string, string>}
+ */
 const PAYMENT_LABELS = { aanbetaling: 'Aanbetaling', totaal: 'Totaalbedrag' };
 
 /** Hoogstens zoveel aanmeldingen tonen en exporteren (ruim boven wat één reiziger ooit heeft). */

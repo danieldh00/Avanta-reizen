@@ -16,7 +16,10 @@ const ALLOWED_TAGS = {
 /** Tags die met inhoud en al verdwijnen. */
 const DROPPED_TAGS = new Set(['script', 'style', 'noscript', 'form', 'input', 'button', 'select', 'textarea', 'object', 'embed', 'svg', 'link', 'meta', 'template']);
 
-/** Tags die worden omgezet naar een andere tag. */
+/**
+ * Tags die worden omgezet naar een andere tag.
+ * @type {Record<string, string>}
+ */
 const RENAMED_TAGS = { h1: 'h2', h6: 'h5' };
 
 /**

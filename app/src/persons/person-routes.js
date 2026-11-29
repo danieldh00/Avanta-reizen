@@ -33,7 +33,10 @@ const BLOCK_INFO = {
   guardian_data: { label: 'Ouder of voogd (deelnemer onder 16)', slug: 'ouder' },
 };
 
-/** Omschrijving van de toestemmingen. */
+/**
+ * Omschrijving van de toestemmingen.
+ * @type {Record<string, string>}
+ */
 const CONSENT_LABELS = {
   voorwaarden: 'Algemene voorwaarden en privacyverklaring',
   art9_religie: 'Kerkgenootschap vastleggen (art. 9)',
@@ -41,7 +44,10 @@ const CONSENT_LABELS = {
   ouder_voogd: 'Aanmelding door ouder of voogd (deelnemer onder 16)',
 };
 
-/** Wie een toestemming gaf (kolom `consents.given_by`, migratie 29). */
+/**
+ * Wie een toestemming gaf (kolom `consents.given_by`, migratie 29).
+ * @type {Record<string, string>}
+ */
 const GIVEN_BY_LABELS = { deelnemer: 'Deelnemer', ouder_voogd: 'Ouder of voogd' };
 
 /** Acties voor het auditlog (zie `ACTION_LABELS` in `crm/users.js`). */

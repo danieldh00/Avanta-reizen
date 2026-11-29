@@ -13,7 +13,10 @@ const { createRateLimiter } = require('../security/rate-limit');
 const { amsterdamParts } = require('../backup/backups');
 const { queryText } = require('../shared/text');
 
-/** Omschrijving van de aanleiding van een back-up. */
+/**
+ * Omschrijving van de aanleiding van een back-up.
+ * @type {Record<string, string>}
+ */
 const TRIGGER_LABELS = { automatisch: 'automatisch', handmatig: 'handmatig', update: 'vóór een update' };
 
 /**

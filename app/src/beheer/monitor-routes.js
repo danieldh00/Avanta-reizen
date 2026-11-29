@@ -12,11 +12,20 @@ const { findSection } = require('./indeling');
 const { createRateLimiter } = require('../security/rate-limit');
 const { CHECK_LABELS } = require('../system/monitor');
 
-/** Weergave van de uitkomst van een controle. */
+/**
+ * Weergave van de uitkomst van een controle.
+ * @type {Record<string, string>}
+ */
 const STATE_LABELS = { ok: 'In orde', warn: 'Waarschuwing', error: 'Ernstig', uit: 'Niet van toepassing' };
-/** Weergave van de ernst van een incident. */
+/**
+ * Weergave van de ernst van een incident.
+ * @type {Record<string, string>}
+ */
 const SEVERITY_LABELS = { warn: 'Waarschuwing', error: 'Ernstig' };
-/** Weergave van een kanaal. */
+/**
+ * Weergave van een kanaal.
+ * @type {Record<string, string>}
+ */
 const CHANNEL_LABELS = { mail: 'Mail', webhook: 'Webhook', heartbeat: 'Heartbeat' };
 
 /**

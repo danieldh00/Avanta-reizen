@@ -10,7 +10,10 @@ const { formatDateTime } = require('../crm/layout');
 const { findSection } = require('./indeling');
 const { createRateLimiter } = require('../security/rate-limit');
 
-/** Omschrijving van de uitkomsten. */
+/**
+ * Omschrijving van de uitkomsten.
+ * @type {Record<string, string>}
+ */
 const OUTCOME_LABELS = {
   ok: 'Doorgelaten',
   missing: 'Geweigerd: geen token (JavaScript uit of adblocker)',

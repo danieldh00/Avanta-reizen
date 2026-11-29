@@ -32,7 +32,10 @@ const { createGoLiveRoutes } = require('./go-live-routes');
 /** Versie van de app (voor het systeemoverzicht). */
 const APP_VERSION = require('../../package.json').version;
 
-/** Omschrijving van de bron van een instelling. */
+/**
+ * Omschrijving van de bron van een instelling.
+ * @type {Record<string, string>}
+ */
 const SOURCE_LABELS = { database: 'Ingesteld in Beheer', omgeving: 'Uit de omgeving (startwaarde)', standaard: 'Standaardwaarde' };
 
 /**
@@ -201,7 +204,10 @@ function createBeheerRoutes(options) {
   const renderSystemAlerts = () => html`${options.monitor && options.monitor.view().open.length ? html`<p class="form-alert" role="alert">Er staan incidenten open. Zie <a href="/app/beheer/bewaking/">Bewaking en meldingen</a>.</p>` : ''}
     ${options.hostTasks && options.hostTasks.view().pending ? html`<p class="notice" role="status">Er staan servertaken open. Zie <a href="/app/beheer/servertaken/">Servertaken</a>.</p>` : ''}`;
 
-  /** Tekst op de tegel Tweestapsverificatie per waarde van `mfaRequiredFor`. */
+  /**
+   * Tekst op de tegel Tweestapsverificatie per waarde van `mfaRequiredFor`.
+   * @type {Record<string, string>}
+   */
   const MFA_TILE_TEXT = { niemand: 'Optioneel', gegevens: 'Verplicht (gegevens)', iedereen: 'Verplicht (iedereen)' };
 
   /**

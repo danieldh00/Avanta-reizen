@@ -9,9 +9,15 @@ const { html, raw } = require('../site/html');
 const { formatDateTime } = require('../crm/layout');
 const { createRateLimiter } = require('../security/rate-limit');
 
-/** Omschrijving van de uitkomsten. */
+/**
+ * Omschrijving van de uitkomsten.
+ * @type {Record<string, string>}
+ */
 const STATE_LABELS = { bezig: 'Bezig', geslaagd: 'Geslaagd', waarschuwing: 'Waarschuwing', mislukt: 'Mislukt' };
-/** Omschrijving van de aanleiding. */
+/**
+ * Omschrijving van de aanleiding.
+ * @type {Record<string, string>}
+ */
 const TRIGGER_LABELS = { schema: 'wekelijks', handmatig: 'handmatig' };
 
 /**

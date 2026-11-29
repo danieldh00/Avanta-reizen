@@ -19,7 +19,10 @@ const { SGR_CENTS, BOOKING_FEE_CENTS } = require('../booking/fields');
  */
 const GUARDIAN_MAILS_PER_DAY = 10;
 
-/** Leesbare betaalkeuze in de melding. */
+/**
+ * Leesbare betaalkeuze in de melding.
+ * @type {Record<string, string>}
+ */
 const PAYMENT_LABELS = { aanbetaling: 'Aanbetaling', totaal: 'Totaalbedrag' };
 
 /**

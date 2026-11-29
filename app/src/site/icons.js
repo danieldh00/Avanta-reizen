@@ -73,6 +73,7 @@ const ICONS = {
 
 /**
  * Reistype of kenmerk (slug van de categorie op de huidige site) → icoon. Onbekende slugs krijgen de wereldbol.
+ * @type {Record<string, string>}
  */
 const TYPE_ICONS = {
   hostel: 'hostel',

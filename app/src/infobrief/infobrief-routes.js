@@ -48,7 +48,10 @@ const INFOBRIEF_ACTION_LABELS = {
   'infobrief.export': 'Verzendoverzicht van een infobrief geëxporteerd (.xlsx)',
 };
 
-/** Meldingen na een geslaagde actie (`?opgeslagen=…`). */
+/**
+ * Meldingen na een geslaagde actie (`?opgeslagen=…`).
+ * @type {Record<string, string>}
+ */
 const NOTICES = {
   opgeslagen: 'Het concept is opgeslagen.',
   testmail: 'De testmail is verstuurd naar je eigen e-mailadres.',

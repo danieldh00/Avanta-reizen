@@ -13,7 +13,8 @@
     "test": "PASSWORD_BREACH_CHECK=false node --test",
     "test:coverage": "PASSWORD_BREACH_CHECK=false node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-include='tools/**' --test-coverage-exclude='src/dev/**' --test-coverage-exclude='tools/design-check/**' --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=93",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node tools/typecheck.js",
+    "typecheck:update": "node tools/typecheck.js --update",
     "import": "node tools/import-wordpress.js"
   },
   "dependencies": {

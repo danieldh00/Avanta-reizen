@@ -10,7 +10,10 @@
 const fs = require('node:fs');
 const { createXlsx } = require('../../src/export/xlsx');
 
-/** Leesbare naam per soort controle (zie `page-checks.js`). */
+/**
+ * Leesbare naam per soort controle (zie `page-checks.js`).
+ * @type {Record<string, string>}
+ */
 const CHECK_LABEL = {
   overloop: 'Horizontaal overlopen',
   afgekapt: 'Tekst afgekapt',

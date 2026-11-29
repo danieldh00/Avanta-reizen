@@ -16,7 +16,10 @@ const { STATUSES } = require('../booking/crm-routes');
 const payments = require('./payments');
 const { localTimestamp } = require('../shared/dates');
 
-/** De weergaven van het overzicht. */
+/**
+ * De weergaven van het overzicht.
+ * @type {Record<string, string>}
+ */
 const VIEWS = {
   open: 'Nog te betalen',
   'te-laat': 'Te laat',

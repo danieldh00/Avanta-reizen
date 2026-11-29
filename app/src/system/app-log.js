@@ -22,6 +22,7 @@ const LEVELS = ['info', 'warn', 'error'];
 /**
  * Leesbare namen van de bronnen in het logboek (Beheer > Logboek: kolom Bron en het filter). Wie een nieuwe bron gaat
  * schrijven, zet hem hier bij; een onbekende bron krijgt via `sourceLabel` een hoofdletter.
+ * @type {Record<string, string>}
  */
 const SOURCE_LABELS = {
   fout: 'Fout (foutcode)',
