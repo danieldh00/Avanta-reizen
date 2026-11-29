@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.1 — 2026-11-29 — Strengere typecontrole, fase 1
+
+- Typecontrole (`npm run typecheck`) strenger, eerste fase van SC07: `useUnknownInCatchVariables`, `noUnusedLocals`,
+  `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `strictFunctionTypes`, `strictBindCallApply`,
+  `noImplicitThis` en `alwaysStrict` staan aan in `app/tsconfig.json`.
+- Nieuw: `src/shared/errors.js` met `asError`, dat een opgevangen waarde (`unknown` in een `catch`) als fout teruggeeft
+  met `code`, `status` en de andere velden die de app leest; de 82 plekken die zo'n veld lazen gebruiken het nu.
+- Ongebruikte parameters die op hun plaats moeten blijven (Express-handlers, `replace`-callbacks) beginnen met `_`.
+
 ## 0.37.0 — 2026-11-29 — Migraties werken ook met de vorige versie
 
 - Nieuwe regel *achterwaarts compatibel* voor migraties (`docs/ARCHITECTUUR.md` §3): een migratie voegt in één stap
