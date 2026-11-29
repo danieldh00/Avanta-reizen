@@ -19,6 +19,7 @@ const payments = require('./payments');
 const { createRateLimiter } = require('../security/rate-limit');
 const { reminderKind, KIND_LABELS } = require('./payment-reminders');
 const { ONLINE_STATES } = require('./online-payments');
+const { cleanLine } = require('../shared/text');
 
 /** Hoogstens zoveel herinneringen met de hand per medewerker per tien minuten. */
 const REMINDER_LIMIT = 30;
@@ -45,17 +46,6 @@ const BOOKING_COLUMNS = `id, reference, trip_title, trip_code, departure_date, s
   payment_choice, deposit_cents, person_id`;
 
 /**
- * Leest een tekstveld: stuurtekens weg, regeleinden spatie, ingekort.
- * @param {*} value Invoer.
- * @param {number} max Maximale lengte.
- * @returns {string} Tekst.
- */
-function textField(value, max) {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim().slice(0, max) : '';
-}
-
-/**
  * Kenmerk van de stand van de regels, om een dubbel of verouderd formulier te herkennen (dubbelklik, twee tabbladen).
  * @param {{charges: any[], payments: any[]}} lines Regels.
  * @returns {string} Kenmerk.
@@ -75,8 +65,8 @@ function validatePayment(body, today) {
   const method = Object.hasOwn(payments.PAYMENT_METHODS, body.wijze) ? body.wijze : '';
   const amountCents = payments.parseAmount(body.bedrag);
   const receivedOn = typeof body.datum === 'string' ? body.datum : '';
-  const note = textField(body.toelichting, payments.NOTE_MAX);
-  const values = { method, amountCents, receivedOn, note, amountText: textField(body.bedrag, 20) };
+  const note = cleanLine(body.toelichting, payments.NOTE_MAX);
+  const values = { method, amountCents, receivedOn, note, amountText: cleanLine(body.bedrag, 20) };
   if (!method) return { values, error: 'Kies hoe er is betaald.' };
   if (amountCents === null || amountCents === 0) return { values, error: 'Vul een bedrag in, bijvoorbeeld 250,00.' };
   if (amountCents < 0 && method !== 'correctie') return { values, error: 'Een negatief bedrag (terugbetaling of vergissing) kan alleen als correctie.' };
@@ -93,8 +83,8 @@ function validatePayment(body, today) {
 function validateCharge(body) {
   const kind = payments.MANUAL_CHARGE_KINDS.includes(body.soort) ? body.soort : '';
   const amount = payments.parseAmount(body.bedrag);
-  const description = textField(body.omschrijving, payments.DESCRIPTION_MAX);
-  const values = { kind, description, amountText: textField(body.bedrag, 20), amountCents: null };
+  const description = cleanLine(body.omschrijving, payments.DESCRIPTION_MAX);
+  const values = { kind, description, amountText: cleanLine(body.bedrag, 20), amountCents: null };
   if (!kind) return { values, error: 'Kies het soort bedrag.' };
   if (amount === null || amount === 0) return { values, error: 'Vul een bedrag in, bijvoorbeeld 50,00.' };
   if (kind !== 'overig' && amount < 0) return { values, error: 'Vul het bedrag zonder minteken in; een korting gaat er vanzelf af.' };
@@ -500,4 +490,4 @@ function createPaymentRoutes(options) {
   return router;
 }
 
-module.exports = { createPaymentRoutes, validatePayment, validateCharge, linesVersion, PAYMENT_ACTION_LABELS, REMINDER_LIMIT };
+module.exports = { createPaymentRoutes, validatePayment, validateCharge, PAYMENT_ACTION_LABELS, REMINDER_LIMIT };

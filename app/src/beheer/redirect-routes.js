@@ -323,4 +323,4 @@ function createRedirectRoutes(options) {
   return router;
 }
 
-module.exports = { createRedirectRoutes, likePattern, readablePath, MAX_REDIRECTS };
+module.exports = { createRedirectRoutes, likePattern, readablePath };

@@ -18,6 +18,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { cleanLine } = require('../shared/text');
 
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -74,18 +75,6 @@ function cleanTime(value) {
   if (typeof value !== 'string' || value.length > 40) return null;
   const time = Date.parse(value);
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
-}
-
-/**
- * Korte tekst zonder stuurtekens, afgekapt.
- * @param {*} value Invoer.
- * @param {number} max Maximale lengte.
- * @returns {string} De tekst (leeg bij geen tekst).
- */
-function cleanText(value, max) {
-  if (typeof value !== 'string') return '';
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
 }
 
 /**
@@ -155,17 +144,17 @@ function parseChangelog(text) {
     const heading = /^##\s+(\d{1,4}\.\d{1,4}\.\d{1,4})\s*(?:[—–-]\s*([0-9-]{10}))?\s*(?:[—–-]\s*(.*))?$/.exec(line);
     if (heading) {
       if (releases.length >= LIMITS.releases) break;
-      current = { version: heading[1], date: cleanText(heading[2] || '', 10), title: cleanText(heading[3] || '', LIMITS.title), items: [] };
+      current = { version: heading[1], date: cleanLine(heading[2] || '', 10), title: cleanLine(heading[3] || '', LIMITS.title), items: [] };
       releases.push(current);
       continue;
     }
     if (!current || /^#/.test(line)) { if (/^#/.test(line)) current = null; continue; }
     const item = /^[-*]\s+(.*)$/.exec(line);
     if (item) {
-      if (current.items.length < LIMITS.items) current.items.push(cleanText(item[1], LIMITS.text));
+      if (current.items.length < LIMITS.items) current.items.push(cleanLine(item[1], LIMITS.text));
     } else if (/^\s+\S/.test(line) && current.items.length && current.items.length <= LIMITS.items) {
       const last = current.items.length - 1;
-      current.items[last] = cleanText(`${current.items[last]} ${line.trim()}`, LIMITS.text);
+      current.items[last] = cleanLine(`${current.items[last]} ${line.trim()}`, LIMITS.text);
     }
   }
   for (const release of releases) release.items = release.items.filter(Boolean);
@@ -193,7 +182,7 @@ function sanitizeStatus(raw) {
     requestId: typeof source.requestId === 'string' && UUID.test(source.requestId) ? source.requestId : null,
     startedAt: cleanTime(source.startedAt),
     finishedAt: cleanTime(source.finishedAt),
-    message: cleanText(source.message, LIMITS.message),
+    message: cleanLine(source.message, LIMITS.message),
     automatic: source.automatic === true,
   };
 }
@@ -269,7 +258,7 @@ function createSystemUpdate({ statusDir = '', requestDir = '', currentVersion, n
       commit: cleanCommit(raw.commit),
       check: raw.check === true,
       requestedAt: cleanTime(raw.requestedAt),
-      byName: cleanText(raw.byName, LIMITS.name),
+      byName: cleanLine(raw.byName, LIMITS.name),
     };
   }
 
@@ -309,7 +298,7 @@ function createSystemUpdate({ statusDir = '', requestDir = '', currentVersion, n
     if (cleanCommit(commit) !== current.status.availableCommit) return { error: 'changed', status: 409, message: 'Er staat intussen een andere versie klaar. Vernieuw de pagina.' };
     const entry = {
       id: crypto.randomUUID(), commit: current.status.availableCommit, version: current.status.available,
-      requestedAt: new Date(now()).toISOString(), byName: cleanText(byName, LIMITS.name),
+      requestedAt: new Date(now()).toISOString(), byName: cleanLine(byName, LIMITS.name),
     };
     writeJsonFile(requestDir, 'request.json', entry);
     return { request: entry };
@@ -328,7 +317,7 @@ function createSystemUpdate({ statusDir = '', requestDir = '', currentVersion, n
     if (current.pending) return { error: 'pending', status: 409, message: 'Er staat al een update aangevraagd.' };
     if (current.checking || (lastCheckAt > 0 && now() - lastCheckAt < CHECK_MIN_GAP_MS)) return { started: false };
     lastCheckAt = Math.floor(now() / 1000) * 1000;
-    writeJsonFile(requestDir, 'request.json', { id: crypto.randomUUID(), check: true, requestedAt: new Date(now()).toISOString(), byName: cleanText(byName, LIMITS.name) });
+    writeJsonFile(requestDir, 'request.json', { id: crypto.randomUUID(), check: true, requestedAt: new Date(now()).toISOString(), byName: cleanLine(byName, LIMITS.name) });
     return { started: true };
   }
 
@@ -390,7 +379,4 @@ function createSystemUpdate({ statusDir = '', requestDir = '', currentVersion, n
   return { configured, hostMaintenance, view, request, requestCheck, cancel, setAuto, finishedRun, markAudited };
 }
 
-module.exports = {
-  createSystemUpdate, compareVersions, parseChangelog, sanitizeStatus, readJsonFile, readSmallFile, writeJsonFile,
-  cleanTime, cleanText, MAINTENANCE_MAX_MS,
-};
+module.exports = { createSystemUpdate, compareVersions, parseChangelog, readJsonFile, cleanTime, MAINTENANCE_MAX_MS };

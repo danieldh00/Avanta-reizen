@@ -11,7 +11,8 @@ const { sanitizeHtml } = require('../../tools/import/sanitize');
 const { TYPE_ICONS } = require('../site/icons');
 const { categoryPath } = require('../site/format');
 const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
-const { slugify, isValidSlug, recordMove } = require('./slugs');
+const { slugify, isValidSlug, isDuplicateSlug, recordMove } = require('./slugs');
+const { TODAY_SQL } = require('../shared/dates');
 
 /** Soorten met hun naam voor het scherm. */
 const KINDS = { type: 'Reistype', bestemming: 'Land', overig: 'Overig' };
@@ -68,15 +69,6 @@ function validateCategory(body) {
 }
 
 /**
- * Of een databasefout een dubbele slug is.
- * @param {Error & {code?: string, constraint?: string, detail?: string}} error Fout van PostgreSQL.
- * @returns {boolean} Waar bij een schending van de unieke slug.
- */
-function isDuplicateSlug(error) {
-  return error && error.code === '23505' && /slug/.test(error.constraint || error.detail || '');
-}
-
-/**
  * Maakt de functies voor reistypes en landen.
  * @param {{db: any}} options Database.
  * @returns {any} Functies.
@@ -93,7 +85,7 @@ function createCategories(options) {
     `SELECT c.id, c.slug, c.name, c.kind, c.icon, c.image_url, c.sort_order, c.show_on_home, c.iso_code,
             (SELECT count(*)::int FROM trip_category_links l WHERE l.category_id = c.id) AS trip_count,
             (SELECT count(*)::int FROM trip_category_links l JOIN trips t ON t.id = l.trip_id
-              WHERE l.category_id = c.id AND t.departure_date >= (now() AT TIME ZONE 'Europe/Amsterdam')::date) AS upcoming_count,
+              WHERE l.category_id = c.id AND t.departure_date >= ${TODAY_SQL}) AS upcoming_count,
             (SELECT count(*)::int FROM media_countries mc WHERE mc.category_id = c.id) AS photo_count
        FROM trip_categories c
       WHERE ($1::text IS NULL OR c.kind = $1)

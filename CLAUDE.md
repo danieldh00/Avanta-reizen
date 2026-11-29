@@ -70,6 +70,7 @@ niet deze tabel (alleen een nieuwe map krijgt hier een regel).
 | `app/src/trips/` | reizen, reistypes en landen, reisleiders (recht `reizen`); details per bestand: `app/src/trips/CLAUDE.md` |
 | `app/src/cms/` | pagina's in blokken, menu's, blog, FAQ (recht `content`); details per bestand: `app/src/cms/CLAUDE.md` |
 | `app/src/mail/` | mailer, opmaak en meldingen aan kantoor; details per bestand: `app/src/mail/CLAUDE.md` |
+| `app/src/shared/` | kleine hulpfuncties voor meerdere modules: tekstinvoer, datums in Europe/Amsterdam, omgeving van de opdrachtregel; details per bestand: `app/src/shared/CLAUDE.md` |
 | `app/src/security/` | kluis, limieten, netguard, captcha, CSP; details per bestand: `app/src/security/CLAUDE.md` |
 | `app/src/dev/seed/` | testdata voor de testomgeving (alleen via `servertaken.sh testdata`); details per bestand: `app/src/dev/seed/CLAUDE.md` |
 | `app/public/` | `css/site.css` (huisstijl van de huidige site via `--av-*`-variabelen, breekpunten 1024/768), `css/crm.css` (opmaak van het CRM en Beheer, bouwstenen voor lijsten uit `crm/ui.js`, alleen daar geladen na `site.css`; breekpunt 800), `js/site.js` (kop, mobiel menu, zoekvenster), `js/rich-editor.js` + `js/rich-text-clean.js` (teksteditor van het CRM op elk `textarea.cms-richtext`), `images/theme/` (texturen uit het oude thema), fonts en logo lokaal |

@@ -105,4 +105,4 @@ function plainTextFromRichText(markup) {
     .trim();
 }
 
-module.exports = { mailHtmlFromRichText, plainTextFromRichText, absoluteMailUrl, TAG_STYLES };
+module.exports = { mailHtmlFromRichText, plainTextFromRichText, absoluteMailUrl };

@@ -6,6 +6,7 @@
 
 const { postSummary } = require('./format');
 const { fullyBookedSql } = require('../trips/seats');
+const { localDay } = require('../shared/dates');
 
 /**
  * Kolommen voor een blogbericht in een lijst: zonder de HTML, wel het begin van de tekst voor de samenvatting (tags
@@ -71,7 +72,7 @@ const TRIP_CARD_COLUMNS = `t.id, t.slug, t.title, t.summary, t.trip_code, t.depa
  * @returns {string} De datum.
  */
 function today() {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+  return localDay();
 }
 
 /**

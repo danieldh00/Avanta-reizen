@@ -493,4 +493,4 @@ function createSiteRouter(options) {
   return router;
 }
 
-module.exports = { createSiteRouter, safeSlug, toDate };
+module.exports = { createSiteRouter, toDate };

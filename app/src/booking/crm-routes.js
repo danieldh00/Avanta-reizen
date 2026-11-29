@@ -368,4 +368,4 @@ function createBookingRoutes(options) {
   return router;
 }
 
-module.exports = { createBookingRoutes, canTransition, STATUSES, TRANSITIONS, BOOKING_ACTION_LABELS };
+module.exports = { createBookingRoutes, canTransition, STATUSES, BOOKING_ACTION_LABELS };

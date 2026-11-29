@@ -242,4 +242,4 @@ function createCaptcha(options) {
   return { active, siteKey, check, checkSecret, recent };
 }
 
-module.exports = { createCaptcha, captchaField, cspWith, isFormPath, SITE_KEY_PATTERN, VERIFY_URL, ACTIONS, MESSAGES };
+module.exports = { createCaptcha, captchaField, cspWith, isFormPath, VERIFY_URL, MESSAGES };

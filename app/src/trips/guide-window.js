@@ -11,6 +11,7 @@
  * De SQL hieronder gebruikt gebonden parameters voor de aantallen en het gebruikers-id, nooit ingeplakte waarden.
  * "Vandaag" is de datum in Europe/Amsterdam volgens de database, zodat alle schermen dezelfde dag gebruiken.
  */
+const { TODAY_SQL } = require('../shared/dates');
 
 /** Standaard: dagen vóór vertrek waarop het venster opengaat (`docs/OPZET-CRM.md` §4). */
 const DEFAULT_DAYS_BEFORE = 14;
@@ -21,8 +22,6 @@ const DEFAULT_DAYS_AFTER = 0;
 /** Hoogste toegestane waarde voor beide aantallen (ook de grens in Beheer). */
 const MAX_WINDOW_DAYS = 60;
 
-/** Vandaag in Nederland, als datum volgens de database. */
-const TODAY_SQL = "(now() AT TIME ZONE 'Europe/Amsterdam')::date";
 
 /**
  * Een aantal dagen uit de instellingen, begrensd op 0 tot en met `MAX_WINDOW_DAYS`; ongeldig geeft de standaard.
@@ -98,4 +97,6 @@ function describeWindow(daysBefore, daysAfter) {
   return `${start} ${end}`;
 }
 
-module.exports = { describeWindow, DEFAULT_DAYS_BEFORE, DEFAULT_DAYS_AFTER, MAX_WINDOW_DAYS, TODAY_SQL, guideWindowFrom, guideWindowSql, returnDateSql, ownTripSql, clampDays };
+module.exports = {
+  describeWindow, MAX_WINDOW_DAYS, TODAY_SQL, guideWindowFrom, guideWindowSql, returnDateSql, ownTripSql, clampDays,
+};

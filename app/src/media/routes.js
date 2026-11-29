@@ -421,4 +421,4 @@ function createMediaRoutes(options) {
   return router;
 }
 
-module.exports = { createMediaRoutes, readMultipart, MEDIA_ACTION_LABELS, MAX_FILES, UPLOADS_PER_HOUR };
+module.exports = { createMediaRoutes, MEDIA_ACTION_LABELS, MAX_FILES };

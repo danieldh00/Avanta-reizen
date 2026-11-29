@@ -505,4 +505,4 @@ function createMonitor(options) {
   return { run, test, view, incidents, start, stop };
 }
 
-module.exports = { createMonitor, runChecks, CHECKS, CHECK_LABELS, INTERVAL_MS, RETENTION_DAYS };
+module.exports = { createMonitor, runChecks, CHECKS, CHECK_LABELS, INTERVAL_MS };

@@ -427,4 +427,4 @@ function renderBlocks(blocks, context) {
   return { body: groups.map((group) => (group.fullWidth ? group.items[0] : html`<div class="page-content">${group.items}</div>`)), hasVideo };
 }
 
-module.exports = { BLOCK_RENDERERS, renderBlocks, loadBlockData, chooseCategories, isSafeLink };
+module.exports = { BLOCK_RENDERERS, renderBlocks, loadBlockData };

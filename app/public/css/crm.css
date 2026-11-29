@@ -43,7 +43,6 @@
 .crm-table th { background: #fafafb; font-size: 13px; font-weight: 600; color: var(--av-muted); }
 .crm-table-wrap, .crm-block { border-color: var(--crm-line); border-radius: 8px; }
 .crm-table th, .crm-table td { border-bottom-color: var(--crm-line); }
-.crm-rights { margin: 0; padding-left: 1.25rem; }
 /* Deelnemers: zoeken, twee kolommen (gegevens en bijzondere blokken), feitenlijst en markering. */
 .crm-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: 1rem; }
 .crm-search input[type="search"] { flex: 1 1 16rem; min-width: 0; max-width: 28rem; }

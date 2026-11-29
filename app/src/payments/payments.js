@@ -11,6 +11,7 @@
  */
 const { SGR_CENTS, BOOKING_FEE_CENTS } = require('../booking/fields');
 const { formatPrice, isoDate } = require('../site/format');
+const { localDay } = require('../shared/dates');
 
 /** Soorten bedragen met hun naam op het scherm. */
 const CHARGE_KINDS = {
@@ -117,15 +118,6 @@ async function addInitialCharges(client, bookingId, booking) {
 function addDays(day, days) {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
-}
-
-/**
- * De datum van een tijdstip in Nederland.
- * @param {(Date|string|number)} value Tijdstip.
- * @returns {string} Datum (jjjj-mm-dd).
- */
-function localDay(value) {
-  return new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 }
 
 /**
@@ -250,23 +242,7 @@ function termsFrom(settings) {
 }
 
 module.exports = {
-  CHARGE_KINDS,
-  MANUAL_CHARGE_KINDS,
-  PAYMENT_METHODS,
-  PAYMENT_STATES,
-  MAX_AMOUNT_CENTS,
-  DESCRIPTION_MAX,
-  NOTE_MAX,
-  parseAmount,
-  formatAmount,
-  initialCharges,
-  addInitialCharges,
-  addDays,
-  localDay,
-  dueDates,
-  summarize,
-  nextBookingStatus,
-  statusMismatch,
-  loadLines,
-  termsFrom,
+  CHARGE_KINDS, MANUAL_CHARGE_KINDS, PAYMENT_METHODS, PAYMENT_STATES, DESCRIPTION_MAX, NOTE_MAX, parseAmount,
+  formatAmount, initialCharges, addInitialCharges, addDays, localDay, dueDates, summarize, nextBookingStatus,
+  statusMismatch, loadLines, termsFrom,
 };

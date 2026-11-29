@@ -10,6 +10,7 @@ const { formatDate, isoDate, tripPath } = require('../site/format');
 const { today } = require('../site/content');
 const { STATUSES } = require('../booking/crm-routes');
 const { createXlsx } = require('../export/xlsx');
+const { localTimestamp } = require('../shared/dates');
 
 /** Leesbare betaalkeuze. */
 const PAYMENT_LABELS = { aanbetaling: 'Aanbetaling', totaal: 'Totaalbedrag' };
@@ -132,7 +133,7 @@ function createMyTrips(options) {
    */
   const exportXlsx = async (customer, account) => {
     const bookings = await bookingsOf(customer.email);
-    const stamp = (value) => (value ? new Date(value).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' }) : '');
+    const stamp = (value) => (value ? localTimestamp(value) : '');
     const sheets = [
       {
         name: 'Account',
@@ -153,4 +154,4 @@ function createMyTrips(options) {
   return { bookingsOf, ownDetailsOf, overview, details, exportXlsx };
 }
 
-module.exports = { createMyTrips, paymentState };
+module.exports = { createMyTrips };

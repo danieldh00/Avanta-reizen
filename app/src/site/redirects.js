@@ -300,6 +300,6 @@ function createRedirects(options) {
 }
 
 module.exports = {
-  createRedirects, validateRedirect, normalizePath, isReservedPath, isNoisePath, referrerHostOf,
-  MAX_NOT_FOUND_ROWS, MAX_PENDING_PATHS, NOT_FOUND_RETENTION_DAYS, MAX_PATH_LENGTH,
+  createRedirects, validateRedirect, normalizePath, isReservedPath, isNoisePath, referrerHostOf, MAX_NOT_FOUND_ROWS,
+  MAX_PENDING_PATHS, NOT_FOUND_RETENTION_DAYS,
 };

@@ -8,8 +8,9 @@
 const { sanitizeHtml } = require('../../tools/import/sanitize');
 const { tripPath } = require('../site/format');
 const { cleanText } = require('../media/library');
-const { slugify, isValidSlug, recordMove, MAX_SLUG_LENGTH } = require('./slugs');
+const { slugify, isValidSlug, isDuplicateSlug, recordMove, MAX_SLUG_LENGTH } = require('./slugs');
 const { bookedSeatsSql } = require('./seats');
+const { TODAY_SQL } = require('../shared/dates');
 
 /** Maximale lengtes van de tekstvelden. */
 const LIMITS = {
@@ -148,15 +149,6 @@ function validateTrip(body) {
 }
 
 /**
- * Of een databasefout een dubbele slug is.
- * @param {Error & {code?: string, constraint?: string, detail?: string}} error Fout van PostgreSQL.
- * @returns {boolean} Waar bij een schending van de unieke slug.
- */
-function isDuplicateSlug(error) {
-  return error && error.code === '23505' && /slug/.test(error.constraint || error.detail || '');
-}
-
-/**
  * Maakt de functies voor reizen.
  * @param {{db: any}} options Database.
  * @returns {any} Functies.
@@ -177,8 +169,8 @@ function createTrips(options) {
             ARRAY(SELECT g.name FROM trip_guides tg JOIN guides g ON g.id = tg.guide_id WHERE tg.trip_id = t.id ORDER BY tg.sort_order, g.name) AS guides
        FROM trips t
       WHERE CASE $1::text
-              WHEN 'komend' THEN t.departure_date >= (now() AT TIME ZONE 'Europe/Amsterdam')::date
-              WHEN 'vertrokken' THEN t.departure_date < (now() AT TIME ZONE 'Europe/Amsterdam')::date
+              WHEN 'komend' THEN t.departure_date >= ${TODAY_SQL}
+              WHEN 'vertrokken' THEN t.departure_date < ${TODAY_SQL}
               WHEN 'concept' THEN NOT t.published
               ELSE true END
         AND NOT EXISTS (SELECT 1 FROM unnest($2::text[]) AS term WHERE lower(t.title || ' ' || coalesce(t.trip_code, '') || ' ' || t.slug) NOT LIKE term)

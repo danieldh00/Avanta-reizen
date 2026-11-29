@@ -196,4 +196,4 @@ function createVault(key, options = {}) {
   };
 }
 
-module.exports = { loadMasterKey, loadPreviousKeys, createVault, keyIdOf, parseKey };
+module.exports = { loadMasterKey, loadPreviousKeys, createVault, keyIdOf };

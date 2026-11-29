@@ -161,4 +161,7 @@ function matchRecovery(hashes, input) {
   return found;
 }
 
-module.exports = { toBase32, fromBase32, newSecret, codeAt, stepOf, verify, otpauthUri, newRecoveryCodes, matchRecovery, recoveryHash, STEP_SECONDS, DIGITS, RECOVERY_COUNT };
+module.exports = {
+  toBase32, fromBase32, newSecret, codeAt, stepOf, verify, otpauthUri, newRecoveryCodes, matchRecovery,
+  RECOVERY_COUNT,
+};

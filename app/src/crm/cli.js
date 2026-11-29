@@ -16,10 +16,10 @@
  * Uitgangscode 0 = gelukt, 1 = fout, 2 = verkeerd gebruik of geen actieve beheerder met dit adres.
  */
 const crypto = require('node:crypto');
-const fs = require('node:fs');
 const { createDatabase } = require('../database/db');
 const { hashPassword } = require('./passwords');
 const { createTwoFactor } = require('./two-factor');
+const { connectionString } = require('../shared/cli-env');
 
 /** Uitleg bij verkeerd gebruik. */
 const USAGE = 'Gebruik: node src/crm/cli.js beheerder-herstel <e-mailadres>';
@@ -77,17 +77,6 @@ async function recoverAdmin(db, emailInput) {
 }
 
 /**
- * De verbindings-URL van de database.
- * @returns {string} DATABASE_URL (of de inhoud van DATABASE_URL_FILE).
- * @throws {Error} Als er geen verbinding is ingesteld.
- */
-function connectionString() {
-  const url = process.env.DATABASE_URL || (process.env.DATABASE_URL_FILE ? fs.readFileSync(process.env.DATABASE_URL_FILE, 'utf8').trim() : '');
-  if (!url) throw new Error('DATABASE_URL ontbreekt.');
-  return url;
-}
-
-/**
  * Voert de opdracht uit en schrijft de uitkomst naar de terminal.
  * @param {string[]} args Argumenten na `cli.js`.
  * @returns {Promise<number>} Uitgangscode.
@@ -124,4 +113,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { recoverAdmin, temporaryPassword, maskEmail, connectionString, main };
+module.exports = { recoverAdmin, temporaryPassword, maskEmail, main };

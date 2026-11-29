@@ -207,4 +207,4 @@ function createListHeaders(options) {
   return { load, reload, get, list, update, setImage };
 }
 
-module.exports = { createListHeaders, validateListHeaderFields, isListKey, LIST_PAGES, DEFAULT_LIST_HEADERS, LIST_HEADER_LIMITS, LIST_HEADER_IMAGE_WIDTH };
+module.exports = { createListHeaders, validateListHeaderFields, isListKey, DEFAULT_LIST_HEADERS, LIST_HEADER_LIMITS };

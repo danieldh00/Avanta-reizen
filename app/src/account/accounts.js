@@ -17,6 +17,7 @@
  *   daarvoor nooit genoeg.
  */
 const crypto = require('node:crypto');
+const { hashToken } = require('../security/tokens');
 
 /** Verloop van een sessie: uren zonder activiteit en maximale levensduur in dagen. */
 const IDLE_HOURS = 8;
@@ -39,15 +40,6 @@ const UNVERIFIED_DAYS = 7;
 
 /** Hoe vaak `last_seen_at` hooguit wordt bijgewerkt (seconden). */
 const TOUCH_SECONDS = 60;
-
-/**
- * SHA-256 van een token (hex), zoals het in de database staat.
- * @param {string} token Token uit de cookie of de link.
- * @returns {string} Hash.
- */
-function hashToken(token) {
-  return crypto.createHash('sha256').update(String(token)).digest('hex');
-}
 
 /**
  * Een nieuw willekeurig token (256 bits, base64url).
@@ -321,4 +313,4 @@ function createAccounts(options) {
   return { findByEmail, register, createToken, createCode, checkCode, changePassword, findToken, useTokens, startSession, loadSession, endSession, endSessionsOf, purgeExpired };
 }
 
-module.exports = { createAccounts, hashToken, tokenShapeOk, IDLE_HOURS, MAX_DAYS, TOKEN_MINUTES, MAX_TOKENS_PER_HOUR, UNVERIFIED_DAYS, MAX_CODE_ATTEMPTS, STEP_UP_MINUTES };
+module.exports = { createAccounts, hashToken, tokenShapeOk, IDLE_HOURS, MAX_DAYS };

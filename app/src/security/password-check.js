@@ -254,4 +254,4 @@ function createPasswordCheck(options) {
   return { problem, recent: () => events.slice(), active };
 }
 
-module.exports = { createPasswordCheck, commonPasswordProblem, breachCount, MESSAGES, RANGE_URL };
+module.exports = { createPasswordCheck, commonPasswordProblem, breachCount, MESSAGES };

@@ -371,4 +371,7 @@ function createAppLog({ db, settings, flushMs = 2000, batchSize = 50, perMinuteL
   };
 }
 
-module.exports = { createAppLog, cleanText, cleanData, normalizePath, ownFrames, describeError, newErrorCode, newRequestId, LEVELS, MAX_ROWS, SOURCE_LABELS, sourceLabel };
+module.exports = {
+  createAppLog, cleanText, cleanData, normalizePath, describeError, newErrorCode, newRequestId, LEVELS, MAX_ROWS,
+  SOURCE_LABELS, sourceLabel,
+};

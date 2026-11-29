@@ -508,4 +508,7 @@ function createPersons(options) {
   return { matchKey, sealBlock, openBlock, savePerson, recordConsents, backfillPersons, purgeLegacyArt9, splitValues, writeBlock, refreshMatchKey, findPerson, mergePersons };
 }
 
-module.exports = { createPersons, PLAIN_FIELDS, BLOCKS, BLOCK_RIGHTS, BLOCK_CONSENTS, GUARDIAN_CONSENT, LEGACY_TEXT_VERSION, LEGACY_ART9_TEXT_VERSION, LEGACY_ART9_PURGE_ACTION };
+module.exports = {
+  createPersons, PLAIN_FIELDS, BLOCKS, BLOCK_RIGHTS, BLOCK_CONSENTS, LEGACY_TEXT_VERSION, LEGACY_ART9_TEXT_VERSION,
+  LEGACY_ART9_PURGE_ACTION,
+};

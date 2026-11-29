@@ -10,38 +10,14 @@
  * Uitgangscode 0 = gelukt (bij `status`: niets meer te doen), 1 = fout of waarden die niet te openen waren, 2 = verkeerd
  * gebruik, 3 = `status` met nog openstaand werk.
  */
-const fs = require('node:fs');
-const path = require('node:path');
 const { createDatabase } = require('../database/db');
-const { loadMasterKey, loadPreviousKeys, createVault, keyIdOf } = require('./vault');
+const { loadPreviousKeys, createVault, keyIdOf } = require('./vault');
 const { createPersons } = require('../persons/persons');
 const { createKeyRotation } = require('./key-rotation');
-const { DATA_DIR } = require('../paths');
+const { connectionString, existingMasterKey } = require('../shared/cli-env');
 
 /** Uitleg bij verkeerd gebruik. */
 const USAGE = 'Gebruik: node src/security/key-rotation-cli.js status|herversleutelen';
-
-/**
- * Leest de hoofdsleutel zonder er een aan te maken (een nieuwe sleutel zou alles onleesbaar maken).
- * @returns {Buffer} Huidige sleutel.
- * @throws {Error} Als er geen sleutel is ingesteld.
- */
-function existingMasterKey() {
-  const configured = process.env.AVANTA_MASTER_KEY || process.env.AVANTA_MASTER_KEY_FILE || fs.existsSync(path.join(DATA_DIR, 'master-key'));
-  if (!configured) throw new Error('Geen hoofdsleutel gevonden (AVANTA_MASTER_KEY, AVANTA_MASTER_KEY_FILE of DATA_DIR/master-key).');
-  return loadMasterKey();
-}
-
-/**
- * De verbindings-URL van de database.
- * @returns {string} DATABASE_URL (of de inhoud van DATABASE_URL_FILE).
- * @throws {Error} Als er geen verbinding is ingesteld.
- */
-function connectionString() {
-  const url = process.env.DATABASE_URL || (process.env.DATABASE_URL_FILE ? fs.readFileSync(process.env.DATABASE_URL_FILE, 'utf8').trim() : '');
-  if (!url) throw new Error('DATABASE_URL ontbreekt.');
-  return url;
-}
 
 /**
  * Voert de opdracht uit en schrijft de uitkomst naar de terminal.

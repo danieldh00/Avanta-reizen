@@ -135,14 +135,6 @@ async function countNewMessages(db) {
 }
 
 module.exports = {
-  MESSAGE_STATUSES,
-  MESSAGE_PAGE_SIZE,
-  MESSAGE_NOTE_MAX,
-  messageNote,
-  listMessages,
-  findMessage,
-  markHandled,
-  reopenMessage,
-  deleteMessage,
-  countNewMessages,
+  MESSAGE_STATUSES, MESSAGE_NOTE_MAX, messageNote, listMessages, findMessage, markHandled, reopenMessage,
+  deleteMessage, countNewMessages,
 };

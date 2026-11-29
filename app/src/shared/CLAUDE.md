@@ -1,0 +1,16 @@
+# Gedeelde hulpfuncties (`app/src/shared/`)
+
+Alleen wat voor deze map geldt; de algemene regels staan in de root-`CLAUDE.md` en gaan bij tegenspraak voor.
+Wie in deze map een bestand toevoegt of de rol van een bestand verandert, werkt dit bestand bij in dezelfde PR.
+
+Hier staan kleine functies zonder eigen domein die meer dan één module nodig heeft. Geen database, geen routes, geen
+afhankelijkheid van een module (alleen `paths.js` en `security/vault.js`). Schrijf een hulpfunctie niet opnieuw in een
+module: staat hij hier, gebruik hem; heeft een tweede module hem nodig, verplaats hem hierheen.
+
+## Bestanden
+- `text.js` (`textField`, `cleanLine`, `cleanValue`, `normalizeEmail`, `validId`, `isoOrEmpty`, `CONTROL_CHARACTERS`)
+- `dates.js` (`TIME_ZONE`, `TODAY_SQL`, `localDay`, `localDateTime`, `localTimestamp`: alles in Europe/Amsterdam)
+- `cli-env.js` (voor de opdrachtregelhulpmiddelen: `connectionString`, `masterKeyAvailable`, `existingMasterKey`)
+
+Elders, maar ook gedeeld: `trips/slugs.js` (`slugify`, `slugBase`, `isDuplicateSlug`), `security/tokens.js`
+(`hashToken`), `export/xlsx.js` (`escapeXml`), `site/format.js` (bedragen en datums voor de website).

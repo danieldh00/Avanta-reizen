@@ -334,4 +334,4 @@ function renderDashboard(data) {
     </div>` : ''}`;
 }
 
-module.exports = { loadDashboard, renderDashboard, dashboardAccess, describeEvent, systemState, FAILED, DEPARTURE_LIMIT, ACTIVITY_LIMIT };
+module.exports = { loadDashboard, renderDashboard, dashboardAccess, describeEvent, systemState, FAILED };

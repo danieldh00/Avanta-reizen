@@ -242,4 +242,4 @@ function createTripMedia(options) {
   return { list, add, move, remove, setGalleryText, imported, dropImported };
 }
 
-module.exports = { createTripMedia, syncTripImages, ROLES, MAX_GALLERY, GALLERY_TEXT_LIMIT };
+module.exports = { createTripMedia, ROLES, MAX_GALLERY, GALLERY_TEXT_LIMIT };

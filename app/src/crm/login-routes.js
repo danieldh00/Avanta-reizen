@@ -12,7 +12,7 @@ const { ipPrefix } = require('./auth');
 const { hashPassword, verifyPassword, needsRehash, getDummyHash, MAX_LENGTH } = require('./passwords');
 const { renderCrmPage, renderInput, renderAlert } = require('./layout');
 const { SETUP_ACTIVATION_DAYS } = require('./two-factor');
-const { normalizeEmail, textField } = require('./input');
+const { normalizeEmail, textField } = require('../shared/text');
 
 /**
  * Hoogstens zoveel mislukte pogingen op één account vanuit één IP-reeks (/24 of /48) per venster van zoveel minuten

@@ -288,4 +288,4 @@ function createOnlinePayments(options) {
   return { enabled, linkFor, pathFor, bookingIdFrom, loadState, blockedReason, start, refresh, list, latest };
 }
 
-module.exports = { createOnlinePayments, ONLINE_STATES, LINK_PATTERN, TOKEN_LENGTH };
+module.exports = { createOnlinePayments, ONLINE_STATES };

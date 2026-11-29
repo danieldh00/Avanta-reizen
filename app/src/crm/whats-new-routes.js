@@ -37,4 +37,4 @@ function createWhatsNewRoutes(options) {
   return router;
 }
 
-module.exports = { createWhatsNewRoutes, WHATS_NEW_PATH };
+module.exports = { createWhatsNewRoutes };

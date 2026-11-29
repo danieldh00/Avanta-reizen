@@ -663,4 +663,4 @@ async function runSeed(options) {
   });
 }
 
-module.exports = { runSeed, seedBlockReason, hasSeed, removeSeed, createSeeder, createRandom, emailPart, PRODUCTION_DOMAIN };
+module.exports = { runSeed, seedBlockReason, createRandom, emailPart };

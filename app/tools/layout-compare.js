@@ -269,4 +269,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { LAYOUT_PAGES, WIDTHS, TOLERANCE, REFERENCE_FILE, KNOWN_DIFFERENCES, measurePage, measureSite, compareMeasurements };
+module.exports = { LAYOUT_PAGES, WIDTHS, REFERENCE_FILE, measureSite, compareMeasurements };

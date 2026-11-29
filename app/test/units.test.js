@@ -410,3 +410,40 @@ test('HSTS-preload (W10): alleen aan, live en op de host van het basisadres', ()
   assert.equal(hstsValue(production, settingsWith({ siteUrl: 'geen adres' })), HSTS_VALUE, 'ongeldig basisadres');
   assert.equal(hstsValue(production, undefined), HSTS_VALUE, 'zonder instellingen');
 });
+
+test('gedeelde hulpfuncties: tekst, datums en slugs', () => {
+  const { textField, cleanLine, cleanValue, normalizeEmail, validId, isoOrEmpty } = require('../src/shared/text');
+  const { TODAY_SQL, localDay, localDateTime, localTimestamp } = require('../src/shared/dates');
+  const { slugBase, slugify, isDuplicateSlug } = require('../src/trips/slugs');
+  const { hashToken } = require('../src/security/tokens');
+
+  assert.equal(textField('  abc  ', 2), 'ab');
+  assert.equal(textField(['a'], 5), '', 'geen tekst: leeg');
+  assert.equal(cleanLine(' a\u0000\u0001b\nc ', 10), 'a b c');
+  assert.equal(cleanLine('a   b\t\tc', 10), 'a   b c', 'zonder collapse blijven spaties staan');
+  assert.equal(cleanLine('a   b\t\tc', 10, { collapse: true }), 'a b c');
+  assert.equal(cleanLine(5, 10), '');
+  assert.equal(cleanValue(5, 10), '5');
+  assert.equal(cleanValue(null, 10), '');
+  assert.equal(normalizeEmail('  Jan@Example.NL '), 'jan@example.nl');
+  assert.equal(normalizeEmail('geen adres'), '');
+  assert.deepEqual(['12', 7, '1234567890', 'a1', ''].map(validId), [true, true, false, false, false]);
+  assert.equal(isoOrEmpty('2026-11-29T10:00:00+01:00'), '2026-11-29T09:00:00.000Z');
+  assert.equal(isoOrEmpty('morgen'), '');
+
+  const lateEvening = new Date('2026-12-31T23:30:00Z');
+  assert.equal(localDay(lateEvening), '2027-01-01', 'de datum in Nederland, niet in UTC');
+  assert.match(localDay(), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(localDateTime(lateEvening), '01-01-2027, 00:30');
+  assert.equal(localDateTime(lateEvening, { seconds: true }), '01-01-2027, 00:30:00');
+  assert.equal(localTimestamp(lateEvening), '1-1-2027, 00:30:00');
+  assert.match(TODAY_SQL, /AT TIME ZONE 'Europe\/Amsterdam'\)::date$/);
+
+  assert.equal(slugBase('  Veelgestelde vragen: Algemeen & Zó!  '), 'veelgestelde-vragen-algemeen-zo');
+  assert.equal(slugBase('x'.repeat(100)).length, 100, 'geen grens aan de lengte');
+  assert.equal(slugify('x'.repeat(100)).length, 80);
+  assert.equal(isDuplicateSlug({ code: '23505', constraint: 'trips_slug_key' }), true);
+  assert.equal(isDuplicateSlug({ code: '23505', constraint: 'bookings_reference_key' }), false);
+  assert.equal(isDuplicateSlug(null), false);
+  assert.equal(hashToken('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});

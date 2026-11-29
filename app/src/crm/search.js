@@ -190,4 +190,4 @@ async function searchCrm(db, role, value) {
   return { text, tooShort: false, groups };
 }
 
-module.exports = { SEARCH_SOURCES, SEARCH_LIMIT, MIN_LENGTH, sourcesFor, canSearch, searchCrm };
+module.exports = { SEARCH_LIMIT, MIN_LENGTH, sourcesFor, canSearch, searchCrm };

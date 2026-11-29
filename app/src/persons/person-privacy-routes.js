@@ -18,6 +18,7 @@ const { BLOCK_INFO, CONSENT_LABELS, GIVEN_BY_LABELS } = require('./person-routes
 const { anonymizePerson, BOOKING_END_SQL } = require('./retention');
 const { renderCrmPage, renderAlert } = require('../crm/layout');
 const { CHARGE_KINDS, PAYMENT_METHODS } = require('../payments/payments');
+const { TODAY_SQL, localDay, localTimestamp } = require('../shared/dates');
 
 /** Hoogstens zoveel inzage-exports per gebruiker per tien minuten. */
 const EXPORT_LIMIT = 20;
@@ -58,8 +59,8 @@ function cellValue(column, value) {
   if (column === 'price_cents') return Number(value) / 100;
   if (value instanceof Date) {
     return column === 'departure_date'
-      ? value.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })
-      : value.toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' });
+      ? localDay(value)
+      : localTimestamp(value);
   }
   return typeof value === 'number' ? value : String(value);
 }
@@ -129,7 +130,7 @@ function buildInspectionWorkbook(input) {
  * @returns {string} Bijv. `inzage-deelnemer-12-2027-05-21.xlsx`.
  */
 function inspectionFileName(personId, now) {
-  return `inzage-deelnemer-${Number(personId)}-${now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })}.xlsx`;
+  return `inzage-deelnemer-${Number(personId)}-${localDay(now)}.xlsx`;
 }
 
 /**
@@ -261,7 +262,7 @@ function createPersonPrivacyRoutes(options) {
         const [active] = await client.query(
           `SELECT count(*)::int AS n FROM bookings b LEFT JOIN trips t ON t.id = b.trip_id
             WHERE b.person_id = $1 AND b.status <> 'geannuleerd'
-              AND ${BOOKING_END_SQL} >= (now() AT TIME ZONE 'Europe/Amsterdam')::date`,
+              AND ${BOOKING_END_SQL} >= ${TODAY_SQL}`,
           [person.id],
         );
         if (active.n && req.body.lopend !== 'ja') return 'lopend';
@@ -284,4 +285,6 @@ function createPersonPrivacyRoutes(options) {
   return router;
 }
 
-module.exports = { createPersonPrivacyRoutes, renderPrivacyPanel, buildInspectionWorkbook, inspectionFileName, PRIVACY_ACTION_LABELS, ERASE_WORD, EXPORT_LIMIT };
+module.exports = {
+  createPersonPrivacyRoutes, renderPrivacyPanel, inspectionFileName, PRIVACY_ACTION_LABELS, EXPORT_LIMIT,
+};

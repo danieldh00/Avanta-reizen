@@ -135,4 +135,4 @@ async function runGoLiveCheck({ db, settings }) {
   return { ...result, open };
 }
 
-module.exports = { runGoLiveCheck, settingsChecks, contentChecks, SPECIAL_DATA_ROLES, PRODUCTION_HOST };
+module.exports = { runGoLiveCheck, settingsChecks, contentChecks };

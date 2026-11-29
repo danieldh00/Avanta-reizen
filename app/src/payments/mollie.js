@@ -153,4 +153,4 @@ function createMollie(options) {
   return { enabled, createPayment, getPayment };
 }
 
-module.exports = { createMollie, isMollieUrl, MollieError, mollieAmount, centsFromMollie, API_KEY_PATTERN, PAYMENT_ID_PATTERN, API_BASE };
+module.exports = { createMollie, isMollieUrl, MollieError, mollieAmount, centsFromMollie, PAYMENT_ID_PATTERN };

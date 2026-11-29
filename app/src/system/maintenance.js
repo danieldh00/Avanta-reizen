@@ -58,4 +58,4 @@ function maintenanceGuard(stateOf) {
   };
 }
 
-module.exports = { maintenanceState, maintenanceGuard, DEFAULT_MESSAGE, UPDATE_MESSAGE, ALWAYS_OPEN, MANUAL_OPEN };
+module.exports = { maintenanceState, maintenanceGuard, DEFAULT_MESSAGE };

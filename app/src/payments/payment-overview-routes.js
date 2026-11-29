@@ -14,6 +14,7 @@ const { renderCrmPage, renderAlert } = require('../crm/layout');
 const ui = require('../crm/ui');
 const { STATUSES } = require('../booking/crm-routes');
 const payments = require('./payments');
+const { localTimestamp } = require('../shared/dates');
 
 /** De weergaven van het overzicht. */
 const VIEWS = {
@@ -164,7 +165,7 @@ function buildOverviewWorkbook(input) {
     ['Aantal aanmeldingen', input.rows.length],
     ['Totaal openstaand (€)', euro(open)],
     ['Gemaakt door', input.userName],
-    ['Gemaakt op', input.now.toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam' })],
+    ['Gemaakt op', localTimestamp(input.now)],
   ];
   return createXlsx([{ name: 'Betalingen', rows: [header, ...rows] }, { name: 'Over deze export', rows: about }]);
 }
@@ -298,4 +299,7 @@ function createPaymentOverviewRoutes(options) {
   return router;
 }
 
-module.exports = { createPaymentOverviewRoutes, loadOverview, outstandingByTrip, buildOverviewWorkbook, truncationMessage, VIEWS, MAX_ROWS, EXPORT_LIMIT, PAYMENT_OVERVIEW_ACTION_LABELS };
+module.exports = {
+  createPaymentOverviewRoutes, loadOverview, outstandingByTrip, truncationMessage, MAX_ROWS, EXPORT_LIMIT,
+  PAYMENT_OVERVIEW_ACTION_LABELS,
+};

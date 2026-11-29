@@ -569,4 +569,4 @@ function createTripRoutes(options) {
   return router;
 }
 
-module.exports = { createTripRoutes, TRIP_ACTION_LABELS, formValues, defaultCapacity };
+module.exports = { createTripRoutes, TRIP_ACTION_LABELS, defaultCapacity };

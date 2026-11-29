@@ -32,6 +32,7 @@ const { createAccountMails } = require('./mails');
 const { createMyTrips } = require('./my-trips');
 const views = require('./views');
 const { XLSX_TYPE } = require('../export/xlsx');
+const { normalizeEmail, textField } = require('../shared/text');
 
 /**
  * Naam en pad van de sessiecookie (los van de cookie van het CRM, die op `/app` staat). Pad `/`, zodat ook het
@@ -77,26 +78,6 @@ const PREFILL_FIELDS = ['gender', 'first_names', 'call_name', 'last_name', 'mobi
 
 /** Waar de reiziger na de code heen kan (vaste lijst, geen vrije adressen). */
 const STEP_UP_TARGETS = { gegevens: '/account/gegevens/', wachtwoord: '/account/wachtwoord/' };
-
-/**
- * Normaliseert een e-mailadres (spaties weg, kleine letters) en controleert het.
- * @param {*} value Invoer.
- * @returns {string} E-mailadres, of leeg als het ongeldig is.
- */
-function normalizeEmail(value) {
-  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  return email.length <= 200 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(email) ? email : '';
-}
-
-/**
- * Leest een tekstveld voor het opnieuw tonen van een formulier: ingekort en zonder witruimte aan de randen.
- * @param {*} value Invoer.
- * @param {number} max Maximale lengte.
- * @returns {string} Tekst.
- */
-function textField(value, max) {
-  return typeof value === 'string' ? value.trim().slice(0, max) : '';
-}
 
 /**
  * Leest een wachtwoordveld (ongewijzigd, alleen als het tekst is).
@@ -674,4 +655,4 @@ function startAccountMaintenance(accounts) {
   return setInterval(run, 24 * 60 * 60 * 1000).unref();
 }
 
-module.exports = { createAccountRouter, startAccountMaintenance, ACCOUNT_ACTION_LABELS, COOKIE_NAME, PREFILL_FIELDS, MAX_DAYS };
+module.exports = { createAccountRouter, startAccountMaintenance, ACCOUNT_ACTION_LABELS, COOKIE_NAME, MAX_DAYS };

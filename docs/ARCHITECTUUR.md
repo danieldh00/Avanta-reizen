@@ -55,6 +55,15 @@ aan de coördinator vóór hij begint; twee threads werken nooit tegelijk in het
 | `CLAUDE.md` | werkgeheugen | **opgesplitst**: per map een eigen `app/src/<map>/CLAUDE.md` met de bestanden van die map; de root bevat de algemene regels en één regel per map |
 | `README.md` | beschrijving van elke feature | blijft gedeeld: voeg een feature toe bij haar eigen onderdeel, niet onderaan |
 
+## 2a. Bewuste kopieën in de database
+Niet "normaliseren" zonder besluit; deze dubbelingen zijn met opzet:
+- **Aanmelding als momentopname**: `bookings` bewaart naam, adres en e-mail zoals ingevuld, en `trip_title`,
+  `trip_code` en `departure_date` zoals de reis toen was, naast de koppeling met `persons` en `trips`. Zo blijft een
+  aanmelding kloppen als de persoon of de reis later verandert. De AVG-opschoning behandelt beide tabellen.
+- **Afbeeldingen van een reis**: `trip_media` is de bron; `trips.hero_image_url`, `card_image_url` en `gallery` zijn een
+  afgeleide kopie voor de site, alleen geschreven door `trips/trip-media.js`.
+- **Gedeelde hulpfuncties** staan in `app/src/shared/` (tekst, datums, omgeving van de opdrachtregel), niet per module.
+
 ## 3a. Routes van het CRM
 
 - `crm/routes.js` is alleen de schil: limiet, formuliergrootte per onderdeel, sessie laden en de 404. De routes zelf

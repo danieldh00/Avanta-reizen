@@ -381,6 +381,5 @@ function createImageFormats(options) {
 }
 
 module.exports = {
-  createImageFormats, createImageIndex, useImageIndex, imageAttributes, sizedImageUrl, scanFormats, convertOne,
-  FORMAT_DIR, IMPORT_WIDTHS,
+  createImageFormats, createImageIndex, useImageIndex, imageAttributes, sizedImageUrl, scanFormats, FORMAT_DIR,
 };

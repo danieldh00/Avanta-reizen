@@ -276,4 +276,7 @@ function guideDetail(guide) {
   ${renderGallery({ title: extra.galleryTitle, subtitle: extra.gallerySubtitle, images: extra.gallery })}`;
 }
 
-module.exports = { quoteText, themePrice, priceBox, tripListItem, tripList, compactTripTypes, renderGallery, tripDetail, guideTeaser, guideList, guideDetail, pageIntroduction };
+module.exports = {
+  quoteText, themePrice, tripListItem, tripList, renderGallery, tripDetail, guideTeaser, guideList, guideDetail,
+  pageIntroduction,
+};

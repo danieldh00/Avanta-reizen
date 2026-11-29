@@ -13,6 +13,7 @@ const { postTeaser } = require('./home-view');
 const { YOUTUBE_ORIGIN } = require('./homepage');
 const { renderGallery } = require('./trip-view');
 const { imageAttributes } = require('../media/formats');
+const { slugBase } = require('../trips/slugs');
 const { parse } = require('node-html-parser');
 
 /** Lengte van de samenvatting in een teaser, zoals de huidige site (200 tekens en " ..."). */
@@ -211,7 +212,7 @@ function tagArchive(posts) {
  * @returns {string} Anker.
  */
 function faqAnchor(category) {
-  return String(category).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return slugBase(category);
 }
 
 /**
@@ -283,4 +284,7 @@ function contactLayout(site, form) {
   </div>`;
 }
 
-module.exports = { SUMMARY_LENGTH, VIDEO_PARAGRAPH, contentBlocks, articleBody, introduction, tagBar, arrangePosts, blogArchive, postList, tagArchive, faqAnchor, faqList, contactLayout };
+module.exports = {
+  contentBlocks, articleBody, introduction, arrangePosts, blogArchive, postList, tagArchive, faqAnchor, faqList,
+  contactLayout,
+};
