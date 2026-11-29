@@ -16,7 +16,7 @@ const { asError } = require('../shared/errors');
 
 /**
  * Maakt de routes en het paneel van Google Drive.
- * @param {{auth: any, guard: Function, settings: any, drive: any, renderSettingsSection: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, settings: any, drive: any, renderSettingsSection: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, instellingen, Drive-koppeling (`backup/drive.js`), weergave van een instellingensectie
  *   en (voor tests) de klok van de limieten.
  * @returns {{router: express.Router, renderPanel: Function}} Router en paneel (voor onder het formulier).

@@ -13,6 +13,7 @@ const { roleHasGlobalRight } = require('../crm/rights');
 const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const ui = require('../crm/ui');
 const messages = require('./messages');
+const { allowedKey, queryText } = require('../shared/text');
 
 /** Adres van de lijst (voor links) en het pad binnen de router van `/app`. */
 const BASE = '/app/berichten/';
@@ -33,7 +34,7 @@ const NOTICES = {
 
 /**
  * Maakt de routes voor de berichten.
- * @param {{db: any, auth: any}} options Database en de sessie- en rechtenlaag.
+ * @param {{db: AvantaDb, auth: any}} options Database en de sessie- en rechtenlaag.
  * @returns {express.Router} Router.
  */
 function createMessageRoutes(options) {
@@ -53,9 +54,9 @@ function createMessageRoutes(options) {
 
   router.get(ROUTE, guard, async (req, res, next) => {
     try {
-      const status = Object.hasOwn(messages.MESSAGE_STATUSES, req.query.status) ? req.query.status : (req.query.status === 'alle' ? 'alle' : 'nieuw');
-      const page = Math.min(Math.max(Number.parseInt(req.query.pagina, 10) || 1, 1), 10000);
-      const list = await messages.listMessages(db, { status: status === 'alle' ? '' : status, q: req.query.q, page });
+      const status = allowedKey(messages.MESSAGE_STATUSES, req.query.status, req.query.status === 'alle' ? 'alle' : 'nieuw');
+      const page = Math.min(Math.max(Number.parseInt(queryText(req.query.pagina), 10) || 1, 1), 10000);
+      const list = await messages.listMessages(db, { status: status === 'alle' ? '' : status, q: queryText(req.query.q), page });
       const total = Object.values(list.counts).reduce((sum, count) => sum + count, 0);
       return res.send(renderCrmPage({
         title: 'Berichten',

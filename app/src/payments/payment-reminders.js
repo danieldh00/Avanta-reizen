@@ -76,7 +76,7 @@ function reminderContent({ booking, summary, kind, paymentText, payLink }) {
 
 /**
  * Maakt de herinneringen.
- * @param {{db: any, mailer: any, settings: any, onlinePayments?: any, now?: () => number}} options Database,
+ * @param {{db: AvantaDb, mailer: any, settings: any, onlinePayments?: any, now?: () => number}} options Database,
  *   mailer, instellingen, online betalen (betaallink in de mail) en klok.
  * @returns {{send: Function, runDaily: Function, list: Function, start: Function}} Functies.
  */
@@ -94,7 +94,7 @@ function createPaymentReminders(options) {
 
   /**
    * Leest een aanmelding met het actuele e-mailadres (van de persoon, anders van het formulier).
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} bookingId Id.
    * @param {boolean} lock De aanmelding vergrendelen.
    * @returns {Promise<(any|null)>} Aanmelding of null.
@@ -120,7 +120,7 @@ function createPaymentReminders(options) {
    */
   const send = async (input) => {
     if (!mailer.configured()) return { status: 'geen-mailserver' };
-    const prepared = await db.transaction(async (client) => {
+    const prepared = await db.transaction(/** @returns {Promise<({status: 'klaar', booking: any, summary: any, kind: string, rowId: number}|{status: ('weg'|'geannuleerd'|'geen-adres'|'niets-open'|'te-snel'), kind?: string})>} */ async (client) => {
       const booking = await findBooking(client, input.bookingId, true);
       if (!booking) return { status: 'weg' };
       if (booking.status === 'geannuleerd') return { status: 'geannuleerd' };
@@ -146,7 +146,7 @@ function createPaymentReminders(options) {
     if (prepared.status !== 'klaar') return prepared;
     const { booking, summary, kind, rowId } = prepared;
     const payLink = options.onlinePayments ? options.onlinePayments.linkFor(booking.id) : '';
-    const mail = reminderContent({ booking, summary, kind, paymentText: settings.get('bookingPaymentText'), payLink });
+    const mail = reminderContent({ booking, summary, kind, paymentText: settings.get('bookingPaymentText') || '', payLink });
     try {
       const rendered = renderMail({ headerColor: settings.get('mailHeaderColor'), footerText: settings.get('mailFooterText'), siteName: settings.get('siteName'), ...mail.content });
       await mailer.send({ kind: 'herinnering-betaling', to: booking.email, subject: mail.subject, text: rendered.text, html: rendered.html, attachments: rendered.attachments });

@@ -45,7 +45,7 @@ function validateTermFields(body) {
  * Zet de tags uit `site-content.json` in de database (naam, slug, foto, volgorde en berichten op slug), alleen als er
  * nog geen tags zijn, en het uitgelichte bericht als er nog geen is. Gebruikt bij het overzetten van de vaste inhoud
  * (`site/content-transfer.js`).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{blogTags: any[], featuredPost: string}} fixed Inhoud uit `site-content.json`.
  * @param {(number|null)} userId Gebruiker (null bij het automatisch overzetten).
  * @returns {Promise<{status: ('ok'|'bestaan-al'), tags?: number}>} Uitkomst en aantal overgenomen tags.
@@ -80,7 +80,7 @@ async function copySiteTags(client, fixed, userId) {
 
 /**
  * Maakt de functies voor categorieën en tags.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createPostTerms(options) {

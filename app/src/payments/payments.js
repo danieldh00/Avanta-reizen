@@ -96,7 +96,7 @@ function initialCharges(booking) {
 
 /**
  * Zet de bedragen van een nieuwe aanmelding in de database (in de transactie van het aanmelden).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} bookingId Id van de aanmelding.
  * @param {{priceCents: (number|null), paymentChoice: string}} booking Reissom en betaalkeuze.
  * @returns {Promise<void>}
@@ -210,7 +210,7 @@ function statusMismatch(status, state) {
 
 /**
  * Leest de bedragen en betalingen van een aanmelding.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {number} bookingId Id van de aanmelding.
  * @returns {Promise<{charges: any[], removedCharges: any[], payments: any[]}>} Regels, oudste eerst; weggehaalde
  *   bedragen apart (die tellen niet mee).

@@ -122,7 +122,7 @@ function renderGallerySection(guide, gallery, csrf) {
 
 /**
  * Maakt de routes voor reisleiders.
- * @param {{db: any, auth: any, redirects?: any, library?: any, mediaDir?: string}} options
+ * @param {{db: AvantaDb, auth: any, redirects?: any, library?: any, mediaDir?: string}} options
  *   Database, sessie- en rechtenlaag, doorverwijzingen (opnieuw laden na een nieuw adres) en de fotobibliotheek.
  * @returns {express.Router} Router.
  */
@@ -168,7 +168,7 @@ function createGuideRoutes(options) {
   /**
    * Zet een asynchrone handler om in Express-middleware met foutafhandeling.
    * @param {Function} handler `(req, res) => Promise`.
-   * @returns {Function} Middleware.
+   * @returns {import('express').RequestHandler} Middleware.
    */
   const handle = (handler) => async (req, res, next) => {
     try {

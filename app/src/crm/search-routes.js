@@ -12,7 +12,7 @@ const { searchCrm, canSearch, MIN_LENGTH, SEARCH_LIMIT } = require('./search');
 
 /**
  * Maakt de route van de zoekpagina.
- * @param {{db: any, auth: any}} options Database en de sessie- en rechtenlaag.
+ * @param {{db: AvantaDb, auth: any}} options Database en de sessie- en rechtenlaag.
  * @returns {express.Router} Router.
  */
 function createSearchRoutes(options) {

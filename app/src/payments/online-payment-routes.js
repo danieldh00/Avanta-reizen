@@ -32,7 +32,7 @@ const MESSAGES = {
 
 /**
  * Maakt de openbare routes.
- * @param {{db: any, onlinePayments: any, settings: any, now?: () => number}} options Database, online betalen,
+ * @param {{db: AvantaDb, onlinePayments: any, settings: any, now?: () => number}} options Database, online betalen,
  *   instellingen en klok.
  * @returns {express.Router} Router.
  */

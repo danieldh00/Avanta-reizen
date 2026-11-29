@@ -36,7 +36,7 @@ const ANONYMIZED_PREFIX = 'verwijderd:';
 
 /**
  * Maakt de sleutelrotatie.
- * @param {{db: {query: Function, transaction: Function}, vault: {seal: Function, open: Function, isCurrent: Function, keyId: string}, persons: {matchKey: Function, sealBlock: Function}, batchSize?: number}} options
+ * @param {{db: AvantaDb, vault: {seal: Function, open: Function, isCurrent: Function, keyId: string}, persons: {matchKey: Function, sealBlock: Function}, batchSize?: number}} options
  *   Database, kluis met de huidige en de vorige sleutels, het hulpmiddel voor personen (met dezelfde kluis) en de
  *   portiegrootte.
  * @returns {{status: () => Promise<{keyId: string, pending: Record<string, number>}>, run: () => Promise<RotationCounts>}} Stand en uitvoeren.

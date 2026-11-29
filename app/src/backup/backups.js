@@ -215,7 +215,7 @@ async function verifyBackup(file, masterKey) {
 
 /**
  * Het schema waarin de app werkt (normaal `public`; in de tests een eigen schema via het zoekpad).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<string>} Naam van het schema.
  */
 async function currentSchema(db) {
@@ -227,7 +227,7 @@ async function currentSchema(db) {
 /**
  * Maakt een versleutelde back-up: `pg_dump` als stroom door de versleuteling naar `<naam>.part`, daarna volledig
  * gecontroleerd en pas dan hernoemd. Werkt terwijl de app draait (`pg_dump` leest uit één momentopname).
- * @param {{db: any, connectionString: string, dir: string, masterKey: Buffer, pgDumpPath?: string, now?: () => number, timeoutMs?: number}} options
+ * @param {{db: AvantaDb, connectionString: string, dir: string, masterKey: Buffer, pgDumpPath?: string, now?: () => number, timeoutMs?: number}} options
  *   Database (voor het schema), verbindings-URL, back-upmap, hoofdsleutel, pad van `pg_dump` (standaard `PG_DUMP_PATH`
  *   of `pg_dump`), klok en maximale duur.
  * @returns {Promise<{name: string, size: number, createdAt: string}>} De nieuwe back-up.
@@ -401,7 +401,7 @@ function writeStatus(dir, run) {
 
 /**
  * Maakt de back-updienst van de app: één back-up tegelijk, bewaartermijn, status en de dagelijkse planner.
- * @param {{db: any, settings: any, dir: string, masterKey: Buffer, connectionString?: string, pgDumpPath?: string, now?: () => number, onCreated?: Function}} options
+ * @param {{db: AvantaDb, settings: any, dir: string, masterKey: Buffer, connectionString?: string, pgDumpPath?: string, now?: () => number, onCreated?: Function}} options
  *   Database, instellingen (`backupEnabled`, `backupHour`, `backupKeepDays`), back-upmap, hoofdsleutel, verbindings-URL
  *   (zonder: back-ups niet beschikbaar), pad van `pg_dump`, klok (tests) en een functie die na elke geslaagde back-up
  *   wordt aangeroepen (bijv. de kopie naar Google Drive).

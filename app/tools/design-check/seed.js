@@ -50,7 +50,7 @@ async function installAdmin(page, admin) {
 
 /**
  * Zoekt een aantal reizen met een toekomstige vertrekdatum die nog niet vol zijn.
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @returns {Promise<Array<{slug: string}>>} Reizen.
  */
 async function openTrips(db) {
@@ -121,7 +121,7 @@ async function loginCrm(page, user) {
 /**
  * Boekt een gedeeltelijke betaling op de eerste aanmelding, zodat de betaalschermen een saldo tonen.
  * @param {any} page Ingelogde pagina.
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @returns {Promise<void>}
  */
 async function recordPayment(page, db) {
@@ -183,7 +183,7 @@ async function main() {
 /**
  * Zet een concept en een verstuurde infobrief klaar (rechtstreeks in de database: lokaal is geen mailserver), zodat de
  * schermen onder /app/infobrieven/ iets te tonen hebben. Doet niets als er al infobrieven zijn.
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @returns {Promise<void>}
  */
 async function seedInfobrieven(db) {

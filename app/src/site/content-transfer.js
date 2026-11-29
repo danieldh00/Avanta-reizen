@@ -31,7 +31,7 @@ const TRANSFER_PARTS = Object.freeze(['lijstkoppen', 'reisleiders', 'galerijen',
 
 /**
  * Zet de koppen van de lijstpagina's over.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {Record<string, {pretitle: string, title: string, introduction: string, image: string}>} archives Koppen uit
  *   het bestand (`normalizeSiteContent`).
  * @returns {Promise<string>} Samenvatting.
@@ -51,7 +51,7 @@ async function transferListHeaders(client, archives) {
 
 /**
  * Zet de gegevens, galerijen en volgorde van de reisleiders over.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{guides: Map<string, any>, guideOrder: string[]}} fixed Inhoud uit het bestand (`normalizeSiteContent`).
  * @returns {Promise<string>} Samenvatting.
  */
@@ -88,7 +88,7 @@ async function transferGuides(client, fixed) {
 
 /**
  * Een galerijblok (strook op volle breedte) voor een galerij uit het bestand; foto's uit de bibliotheek krijgen hun id.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{title: string, subtitle: string, images: string[]}} gallery Galerij uit het bestand.
  * @returns {Promise<object>} Blok.
  */
@@ -106,7 +106,7 @@ async function galleryBlock(client, gallery) {
 
 /**
  * Zet de fotogalerijen onder berichten en pagina's om in een galerijblok achteraan.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{galleries: Map<string, any>}} fixed Inhoud uit het bestand.
  * @returns {Promise<string>} Samenvatting.
  */
@@ -150,7 +150,7 @@ function validSetting(key, value) {
 
 /**
  * Zet de tags, het uitgelichte bericht en de link naar het oude blogarchief over.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{blogTags: object[], featuredPost: string, blogArchiveLink: {label: string, href: string}}} fixed Inhoud uit het bestand.
  * @returns {Promise<string>} Samenvatting.
  */
@@ -173,7 +173,7 @@ async function transferBlog(client, fixed) {
 
 /**
  * Maakt van de homepage uit `homepage.json` een gepubliceerde blokpagina, als er nog geen pagina `/` is.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {object} home Inhoud uit `normalizeHomepage`.
  * @returns {Promise<string>} Samenvatting.
  */

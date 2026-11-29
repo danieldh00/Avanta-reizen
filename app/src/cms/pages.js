@@ -117,7 +117,7 @@ function imageFromMedia(media) {
  * foto's. Foto's uit de bibliotheek krijgen hun id (zodat publiceren ze controleert); een dia zonder foto en alles
  * erna gebruikt de reservefoto's van reizen, zodat dia en foto bij elkaar blijven.
  * @param {any} home Inhoud uit `normalizeHomepage`.
- * @param {any} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @returns {Promise<any[]>} Blokken.
  */
 async function homepageBlocks(home, client) {
@@ -155,7 +155,7 @@ async function homepageBlocks(home, client) {
 
 /**
  * Maakt de functies voor pagina's.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createPages(options) {
@@ -259,7 +259,7 @@ function createPages(options) {
   /**
    * Of een pad vrij is voor een pagina: geen andere pagina en (op het hoofdniveau) geen blogbericht met die slug, want
    * een pagina gaat op de site voor een bericht.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {string} path Pad.
    * @param {(number|null)} selfId Id van de pagina zelf (bij verplaatsen).
    * @returns {Promise<(string|null)>} Foutmelding, of null als het vrij is.

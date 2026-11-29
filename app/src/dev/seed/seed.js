@@ -137,7 +137,7 @@ function earliest(first, second) {
 
 /**
  * Of er al testdata in de database staat.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @returns {Promise<boolean>} Waar als er testreizen of testpersonen zijn.
  */
 async function hasSeed(client) {
@@ -153,7 +153,7 @@ async function hasSeed(client) {
  * Verwijdert alle testdata, en alleen die: aanmeldingen en personen met een `@example.com`-adres (bedragen,
  * betalingen, gebeurtenissen en toestemmingen gaan mee), testgebruikers, en inhoud met een `test-`-slug of -pad.
  * FAQ-categorieën van de testdata (naam eindigt op "(test)") verdwijnen alleen als er geen vragen meer in staan.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @returns {Promise<Record<string, number>>} Aantal verwijderde rijen per soort.
  */
 async function removeSeed(client) {
@@ -199,7 +199,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft reistypes en landen.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<Map<string, number>>} Id per sleutel (`type:<key>` en `land:<key>`).
    */
   const insertCategories = async (client) => {
@@ -221,7 +221,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft de reisleiders (online, beheerd in het CRM).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<Map<string, number>>} Id per sleutel.
    */
   const insertGuides = async (client) => {
@@ -239,7 +239,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft de reizen met hun reistype, land en precies één reisleider.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {Map<string, number>} categoryIds Ids van reistypes en landen.
    * @param {Map<string, number>} guideIds Ids van reisleiders.
    * @returns {Promise<any[]>} De reizen met id en vertrekdatum.
@@ -269,7 +269,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft één CRM-gebruiker per rol, allemaal met hetzelfde (eenmalig getoonde) wachtwoord.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {string} passwordHash Hash van het wachtwoord (`crm/passwords.js`).
    * @param {Map<string, number>} guideIds Ids van reisleiders (voor de gebruiker met de rol reisleider).
    * @returns {Promise<Map<string, number>>} Id per rol.
@@ -382,7 +382,7 @@ function createSeeder({ vault, today, terms }) {
   /**
    * Schrijft de betalingen en de statusgeschiedenis van een aanmelding, passend bij de status: aanbetaald = de
    * vereiste aanbetaling binnen, betaald = alles binnen, bevestigd of nieuw = nog niets.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any} booking De aanmelding (`id`, `createdOn`, `status`, `paymentChoice`, `depositCents`).
    * @param {any} trip De reis.
    * @param {number} officeUserId Gebruiker van kantoor (bij gebeurtenissen en betalingen).
@@ -446,7 +446,7 @@ function createSeeder({ vault, today, terms }) {
    * Schrijft de aanmeldingen van alle reizen, met personen (via `persons/persons.js`), bedragen, betalingen,
    * gebeurtenissen en toestemmingen. Een deel van de reizigers gaat vaker mee (zelfde persoon, nieuwe aanmelding) en
    * één reiziger meldt zich aan met een andere geboortedatum (mogelijk dubbel, om samenvoegen te testen).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any[]} trips De reizen.
    * @param {number} officeUserId Gebruiker van kantoor.
    * @returns {Promise<{bookings: number, payments: number}>} Aantallen.
@@ -514,7 +514,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft blogcategorieën, tags en berichten (gepubliceerd, ingepland en concept).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} editorUserId Gebruiker met de rol redacteur.
    * @returns {Promise<number>} Aantal berichten.
    */
@@ -543,7 +543,7 @@ function createSeeder({ vault, today, terms }) {
   /**
    * Schrijft de FAQ-categorieën (namen met "(test)") en -vragen. Staat een testcategorie er nog (met een echte vraag
    * erin, zie `removeSeed`), dan wordt die hergebruikt.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} editorUserId Gebruiker met de rol redacteur.
    * @returns {Promise<number>} Aantal vragen.
    */
@@ -566,7 +566,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft de pagina's in blokken (gepubliceerd).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} editorUserId Gebruiker met de rol redacteur.
    * @returns {Promise<number>} Aantal pagina's.
    */
@@ -584,7 +584,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft de berichten via het contactformulier; een afgehandeld bericht staat op naam van kantoor.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any[]} trips De testreizen (met sleutel).
    * @param {number} officeUserId Gebruiker met de rol kantoor.
    * @returns {Promise<number>} Aantal berichten.
@@ -605,7 +605,7 @@ function createSeeder({ vault, today, terms }) {
 
   /**
    * Schrijft alle testdata (in de transactie van de aanroeper).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {{passwordHash: string}} input Hash van het wachtwoord van de testgebruikers.
    * @returns {Promise<Record<string, number>>} Aantal per soort.
    */

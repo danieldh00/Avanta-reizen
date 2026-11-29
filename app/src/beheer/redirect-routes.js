@@ -93,7 +93,7 @@ function likePattern(text) {
 
 /**
  * Maakt de routes voor doorverwijzingen en de 404-lijst.
- * @param {{db: any, auth: any, guard: Function, redirects: any, renderBeheerPage: Function, notFound: Function}} options
+ * @param {{db: AvantaDb, auth: any, guard: import('express').RequestHandler, redirects: any, renderBeheerPage: Function, notFound: Function}} options
  *   Database, sessie- en auditlaag, de rechtencontrole, de laag voor doorverwijzingen, en de pagina-opmaak en 404 van Beheer.
  * @returns {express.Router} Router, te koppelen vóór de algemene secties van Beheer.
  */

@@ -97,7 +97,7 @@ const ACTION_LABELS = {
 
 /**
  * Maakt de routes voor gebruikersbeheer (het auditlog staat in `audit-routes.js`).
- * @param {{db: any, auth: any, twoFactor: any, passwordCheck: {problem: Function}, normalizeEmail: Function, textField: Function}} options
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: {problem: Function}, normalizeEmail: Function, textField: Function}} options
  *   Database, sessie- en rechtenlaag, de 2FA-opslag (`crm/two-factor.js`), de wachtwoordcontrole
  *   (`security/password-check.js`) en de invoerhulpen uit `crm/routes.js`.
  * @returns {express.Router} Router.
@@ -205,7 +205,7 @@ function createUserRoutes(options) {
 
   /**
    * Of de wijziging de laatste actieve beheerder zou degraderen of blokkeren. Draait in een transactie met slot.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any} current Huidige gebruiker.
    * @param {{role: string, active: boolean}} next Nieuwe rol en status.
    * @returns {Promise<boolean>} Waar als de wijziging niet mag.

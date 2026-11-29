@@ -40,7 +40,7 @@ const recorded = new Set();
  * Legt een afgeronde uitrol (ook een automatische) één keer vast in het auditlog, zonder gebruiker. Pas na een
  * geslaagde regel wordt hij als vastgelegd onthouden (in het geheugen en op schijf); mislukt de regel, dan volgt een
  * nieuwe poging bij de volgende ronde. Mislukt alleen het onthouden op schijf, dan schrijft dit proces hem niet opnieuw.
- * @param {any} db Database.
+ * @param {AvantaDb} db Database.
  * @param {any} systemUpdate De koppeling met het hostscript.
  * @returns {Promise<boolean>} true als er een regel is geschreven.
  */
@@ -66,7 +66,7 @@ async function recordFinishedRun(db, systemUpdate) {
 /**
  * Houdt de host en het auditlog bij, los van de pagina (een GET schrijft niets): bij het starten en daarna elke minuut
  * de stand van "automatisch bijwerken" naar `policy.json` en een afgeronde uitrol in het auditlog.
- * @param {{db: any, settings: any, systemUpdate: any, intervalMs?: number}} options Database, instellingen,
+ * @param {{db: AvantaDb, settings: any, systemUpdate: any, intervalMs?: number}} options Database, instellingen,
  *   koppeling met het hostscript en (voor tests) de tussentijd.
  * @returns {{sync: Function, timer: NodeJS.Timeout}} De ronde en de timer.
  */
@@ -130,7 +130,7 @@ function renderInstallForm(req, status, releases, state) {
 
 /**
  * Maakt de routes.
- * @param {{db: any, auth: any, guard: Function, settings: any, systemUpdate: any, renderBeheerPage: Function, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, guard: import('express').RequestHandler, settings: any, systemUpdate: any, renderBeheerPage: Function, now?: () => number}} options
  *   Database, sessielaag, rechtencontrole, instellingen, de koppeling met het hostscript, de weergave van een
  *   Beheer-pagina en (voor tests) de klok van de limieten.
  * @returns {{router: express.Router}} Router.

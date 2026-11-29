@@ -32,7 +32,7 @@ const AUDIT_ACTION_LABELS = {
 
 /**
  * Maakt de routes van het auditlog.
- * @param {{db: any, auth: any, now?: () => number, exportMax?: number}} options Database, sessie- en rechtenlaag,
+ * @param {{db: AvantaDb, auth: any, now?: () => number, exportMax?: number}} options Database, sessie- en rechtenlaag,
  *   de klok en (tests) het maximum aantal regels per export.
  * @returns {express.Router} Router.
  */
@@ -163,7 +163,7 @@ function createAuditRoutes(options) {
        * @param {number} status HTTP-status.
        * @param {string} title Titel.
        * @param {string} message Melding.
-       * @returns {void}
+       * @returns {import('express').Response} Het antwoord.
        */
       const refuse = (status, title, message) => res.status(status).send(renderCrmPage({
         title, user: req.user, csrf: req.session.csrf, path: BASE, body: html`${renderAlert(message)}<p><a href="${BASE}">Naar het auditlog</a></p>`,

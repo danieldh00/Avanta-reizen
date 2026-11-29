@@ -151,7 +151,7 @@ function validateTrip(body) {
 
 /**
  * Maakt de functies voor reizen.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createTrips(options) {
@@ -214,7 +214,7 @@ function createTrips(options) {
 
   /**
    * Schrijft de categorieën en reisleiders van een reis opnieuw (alleen bestaande id's).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} tripId Id van de reis.
    * @param {any} values Waarden uit `validateTrip`.
    * @returns {Promise<void>}
@@ -303,7 +303,7 @@ function createTrips(options) {
   /**
    * Zoekt een vrije slug voor een kopie: `<slug>-kopie`, `<slug>-kopie-2`, … (niet in gebruik door een reis en geen
    * oud adres in de doorverwijzingen).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {string} slug Slug van de originele reis.
    * @returns {Promise<string>} Vrije slug.
    */

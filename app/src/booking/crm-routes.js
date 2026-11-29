@@ -17,6 +17,7 @@ const { searchPatterns } = require('../persons/person-routes');
 const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const ui = require('../crm/ui');
 const payments = require('../payments/payments');
+const { allowedKey, queryText } = require('../shared/text');
 
 /** De statussen met hun naam op het scherm, in volgorde. */
 const STATUSES = Object.fromEntries(['nieuw', 'bevestigd', 'aanbetaald', 'betaald', 'geannuleerd'].map((status) => [status, ui.statusLabel(status)]));
@@ -90,7 +91,7 @@ function renderPaymentSummary(summary, bookingId) {
 
 /**
  * Maakt de routes voor aanmeldingen.
- * @param {{db: any, auth: any, settings: any, now?: () => number}} options Database, sessie- en rechtenlaag,
+ * @param {{db: AvantaDb, auth: any, settings: any, now?: () => number}} options Database, sessie- en rechtenlaag,
  *   instellingen (betaaltermijnen) en de klok (tests).
  * @returns {express.Router} Router.
  */
@@ -102,7 +103,7 @@ function createBookingRoutes(options) {
 
   /**
    * Zoekt een aanmelding op id.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {string} id Id uit de URL (alleen cijfers).
    * @param {{lock?: boolean}} [mode] De rij vergrendelen.
    * @returns {Promise<(any|null)>} Aanmelding, of null.
@@ -124,10 +125,10 @@ function createBookingRoutes(options) {
 
   router.get('/aanmeldingen/', guard, async (req, res, next) => {
     try {
-      const status = Object.hasOwn(STATUSES, req.query.status) ? req.query.status : '';
+      const status = allowedKey(STATUSES, req.query.status, '');
       const tripId = /^\d{1,9}$/.test(String(req.query.reis || '')) ? Number(req.query.reis) : null;
       const { text, patterns } = searchPatterns(req.query.q);
-      const page = Math.min(Math.max(Number.parseInt(req.query.pagina, 10) || 1, 1), 10000);
+      const page = Math.min(Math.max(Number.parseInt(queryText(req.query.pagina), 10) || 1, 1), 10000);
       const [rows, trips, counts] = await Promise.all([
         db.query(
           `SELECT id, reference, trip_title, trip_code, departure_date, status, created_at, first_names, call_name, last_name, city

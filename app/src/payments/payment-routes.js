@@ -19,7 +19,7 @@ const payments = require('./payments');
 const { createRateLimiter } = require('../security/rate-limit');
 const { reminderKind, KIND_LABELS } = require('./payment-reminders');
 const { ONLINE_STATES } = require('./online-payments');
-const { cleanLine } = require('../shared/text');
+const { cleanLine, allowedKey } = require('../shared/text');
 
 /** Hoogstens zoveel herinneringen met de hand per medewerker per tien minuten. */
 const REMINDER_LIMIT = 30;
@@ -252,7 +252,7 @@ function renderPaymentForms(booking, { payment, charge, day, hidden }) {
 
 /**
  * Maakt de routes voor de betalingen van een aanmelding.
- * @param {{db: any, auth: any, settings: any, reminders?: any, onlinePayments?: any, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, settings: any, reminders?: any, onlinePayments?: any, now?: () => number}} options
  *   Database, sessie- en rechtenlaag, instellingen (termijnen), de betaalherinneringen, online betalen en de klok (tests).
  * @returns {express.Router} Router.
  */
@@ -267,7 +267,7 @@ function createPaymentRoutes(options) {
 
   /**
    * Zoekt een aanmelding op id.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {(string|number)} id Id uit de URL (alleen cijfers).
    * @param {{lock?: boolean}} [mode] De rij vergrendelen (alle wijzigingen van één aanmelding gaan na elkaar).
    * @returns {Promise<(any|null)>} Aanmelding, of null.
@@ -331,7 +331,7 @@ function createPaymentRoutes(options) {
    * Schuift de aanmelding mee met de betaalstand na een wijziging (alleen vooruit, vanaf bevestigd), met een regel in
    * de historie en het auditlog. Leest de regels opnieuw binnen de transactie.
    * @param {any} req Express-verzoek.
-   * @param {{query: Function}} client Transactie-client (aanmelding vergrendeld).
+   * @param {AvantaDbClient} client Transactie-client (aanmelding vergrendeld).
    * @param {any} booking Aanmelding zoals vergrendeld gelezen.
    * @param {string} note Toelichting in de historie.
    * @returns {Promise<(string|null)>} De nieuwe status, of null als hij blijft.
@@ -388,7 +388,8 @@ function createPaymentRoutes(options) {
       if (!booking) return notFound(req, res);
       const notices = { betaling: 'De betaling is geregistreerd.', bedrag: 'Het bedrag is toegevoegd.', weg: 'Het bedrag is weggehaald.', herinnering: 'De herinnering is verstuurd.' };
       let notice = notices[req.query.opgeslagen] || '';
-      if (notice && Object.hasOwn(STATUSES, req.query.status)) notice += ` De aanmelding staat nu op ${STATUSES[req.query.status].toLowerCase()}.`;
+      const status = allowedKey(STATUSES, req.query.status, '');
+      if (notice && status) notice += ` De aanmelding staat nu op ${STATUSES[status].toLowerCase()}.`;
       return res.send(await renderPage(req, booking, { notice }));
     } catch (error) {
       return next(error);

@@ -211,7 +211,7 @@ function cleanDetails({ requestId, errorCode, durationMs, data }) {
 
 /**
  * Maakt het logboek.
- * @param {{db: any, settings?: any, flushMs?: number, batchSize?: number, perMinuteLimit?: number, now?: () => number, write?: Function}} options
+ * @param {{db: AvantaDb, settings?: any, flushMs?: number, batchSize?: number, perMinuteLimit?: number, now?: () => number, write?: Function}} options
  *   Database, instellingen (`logRetentionDays`), hoe vaak de buffer naar de database gaat (0 = alleen met `flush()`),
  *   bij hoeveel regels er meteen wordt weggeschreven, de grens per bron per minuut, de klok en de terugval als de
  *   database faalt (standaard de oorspronkelijke console.error).
@@ -222,7 +222,7 @@ function createAppLog({ db, settings, flushMs = 2000, batchSize = 50, perMinuteL
   let buffer = [];
   const bySource = new Map();
   const timers = [];
-  /** @type {Promise<void>|null} */
+  /** @type {Promise<unknown>|null} */
   let flushing = null;
   let flushScheduled = false;
   /** @type {(() => void)|null} */

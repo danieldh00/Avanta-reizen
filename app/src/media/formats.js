@@ -243,7 +243,7 @@ async function convertOne(original, key, formatDir) {
 
 /**
  * Maakt het omzetten van importfoto's, de index en de middleware die de lichtere JPEG uitserveert.
- * @param {{db: {query: Function}, mediaDir: string, appLog: {info: Function, error: Function}, statfs?: (dir: string) => Promise<{bavail: number, bsize: number}>, pauseMs?: number}} options Database, mediamap, logboek en (voor tests) een eigen statfs en pauze.
+ * @param {{db: AvantaDbClient, mediaDir: string, appLog: {info: Function, error: Function}, statfs?: (dir: string) => Promise<{bavail: number, bsize: number}>, pauseMs?: number}} options Database, mediamap, logboek en (voor tests) een eigen statfs en pauze.
  * @returns {{index: ReturnType<typeof createImageIndex>, reload: () => Promise<number>, convertPending: () => Promise<{converted: number, failed: number, removed: number, stoppedForDisk: boolean}>, runAndLog: () => Promise<void>, middleware: Function, startTimer: () => void}} Dienst.
  */
 function createImageFormats(options) {

@@ -192,7 +192,7 @@ function createPersons(options) {
 
   /**
    * Slaat een nieuwe persoon op.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {{plain: any, blocks: any}} data Gegevens.
    * @param {string} key De match_key.
    * @param {(number|null)} duplicateOf Mogelijk dezelfde persoon als deze id.
@@ -217,7 +217,7 @@ function createPersons(options) {
 
   /**
    * Werkt een bestaande persoon bij met aangevulde gegevens.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {number} id Id van de persoon.
    * @param {{plain: any, blocks: any}} data Aangevulde gegevens.
    * @returns {Promise<void>}
@@ -242,7 +242,7 @@ function createPersons(options) {
 
   /**
    * Zoekt of maakt de persoon bij een aanmelding (in de transactie van de aanmelding).
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {Record<string, string>} values Gecontroleerde waarden van het aanmeldformulier.
    * @returns {Promise<{personId: number, outcome: ('nieuw'|'bestaand'|'mogelijk-dubbel')}>} De persoon en wat er gebeurde.
    */
@@ -282,7 +282,7 @@ function createPersons(options) {
    * een deelnemer onder de 16 de toestemming van de ouder of voogd. Heeft de ouder getekend (`consent_guardian`, alleen
    * mogelijk onder de grens, zie `booking/fields.js`), dan krijgen alle regels van deze aanmelding `given_by =
    * 'ouder_voogd'`; wie het was, staat in het blok `guardian_data` van de persoon.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {{personId: number, bookingId: number, values: Record<string, string>, textVersion?: string, givenAt?: Date}} consent
    *   Persoon, aanmelding, de formulierwaarden en (bij het omzetten van oude aanmeldingen) de tekstversie en het tijdstip.
    * @returns {Promise<string[]>} De vastgelegde soorten.
@@ -313,7 +313,7 @@ function createPersons(options) {
    * grondslag (art. 9.2a AVG, bevinding A10). Ze verdwijnen met `sensitive_data`. Draait bij het starten, samen met
    * `purgeLegacyArt9` voor wat eerder wel is overgenomen; elke aanmelding in een eigen transactie, dus een onderbreking
    * is veilig. Een aanmelding die niet te ontsleutelen of op te slaan is blijft staan en wordt geteld.
-   * @param {{query: Function, transaction: Function}} db Database.
+   * @param {AvantaDb} db Database.
    * @param {{batchSize?: number}} [settings] Aantal per ronde.
    * @returns {Promise<{converted: number, failed: number, purged: number, purgeFailed: number}>} Aantallen (nooit
    *   persoonsgegevens): omgezet, mislukt, personen bij wie overgenomen art. 9-gegevens zijn gewist, en personen bij wie
@@ -373,7 +373,7 @@ function createPersons(options) {
    * oude regels krijgen `withdrawn_at`, zodat ze als bewijs blijven staan maar nergens meer tellen. Idempotent: na één
    * ronde is er niets meer te doen. Elke persoon in een eigen transactie met de rij vergrendeld; een fout bij één persoon
    * wordt geteld en houdt de anderen niet tegen (die persoon komt bij de volgende start opnieuw aan bod).
-   * @param {{query: Function, transaction: Function}} db Database.
+   * @param {AvantaDb} db Database.
    * @returns {Promise<{purged: number, failed: number}>} Aantal personen bij wie minstens één blok is gewist, en aantal
    *   mislukte personen (nooit persoonsgegevens). Alleen bij een gewist blok komt er een auditregel.
    */
@@ -429,7 +429,7 @@ function createPersons(options) {
 
   /**
    * Slaat één blok van een persoon opnieuw op (wijzigen in het CRM of wissen na het intrekken van een toestemming).
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} personId Id van de persoon.
    * @param {string} block Naam van het blok (uit BLOCKS).
    * @param {Record<string, string>} data Velden; leeg = blok wissen.
@@ -444,7 +444,7 @@ function createPersons(options) {
 
   /**
    * Berekent de match_key van een persoon opnieuw uit het (gewijzigde) e-mailadres en de geboortedatum.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {number} personId Id van de persoon.
    * @returns {Promise<void>}
    */
@@ -457,7 +457,7 @@ function createPersons(options) {
 
   /**
    * Zoekt een persoon op id, met de versleutelde blokken (die pas na *Toon* worden geopend).
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @param {(number|string)} id Id (alleen cijfers, zie de routes).
    * @param {{lock?: boolean}} [mode] Met `lock` de rij vergrendelen (in een transactie).
    * @returns {Promise<(any|null)>} Persoon, of null.
@@ -474,7 +474,7 @@ function createPersons(options) {
    * Voegt een mogelijk dubbel samen met de persoon die blijft: gekozen NAW-waarden, blokken per keuze, aanmeldingen
    * en toestemmingen gaan mee, verwijzingen van andere dubbels wijzen daarna naar de blijvende persoon en het dubbel
    * wordt verwijderd. Draait in de transactie van de route, met beide rijen vergrendeld.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {any} keep Persoon die blijft (met blokken).
    * @param {any} remove Persoon die verdwijnt (met blokken).
    * @param {{plain: Record<string, ('keep'|'remove')>, blocks: Record<string, ('fill'|'keep'|'remove')>}} choices Keuze

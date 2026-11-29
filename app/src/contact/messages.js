@@ -37,7 +37,7 @@ function messageNote(value) {
 
 /**
  * Een pagina berichten, met de aantallen per status voor de filterknoppen.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{status?: string, q?: string, page?: (number|string)}} filter Status (leeg = alle), zoektekst en paginanummer.
  * @returns {Promise<{rows: any[], hasNext: boolean, counts: Record<string, number>, text: string}>} De berichten,
  *   of er een volgende pagina is, het aantal per status (binnen de zoektekst) en de gebruikte zoektekst.
@@ -68,7 +68,7 @@ async function listMessages(db, filter) {
 
 /**
  * Zoekt één bericht op id, met de naam van wie het afhandelde en de reis waar het over gaat.
- * @param {{query: Function}} client Database of transactie-client.
+ * @param {AvantaDbClient} client Database of transactie-client.
  * @param {(string|number)} id Id uit de URL (alleen cijfers).
  * @returns {Promise<(any|null)>} Het bericht, of null.
  */
@@ -87,7 +87,7 @@ async function findMessage(client, id) {
 /**
  * Zet een bericht op afgehandeld, met wie en wanneer en een optionele notitie. Een bericht dat al afgehandeld is,
  * verandert niet (twee mensen die tegelijk op de knop drukken).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} id Id van het bericht.
  * @param {{userId: number, note: string}} handling Wie het afhandelt en de notitie.
  * @returns {Promise<boolean>} Waar als het bericht nu is afgehandeld door deze aanroep.
@@ -104,7 +104,7 @@ async function markHandled(client, id, handling) {
 /**
  * Zet een afgehandeld bericht terug op nieuw; wie het afhandelde en de notitie blijven staan als geschiedenis tot het
  * opnieuw wordt afgehandeld.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} id Id van het bericht.
  * @returns {Promise<boolean>} Waar als het bericht nu weer nieuw is door deze aanroep.
  */
@@ -115,7 +115,7 @@ async function reopenMessage(client, id) {
 
 /**
  * Verwijdert een bericht (bijvoorbeeld spam).
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {number} id Id van het bericht.
  * @returns {Promise<boolean>} Waar als er een bericht is verwijderd.
  */
@@ -126,7 +126,7 @@ async function deleteMessage(client, id) {
 
 /**
  * Het aantal nieuwe berichten, voor de teller in het menu (index `contact_messages_status_idx`).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<number>} Aantal.
  */
 async function countNewMessages(db) {

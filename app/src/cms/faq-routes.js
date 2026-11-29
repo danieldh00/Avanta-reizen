@@ -66,7 +66,7 @@ function questionForm(form) {
 
 /**
  * Maakt de routes voor de FAQ.
- * @param {{db: any, auth: any}} options Database en sessie- en rechtenlaag.
+ * @param {{db: AvantaDb, auth: any}} options Database en sessie- en rechtenlaag.
  * @returns {express.Router} Router.
  */
 function createFaqRoutes(options) {
@@ -203,7 +203,7 @@ function createFaqRoutes(options) {
   /**
    * Zet een asynchrone handler om in Express-middleware met foutafhandeling.
    * @param {Function} handler `(req, res) => Promise`.
-   * @returns {Function} Middleware.
+   * @returns {import('express').RequestHandler} Middleware.
    */
   const handle = (handler) => async (req, res, next) => {
     try {

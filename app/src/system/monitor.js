@@ -214,7 +214,7 @@ async function runChecks(sources) {
 
 /**
  * Maakt de bewaking.
- * @param {{db: any, settings: any, mailer?: any, appLog?: any, backups?: any, drive?: any,
+ * @param {{db: AvantaDb, settings: any, mailer?: any, appLog?: any, backups?: any, drive?: any,
  *   restoreTests?: any, systemUpdate?: any, dataDir: string, now?: () => number, statfs?: Function,
  *   request?: Function}} options Database, instellingen, de bronnen van de controles, de datamap en voor tests een
  *   eigen klok, `statfs` en verzendfunctie (standaard `safeRequest`).

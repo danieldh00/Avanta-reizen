@@ -87,7 +87,7 @@ const groupSecret = (secret) => (secret.match(/.{1,4}/g) || []).join(' ');
 
 /**
  * Maakt de opslag voor tweestapsverificatie.
- * @param {{db: any, vault: ({seal: Function, open: Function}|null), now?: () => number}} options Database, kluis en (voor
+ * @param {{db: AvantaDb, vault: ({seal: Function, open: Function}|null), now?: () => number}} options Database, kluis en (voor
  *   tests) de klok. Zonder kluis (opdrachtregel: 2FA uitzetten, activatiecode) kan het geheim niet gelezen of bewaard
  *   worden.
  * @returns {any} Functies, zie onder.
@@ -109,7 +109,7 @@ function createTwoFactor(options) {
   /**
    * De 2FA-gegevens van een gebruiker.
    * @param {number} userId Gebruiker.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<(any|undefined)>} Rij met `totp_secret`, `totp_enabled_at`, `totp_last_step`, `totp_recovery`.
    */
   const rowOf = async (userId, client = db) => (await client.query(
@@ -167,7 +167,7 @@ function createTwoFactor(options) {
    * activatiecode.
    * @param {number} userId Gebruiker.
    * @param {*} code Code uit de app.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<{recoveryCodes?: string[], error?: string}>} De herstelcodes (één keer tonen), of een fout.
    */
   const confirm = async (userId, code, client) => {
@@ -228,7 +228,7 @@ function createTwoFactor(options) {
   /**
    * Maakt nieuwe herstelcodes (de oude vervallen).
    * @param {number} userId Gebruiker.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<string[]>} De nieuwe codes (één keer tonen).
    */
   const renewRecovery = async (userId, client) => {
@@ -240,7 +240,7 @@ function createTwoFactor(options) {
   /**
    * Zet 2FA uit (ook een lopende, niet bevestigde instelling).
    * @param {number} userId Gebruiker.
-   * @param {{query: Function}} client Database of transactie-client.
+   * @param {AvantaDbClient} client Database of transactie-client.
    * @returns {Promise<boolean>} Waar als er iets uitgezet is.
    */
   const disable = async (userId, client = db) => {
@@ -254,7 +254,7 @@ function createTwoFactor(options) {
   /**
    * Maakt een nieuwe activatiecode voor een gebruiker (de vorige vervalt).
    * @param {number} userId Gebruiker.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @param {{code?: string, days?: number}} [mode] Een bestaande code (de installatiecode) en de geldigheid in dagen.
    * @returns {Promise<string>} De code (één keer tonen).
    */
@@ -330,7 +330,7 @@ function createTwoFactor(options) {
 
 /**
  * Maakt de routes voor de codestap en het 2FA-scherm.
- * @param {{db: any, auth: any, twoFactor: any, now?: () => number}} options Database, sessie- en rechtenlaag,
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, now?: () => number}} options Database, sessie- en rechtenlaag,
  *   de opslag (`createTwoFactor`) en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router.
  */
@@ -481,7 +481,8 @@ function createTwoFactorRoutes(options) {
 
   router.post('/inloggen/code/', sameSiteOnly, requireCodeStep, auth.checkCsrf, async (req, res, next) => {
     try {
-      const userId = req.pending.id;
+      // `requireCodeStep` laat alleen een verzoek met een halve sessie door.
+      const userId = /** @type {AvantaPendingAccount} */ (req.pending).id;
       // Tel de poging vooraf in de database (gelijktijdige verzoeken en een herstart omzeilen de limiet zo niet); een
       // goede code wist de teller. Per account, dus ook vanaf veel IP-adressen tegelijk hoogstens 5 per kwartier.
       if (!(await twoFactor.countCodeAttempt(userId))) {

@@ -26,6 +26,7 @@ const { slugify, MAX_SLUG_LENGTH } = require('../trips/slugs');
 const { renderPageArticle } = require('./page-render');
 const { createDraftScreen } = require('./draft-routes');
 const { createContent } = require('../site/content');
+const { allowedKey } = require('../shared/text');
 
 /** Basispad van het scherm. */
 const BASE = '/app/blog/';
@@ -129,7 +130,7 @@ function renderPostTermsPanel({ post, postUrl, csrf, termRows, chosenTerms }) {
 
 /**
  * Maakt de routes voor blogberichten.
- * @param {{db: any, auth: any, library?: any, mediaDir?: string, redirects?: any, menus?: any}} options
+ * @param {{db: AvantaDb, auth: any, library?: any, mediaDir?: string, redirects?: any, menus?: any}} options
  *   Database, sessie- en rechtenlaag, de fotobibliotheek en doorverwijzingen en menu's (opnieuw laden na een nieuw adres).
  * @returns {express.Router} Router.
  */
@@ -173,7 +174,7 @@ function createPostRoutes(options) {
   router.get('/blog/', guard, async (req, res, next) => {
     try {
       const { text, patterns } = searchPatterns(req.query.q);
-      const status = typeof req.query.status === 'string' && Object.hasOwn(STATUS_FILTERS, req.query.status) ? req.query.status : '';
+      const status = allowedKey(STATUS_FILTERS, req.query.status, '');
       const rows = await posts.list({ patterns, status });
       return res.send(renderCrmPage({
         title: 'Blog',

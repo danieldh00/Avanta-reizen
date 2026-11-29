@@ -55,7 +55,7 @@ function dashboardAccess(role) {
 
 /**
  * Telt de nieuwe aanmeldingen (status *nieuw*).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<number>} Aantal.
  */
 async function countNewBookings(db) {
@@ -65,7 +65,7 @@ async function countNewBookings(db) {
 
 /**
  * Telt de deelnemers die als mogelijk dubbel zijn gemarkeerd.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<number>} Aantal.
  */
 async function countPossibleDuplicates(db) {
@@ -75,7 +75,7 @@ async function countPossibleDuplicates(db) {
 
 /**
  * Telt de reizen die als concept staan: dezelfde voorwaarde als het filter *Concept* in de lijst met reizen.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<number>} Aantal.
  */
 async function countDraftTrips(db) {
@@ -85,7 +85,7 @@ async function countDraftTrips(db) {
 
 /**
  * Telt de aanmeldingen met een te late betaling, met dezelfde berekening als het betaaloverzicht.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{terms: any, today: string}} input Betaaltermijnen uit Beheer en vandaag.
  * @returns {Promise<{count: number, atLeast: boolean}>} Aantal, en of het er meer kunnen zijn (de lijst was afgekapt).
  */
@@ -96,7 +96,7 @@ async function countLatePayments(db, { terms, today }) {
 
 /**
  * De eerstvolgende vertrekken met het aantal bezette plaatsen en, als het mag, het openstaande bedrag per vertrek.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {{today: string, withOutstanding: boolean}} input Vandaag en of het openstaande bedrag erbij komt.
  * @returns {Promise<any[]>} Vertrekken (id, title, trip_code, departure_date, capacity, fully_booked, published,
  *   booked_seats en, met `withOutstanding`, outstanding_cents).
@@ -118,7 +118,7 @@ async function loadDepartures(db, { today, withOutstanding }) {
 
 /**
  * De laatste wijzigingen aan aanmeldingen (statuswijzigingen en notities), nieuwste eerst.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<any[]>} Regels (booking_id, reference, from_status, to_status, created_at, user_name).
  */
 function loadActivity(db) {
@@ -155,7 +155,7 @@ function systemState({ monitor, backups, systemUpdate }) {
 
 /**
  * Haalt alles op wat de gebruiker op het overzicht mag zien.
- * @param {{db: any, settings: any, monitor?: any, backups?: any, systemUpdate?: any, appLog?: any}} sources
+ * @param {{db: AvantaDb, settings: any, monitor?: any, backups?: any, systemUpdate?: any, appLog?: any}} sources
  *   Database, instellingen (betaaltermijnen), de bronnen voor de stand van het systeem en het logboek.
  * @param {{role: string, now: number}} input Rol van de gebruiker en het huidige tijdstip in ms.
  * @returns {Promise<any>} `access` plus per toegestaan onderdeel de gegevens: `newBookings`, `latePayments`,

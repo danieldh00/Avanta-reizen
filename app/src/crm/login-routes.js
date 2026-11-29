@@ -69,7 +69,7 @@ function failedLoginAction(user, blocked) {
 
 /**
  * Bouwt de routes voor inloggen, uitloggen, installatie en wachtwoord wijzigen.
- * @param {{db: any, auth: any, twoFactor: any, passwordCheck: any, setupCode?: string, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: any, setupCode?: string, now?: () => number}} options
  *   Database, sessies (`crm/auth.js`), tweestapsverificatie, de wachtwoordcontrole, de installatiecode voor de eerste
  *   beheerder (zonder code geen installatie) en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router, te koppelen binnen `/app`.
@@ -96,7 +96,7 @@ function createLoginRoutes(options) {
   /**
    * Middleware-fabriek: limiet per bezoeker (of per gebruiker als er een sessie is).
    * @param {{hit: Function}} limiter De limiet.
-   * @returns {Function} Express-middleware.
+   * @returns {import('express').RequestHandler} Express-middleware.
    */
   const limit = (limiter) => (req, res, next) => (limiter.hit(req.user ? `gebruiker:${req.user.id}` : clientKey(req))
     ? next()

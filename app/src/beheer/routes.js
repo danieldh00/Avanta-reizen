@@ -101,7 +101,7 @@ function renderSettingInput({ key, definition, id, value, current, invalid }) {
 
 /**
  * Maakt de routes van Beheer.
- * @param {{db: any, auth: any, settings: any, redirects?: any, mailer?: any, wanIp?: any, captcha?: any, passwordCheck?: any, backups?: any, drive?: any, restoreTests?: any, systemUpdate?: any, hostTasks?: any, appLog?: any, monitor?: any, retention?: any, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, settings: any, redirects?: any, mailer?: any, wanIp?: any, captcha?: any, passwordCheck?: any, backups?: any, drive?: any, restoreTests?: any, systemUpdate?: any, hostTasks?: any, appLog?: any, monitor?: any, retention?: any, now?: () => number}} options
  *   Database, sessie- en rechtenlaag, de instellingen, de laag voor doorverwijzingen (`site/redirects.js`), de mailer en
  *   WAN-IP-opzoeker (`mail/`), de captcha (`security/captcha.js`), de wachtwoordcontrole (`security/password-check.js`), de back-updienst (`backup/backups.js`), de Drive-koppeling (`backup/drive.js`), de hersteltests
  *   (`backup/restore-test.js`), de koppeling met het updatescript (`system/system-update.js`), de servertaken

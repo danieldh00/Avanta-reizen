@@ -75,7 +75,7 @@ function validateQuestionFields(body) {
 
 /**
  * Maakt de functies voor de FAQ.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createFaqs(options) {
@@ -189,7 +189,7 @@ function createFaqs(options) {
 
   /**
    * Zoekt de gekozen categorie op en houdt die vast tot het einde van de transactie.
-   * @param {any} client Databaseclient in een transactie.
+   * @param {AvantaDbClient} client Databaseclient in een transactie.
    * @param {string} categoryId Gekozen id.
    * @returns {Promise<(any|null)>} Categorie of null.
    */

@@ -136,7 +136,7 @@ function renderField(field, values, errors) {
 
 /**
  * Maakt de routes om een aanmelding handmatig in te voeren.
- * @param {{db: any, auth: any, persons: any, notifications?: any, now?: () => number}} options Database,
+ * @param {{db: AvantaDb, auth: any, persons: any, notifications?: any, now?: () => number}} options Database,
  *   sessie- en rechtenlaag, de personenlaag (`createPersons`), de mails aan de reiziger (`mail/notifications.js`) en de
  *   klok (tests).
  * @returns {express.Router} Router.

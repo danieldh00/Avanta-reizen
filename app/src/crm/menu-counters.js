@@ -17,8 +17,8 @@ const MENU_COUNTERS = [
 
 /**
  * Maakt de middleware die de tellers voor de ingelogde gebruiker ophaalt.
- * @param {{db: any, counters?: any[]}} options Database en (voor tests) andere tellers.
- * @returns {Function} Express-middleware.
+ * @param {{db: AvantaDb, counters?: any[]}} options Database en (voor tests) andere tellers.
+ * @returns {import('express').RequestHandler} Express-middleware.
  */
 function createMenuCounters(options) {
   const counters = options.counters || MENU_COUNTERS;

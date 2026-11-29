@@ -151,7 +151,7 @@ function auditWhere(filter) {
 
 /**
  * Een pagina regels, nieuwste eerst; bladeren met het id van de laatste regel (`before`).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {any} filter Uitkomst van `readAuditFilter`.
  * @param {(string|null)} before Alleen regels met een lager id (de volgende pagina), of null.
  * @returns {Promise<{rows: any[], older: (string|null)}>} De regels en het id voor de volgende pagina.
@@ -172,7 +172,7 @@ async function loadAuditPage(db, filter, before) {
 
 /**
  * De regels voor de export, nieuwste eerst; één regel meer dan het maximum om te zien of het past.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {any} filter Uitkomst van `readAuditFilter`.
  * @param {number} [max] Maximum (tests).
  * @returns {Promise<{rows: any[], tooMany: boolean}>} De regels, of `tooMany` als het er meer zijn dan het maximum.

@@ -82,7 +82,7 @@ function hstsValue(req, settings) {
  * negeert de browser de kop, en lokaal of in de tests draait de app zonder https. Hier altijd de gewone HSTS-waarde;
  * de middleware met de site-instellingen zet de preloadwaarde pas na `settings.ready()`, zodat nooit een startwaarde
  * in plaats van de waarde uit Beheer telt.
- * @returns {Function} Express-middleware.
+ * @returns {import('express').RequestHandler} Express-middleware.
  */
 function securityHeaders() {
   return (req, res, next) => {
@@ -115,7 +115,7 @@ function parseTrustProxy(value) {
 
 /**
  * Bouwt de Express-app.
- * @param {{db: any, masterKey: Buffer, previousKeys?: Buffer[], settings?: any, appLog?: any, systemUpdate?: any, updateStatusDir?: string, updateRequestDir?: string, mailer?: any, wanIp?: any, captcha?: any, captchaFetch?: Function, backups?: any, databaseUrl?: string, backupDir?: string, pgDumpPath?: string, googleFetch?: Function, statfs?: Function, monitorRequest?: Function, monitorDataDir?: string, retentionToday?: () => string, indexable?: boolean, siteUrl?: string, trustProxy?: string, setupCode?: string, secureCookies?: boolean, passwordCheckFetch?: Function, now?: () => number,
+ * @param {{db: AvantaDb, masterKey: Buffer, previousKeys?: Buffer[], settings?: any, appLog?: any, systemUpdate?: any, updateStatusDir?: string, updateRequestDir?: string, mailer?: any, wanIp?: any, captcha?: any, captchaFetch?: Function, backups?: any, databaseUrl?: string, backupDir?: string, pgDumpPath?: string, googleFetch?: Function, statfs?: Function, monitorRequest?: Function, monitorDataDir?: string, retentionToday?: () => string, indexable?: boolean, siteUrl?: string, trustProxy?: string, setupCode?: string, secureCookies?: boolean, passwordCheckFetch?: Function, now?: () => number,
  *   mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number, auditExportMax?: number}} options Database,
  *   hoofdsleutel, de instellingen (standaard uit de database, `beheer/settings.js`), het logboek (standaard
  *   `system/app-log.js`; wegschrijven start pas met `appLog.start()` in `start()`), de koppeling met het updatescript

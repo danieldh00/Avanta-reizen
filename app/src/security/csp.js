@@ -6,7 +6,7 @@
 
 /**
  * Voegt bronnen toe aan richtlijnen; een ontbrekende richtlijn komt erbij met `'self'` en de bronnen.
- * @param {string} csp De policy (richtlijnen gescheiden door "; ").
+ * @param {string|undefined} csp De policy (richtlijnen gescheiden door "; "); ontbrekend: geen policy.
  * @param {Record<string, string[]>} additions Bronnen per richtlijn (alleen vaste https-adressen uit de code).
  * @returns {string} De uitgebreide policy.
  */

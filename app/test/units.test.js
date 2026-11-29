@@ -475,3 +475,16 @@ test('asError: een opgevangen fout blijft hetzelfde object, iets anders wordt ee
     assert.equal(error.code, undefined);
   }
 });
+
+test('queryText en allowedKey: alleen één gewone tekst uit de querystring telt', () => {
+  const { queryText, allowedKey } = require('../src/shared/text');
+  assert.equal(queryText('2'), '2');
+  assert.equal(queryText(['2', '3']), '', 'lijst (?a=2&a=3)');
+  assert.equal(queryText({ b: '1' }), '', 'object (?a[b]=1)');
+  assert.equal(queryText(undefined), '');
+  const statuses = { nieuw: 'Nieuw', betaald: 'Betaald' };
+  assert.equal(allowedKey(statuses, 'betaald', ''), 'betaald');
+  assert.equal(allowedKey(statuses, 'onbekend', 'nieuw'), 'nieuw');
+  assert.equal(allowedKey(statuses, ['betaald'], 'nieuw'), 'nieuw', 'lijst telt niet');
+  assert.equal(allowedKey(statuses, 'toString', ''), '', 'geen geërfde sleutel');
+});

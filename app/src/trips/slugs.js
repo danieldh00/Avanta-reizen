@@ -53,7 +53,7 @@ function isValidSlug(slug) {
  * Legt een 301 vast van een oud naar een nieuw adres op de eigen site, zonder lus of keten: doorverwijzingen die naar
  * het oude adres wezen gaan voortaan rechtstreeks naar het nieuwe, en een doorverwijzing vanaf het nieuwe adres (dat nu
  * weer bestaat) vervalt. Aanroepen binnen de transactie van de wijziging; daarna `redirects.reload()`.
- * @param {{query: Function}} client Transactie-client.
+ * @param {AvantaDbClient} client Transactie-client.
  * @param {{fromPath: string, toPath: string, userId: (number|null), note: string}} move Oud en nieuw pad (met slash aan
  *   beide kanten), de gebruiker en een korte notitie voor de lijst in Beheer.
  * @returns {Promise<void>}

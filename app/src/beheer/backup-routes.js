@@ -11,6 +11,7 @@ const { formatDateTime } = require('../crm/layout');
 const { findSection } = require('./indeling');
 const { createRateLimiter } = require('../security/rate-limit');
 const { amsterdamParts } = require('../backup/backups');
+const { queryText } = require('../shared/text');
 
 /** Omschrijving van de aanleiding van een back-up. */
 const TRIGGER_LABELS = { automatisch: 'automatisch', handmatig: 'handmatig', update: 'vóór een update' };
@@ -65,7 +66,7 @@ function renderBackupList(items) {
 
 /**
  * Maakt de routes en het paneel van de back-ups.
- * @param {{auth: any, guard: Function, settings: any, backups: any, renderSettingsSection: Function, notFound: Function, now?: () => number}} options
+ * @param {{auth: any, guard: import('express').RequestHandler, settings: any, backups: any, renderSettingsSection: Function, notFound: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, instellingen, back-updienst (`backup/backups.js`), weergave van een instellingensectie,
  *   de 404 van Beheer en (voor tests) de klok.
  * @returns {{router: express.Router, renderPanel: Function}} Router en paneel (voor onder het formulier).
@@ -148,11 +149,12 @@ function createBackupRoutes(options) {
   router.get(routePath('/beheer/back-ups/download/:name([a-z0-9.-]{1,60})'), guard, async (req, res, next) => {
     try {
       if (!downloadLimiter.hit(`gebruiker:${req.user.id}`)) return res.status(429).type('text').send('Te veel downloads. Probeer het over een uur opnieuw.');
-      const file = backups.fileOf(req.params.name);
+      const name = queryText(req.params.name);
+      const file = backups.fileOf(name);
       if (!file) return options.notFound(req, res);
-      await auth.audit(req, { userId: req.user.id, action: 'backup.gedownload', entity: 'backup', entityId: req.params.name });
+      await auth.audit(req, { userId: req.user.id, action: 'backup.gedownload', entity: 'backup', entityId: name });
       res.set('Cache-Control', 'no-store');
-      return res.download(file, req.params.name, { headers: { 'Content-Type': 'application/octet-stream' } });
+      return res.download(file, name, { headers: { 'Content-Type': 'application/octet-stream' } });
     } catch (error) {
       return next(error);
     }

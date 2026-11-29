@@ -162,7 +162,7 @@ function postStatus(post) {
 
 /**
  * Maakt de functies voor blogberichten.
- * @param {{db: any}} options Database.
+ * @param {{db: AvantaDb}} options Database.
  * @returns {any} Functies.
  */
 function createPosts(options) {
@@ -287,7 +287,7 @@ function createPosts(options) {
   /**
    * Of een slug vrij is voor een bericht: geen gereserveerd adres, geen pagina op `/<slug>/` (een pagina gaat op de
    * site voor), geen ander bericht en (bij een nieuw bericht) geen doorverwijzing vanaf dat adres.
-   * @param {any} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @param {string} slug Slug.
    * @param {(number|null)} selfId Id van het bericht zelf (bij wijzigen).
    * @param {boolean} checkRedirect Ook een doorverwijzing weigeren.

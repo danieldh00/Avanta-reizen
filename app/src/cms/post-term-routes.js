@@ -49,7 +49,7 @@ function termFields(values, errors, prefix) {
 
 /**
  * Maakt de routes voor categorieën en tags.
- * @param {{db: any, auth: any, redirects?: any}} options Database, sessie- en rechtenlaag en doorverwijzingen
+ * @param {{db: AvantaDb, auth: any, redirects?: any}} options Database, sessie- en rechtenlaag en doorverwijzingen
  *   (opnieuw laden na een nieuw adres).
  * @returns {express.Router} Router.
  */

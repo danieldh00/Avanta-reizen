@@ -17,6 +17,7 @@ const { createMediaLibrary, linkImportedMedia, mediaUrl, TEXT_LIMITS } = require
 const { ImageError, MAX_UPLOAD_BYTES } = require('./images');
 const { asError } = require('../shared/errors');
 const { MEDIA_DIR } = require('../paths');
+const { queryText } = require('../shared/text');
 
 /** Basispad van de bibliotheek. */
 const BASE = '/app/fotobibliotheek/';
@@ -130,7 +131,7 @@ function tripReturnPath(value) {
 
 /**
  * Maakt de routes van de fotobibliotheek.
- * @param {{db: any, auth: any, library?: any, mediaDir?: string, now?: () => number,
+ * @param {{db: AvantaDb, auth: any, library?: any, mediaDir?: string, now?: () => number,
  *   limits?: {uploadsPerHour?: number, maxParallelUploads?: number, linksPerMinute?: number}}} options
  *   Database, sessie- en rechtenlaag, de fotobibliotheek (of de map met bestanden om er een te maken, standaard
  *   `DATA_DIR/media`) en (voor tests)
@@ -180,7 +181,7 @@ function createMediaRoutes(options) {
     const withoutCountry = landParam === 'zonder';
     const countryId = /^\d{1,9}$/.test(landParam) && countries.some((country) => country.id === Number(landParam)) ? Number(landParam) : null;
     const { text, patterns } = searchPatterns(req.query.q);
-    const page = Math.min(Math.max(Number.parseInt(req.query.pagina, 10) || 1, 1), 10000);
+    const page = Math.min(Math.max(Number.parseInt(queryText(req.query.pagina), 10) || 1, 1), 10000);
     const rows = await library.list({ countryId, withoutCountry, patterns, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE });
     const items = rows.slice(0, PAGE_SIZE);
     const query = (extra) => new URLSearchParams({ ...(text ? { q: text } : {}), ...(withoutCountry ? { land: 'zonder' } : countryId ? { land: String(countryId) } : {}), ...extra }).toString();
@@ -233,10 +234,10 @@ function createMediaRoutes(options) {
 
   router.get('/fotobibliotheek/', guard, async (req, res, next) => {
     try {
-      const count = Number.parseInt(req.query.geupload, 10);
+      const count = Number.parseInt(queryText(req.query.geupload), 10);
       let notice = Number.isInteger(count) && count > 0 && count <= MAX_FILES ? `${count} ${count === 1 ? 'foto' : 'foto\'s'} geüpload.` : '';
       if (req.query.verwijderd === '1') notice = 'De foto is verwijderd.';
-      const linked = Number.parseInt(req.query.gekoppeld, 10);
+      const linked = Number.parseInt(queryText(req.query.gekoppeld), 10);
       if (Number.isInteger(linked) && linked >= 0 && linked <= 1_000_000) notice = linked ? `${linked} ${linked === 1 ? 'foto heeft' : 'foto\'s hebben'} automatisch een land gekregen.` : 'Er waren geen foto\'s om automatisch te koppelen.';
       return res.send(await renderList(req, { notice }));
     } catch (error) {

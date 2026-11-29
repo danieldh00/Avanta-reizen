@@ -32,7 +32,7 @@ const { createAccountMails } = require('./mails');
 const { createMyTrips } = require('./my-trips');
 const views = require('./views');
 const { XLSX_TYPE } = require('../export/xlsx');
-const { normalizeEmail, textField } = require('../shared/text');
+const { normalizeEmail, textField, allowedKey, queryText } = require('../shared/text');
 
 /**
  * Naam en pad van de sessiecookie (los van de cookie van het CRM, die op `/app` staat). Pad `/`, zodat ook het
@@ -90,10 +90,12 @@ function passwordField(value) {
 
 /**
  * Bouwt de router van het reizigersaccount.
- * @param {{db: any, masterKey: Buffer, formKey: Buffer, mailer: any, settings: any, captcha?: any, accounts?: any, passwordCheck?: any, secureCookies?: boolean, now?: () => number}} options
+ * @param {{db: AvantaDb, masterKey: Buffer, formKey: Buffer, mailer: any, settings: any, captcha?: any, accounts?: any, passwordCheck?: any, secureCookies?: boolean, now?: () => number}} options
  *   Database, hoofdsleutel (CSRF-sleutel), sleutel voor het formuliertoken, mailer en instellingen (mails), captcha,
  *   de accountopslag (anders een nieuwe), de wachtwoordcontrole (`security/password-check.js`, anders een nieuwe), of de cookie `Secure` krijgt en (voor tests) de klok van de limieten.
- * @returns {express.Router} De router.
+ * @returns {express.Router & {customerFor: (req: express.Request) => Promise<({accountId: number, email: string}|null)>,
+ *   prefillFor: (req: express.Request) => Promise<Record<string, string>>}} De router, met `customerFor` en
+ *   `prefillFor` voor het aanmeldformulier.
  */
 function createAccountRouter(options) {
   const { db } = options;
@@ -167,7 +169,7 @@ function createAccountRouter(options) {
    * Start een sessie in een transactie en zet de cookie.
    * @param {any} res Express-antwoord.
    * @param {number} accountId Account.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<void>}
    */
   const startSession = async (res, accountId, client) => {
@@ -180,7 +182,7 @@ function createAccountRouter(options) {
    * @param {any} req Express-verzoek.
    * @param {string} action Actie (sleutel uit `ACCOUNT_ACTION_LABELS`).
    * @param {(number|null)} accountId Account, of null als het onbekend is.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<void>}
    */
   const audit = async (req, action, accountId, client = db) => {
@@ -207,7 +209,7 @@ function createAccountRouter(options) {
   /**
    * Middleware-fabriek: limiet per ingelogde reiziger, anders per bezoeker.
    * @param {{hit: Function}} limiter De limiet.
-   * @returns {Function} Express-middleware.
+   * @returns {import('express').RequestHandler} Express-middleware.
    */
   const limit = (limiter) => (req, res, next) => (limiter.hit(req.customer ? `reiziger:${req.customer.accountId}` : clientKey(req))
     ? next()
@@ -287,7 +289,7 @@ function createAccountRouter(options) {
   /**
    * Middleware-fabriek voor gevoelige acties: zonder geldige code per e-mail naar de codestap (GET) of 403 (POST).
    * @param {string} target Sleutel uit `STEP_UP_TARGETS`.
-   * @returns {Function} Express-middleware.
+   * @returns {import('express').RequestHandler} Express-middleware.
    */
   const requireStepUp = (target) => (req, res, next) => {
     if (req.customer.stepUp) return next();
@@ -296,7 +298,7 @@ function createAccountRouter(options) {
   };
 
   router.get('/account/code/', customerPage, (req, res) => {
-    const next = Object.hasOwn(STEP_UP_TARGETS, req.query.verder) ? req.query.verder : 'gegevens';
+    const next = allowedKey(STEP_UP_TARGETS, req.query.verder, 'gegevens');
     if (req.customer.stepUp) return res.redirect(303, STEP_UP_TARGETS[next]);
     const sent = req.query.verstuurd === '1';
     return send(res, { title: 'Code per e-mail', body: views.codeView({ csrf: req.customer.csrf, next, sent, notice: sent ? 'We hebben een code naar je e-mailadres gestuurd. Hij is tien minuten geldig.' : '' }) });
@@ -486,7 +488,7 @@ function createAccountRouter(options) {
     try {
       const row = await accounts.findToken(req.query.token, 'bevestigen');
       if (!row) return send(res, { title: 'Account bevestigen', body: views.invalidLinkView('/account/registreren/') }, 404);
-      return send(res, { title: 'Account bevestigen', body: views.verifyView({ token: req.query.token }) });
+      return send(res, { title: 'Account bevestigen', body: views.verifyView({ token: queryText(req.query.token) }) });
     } catch (error) {
       return next(error);
     }
@@ -572,7 +574,7 @@ function createAccountRouter(options) {
     try {
       const row = await accounts.findToken(req.query.token, 'herstellen');
       if (!row) return send(res, { title: 'Nieuw wachtwoord', body: views.invalidLinkView('/account/wachtwoord-vergeten/') }, 404);
-      return send(res, { title: 'Nieuw wachtwoord', body: views.resetView({ token: req.query.token }) });
+      return send(res, { title: 'Nieuw wachtwoord', body: views.resetView({ token: queryText(req.query.token) }) });
     } catch (error) {
       return next(error);
     }
@@ -619,7 +621,7 @@ function createAccountRouter(options) {
    * @param {any} req Express-verzoek (cookie).
    * @returns {Promise<({accountId: number, email: string}|null)>} Account-id en e-mailadres, of null zonder sessie.
    */
-  router.customerFor = async (req) => {
+  const customerFor = async (req) => {
     const session = await accounts.loadSession(readCookie(req, COOKIE_NAME));
     return session ? { accountId: session.accountId, email: session.email } : null;
   };
@@ -631,8 +633,8 @@ function createAccountRouter(options) {
    * @param {any} req Express-verzoek (cookie).
    * @returns {Promise<Record<string, string>>} Waarden voor het formulier; leeg zonder sessie.
    */
-  router.prefillFor = async (req) => {
-    const customer = await router.customerFor(req);
+  const prefillFor = async (req) => {
+    const customer = await customerFor(req);
     if (!customer) return {};
     const row = await myTrips.ownDetailsOf(customer.accountId);
     const values = { email: customer.email, email_confirm: customer.email };
@@ -641,7 +643,7 @@ function createAccountRouter(options) {
     return values;
   };
 
-  return router;
+  return Object.assign(router, { customerFor, prefillFor });
 }
 
 /**

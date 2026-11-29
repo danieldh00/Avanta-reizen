@@ -88,7 +88,7 @@ function ipPrefix(req) {
  * (verlopen sessies via de index op `expires_at`, auditregels via `audit_log_created_idx`; de tweede opdracht op
  * `sessions.created_at` scant de kleine tabel). Draait bij het starten van de server en daarna dagelijks (zie
  * `startCrmMaintenance`).
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {any} [settings] De instellingen (`beheer/settings.js`); zonder instellingen gelden de standaardtermijnen.
  * @returns {Promise<void>}
  */
@@ -108,7 +108,7 @@ async function purgeExpired(db, settings) {
 /**
  * Start het dagelijkse onderhoud: meteen een keer opruimen, daarna elke 24 uur. De timer houdt het proces niet open.
  * Een mislukte ronde wordt gelogd (zonder gegevens) en de volgende ronde probeert het opnieuw.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @param {any} [settings] De instellingen (bewaartermijnen).
  * @returns {NodeJS.Timeout} De timer.
  */
@@ -120,7 +120,7 @@ function startCrmMaintenance(db, settings) {
 
 /**
  * Maakt de sessie- en rechtenlaag.
- * @param {{db: any, masterKey: Buffer, settings?: any, secureCookies?: boolean}} options Database, hoofdsleutel (voor
+ * @param {{db: AvantaDb, masterKey: Buffer, settings?: any, secureCookies?: boolean}} options Database, hoofdsleutel (voor
  *   de CSRF-sleutel), de instellingen (sessieduur) en of de cookie `Secure` krijgt (standaard ja).
  * @returns {any} Functies en middleware, zie onder.
  */
@@ -140,7 +140,7 @@ function createAuth(options) {
    * kan worden, gaat niet door.
    * @param {any} req Express-verzoek (voor het IP-voorvoegsel).
    * @param {{userId?: (number|null), action: string, entity?: string, entityId?: (string|number)}} entry Wat er gebeurde.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<void>}
    */
   const audit = async (req, entry, client = db) => {
@@ -178,7 +178,7 @@ function createAuth(options) {
    * `expires_at`; een sessie die door inactiviteit ongeldig is, verdwijnt uiterlijk op dat moment).
    * @param {any} res Express-antwoord.
    * @param {number} userId Gebruiker.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @param {{mfaOk?: boolean}} [mode] `mfaOk: false` = halve sessie (alleen de tweede stap), 15 minuten geldig.
    * @returns {Promise<string>} Het token.
    */
@@ -200,7 +200,7 @@ function createAuth(options) {
    * (zo kan een vooraf bekend token nooit een volledige sessie worden).
    * @param {any} req Express-verzoek (met `req.pending`).
    * @param {any} res Express-antwoord.
-   * @param {{query: Function}} client Transactie-client.
+   * @param {AvantaDbClient} client Transactie-client.
    * @returns {Promise<void>}
    */
   const completeMfa = async (req, res, client) => {
@@ -224,7 +224,7 @@ function createAuth(options) {
    * Beëindigt alle sessies van een gebruiker (na blokkeren, rolwijziging of nieuw wachtwoord), eventueel behalve de huidige.
    * @param {number} userId Gebruiker.
    * @param {string} [keepTokenHash] Hash van de sessie die blijft.
-   * @param {{query: Function}} [client] Database of transactie-client.
+   * @param {AvantaDbClient} [client] Database of transactie-client.
    * @returns {Promise<void>}
    */
   const endSessionsOf = async (userId, keepTokenHash = '', client = db) => {
@@ -309,7 +309,7 @@ function createAuth(options) {
   /**
    * Middleware-fabriek: vereist een recht. Zonder sessie als `requireLogin`, zonder recht 403.
    * @param {string} right Het recht (sleutel uit `RIGHTS`).
-   * @returns {Function} Express-middleware.
+   * @returns {import('express').RequestHandler} Express-middleware.
    */
   const requireRight = (right) => (req, res, next) => requireLogin(req, res, () => {
     if (roleHasRight(req.user.role, right)) return next();
@@ -320,7 +320,7 @@ function createAuth(options) {
    * Middleware-fabriek: vereist een recht voor álle records (niet beperkt tot eigen vertrekken, zie
    * `TRIP_SCOPED_ROLES`). Zonder sessie als `requireLogin`, anders 403.
    * @param {string} right Het recht (sleutel uit `RIGHTS`).
-   * @returns {Function} Express-middleware.
+   * @returns {import('express').RequestHandler} Express-middleware.
    */
   const requireGlobalRight = (right) => (req, res, next) => requireLogin(req, res, () => {
     if (roleHasGlobalRight(req.user.role, right)) return next();

@@ -33,7 +33,7 @@ const KIND_TITLES = { type: 'Reistypes', bestemming: 'Landen', overig: 'Overige 
 
 /**
  * Maakt de routes voor reistypes en landen.
- * @param {{db: any, auth: any, redirects?: any, library?: any, mediaDir?: string}} options Database, sessie- en
+ * @param {{db: AvantaDb, auth: any, redirects?: any, library?: any, mediaDir?: string}} options Database, sessie- en
  *   rechtenlaag, doorverwijzingen (om na een nieuwe 301 opnieuw te laden) en de fotobibliotheek (of de map met
  *   bestanden om er een te maken).
  * @returns {express.Router} Router.

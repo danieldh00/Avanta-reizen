@@ -39,7 +39,7 @@ function renderCheckTable(caption, rows) {
 
 /**
  * Maakt de route.
- * @param {{db: any, guard: Function, settings: any, renderBeheerPage: Function, now?: () => number}} options
+ * @param {{db: AvantaDb, guard: import('express').RequestHandler, settings: any, renderBeheerPage: Function, now?: () => number}} options
  *   Database, rechtencontrole, instellingen, de weergave van een Beheer-pagina en
  *   (voor tests) de klok van de limiet.
  * @returns {express.Router} Router.

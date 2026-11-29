@@ -108,7 +108,7 @@ function contentChecks(counts) {
 
 /**
  * Haalt de aantallen voor beide controles in één ronde uit de database.
- * @param {{query: Function}} db Database.
+ * @param {AvantaDbClient} db Database.
  * @returns {Promise<{usersWithout2fa: number, homeInCrm: boolean, transfersDone: number}>}
  *   Aantallen.
  */
@@ -125,7 +125,7 @@ async function loadCounts(db) {
 
 /**
  * Voert de hele controle uit.
- * @param {{db: {query: Function}, settings: {get: (key: string) => any}}} options Database en instellingen.
+ * @param {{db: AvantaDbClient, settings: {get: (key: string) => any}}} options Database en instellingen.
  * @returns {Promise<{settings: any[], content: any[], open: number}>} Regels per blok en het aantal open regels.
  */
 async function runGoLiveCheck({ db, settings }) {

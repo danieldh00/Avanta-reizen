@@ -18,6 +18,7 @@ const tripViews = require('./trip-view');
 const { createListHeaders } = require('../cms/list-headers');
 const { isoDate, toDate, tripPath, categoryPath, guidePath, postPath } = require('./format');
 const seo = require('./seo');
+const { queryText } = require('../shared/text');
 
 /** Hoe lang de sitemap uit het geheugen komt voordat hij opnieuw wordt opgebouwd (milliseconden). */
 const SITEMAP_CACHE_MS = 10 * 60 * 1000;
@@ -25,7 +26,7 @@ const SITEMAP_CACHE_MS = 10 * 60 * 1000;
 /**
  * Vangt fouten van een asynchrone route op en geeft ze aan Express door.
  * @param {Function} handler Asynchrone route.
- * @returns {Function} Express-route.
+ * @returns {import('express').RequestHandler} Express-route.
  */
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
@@ -50,7 +51,7 @@ function queryValue(value) {
 
 /**
  * Bouwt de router van de website.
- * @param {{db: any, contactForm?: any, listHeaders?: {get: (key: string) => any}}} options Database, het contactformulier en
+ * @param {{db: AvantaDb, contactForm?: any, listHeaders?: {get: (key: string) => any}}} options Database, het contactformulier en
  *   de koppen van de lijstpagina's (`cms/list-headers.js`). Alle inhoud komt uit de database. Indexeren, basisadres, naam en
  *   de overige site-instellingen komen per verzoek uit `res.locals.site` (Beheer, zie `site/site-settings.js`).
  *   Zonder contactformulier (`contact/routes.js`) is `/contact/` een gewone pagina.
@@ -372,7 +373,7 @@ function createSiteRouter(options) {
 
   // Oude FAQ-adressen: losse vragen en categorieën staan nu op één pagina.
   router.get(['/faq/:slug/', '/faq-categorie/:slug/'], (req, res) => {
-    const anchor = req.path.startsWith('/faq-categorie/') ? `#${encodeURIComponent(req.params.slug)}` : '';
+    const anchor = req.path.startsWith('/faq-categorie/') ? `#${encodeURIComponent(queryText(req.params.slug))}` : '';
     res.redirect(301, `/faq/${anchor}`);
   });
   // Categorieën van het weblog (CMS-pakket I2); een onbekende categorie gaat naar het overzicht.

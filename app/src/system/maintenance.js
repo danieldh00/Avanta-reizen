@@ -35,7 +35,7 @@ function maintenanceState({ settings, systemUpdate }) {
 /**
  * Middleware die schrijfverzoeken weigert tijdens onderhoud. Elk antwoord krijgt dan de kop `X-Avanta-Maintenance`.
  * @param {(req: any) => any} stateOf Geeft de stand voor dit verzoek (al berekend door de contextmiddleware).
- * @returns {Function} Express-middleware.
+ * @returns {import('express').RequestHandler} Express-middleware.
  */
 function maintenanceGuard(stateOf) {
   return (req, res, next) => {
