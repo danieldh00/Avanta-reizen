@@ -89,6 +89,10 @@ Regels:
 - **Gevoelige velden** (`sensitive: true` in `booking/fields.js`: kerkgenootschap, medische bijzonderheden, geboortedatum,
   paspoort) alleen versleuteld opslaan via `vault.seal`, per blok bij de persoon (`persons/persons.js`, AAD
   `persons:<blok>:<id>`); art. 9-velden alleen met eigen toestemmingsvinkje (`consentFor`, tabel `consents`). Hoofdsleutel: `AVANTA_MASTER_KEY` of `DATA_DIR/master-key`.
+- **Invoercontrole van formulieren** met Zod: één schema per formulier, gemaakt uit de velddefinitie met
+  `schemaFromFields` (`shared/form-schema.js`), regels over meer velden met `superRefine`, controleren met `parseForm`;
+  het type van de waarden via `z.infer` in JSDoc. Geen losse controle per veld ernaast schrijven. Waarden uit de
+  querystring via `queryText`/`allowedKey` (`shared/text.js`).
 - Openbare formulieren: limiet (`createRateLimiter`), herkomstcontrole, honeypot en ondertekend tijdstempel; plus
   `captchaField`/`captcha.check` (`security/captcha.js`, actie per formulier) als laatste controle.
 - Nieuwe migratie: een nieuw bestand `app/src/database/migrations/NNN-korte-naam.js` met het eerstvolgende nummer, en de bestandsnaam ervan in `migrations/laatste-migratie.txt` (geeft met opzet een git-conflict als twee takken hetzelfde nummer nemen; dan rebasen en je eigen bestand hernummeren; `migrations.js` zelf niet wijzigen); een migratie op `main` verandert nooit meer. Elke migratie werkt ook met de vorige versie van de code: eerst toevoegen, weghalen/hernoemen/verplicht maken pas in een latere release (`docs/ARCHITECTUUR.md` §3, test `migrations-compatible.test.js`).

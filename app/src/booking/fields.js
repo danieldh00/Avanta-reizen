@@ -6,7 +6,10 @@
  * maar wie het bijzondere veld invult, moet het aanvinken.
  * Velden met `guardian: true` horen bij de ouder of voogd: verplicht als de deelnemer op de dag van aanmelden jonger is
  * dan `GUARDIAN_AGE` (art. 8 AVG, art. 5 UAVG), anders worden ze leeggemaakt en niet opgeslagen (dataminimalisatie).
+ * De controle is een Zod-schema uit dezelfde velden (`bookingSchema`, met `shared/form-schema.js`).
  */
+
+const { schemaFromFields, parseForm, isValidDate } = require('../shared/form-schema');
 
 /** Versie van de toestemmingsteksten; komt bij elke toestemming in `consents.text_version`. Verhogen bij een nieuwe tekst. */
 const CONSENT_TEXT_VERSION = '2026-11-23';
@@ -103,82 +106,44 @@ const FIELD_GROUPS = [
 
 const FIELDS = FIELD_GROUPS.flatMap((group) => group.fields);
 
-/** Stuurtekens behalve tab en regeleinden; PostgreSQL weigert NUL in tekstkolommen (anders een 500). */
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+/** Melding bij het verplichte vinkje van het aanmeldformulier. */
+const CONSENT_MESSAGE = 'Ga akkoord om je aan te melden.';
 
 /**
- * Controleert of een datum (jjjj-mm-dd) bestaat.
- * @param {string} value De datum.
- * @returns {boolean} Waar als het een geldige datum is.
+ * Het Zod-schema voor een deel van de velden (ook gebruikt door het CRM bij het wijzigen van een persoon): per veld de
+ * regels uit de velddefinitie (`shared/form-schema.js`), en daarbovenop de regels over meer velden: een
+ * toestemmingsvinkje bij een ingevuld bijzonder veld, een geboortedatum in het verleden (na 1900) en de vorm van de
+ * postcode.
+ * @param {ReadonlyArray<BookingField>} fields Velden uit FIELDS.
+ * @param {{today: string}} context Datum van vandaag (jjjj-mm-dd).
+ * @returns {import('zod').ZodType<Record<string, string>>} Schema.
  */
-function isValidDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T12:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-/**
- * Maakt de invoer van één veld schoon: zonder stuurtekens, regeleinden als `\n`, witruimte samengevoegd (behalve in
- * een tekstvak). Een selectievakje telt alleen als akkoord met precies de waarde die het formulier verstuurt (bewijs
- * voor `consent_at`).
- * @param {any} field Veld uit FIELDS.
- * @param {*} raw Ingezonden waarde.
- * @returns {string} Schone waarde, of een lege tekst.
- */
-function cleanFieldInput(field, raw) {
-  let value = typeof raw === 'string' ? raw.replace(CONTROL_CHARACTERS, '').replace(/\r\n/g, '\n').trim() : '';
-  if (field.type !== 'textarea') value = value.replace(/\s+/g, ' ');
-  if (field.type === 'checkbox' && value !== 'ja') value = '';
-  return value;
-}
-
-/**
- * Controleert de vorm van een ingevulde waarde: lengte, keuze uit de opties, e-mailadres, telefoonnummer of datum.
- * @param {any} field Veld uit FIELDS.
- * @param {string} value Schone, niet-lege waarde.
- * @returns {string} Foutmelding, of een lege tekst als de waarde klopt.
- */
-function formatProblem(field, value) {
-  if (field.max && value.length > field.max) return `Maximaal ${field.max} tekens.`;
-  if (field.options && !field.options.some((option) => option.value === value)) return 'Kies een van de opties.';
-  if (field.type === 'email' && !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(value)) return 'Vul een geldig e-mailadres in.';
-  if (field.type === 'tel' && !/^[+()\d\s-]{6,30}$/.test(value)) return 'Vul een geldig telefoonnummer in.';
-  if (field.type === 'date' && !isValidDate(value)) return 'Vul een geldige datum in.';
-  return '';
+function bookingSchema(fields, context) {
+  return schemaFromFields(fields, { consentMessage: CONSENT_MESSAGE }).superRefine((values, issues) => {
+    for (const field of fields) {
+      if (field.consentFor && !values[field.name] && values[field.consentFor]) {
+        issues.addIssue({ code: 'custom', path: [field.name], message: 'Geef toestemming, of laat het veld hierboven leeg.' });
+      }
+    }
+    const birthDate = values.birth_date;
+    if (birthDate && isValidDate(birthDate) && (birthDate >= context.today || birthDate < '1900-01-01')) {
+      issues.addIssue({ code: 'custom', path: ['birth_date'], message: 'Vul een geldige geboortedatum in.' });
+    }
+    if (values.postal_code && !/^[A-Za-z0-9 -]{4,10}$/.test(values.postal_code)) {
+      issues.addIssue({ code: 'custom', path: ['postal_code'], message: 'Vul een geldige postcode in.' });
+    }
+  });
 }
 
 /**
  * Controleert en normaliseert een deel van de velden (ook gebruikt door het CRM bij het wijzigen van een persoon).
- * @param {any[]} fields Velden uit FIELDS.
- * @param {any} body Ingezonden velden.
+ * @param {ReadonlyArray<BookingField>} fields Velden uit FIELDS.
+ * @param {Record<string, unknown>} body Ingezonden velden.
  * @param {{today: string}} context Datum van vandaag (jjjj-mm-dd).
  * @returns {{values: Record<string, string>, errors: Record<string, string>}} Opgeschoonde waarden en fouten per veld.
  */
 function validateFields(fields, body, context) {
-  const values = {};
-  const errors = {};
-  for (const field of fields) {
-    const value = cleanFieldInput(field, body[field.name]);
-    values[field.name] = value;
-    if (field.required && !value) {
-      errors[field.name] = field.type === 'checkbox' ? 'Ga akkoord om je aan te melden.' : 'Dit veld is verplicht.';
-      continue;
-    }
-    if (field.consentFor && !value && values[field.consentFor]) {
-      errors[field.name] = 'Geef toestemming, of laat het veld hierboven leeg.';
-      continue;
-    }
-    const problem = value ? formatProblem(field, value) : '';
-    if (problem) errors[field.name] = problem;
-  }
-  if (!errors.birth_date && values.birth_date && (values.birth_date >= context.today || values.birth_date < '1900-01-01')) {
-    errors.birth_date = 'Vul een geldige geboortedatum in.';
-  }
-  if (!errors.postal_code && values.postal_code && !/^[A-Za-z0-9 -]{4,10}$/.test(values.postal_code)) {
-    errors.postal_code = 'Vul een geldige postcode in.';
-  }
-  return { values, errors };
+  return parseForm(bookingSchema(fields, context), fields, body);
 }
 
 /**
@@ -244,4 +209,4 @@ function validateBooking(body, context) {
   return { values, errors };
 }
 
-module.exports = { FIELD_GROUPS, FIELDS, validateBooking, validateFields, isValidDate, ageOn, needsGuardian, GUARDIAN_AGE, CONSENT_TEXT_VERSION, SGR_CENTS, BOOKING_FEE_CENTS };
+module.exports = { FIELD_GROUPS, FIELDS, validateBooking, validateFields, bookingSchema, isValidDate, ageOn, needsGuardian, GUARDIAN_AGE, CONSENT_TEXT_VERSION, SGR_CENTS, BOOKING_FEE_CENTS };

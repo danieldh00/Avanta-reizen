@@ -11,6 +11,8 @@ module: staat hij hier, gebruik hem; heeft een tweede module hem nodig, verplaat
 - `text.js` (`textField`, `cleanLine`, `cleanValue`, `normalizeEmail`, `validId`, `isoOrEmpty`, `CONTROL_CHARACTERS`,
   `queryText` en `allowedKey` voor waarden uit de querystring)
 - `dates.js` (`TIME_ZONE`, `TODAY_SQL`, `localDay`, `localDateTime`, `localTimestamp`: alles in Europe/Amsterdam)
+- `form-schema.js` (Zod voor formulieren uit een lijst velden: `schemaFromFields` maakt het schema uit de velddefinitie,
+  `parseForm` maakt schoon en geeft `{values, errors}` met per veld de eerste melding; `cleanFieldInput`, `isValidDate`)
 - `errors.js` (`asError`: een opgevangen waarde (`unknown` in een `catch`) als `Error` met `code`, `status` e.d.)
 - `cli-env.js` (voor de opdrachtregelhulpmiddelen: `connectionString`, `masterKeyAvailable`, `existingMasterKey`)
 
