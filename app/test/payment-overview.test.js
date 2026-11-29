@@ -176,6 +176,30 @@ test('betaaloverzicht', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }
     assert.equal((await request('/app/betalingen/overzicht.xlsx', { cookie: boek })).status, 429);
   });
 
+  await testContext.test('bladeren: één pagina in de tabel, de totalen over de hele weergave', async () => {
+    const paged = createApp({ db, masterKey: MASTER_KEY, now: () => Date.parse('2027-03-01T10:00:00Z'), paymentOverviewPageSize: 1 });
+    const pagedServer = paged.listen(0);
+    try {
+      const get = async (url) => (await fetch(`http://127.0.0.1:${pagedServer.address().port}${url}`, { headers: { cookie: `${COOKIE_NAME}=${kantoor}` }, redirect: 'manual' })).text();
+      const whole = (await request('/app/betalingen/', { cookie: kantoor })).text;
+      const summary = (text) => /<p class="crm-summary">([^<]+)<\/p>/.exec(text)[1];
+      const references = (text) => [...text.matchAll(/AV-2027-[A-Z0-9]+/g)].map((match) => match[0]);
+      const all = [...new Set(references(whole))];
+      assert.ok(all.length >= 2);
+      assert.doesNotMatch(whole, /crm-pager/, 'past alles op één pagina, dan geen bladerbalk');
+      const first = await get('/app/betalingen/');
+      assert.equal(summary(first), summary(whole), 'de totalen tellen de hele weergave');
+      assert.deepEqual([...new Set(references(first))], [all[0]]);
+      assert.match(first, /href="\/app\/betalingen\/\?weergave=open&amp;pagina=2" rel="next"/);
+      assert.deepEqual([...new Set(references(await get('/app/betalingen/?pagina=2')))], [all[1]]);
+      // Een pagina voorbij het einde of onzin toont de laatste of de eerste pagina.
+      assert.deepEqual([...new Set(references(await get('/app/betalingen/?pagina=999')))], [all[all.length - 1]]);
+      assert.deepEqual([...new Set(references(await get('/app/betalingen/?pagina=abc')))], [all[0]]);
+    } finally {
+      await new Promise((resolve) => { pagedServer.close(resolve); });
+    }
+  });
+
   await testContext.test('afgekapte lijst: waarschuwing op de pagina, export geweigerd; het maximum telt alleen de juiste kant', async () => {
     const small = createApp({ db, masterKey: MASTER_KEY, now: () => Date.parse('2027-03-01T10:00:00Z'), paymentOverviewMaxRows: 1 });
     const smallServer = small.listen(0);

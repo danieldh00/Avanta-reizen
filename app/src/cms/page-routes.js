@@ -22,6 +22,7 @@ const { createBlockEditor, fieldRow, invalidAttributes, renderDraftStatus, rende
 const { createPages, validatePageFields, editableState, imageFromMedia, PAGE_LIMITS } = require('./pages');
 const { slugify, MAX_SLUG_LENGTH } = require('../trips/slugs');
 const { renderPageArticle } = require('./page-render');
+const { createDraftScreen } = require('./draft-routes');
 const { createContent } = require('../site/content');
 
 /** Basispad van het scherm. */
@@ -163,41 +164,30 @@ function createPageRoutes(options) {
    */
   const featuredSlug = async () => (await content.blogHighlights()).featuredSlug || '';
 
-  /**
-   * 404-pagina binnen het CRM.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @returns {void}
-   */
-  const notFound = (req, res) => {
-    res.status(404).send(renderCrmPage({
-      title: 'Niet gevonden', user: req.user, csrf: req.session.csrf, path: BASE, body: html`<p>Deze pagina of dit blok bestaat niet. <a href="${BASE}">Naar pagina's</a></p>`,
-    }));
-  };
-
-  /**
-   * Audit voor een actie op een pagina.
-   * @param {any} req Express-verzoek.
-   * @param {string} action Actie.
-   * @returns {Function} `(client) => Promise`.
-   */
-  const auditFor = (req, action) => (client) => auth.audit(req, { userId: req.user.id, action, entity: 'pages', entityId: req.params.id }, client);
-
-  /**
-   * Context voor een wijziging van het concept.
-   * @param {any} req Express-verzoek.
-   * @param {string} [action] Actie in de auditlog.
-   * @returns {{userId: number, audit: Function}} Context.
-   */
-  const contextFor = (req, action = 'pagina.concept') => ({ userId: req.user.id, audit: auditFor(req, action) });
-
-  /**
-   * Verborgen velden van elk formulier op het bewerkscherm.
-   * @param {any} req Express-verzoek.
-   * @param {any} page Pagina.
-   * @returns {any} HTML.
-   */
-  const hidden = (req, page) => html`<input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="versie" value="${page.draft_version}">`;
+  const screen = createDraftScreen({
+    base: BASE,
+    route: '/paginas/',
+    entity: 'pages',
+    actionPrefix: 'pagina',
+    auth,
+    guard,
+    store: pages,
+    notices: NOTICES,
+    renderEditor: (req, page, state) => renderEditor(req, page, state),
+    texts: {
+      notFound: html`<p>Deze pagina of dit blok bestaat niet. <a href="${BASE}">Naar pagina's</a></p>`,
+      stale: STALE_MESSAGE,
+      neverPublished: 'Deze pagina is nog nooit gepubliceerd; gebruik Publiceren om hem online te zetten.',
+      confirmDelete: 'Vink aan dat je de pagina wilt verwijderen.',
+      removeRefusals: {
+        online: 'Haal de pagina eerst offline.',
+        import: 'Een pagina van de oude site kun je alleen offline halen.',
+        onderliggend: 'Er staan nog pagina\'s onder deze pagina; verplaats of verwijder die eerst.',
+        'in-menu': 'Deze pagina staat nog in een menu; haal hem eerst uit het menu (Menu\'s).',
+      },
+    },
+  });
+  const { notFound, contextFor, hidden, loadOr404, finish } = screen;
 
   router.get('/paginas/', guard, async (req, res, next) => {
     try {
@@ -289,47 +279,6 @@ function createPageRoutes(options) {
     });
   };
 
-  /**
-   * Haalt de pagina uit de URL op, of stuurt een 404.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @returns {Promise<(any|null)>} Pagina, of null als de 404 al verstuurd is.
-   */
-  const loadOr404 = async (req, res) => {
-    const page = await pages.get(req.params.id);
-    if (!page) notFound(req, res);
-    return page;
-  };
-
-  /**
-   * Verwerkt de uitkomst van een wijziging: doorsturen bij succes, anders het scherm met de melding.
-   * @param {any} req Express-verzoek.
-   * @param {any} res Express-antwoord.
-   * @param {any} outcome Uitkomst van `pages.*`.
-   * @param {{notice: number, anchor?: string, block?: string, onError?: (page: any) => Promise<string>}} next Melding,
-   *   anker en geopend blok bij succes; eigen scherm bij een fout (standaard het bewerkscherm met de melding).
-   * @returns {Promise<void>}
-   */
-  const finish = async (req, res, outcome, next) => {
-    if (outcome.status === 'weg') return notFound(req, res);
-    if (outcome.status === 'ok') {
-      const query = new URLSearchParams({ opgeslagen: String(next.notice), ...(next.block ? { blok: next.block } : {}) });
-      return res.redirect(303, `${BASE}${Number(req.params.id)}/?${query}${next.anchor ? `#${next.anchor}` : ''}`);
-    }
-    const page = await loadOr404(req, res);
-    if (!page) return undefined;
-    const messages = {
-      verouderd: [409, STALE_MESSAGE],
-      'geen-concept': [409, 'Er is geen concept (meer); misschien is het al gepubliceerd of weggegooid.'],
-      'foto-weg': [409, 'Een foto in het concept bestaat niet meer in de fotobibliotheek. Kies een andere foto en publiceer opnieuw.'],
-      'blok-weg': [404, 'Dit blok bestaat niet (meer) in het concept.'],
-      'versie-weg': [404, 'Deze versie bestaat niet.'],
-    };
-    if (outcome.errors && next.onError) return res.status(422).send(await next.onError(page));
-    const [status, message] = messages[outcome.status] || [422, outcome.message || 'Controleer de velden.'];
-    return res.status(status).send(await renderEditor(req, page, { error: message }));
-  };
-
   const editor = createBlockEditor({
     base: BASE,
     route: '/paginas/',
@@ -347,16 +296,7 @@ function createPageRoutes(options) {
     allowType: (type, page) => (BLOCK_TYPES[type].homeOnly && page.path !== '/' ? 'Dit blok is alleen voor de homepage.' : ''),
   });
   editor.addRoutes(router);
-
-  router.get(routePath('/paginas/:id(\\d{1,9})/'), guard, async (req, res, next) => {
-    try {
-      const page = await loadOr404(req, res);
-      if (!page) return undefined;
-      return res.send(await renderEditor(req, page, { notice: NOTICES[req.query.opgeslagen] || '' }));
-    } catch (error) {
-      return next(error);
-    }
-  });
+  screen.addRoutes(router);
 
   router.post(routePath('/paginas/:id(\\d{1,9})/gegevens/'), guard, auth.checkCsrf, async (req, res, next) => {
     try {
@@ -393,33 +333,6 @@ function createPageRoutes(options) {
         header: isHomepage ? bar : html`${bar}${renderPageHeader({ title: current.title, pretitle: current.pretitle, imageUrl: current.imageUrl })}`,
         body: isHomepage ? article.body : html`<div class="content-main">${article.body}</div>`,
       }));
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/paginas/:id(\\d{1,9})/publiceren/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await pages.publish(req.params.id, req.body.versie, contextFor(req, 'pagina.gepubliceerd'));
-      return await finish(req, res, outcome, { notice: 2 });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/paginas/:id(\\d{1,9})/concept-weggooien/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await pages.discardDraft(req.params.id, req.body.versie, contextFor(req, 'pagina.concept-weg'));
-      return await finish(req, res, outcome, { notice: 3 });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/paginas/:id(\\d{1,9})/versies/:version(\\d{1,9})/terugzetten/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const outcome = await pages.restoreRevision(req.params.id, req.params.version, req.body.versie, contextFor(req, 'pagina.versie-terug'));
-      return await finish(req, res, outcome, { notice: 4, anchor: 'blokken' });
     } catch (error) {
       return next(error);
     }
@@ -509,38 +422,6 @@ function createPageRoutes(options) {
       }
       await reloadAfterMove();
       return res.redirect(303, `${BASE}${Number(req.params.id)}/?opgeslagen=8#adres`);
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/paginas/:id(\\d{1,9})/online/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      const online = req.body.stand === 'online';
-      if (!online && req.body.stand !== 'offline') return await finish(req, res, { status: 'fout', message: 'Onbekende actie.' }, { notice: 1 });
-      const outcome = await pages.setOnline(req.params.id, online, contextFor(req, online ? 'pagina.online' : 'pagina.offline'));
-      if (outcome.status === 'nooit-gepubliceerd') {
-        return await finish(req, res, { status: 'fout', message: 'Deze pagina is nog nooit gepubliceerd; gebruik Publiceren om hem online te zetten.' }, { notice: 1 });
-      }
-      return await finish(req, res, outcome, { notice: online ? 10 : 9, anchor: 'adres' });
-    } catch (error) {
-      return next(error);
-    }
-  });
-
-  router.post(routePath('/paginas/:id(\\d{1,9})/verwijderen/'), guard, auth.checkCsrf, async (req, res, next) => {
-    try {
-      if (req.body.zeker !== 'ja') return await finish(req, res, { status: 'fout', message: 'Vink aan dat je de pagina wilt verwijderen.' }, { notice: 1 });
-      const outcome = await pages.remove(req.params.id, { audit: auditFor(req, 'pagina.verwijderd') });
-      const messages = {
-        online: 'Haal de pagina eerst offline.',
-        import: 'Een pagina van de oude site kun je alleen offline halen.',
-        onderliggend: 'Er staan nog pagina\'s onder deze pagina; verplaats of verwijder die eerst.',
-        'in-menu': 'Deze pagina staat nog in een menu; haal hem eerst uit het menu (Menu\'s).',
-      };
-      if (messages[outcome.status]) return await finish(req, res, { status: 'fout', message: messages[outcome.status] }, { notice: 1 });
-      if (outcome.status === 'weg') return notFound(req, res);
-      return res.redirect(303, `${BASE}?melding=1`);
     } catch (error) {
       return next(error);
     }

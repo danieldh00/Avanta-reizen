@@ -22,7 +22,8 @@
 const { adoptFixedGuide } = require('../trips/guides');
 const { copySiteTags } = require('../cms/post-terms');
 const { newBlock, publishedBlocks, normalizeImage } = require('../cms/blocks');
-const { homepageBlocks, mediaByUrl } = require('../cms/pages');
+const { homepageBlocks } = require('../cms/pages');
+const { mediaByUrl } = require('../cms/drafts');
 const { FIELDS: ORGANISATION_FIELDS } = require('../beheer/instellingen/organisatie');
 
 /** De delen in volgorde. */

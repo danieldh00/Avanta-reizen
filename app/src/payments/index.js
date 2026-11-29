@@ -18,7 +18,7 @@ function createPaymentsModuleRoutes(context) {
   const { db, auth, settings, now } = context;
   const router = express.Router();
   router.use(createPaymentRoutes({ db, auth, settings, reminders: context.paymentReminders, onlinePayments: context.onlinePayments, now }));
-  router.use(createPaymentOverviewRoutes({ db, auth, settings, now, maxRows: context.paymentOverviewMaxRows }));
+  router.use(createPaymentOverviewRoutes({ db, auth, settings, now, maxRows: context.paymentOverviewMaxRows, pageSize: context.paymentOverviewPageSize }));
   return router;
 }
 

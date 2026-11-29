@@ -24,6 +24,9 @@ const VIEWS = {
   alles: 'Alle aanmeldingen',
 };
 
+/** Aantal aanmeldingen per pagina van het overzicht (de totalen erboven tellen de hele weergave). */
+const PAGE_SIZE = 50;
+
 /** Hoogstens zoveel aanmeldingen in het overzicht en de export. */
 const MAX_ROWS = 5000;
 
@@ -172,14 +175,15 @@ function buildOverviewWorkbook(input) {
 
 /**
  * Maakt de routes voor het betaaloverzicht.
- * @param {{db: any, auth: any, settings: any, now?: () => number, maxRows?: number}} options Database, sessie-
- *   en rechtenlaag, instellingen (termijnen), en voor tests de klok en het maximum aantal aanmeldingen.
+ * @param {{db: any, auth: any, settings: any, now?: () => number, maxRows?: number, pageSize?: number}} options Database, sessie-
+ *   en rechtenlaag, instellingen (termijnen), en voor tests de klok, het maximum aantal aanmeldingen en het aantal per pagina.
  * @returns {express.Router} Router.
  */
 function createPaymentOverviewRoutes(options) {
   const { db, auth, settings } = options;
   const now = options.now || Date.now;
   const maxRows = options.maxRows || MAX_ROWS;
+  const pageSize = options.pageSize || PAGE_SIZE;
   const router = express.Router();
   const guard = auth.requireGlobalRight('betalingen');
   const limiter = createRateLimiter({ limit: EXPORT_LIMIT, windowMs: EXPORT_WINDOW_MINUTES * 60 * 1000, now: options.now });
@@ -213,6 +217,10 @@ function createPaymentOverviewRoutes(options) {
       ]);
       const open = rows.reduce((sum, row) => sum + Math.max(row.summary.balanceCents, 0), 0);
       const late = rows.filter((row) => row.summary.overdue).length;
+      // De totalen gaan over de hele weergave; de tabel toont één pagina, zodat het scherm klein blijft als het bestand groeit.
+      const lastPage = Math.max(1, Math.ceil(rows.length / pageSize));
+      const page = Math.min(/^\d{1,6}$/.test(String(req.query.pagina || '')) ? Math.max(1, Number(req.query.pagina)) : 1, lastPage);
+      const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
       const query = new URLSearchParams({ weergave: filter.view, ...(filter.tripId ? { reis: String(filter.tripId) } : {}) }).toString();
       return res.send(renderCrmPage({
         title: 'Betalingen',
@@ -239,7 +247,7 @@ function createPaymentOverviewRoutes(options) {
           ${ui.renderTable({
           caption: 'Betalingen per aanmelding',
           empty: 'Geen aanmeldingen in deze weergave.',
-          rows,
+          rows: pageRows,
           columns: [
             { label: 'Referentie', cell: (row) => html`<a href="/app/betalingen/${row.id}/">${row.reference}</a>` },
             { label: 'Naam', cell: (row) => `${row.last_name}, ${row.call_name || row.first_names}` },
@@ -253,7 +261,8 @@ function createPaymentOverviewRoutes(options) {
             { label: 'Restant uiterlijk', cell: (row) => (row.summary.balanceDueOn ? formatDate(row.summary.balanceDueOn) : '–') },
             { label: 'Laatste herinnering', cell: (row) => (row.reminded_at ? formatDate(payments.localDay(row.reminded_at)) : '–') },
           ],
-        })}`,
+        })}
+          ${ui.renderPager({ base: '/app/betalingen/', params: { weergave: filter.view, reis: filter.tripId }, page, hasNext: page < lastPage })}`,
       }));
     } catch (error) {
       return next(error);
@@ -300,6 +309,6 @@ function createPaymentOverviewRoutes(options) {
 }
 
 module.exports = {
-  createPaymentOverviewRoutes, loadOverview, outstandingByTrip, truncationMessage, MAX_ROWS, EXPORT_LIMIT,
+  createPaymentOverviewRoutes, loadOverview, outstandingByTrip, truncationMessage, MAX_ROWS, PAGE_SIZE, EXPORT_LIMIT,
   PAYMENT_OVERVIEW_ACTION_LABELS,
 };

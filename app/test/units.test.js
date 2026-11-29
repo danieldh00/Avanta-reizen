@@ -447,3 +447,18 @@ test('gedeelde hulpfuncties: tekst, datums en slugs', () => {
   assert.equal(isDuplicateSlug(null), false);
   assert.equal(hashToken('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
+
+test('site-inhoud: gelijke aanroepen die tegelijk lopen delen één query', async () => {
+  const { createContent } = require('../src/site/content');
+  let queries = 0;
+  const content = createContent({ query: async () => { queries += 1; return [{ slug: 'kamperen' }]; } });
+  const [first, second, other] = await Promise.all([content.categories('type'), content.categories('type'), content.categories('bestemming')]);
+  assert.equal(queries, 2, 'twee keer hetzelfde type is één query; een ander soort een eigen');
+  assert.deepEqual(first, second);
+  assert.notEqual(first, second, 'elke aanroeper een eigen lijst');
+  assert.deepEqual(other, [{ slug: 'kamperen' }]);
+  await content.categories('type');
+  assert.equal(queries, 3, 'na afloop wordt niets bewaard');
+  await Promise.all([content.upcomingTrips({ limit: 6 }), content.upcomingTrips({ limit: 6 }), content.upcomingTrips({ limit: 60 })]);
+  assert.equal(queries, 5);
+});

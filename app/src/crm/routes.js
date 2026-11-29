@@ -38,7 +38,7 @@ const { createBeheerRoutes } = require('../beheer/routes');
  * Bouwt de CRM-router.
  * @param {{db: any, masterKey: Buffer, vault?: any, settings: any, passwordCheck?: any, mailer?: any, wanIp?: any, notifications?: any, captcha?: any, backups?: any, drive?: any, restoreTests?: any, systemUpdate?: any, hostTasks?: any, appLog?: any, monitor?: any, auditExportMax?: number, setupCode?: string, secureCookies?: boolean, now?: () => number,
  *   redirects?: any, retention?: any, paymentReminders?: any, onlinePayments?: any, infobriefSender?: any,
- *   mediaLibrary?: any, menus?: any, listHeaders?: any, mediaLimits?: any, paymentOverviewMaxRows?: number}} options
+ *   mediaLibrary?: any, menus?: any, listHeaders?: any, mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number}} options
  *   Database, hoofdsleutel, de instellingen (`beheer/settings.js`), de wachtwoordcontrole (`security/password-check.js`,
  *   anders een nieuwe), de mailer en WAN-IP-opzoeker (`mail/`), de captcha, de diensten van de modules (doorverwijzingen, opschoning, betalingen, infobrieven,
  *   fotobibliotheek, menu's, koppen van lijstpagina's) met hun grenzen, de installatiecode voor de eerste beheerder (zonder code geen installatie), of de cookie
@@ -110,7 +110,7 @@ function createCrmRouter(options) {
   router.use(createCmsModuleRoutes(moduleContext));
   router.use(createContactModuleRoutes(moduleContext));
   router.use(createInfobriefModuleRoutes(moduleContext));
-  router.use(createBeheerRoutes({ db, auth, settings: options.settings, redirects: options.redirects, mailer: options.mailer, wanIp: options.wanIp, captcha: options.captcha, passwordCheck, backups: options.backups, drive: options.drive, restoreTests: options.restoreTests, systemUpdate: options.systemUpdate, hostTasks: options.hostTasks, appLog: options.appLog, monitor: options.monitor, retention: options.retention, now: options.now }));
+  router.use(createBeheerRoutes({ ...options, db, auth, passwordCheck }));
 
   router.use((req, res) => {
     res.status(404).send(renderCrmPage({
