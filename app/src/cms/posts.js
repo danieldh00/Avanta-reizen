@@ -19,7 +19,7 @@ const { postSummary } = require('../site/format');
 const POST_LIMITS = { title: 200, intro: 2000, excerpt: 400, seoTitle: 70, seoDescription: 300 };
 
 /** Tijdzone van de publicatiedatum in het formulier. */
-const TIME_ZONE = 'Europe/Amsterdam';
+const { TIME_ZONE } = require('../shared/dates');
 
 /** Een datum en tijd uit een `datetime-local`-veld (jjjj-mm-ddTuu:mm). */
 const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;

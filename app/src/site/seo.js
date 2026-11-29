@@ -5,6 +5,14 @@
  */
 const { html, raw } = require('./html');
 const { isoDate, tripPath, categoryPath, guidePath, postPath } = require('./format');
+const xlsx = require('../export/xlsx');
+
+/**
+ * Escapet tekst voor de sitemap: als in de Excel-export, plus de apostrof.
+ * @param {*} value Waarde.
+ * @returns {string} Ge-escapete tekst.
+ */
+const escapeXml = (value) => xlsx.escapeXml(value).replace(/'/g, '&apos;');
 
 /** Standaardadres van de site als `SITE_URL` niet is ingesteld. */
 const DEFAULT_SITE_URL = 'https://www.avantareizen.nl';
@@ -234,20 +242,6 @@ function renderSeoHead(seo) {
 }
 
 /**
- * Escapet tekst voor XML.
- * @param {*} value Waarde.
- * @returns {string} Ge-escapete tekst.
- */
-function escapeXml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-/**
  * Zet de inhoud van de site om naar sitemap-regels (pad en eventueel wijzigingsdatum).
  * @param {{trips: any[], categories: any[], guides: any[], posts: any[], pages: any[], postTerms?: any[]}} entries Rijen uit `sitemapEntries`.
  * @returns {Array<{path: string, lastmod?: string}>} Regels, zonder dubbele paden.
@@ -361,22 +355,6 @@ function llmsTxt(site, content) {
 }
 
 module.exports = {
-  robotsTxt,
-  securityTxt,
-  llmsTxt,
-  plainMarkdown,
-  DEFAULT_SITE_URL,
-  SITE_NAME,
-  normalizeSiteUrl,
-  absoluteUrl,
-  encodePagePath,
-  serializeJsonLd,
-  travelAgencyData,
-  tripData,
-  blogPostingData,
-  breadcrumbData,
-  renderSeoHead,
-  escapeXml,
-  sitemapUrls,
-  renderSitemap,
+  robotsTxt, securityTxt, llmsTxt, normalizeSiteUrl, absoluteUrl, encodePagePath, serializeJsonLd, travelAgencyData,
+  tripData, blogPostingData, breadcrumbData, renderSeoHead, escapeXml, sitemapUrls, renderSitemap,
 };

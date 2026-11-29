@@ -718,4 +718,4 @@ function createTwoFactorRoutes(options) {
   return router;
 }
 
-module.exports = { createTwoFactor, createTwoFactorRoutes, generateActivationCode, normalizeActivation, ISSUER, MAX_FAILED_CODES, CODE_LOCK_MINUTES, ACTIVATION_DAYS, SETUP_ACTIVATION_DAYS };
+module.exports = { createTwoFactor, createTwoFactorRoutes, SETUP_ACTIVATION_DAYS };

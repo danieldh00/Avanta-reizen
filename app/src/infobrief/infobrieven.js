@@ -16,6 +16,7 @@ const { mailHtmlFromRichText, plainTextFromRichText } = require('../mail/rich-te
 const { normalizeSiteUrl } = require('../site/seo');
 const { sanitizeHtml, plainText } = require('../../tools/import/sanitize');
 const { formatDate } = require('../site/format');
+const { TODAY_SQL } = require('../shared/dates');
 
 /** Status van een infobrief. */
 const STATUSES = { concept: 'Concept', verzenden: 'Wordt verzonden', verzonden: 'Verzonden' };
@@ -95,9 +96,9 @@ async function listTrips(db) {
   return db.query(
     `SELECT t.id, t.title, t.trip_code, t.departure_date, count(b.id)::int AS participant_count
        FROM trips t JOIN bookings b ON b.trip_id = t.id AND b.status <> 'geannuleerd' AND b.anonymized_at IS NULL
-      WHERE t.departure_date IS NULL OR t.departure_date >= (now() AT TIME ZONE 'Europe/Amsterdam')::date - 60
+      WHERE t.departure_date IS NULL OR t.departure_date >= ${TODAY_SQL} - 60
       GROUP BY t.id
-      ORDER BY (t.departure_date IS NULL OR t.departure_date < (now() AT TIME ZONE 'Europe/Amsterdam')::date), t.departure_date ASC, t.id
+      ORDER BY (t.departure_date IS NULL OR t.departure_date < ${TODAY_SQL}), t.departure_date ASC, t.id
       LIMIT $1`,
     [MAX_TRIPS],
   );

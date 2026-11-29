@@ -345,4 +345,4 @@ function svg(text, { label = 'QR-code' } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="${name}"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }
 
-module.exports = { matrix, svg, versionFor };
+module.exports = { matrix, svg };

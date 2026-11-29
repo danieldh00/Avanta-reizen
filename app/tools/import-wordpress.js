@@ -784,6 +784,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  cacheName, rewriteLink, summarize, readSitemaps, collect, store, createMediaStore, homepageLink, homepageData, withExistingImages,
-  collectArchives, siteContentData, withExistingSiteImages, galleriesOf, withoutLeftoverCategories,
+  cacheName, rewriteLink, summarize, store, homepageLink, homepageData, siteContentData, withExistingSiteImages,
+  galleriesOf, withoutLeftoverCategories,
 };

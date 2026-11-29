@@ -11,6 +11,8 @@ const { FIELDS } = require('../booking/fields');
 const { formatDate } = require('../site/format');
 const { PLAIN_FIELDS, BLOCK_CONSENTS, LEGACY_ART9_TEXT_VERSION } = require('./persons');
 const { STATUSES } = require('../booking/crm-routes');
+const { localDay, localDateTime } = require('../shared/dates');
+const { slugBase } = require('../trips/slugs');
 
 /**
  * De categorieën met bijzondere of identiteitsgegevens die een gebruiker los kan aanvinken. `slug` komt in het
@@ -195,7 +197,7 @@ function buildParticipantWorkbook(input) {
     });
     return [...baseColumns.map((column) => column.value(row)), ...cells];
   });
-  const made = now.toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const made = localDateTime(now);
   const about = [
     ['Onderdeel', 'Waarde'],
     ['Reis', trip.title],
@@ -221,10 +223,12 @@ function buildParticipantWorkbook(input) {
  * @returns {string} Bestandsnaam met `.xlsx`.
  */
 function participantFileName(trip, now = new Date()) {
-  const base = String(trip.trip_code || trip.slug || `reis-${trip.id}`).normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || `reis-${trip.id}`;
-  const day = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+  const base = slugBase(trip.trip_code || trip.slug || `reis-${trip.id}`, 'NFKD').slice(0, 60) || `reis-${trip.id}`;
+  const day = localDay(now);
   return `deelnemerslijst-${base}-${day}.xlsx`;
 }
 
-module.exports = { CATEGORIES, CATEGORY_COLUMNS, BASE_COLUMNS, LIMITED_LABELS, loadParticipants, buildParticipantWorkbook, participantFileName, consentAllows, NO_CONSENT, UNREADABLE };
+module.exports = {
+  CATEGORIES, CATEGORY_COLUMNS, loadParticipants, buildParticipantWorkbook, participantFileName, NO_CONSENT,
+  UNREADABLE,
+};

@@ -93,4 +93,4 @@ if (require.main === module) {
   process.stdout.write(`${screensFor(files).join(',')}\n`);
 }
 
-module.exports = { screensFor, SCREEN_RULES, SITE_CORE, CRM_CORE, SMOKE };
+module.exports = { screensFor, SITE_CORE, CRM_CORE, SMOKE };

@@ -168,4 +168,4 @@ function createOnlinePaymentRoutes(options) {
   return router;
 }
 
-module.exports = { createOnlinePaymentRoutes, START_LIMIT, WEBHOOK_LIMIT };
+module.exports = { createOnlinePaymentRoutes, START_LIMIT };

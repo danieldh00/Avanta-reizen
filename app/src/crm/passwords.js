@@ -107,4 +107,4 @@ function getDummyHash() {
   return dummyHash;
 }
 
-module.exports = { hashPassword, verifyPassword, needsRehash, passwordProblem, getDummyHash, MIN_LENGTH, MAX_LENGTH, PARAMETERS };
+module.exports = { hashPassword, verifyPassword, needsRehash, passwordProblem, getDummyHash, MIN_LENGTH, MAX_LENGTH };

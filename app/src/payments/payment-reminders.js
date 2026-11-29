@@ -234,4 +234,4 @@ function createPaymentReminders(options) {
   return { send, runDaily, list, start };
 }
 
-module.exports = { createPaymentReminders, reminderKind, reminderContent, KIND_LABELS, MAX_PER_RUN, MANUAL_GAP_MINUTES };
+module.exports = { createPaymentReminders, reminderKind, reminderContent, KIND_LABELS };

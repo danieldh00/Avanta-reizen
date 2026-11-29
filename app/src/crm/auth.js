@@ -14,6 +14,7 @@
  * - Auditlog: wie, wat, welk record, wanneer en een ingekort IP-adres; nooit de waarde zelf of persoonsgegevens.
  */
 const crypto = require('node:crypto');
+const { hashToken } = require('../security/tokens');
 const { roleHasRight, roleHasGlobalRight, roleNeedsMfa } = require('./rights');
 const { isCrossSite } = require('../security/form-guard');
 
@@ -49,15 +50,6 @@ function settingOr(settings, key, fallback) {
 
 /** Hoe vaak `last_seen_at` hooguit wordt bijgewerkt (scheelt een schrijfactie per verzoek). */
 const TOUCH_SECONDS = 60;
-
-/**
- * SHA-256 van een sessietoken (hex), zoals het in de database staat.
- * @param {string} token Token uit de cookie.
- * @returns {string} Hash.
- */
-function hashToken(token) {
-  return crypto.createHash('sha256').update(String(token)).digest('hex');
-}
 
 /**
  * Leest één cookie uit de `Cookie`-kop.
@@ -365,4 +357,6 @@ function createAuth(options) {
   return { audit, startSession, completeMfa, endSession, endSessionsOf, loadSession, requireLogin, requireRight, requireGlobalRight, checkCsrf, csrfValid, mfaRequiredFor, pendingPath };
 }
 
-module.exports = { createAuth, purgeExpired, startCrmMaintenance, hashToken, readCookie, ipPrefix, COOKIE_NAME, IDLE_HOURS, MAX_DAYS, PENDING_MINUTES, AUDIT_RETENTION_MONTHS, AUDIT_IP_RETENTION_DAYS };
+module.exports = {
+  createAuth, purgeExpired, startCrmMaintenance, hashToken, readCookie, ipPrefix, COOKIE_NAME, IDLE_HOURS, MAX_DAYS,
+};

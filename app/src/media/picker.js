@@ -83,4 +83,4 @@ function renderPhotoPicker(picker) {
     </form>`;
 }
 
-module.exports = { pickerFilter, pickerPhotos, renderPhotoPicker, PICKER_PAGE_SIZE };
+module.exports = { pickerFilter, pickerPhotos, renderPhotoPicker };

@@ -103,4 +103,4 @@ function renderGuideDashboard(data) {
   </section>`;
 }
 
-module.exports = { loadGuideDashboard, renderGuideDashboard, renderWindowState, GUIDE_TRIP_LIMIT, SOON_DAYS };
+module.exports = { loadGuideDashboard, renderGuideDashboard };

@@ -14,6 +14,7 @@
  * nooit gegevens kwijtraakt.
  */
 const { BLOCKS } = require('./persons');
+const { TIME_ZONE, localDay } = require('../shared/dates');
 
 /** Naam van een geanonimiseerde persoon en aanmelding (op het scherm en in exports). */
 const ANONYMIZED_NAME = '(verwijderd)';
@@ -52,7 +53,7 @@ const COUNT_LABELS = {
 };
 
 /** De datum van een tijdstip in Nederland (SQL). */
-const localDate = (column) => `(${column} AT TIME ZONE 'Europe/Amsterdam')::date`;
+const localDate = (column) => `(${column} AT TIME ZONE '${TIME_ZONE}')::date`;
 
 /**
  * Einddatum van één aanmelding (SQL, met `b` = bookings en `t` = trips): bij een geannuleerde de dag van annuleren,
@@ -168,7 +169,7 @@ async function anonymizePerson(client, personId) {
  */
 function createRetention(options) {
   const { db, persons, settings } = options;
-  const todayOf = options.today || (() => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }));
+  const todayOf = options.today || (() => localDay());
   let runs = [];
   let running = false;
 

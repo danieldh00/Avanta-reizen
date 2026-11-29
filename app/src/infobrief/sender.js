@@ -193,4 +193,4 @@ function createInfobriefSender(options) {
   return { runOnce, kick, start, idle };
 }
 
-module.exports = { createInfobriefSender, TICK_MS, STALE_MINUTES, STALE_NOTE };
+module.exports = { createInfobriefSender, STALE_NOTE };

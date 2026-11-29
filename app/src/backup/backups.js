@@ -20,6 +20,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { Writable } = require('node:stream');
+const { TIME_ZONE } = require('../shared/dates');
 
 const MAGIC = Buffer.from('AVBK');
 const VERSION = 1;
@@ -318,7 +319,7 @@ function pruneBackups(dir, keepDays, now = Date.now()) {
  */
 function amsterdamParts(time) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+    timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
   }).formatToParts(new Date(time)).map((part) => [part.type, part.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
@@ -499,20 +500,6 @@ function createBackupService(options) {
 }
 
 module.exports = {
-  createBackup,
-  createBackupService,
-  listBackups,
-  pruneBackups,
-  verifyBackup,
-  decryptTo,
-  readHeader,
-  isBackupName,
-  dateOfName,
-  isDue,
-  amsterdamParts,
-  pgEnvironment,
-  backupKeys,
-  readStatus,
-  writeStatus,
-  BACKUP_NAME,
+  createBackup, createBackupService, listBackups, pruneBackups, verifyBackup, decryptTo, isBackupName, dateOfName,
+  isDue, amsterdamParts, pgEnvironment, readStatus, writeStatus, BACKUP_NAME,
 };

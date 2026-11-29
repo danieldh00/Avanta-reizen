@@ -18,6 +18,7 @@ const { roleHasRight, roleHasGlobalRight, roleLabel } = require('./rights');
 const { renderMaintenanceBanner } = require('../site/layout');
 const { GROUPS: BEHEER_GROUPS, normalizeSearch } = require('../beheer/indeling');
 const { canSearch } = require('./search');
+const { localDateTime } = require('../shared/dates');
 
 /** Versie van de statische bestanden, tegen verouderde caches. */
 const ASSET_VERSION = require('../../package.json').version;
@@ -104,7 +105,7 @@ const BEHEER_ICONS = {
  */
 function formatDateTime(value) {
   if (!value) return '–';
-  return new Date(value).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return localDateTime(value);
 }
 
 /**
@@ -444,4 +445,4 @@ function renderAlert(message) {
   return message ? html`<div class="form-alert" role="alert">${message}</div>` : '';
 }
 
-module.exports = { renderCrmPage, renderInput, renderAlert, formatDateTime, CRM_MENU, isBeheerPath, breadcrumbsFor };
+module.exports = { renderCrmPage, renderInput, renderAlert, formatDateTime, CRM_MENU, breadcrumbsFor };

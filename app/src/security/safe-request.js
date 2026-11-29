@@ -110,4 +110,4 @@ async function safeRequest(address, options = {}) {
   });
 }
 
-module.exports = { safeRequest, parseHttpsUrl, SafeRequestError, MAX_BODY_BYTES };
+module.exports = { safeRequest, SafeRequestError };

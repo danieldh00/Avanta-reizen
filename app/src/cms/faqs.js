@@ -9,6 +9,7 @@
 const { cleanText } = require('../media/library');
 const { slugify } = require('../trips/slugs');
 const { sanitizeHtml } = require('../../tools/import/sanitize');
+const { validId } = require('../shared/text');
 
 /** Maximale lengtes en aantallen. */
 const FAQ_LIMITS = { category: 120, question: 300, answer: 20_000, categories: 50, questions: 500 };
@@ -71,13 +72,6 @@ function validateQuestionFields(body) {
     errors,
   };
 }
-
-/**
- * Of een id uit de URL of een formulier geldig is.
- * @param {*} id Waarde.
- * @returns {boolean} Geldig.
- */
-const validId = (id) => /^\d{1,9}$/.test(String(id));
 
 /**
  * Maakt de functies voor de FAQ.

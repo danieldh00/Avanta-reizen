@@ -500,4 +500,7 @@ function createBlockEditor(config) {
   return { renderBlocksSection, addRoutes };
 }
 
-module.exports = { createBlockEditor, renderDraftStatus, renderRevisions, renderVisibilityActions, fieldRow, invalidAttributes, fieldControl, blockFields, photoFieldOf, chosenPhoto, RICHTEXT_HELP, FIELD_HELP };
+module.exports = {
+  createBlockEditor, renderDraftStatus, renderRevisions, renderVisibilityActions, fieldRow, invalidAttributes,
+  fieldControl, chosenPhoto, RICHTEXT_HELP,
+};

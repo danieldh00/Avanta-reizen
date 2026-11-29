@@ -6,6 +6,7 @@
  */
 const { createXlsx } = require('../export/xlsx');
 const { isValidDate } = require('../booking/fields');
+const { localDateTime } = require('../shared/dates');
 
 /** Aantal regels per pagina. */
 const AUDIT_PAGE_SIZE = 100;
@@ -195,7 +196,7 @@ async function loadAuditExport(db, filter, max = AUDIT_EXPORT_MAX) {
  * @returns {string} Tekst.
  */
 function auditTime(value) {
-  return new Date(value).toLocaleString('nl-NL', { timeZone: 'Europe/Amsterdam', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(',', '');
+  return localDateTime(value, { seconds: true }).replace(',', '');
 }
 
 /**
@@ -222,19 +223,6 @@ function buildAuditWorkbook(input) {
 }
 
 module.exports = {
-  AUDIT_PAGE_SIZE,
-  AUDIT_EXPORT_MAX,
-  ENTITIES,
-  SYSTEM_USER,
-  entityInfo,
-  entityLabel,
-  actionLabel,
-  readAuditFilter,
-  auditFilterParams,
-  hasAuditFilter,
-  auditWhere,
-  loadAuditPage,
-  loadAuditExport,
-  auditTime,
-  buildAuditWorkbook,
+  AUDIT_PAGE_SIZE, AUDIT_EXPORT_MAX, ENTITIES, SYSTEM_USER, entityInfo, entityLabel, actionLabel, readAuditFilter,
+  auditFilterParams, hasAuditFilter, auditWhere, loadAuditPage, loadAuditExport, buildAuditWorkbook,
 };

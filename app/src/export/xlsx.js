@@ -12,7 +12,8 @@ const zlib = require('node:zlib');
 const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 
 /**
- * Escapet tekst voor XML.
+ * Escapet tekst voor XML (ook de basis voor de sitemap): tekens die XML niet toestaat verdwijnen; `&`, `<`, `>` en
+ * `"` worden een entiteit.
  * @param {*} value Waarde.
  * @returns {string} Veilige tekst.
  */

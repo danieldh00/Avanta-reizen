@@ -12,19 +12,32 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_SLUG_LENGTH = 80;
 
 /**
+ * De kern van een slug, zonder grens aan de lengte: accenten weg, kleine letters, alles behalve letters en cijfers
+ * wordt één streepje, geen streepje aan de randen. Ook voor ankers en bestandsnamen.
+ * @param {string} text Tekst.
+ * @param {('NFD'|'NFKD')} [form] Unicode-vorm voor het losmaken van accenten.
+ * @returns {string} Tekst met alleen kleine letters, cijfers en losse streepjes (kan leeg zijn).
+ */
+function slugBase(text, form = 'NFD') {
+  return String(text).normalize(form).replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Of een databasefout een dubbele slug is.
+ * @param {Error & {code?: string, constraint?: string, detail?: string}} error Fout van PostgreSQL.
+ * @returns {boolean} Waar bij een schending van de unieke slug.
+ */
+function isDuplicateSlug(error) {
+  return Boolean(error) && error.code === '23505' && /slug/.test(error.constraint || error.detail || '');
+}
+
+/**
  * Maakt een slug uit een naam: accenten weg (ë → e), kleine letters, alles behalve letters en cijfers wordt een streepje.
  * @param {string} name Naam of titel.
  * @returns {string} Slug (kan leeg zijn).
  */
 function slugify(name) {
-  return String(name || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_SLUG_LENGTH)
-    .replace(/-+$/, '');
+  return slugBase(String(name || '')).slice(0, MAX_SLUG_LENGTH).replace(/-+$/, '');
 }
 
 /**
@@ -58,4 +71,4 @@ async function recordMove(client, move) {
   await client.query('DELETE FROM not_found_log WHERE path = $1', [move.fromPath]);
 }
 
-module.exports = { slugify, isValidSlug, recordMove, SLUG_PATTERN, MAX_SLUG_LENGTH };
+module.exports = { slugify, slugBase, isDuplicateSlug, isValidSlug, recordMove, SLUG_PATTERN, MAX_SLUG_LENGTH };

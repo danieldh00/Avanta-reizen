@@ -16,6 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isBackupName, verifyBackup } = require('./backups');
+const { cleanValue, isoOrEmpty } = require('../shared/text');
 
 const HOST_FILE = 'restore-test.json';
 const DRIVE_FILE = 'drive-restore-test.json';
@@ -32,23 +33,13 @@ const RUNNING_MAX_MS = 60 * 60 * 1000;
 const DRIVE_TEST_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Een tijdstip als ISO-tekst, of leeg.
- * @param {*} value Invoer.
- * @returns {string} ISO-tekst.
- */
-function isoOrEmpty(value) {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : '';
-}
-
-/**
  * Korte tekst zonder stuurtekens.
  * @param {*} value Invoer.
  * @param {number} [max] Hoogste lengte.
  * @returns {string} Tekst.
  */
 function cleanText(value, max = 300) {
-  // eslint-disable-next-line no-control-regex
-  return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+  return cleanValue(value, max);
 }
 
 /**

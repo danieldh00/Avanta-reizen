@@ -96,4 +96,4 @@ async function runAccessibilityChecks(page) {
   }
 }
 
-module.exports = { runAccessibilityChecks, violationsToFindings, AXE_TAGS, IMPACT_SEVERITY, PENDING_RULES };
+module.exports = { runAccessibilityChecks, violationsToFindings, PENDING_RULES };

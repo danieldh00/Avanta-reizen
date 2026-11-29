@@ -9,6 +9,7 @@ const { currentContext } = require('../system/request-context');
 const { icon } = require('./icons');
 const { formatDate } = require('./format');
 const { sizedImageUrl } = require('../media/formats');
+const { TIME_ZONE } = require('../shared/dates');
 
 /** Hoofdmenu, gelijk aan de huidige site. */
 const MENU = [
@@ -118,7 +119,7 @@ function renderFooter(footer) {
   const social = footer.social || {};
   const socialLinks = SOCIAL_LINKS.filter((link) => social[link.key]);
   const footerMenu = Array.isArray(footer.menu) && footer.menu.length ? footer.menu : FOOTER_MENU;
-  const year = new Date().toLocaleDateString('nl-NL', { year: 'numeric', timeZone: 'Europe/Amsterdam' });
+  const year = new Date().toLocaleDateString('nl-NL', { year: 'numeric', timeZone: TIME_ZONE });
   return html`<footer class="footer-main">
     <a class="brand brand--footer" href="/"><img src="/images/logo-light.png" alt="${siteName}" width="241" height="142"></a>
     <div class="layout-container nav-footer">
@@ -253,4 +254,4 @@ function renderPageHeader(header) {
   </section>`;
 }
 
-module.exports = { MENU, FOOTER_MENU, SOCIAL_LINKS, CONTACT, renderPage, renderPageHeader, cssImageUrl, renderMenu, renderHeader, renderFooter, renderMaintenanceBanner };
+module.exports = { MENU, renderPage, renderPageHeader, cssImageUrl, renderHeader, renderMaintenanceBanner };

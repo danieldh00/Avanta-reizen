@@ -11,6 +11,7 @@ const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
 const { slugify, isValidSlug, recordMove } = require('./slugs');
 const crypto = require('node:crypto');
 const { sanitizeHtml } = require('../../tools/import/sanitize');
+const { validId } = require('../shared/text');
 
 /** Maximale lengtes. */
 const GUIDE_LIMITS = { name: 120, surname: 120, city: 120, quote: 400, intro: 1000, body: 50_000, galleryText: 120, gallery: 40 };
@@ -139,13 +140,6 @@ async function adoptFixedGuide(client, guideId, extra) {
       JSON.stringify(gallery), fixed.galleryTitle || '', fixed.gallerySubtitle || ''],
   );
 }
-
-/**
- * Of een id uit de URL geldig is.
- * @param {*} id Waarde.
- * @returns {boolean} Geldig.
- */
-const validId = (id) => /^\d{1,9}$/.test(String(id));
 
 /**
  * Maakt de functies voor reisleiders.

@@ -463,7 +463,7 @@ function parseHome(markup) {
 }
 
 module.exports = {
-  cleanText, parseEuros, parseDutchDate, backgroundUrl, slugFromUrl, pathFromUrl,
-  parseCommon, parseTrip, parseGuide, parseGuideExtra, parseCategory, parseFaqCategory, parsePost, parsePage, parseHome,
-  parseArchiveHeader, parseGuideOrder, parseBlogTags, parseTagPage, parsePageGallery,
+  cleanText, parseEuros, parseDutchDate, backgroundUrl, slugFromUrl, pathFromUrl, parseTrip, parseGuide,
+  parseCategory, parseFaqCategory, parsePost, parsePage, parseHome, parseArchiveHeader, parseGuideOrder,
+  parseBlogTags, parseTagPage,
 };

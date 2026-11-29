@@ -8,7 +8,6 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 - CRM onder `/app/`: `routes.js` (schil: limiet, formuliergrootte, sessie, en de modules via hun ingang `<module>/index.js` in `persons/`, `booking/`, `payments/`, `trips/`, `cms/`, `media/`, `contact/`, `infobrief/`; een nieuw scherm komt in de ingang van zijn module)
 - `login-routes.js` (inloggen, uitloggen, installatie, wachtwoord wijzigen)
 - `dashboard-routes.js` (route van het overzicht; de reisleider krijgt `guide-dashboard.js`)
-- `input.js` (`normalizeEmail`, `textField`)
 - `users.js` (gebruikers, 2FA uitzetten, `ACTION_LABELS`: omschrijving van elke actie in het auditlog)
 - `audit-log.js` (auditlog lezen: filters, pagina's op id, regels en Excel-bestand voor de export) en `audit-routes.js` (`/app/auditlog/` met filters en `/app/auditlog/export.xlsx`)
 - `auth.js` (sessies, halve sessie tot de tweede stap, CSRF, `requireRight`, audit)

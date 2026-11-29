@@ -13,14 +13,12 @@
  * getoond wordt; in de database staat alleen de scrypt-hash. De uitvoer bevat verder alleen aantallen.
  * Uitgangscode 0 = gelukt, 1 = fout, 2 = verkeerd gebruik of geweigerd.
  */
-const fs = require('node:fs');
-const path = require('node:path');
 const { createDatabase } = require('../../database/db');
 const { loadMasterKey, createVault } = require('../../security/vault');
 const { createSettings } = require('../../beheer/settings');
 const { hashPassword } = require('../../crm/passwords');
-const { temporaryPassword, connectionString } = require('../../crm/cli');
-const { DATA_DIR } = require('../../paths');
+const { temporaryPassword } = require('../../crm/cli');
+const { connectionString, masterKeyAvailable } = require('../../shared/cli-env');
 const { runSeed } = require('./seed');
 
 /** De opdrachten. */
@@ -28,15 +26,6 @@ const MODES = ['vullen', 'opnieuw', 'verwijderen'];
 
 /** Uitleg bij verkeerd gebruik. */
 const USAGE = 'Gebruik: node src/dev/seed/cli.js <vullen|opnieuw|verwijderen> --testomgeving';
-
-/**
- * Of er al een hoofdsleutel is. De testdata maakt nooit zelf een nieuwe sleutel aan: met een andere sleutel dan de app
- * zouden de versleutelde gegevens van de testpersonen onleesbaar zijn.
- * @returns {boolean} Waar als AVANTA_MASTER_KEY(_FILE) is gezet of `DATA_DIR/master-key` bestaat.
- */
-function masterKeyAvailable() {
-  return Boolean(process.env.AVANTA_MASTER_KEY || process.env.AVANTA_MASTER_KEY_FILE || fs.existsSync(path.join(DATA_DIR, 'master-key')));
-}
 
 /**
  * Zet de aantallen om naar regels voor de terminal.
@@ -109,4 +98,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, masterKeyAvailable, countLines, MODES };
+module.exports = { main, masterKeyAvailable, countLines };

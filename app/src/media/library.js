@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { processImage, resizeWebp, webpWidth, importImageWidth, MAX_UPLOAD_BYTES, MAX_IMPORT_BYTES } = require('./images');
+const { cleanLine } = require('../shared/text');
 
 /** Bestandsnaam van een geüploade variant. */
 const UPLOAD_NAME = /^bib-[0-9a-f]{16}-\d{1,5}\.webp$/;
@@ -42,8 +43,7 @@ const MEDIA_COLUMNS = `m.id, m.original_url, m.local_name, m.content_type, m.byt
  * @returns {string} Tekst.
  */
 function cleanText(value, max) {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  return cleanLine(value, max, { collapse: true });
 }
 
 /**
@@ -544,4 +544,6 @@ function createMediaLibrary(options) {
   return { countries, storeUpload, list, get, update, usage, remove, folders, cleanupOrphans, backfillFiles, backfillImportFiles, restoreMissingFiles, startCleanupTimer };
 }
 
-module.exports = { createMediaLibrary, linkImportedMedia, lockMediaForUse, mediaUrl, titleFromFilename, cleanText, fileNamesOf, TEXT_LIMITS, USAGE_SOURCES };
+module.exports = {
+  createMediaLibrary, linkImportedMedia, lockMediaForUse, mediaUrl, titleFromFilename, cleanText, TEXT_LIMITS,
+};

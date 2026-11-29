@@ -84,4 +84,4 @@ function isExcluded(path, exclusions) {
   });
 }
 
-module.exports = { siteSettingsOf, isExcluded, linesOf, SOCIAL_KEYS };
+module.exports = { siteSettingsOf, isExcluded, linesOf };

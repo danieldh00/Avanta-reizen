@@ -148,4 +148,7 @@ async function importImageWidth(buffer) {
   }
 }
 
-module.exports = { processImage, resizeWebp, webpWidth, importImageWidth, MAX_IMPORT_BYTES, detectImageType, variantWidthsFor, ImageError, VARIANT_WIDTHS, MAX_UPLOAD_BYTES, MAX_INPUT_PIXELS, MIN_SIDE };
+module.exports = {
+  processImage, resizeWebp, webpWidth, importImageWidth, MAX_IMPORT_BYTES, detectImageType, variantWidthsFor,
+  ImageError, MAX_UPLOAD_BYTES, MAX_INPUT_PIXELS,
+};

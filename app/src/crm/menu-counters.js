@@ -36,4 +36,4 @@ function createMenuCounters(options) {
   };
 }
 
-module.exports = { createMenuCounters, MENU_COUNTERS };
+module.exports = { createMenuCounters };

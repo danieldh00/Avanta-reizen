@@ -57,4 +57,4 @@ function assertLocalBaseUrl(baseUrl) {
   if (!LOCAL_HOSTS.includes(parsed.hostname)) throw new Error(`De design-controle draait alleen tegen een lokale app (DESIGN_BASE_URL host ${parsed.hostname}); zet DESIGN_SEED_TOEGESTAAN=1 voor een wegwerpcontainer.`);
 }
 
-module.exports = { LOCAL_HOSTS, assertLocalDatabase, assertLocalBaseUrl };
+module.exports = { assertLocalDatabase, assertLocalBaseUrl };

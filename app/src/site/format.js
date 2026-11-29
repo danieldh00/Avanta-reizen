@@ -43,17 +43,6 @@ function formatDate(value) {
 }
 
 /**
- * Datum als "3 december 2026".
- * @param {(Date|string)} value De datum.
- * @returns {string} Opgemaakte datum.
- */
-function formatLongDate(value) {
-  const date = value instanceof Date && !/^\d{4}-/.test(String(value)) ? value : toDate(value);
-  if (!date) return '';
-  return date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' });
-}
-
-/**
  * Datum als jjjj-mm-dd (voor formulieren en URL's).
  * @param {(Date|string)} value De datum.
  * @returns {string} ISO-datum of leeg.
@@ -106,4 +95,4 @@ function postSummary(bodyText) {
   return `${bytes.subarray(0, SUMMARY_BYTES).toString('utf8').replace(/\uFFFD+$/, '')} ...`;
 }
 
-module.exports = { postSummary, formatPrice, formatDate, formatLongDate, isoDate, toDate, tripPath, categoryPath, guidePath, postPath };
+module.exports = { postSummary, formatPrice, formatDate, isoDate, toDate, tripPath, categoryPath, guidePath, postPath };

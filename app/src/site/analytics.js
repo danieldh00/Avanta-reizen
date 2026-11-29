@@ -100,4 +100,6 @@ function cspWith(baseCsp, measurementId, clarityId = '') {
   return directives.join('; ');
 }
 
-module.exports = { MEASUREMENT_ID_PATTERN, CLARITY_ID_PATTERN, CLARITY_EXCLUDED_PREFIXES, activeMeasurementId, activeClarityId, clarityAllowedOn, cspWith };
+module.exports = {
+  MEASUREMENT_ID_PATTERN, CLARITY_ID_PATTERN, activeMeasurementId, activeClarityId, clarityAllowedOn, cspWith,
+};

@@ -207,4 +207,4 @@ function createKeyRotation(options) {
   return { status, run };
 }
 
-module.exports = { createKeyRotation, DEFAULT_BATCH_SIZE };
+module.exports = { createKeyRotation };

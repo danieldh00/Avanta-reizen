@@ -148,4 +148,4 @@ function createContactForm(options) {
   };
 }
 
-module.exports = { createContactForm, THANKS_PATH };
+module.exports = { createContactForm };

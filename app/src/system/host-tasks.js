@@ -96,4 +96,4 @@ function createHostTasks({ statusDir = '', settings, tasks = HOST_TASKS }) {
   return { view, checkedValue, known: (id) => tasks.some((task) => task.id === id), command: HOST_COMMAND };
 }
 
-module.exports = { createHostTasks, parseDone, HOST_TASKS, HOST_COMMAND, TASK_ID };
+module.exports = { createHostTasks, HOST_TASKS, HOST_COMMAND, TASK_ID };

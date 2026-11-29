@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const { isoDate } = require('../site/format');
 const { addInitialCharges } = require('../payments/payments');
 const { fullyBookedSql } = require('../trips/seats');
+const { localDay } = require('../shared/dates');
 
 /** Hoe vaak een nieuwe referentie wordt geprobeerd bij een botsing. */
 const REFERENCE_ATTEMPTS = 3;
@@ -21,7 +22,7 @@ const REFERENCE_ATTEMPTS = 3;
  * @returns {string} Referentie, bijvoorbeeld `AV-2027-1A2B3C4D`.
  */
 function newReference(timestamp) {
-  const year = new Date(timestamp).toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }).slice(0, 4);
+  const year = localDay(timestamp).slice(0, 4);
   return `AV-${year}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
@@ -107,4 +108,4 @@ function createBookingSaver(options) {
   return { saveBooking };
 }
 
-module.exports = { createBookingSaver, newReference };
+module.exports = { createBookingSaver };

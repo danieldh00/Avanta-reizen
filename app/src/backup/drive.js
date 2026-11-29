@@ -16,6 +16,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { isBackupName, listBackups } = require('./backups');
+const { cleanValue, isoOrEmpty } = require('../shared/text');
 
 /** Adressen van Google. */
 const GOOGLE = {
@@ -65,17 +66,7 @@ class DriveError extends Error {
  * @returns {string} Schone tekst.
  */
 function cleanText(value, max = 200) {
-  // eslint-disable-next-line no-control-regex
-  return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
-}
-
-/**
- * Een tijdstip als ISO-tekst, of leeg.
- * @param {*} value Invoer.
- * @returns {string} ISO-tekst.
- */
-function isoOrEmpty(value) {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString() : '';
+  return cleanValue(value, max);
 }
 
 /**
@@ -617,4 +608,4 @@ function createDrive(options) {
   };
 }
 
-module.exports = { createDrive, DriveError, readState, GOOGLE, SCOPE, CALLBACK_PATH, REVOKE_BY_HAND };
+module.exports = { createDrive, DriveError, GOOGLE, SCOPE, REVOKE_BY_HAND };

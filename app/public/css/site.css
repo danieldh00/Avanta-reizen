@@ -62,7 +62,6 @@ h4, h5, h6 { font-size: 16px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; left: -9999px; top: 0; background: var(--av-dark); color: var(--av-white); padding: .5rem 1rem; z-index: 200; }
 .skip-link:focus { left: var(--av-gutter); color: var(--av-white); }
-.uppercase-text { text-transform: uppercase; letter-spacing: 1pt; font-weight: 700; color: var(--av-label); }
 
 /* Iconen (inline SVG uit src/site/icons.js) */
 .icon { display: inline-block; width: 1em; height: 1em; flex: none; vertical-align: -.125em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -70,7 +69,6 @@ h4, h5, h6 { font-size: 16px; }
 
 /* Container, secties en raster */
 .layout-container, .container { width: calc(100% - 2 * var(--av-gutter)); max-width: var(--av-container); margin: 0 auto; padding: 0; }
-.container--narrow { max-width: 850px; }
 .section { position: relative; padding: 90px 0; }
 .container.section { padding-left: 0; padding-right: 0; }
 .section--soft { background: var(--av-soft); }
@@ -156,10 +154,6 @@ h4, h5, h6 { font-size: 16px; }
 .to-archive .icon { font-size: 12px; }
 .to-archive:hover { background: var(--av-dark); color: var(--av-white); }
 .page-header__back { color: var(--av-white); }
-.hero { position: relative; background: var(--av-dark); color: var(--av-white); background-image: linear-gradient(rgba(67, 66, 72, .5), rgba(67, 66, 72, .5)), var(--header-image, none); background-size: cover; background-position: center; padding: calc(var(--av-header-height) + 6rem) 0 5rem; min-height: 80vh; display: flex; align-items: center; }
-.hero__title { color: var(--av-white); margin: 0; font-size: 90px; text-align: center; overflow-wrap: anywhere; }
-.hero__pretitle { font-family: var(--av-serif); font-style: italic; font-size: 24px; line-height: 1; color: rgba(255, 255, 255, .8); text-align: center; margin: 0 0 7.5px; }
-.hero__inner { display: grid; gap: 1.5rem; }
 
 /* Voettekst: donker met achtergrondfoto, wit logo, menu en contact in Playfair, social-iconen, SGR */
 .footer-main { padding: 60px 0 30px; background: var(--av-dark) url("../images/theme/background-footer.jpg") no-repeat 50% 50% / cover; color: var(--av-white); font-size: 16px; text-align: center; }
@@ -190,7 +184,7 @@ h4, h5, h6 { font-size: 16px; }
   .section { padding: 75px 0; }
   .search-toggle__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .page-header > .layout-container { padding: 105px 30px; }
-  .page-header__title, .hero__title { font-size: 70px; }
+  .page-header__title { font-size: 70px; }
   .page-header__title-block { max-width: none; }
   .page-header__title-block .page-header__title { font-size: 30px; }
   .nav-footer { flex-direction: column; }
@@ -245,15 +239,13 @@ h4, h5, h6 { font-size: 16px; }
   .search-widget__submit-icon { display: inline-block; font-size: 18px; }
   .search-widget__submit-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .page-header > .layout-container, .page-header--trip > .layout-container { padding: 60px 0; }
-  .page-header__title, .hero__title { font-size: 40px; }
+  .page-header__title { font-size: 40px; }
   .page-header__subtitle { font-size: 16px; }
   .to-archive { top: 0; left: 0; width: 100%; padding: 17px 10px; border-radius: 0; background: var(--av-accent); }
   .to-archive:hover { background: var(--av-accent-dark); }
   .page-header--trip > .layout-container { padding: 200px 0 60px; }
   .page-header--bare > .layout-container { height: 50px; padding: 0; }
   .page-header--trip > .layout-container, .page-header--bare > .layout-container { position: static; }
-  .hero { min-height: 65vh; padding: calc(var(--av-header-height) + 3rem) 0 3rem; }
-  .hero__pretitle { font-size: 18px; }
   .footer-main p { display: inline-block; }
   .nav-footer .nav { display: block; line-height: 1.5; }
   .nav-footer .location { flex-direction: column; line-height: 1.5; }

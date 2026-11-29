@@ -17,7 +17,7 @@ const { createLoginRoutes, generateSetupCode, normalizeSetupCode, MAX_FAILED_LOG
 const { createDashboardRoutes } = require('./dashboard-routes');
 const { createWhatsNewRoutes } = require('./whats-new-routes');
 const { createSearchRoutes } = require('./search-routes');
-const { normalizeEmail, textField } = require('./input');
+const { normalizeEmail, textField } = require('../shared/text');
 const { createUserRoutes } = require('./users');
 const { createAuditRoutes } = require('./audit-routes');
 const { createPersonsModuleRoutes } = require('../persons');

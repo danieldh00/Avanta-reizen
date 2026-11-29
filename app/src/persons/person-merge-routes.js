@@ -221,4 +221,4 @@ function createPersonMergeRoutes(options) {
   return router;
 }
 
-module.exports = { createPersonMergeRoutes, readChoices, MERGE_ACTION_LABELS };
+module.exports = { createPersonMergeRoutes, MERGE_ACTION_LABELS };

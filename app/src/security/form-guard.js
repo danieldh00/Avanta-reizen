@@ -111,4 +111,4 @@ function createFormGuard(options) {
   return { signToken, checkToken, hiddenFields, isBot, tokenProblem, protect };
 }
 
-module.exports = { createFormGuard, isCrossSite, MIN_FILL_MS, MAX_FILL_MS, TOKEN_MESSAGE };
+module.exports = { createFormGuard, isCrossSite, MIN_FILL_MS, MAX_FILL_MS };

@@ -13,6 +13,7 @@ const { XLSX_TYPE } = require('../export/xlsx');
 const { createRateLimiter } = require('../security/rate-limit');
 const { ACTION_LABELS } = require('./users');
 const audit = require('./audit-log');
+const { localDay } = require('../shared/dates');
 
 /** Adres van het scherm. */
 const BASE = '/app/auditlog/';
@@ -180,7 +181,7 @@ function createAuditRoutes(options) {
       const file = audit.buildAuditWorkbook({ rows, labels, filterLines: filterLines(filter, users), userName: req.user.name, now: clock });
       // Eerst loggen: een export die niet gelogd kan worden gaat niet de deur uit.
       await auth.audit(req, { userId: req.user.id, action: 'export.auditlog' });
-      const day = clock.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+      const day = localDay(clock);
       return res.set({
         'Content-Type': XLSX_TYPE,
         'Content-Disposition': `attachment; filename="auditlog-${day}.xlsx"`,
@@ -194,4 +195,4 @@ function createAuditRoutes(options) {
   return router;
 }
 
-module.exports = { createAuditRoutes, AUDIT_ACTION_LABELS, EXPORT_LIMIT };
+module.exports = { createAuditRoutes, EXPORT_LIMIT };
