@@ -55,7 +55,8 @@ function poolOptions(connectionString, env = process.env) {
 function createDatabase(connectionString, options = {}) {
   if (!connectionString) throw new Error('DATABASE_URL ontbreekt');
   const settings = /** @type {any} */ (poolOptions(connectionString));
-  if (options.statementTimeoutMs !== undefined) settings.statement_timeout = options.statementTimeoutMs;
+  // Als tekst: de pg-bibliotheek stuurt het getal 0 niet mee, en dan zou een limiet op de rol of de database blijven gelden.
+  if (options.statementTimeoutMs !== undefined) settings.statement_timeout = String(options.statementTimeoutMs);
   const pool = new Pool(settings);
   // Een verbinding die in rust wegvalt (herstart van PostgreSQL) mag het proces niet laten crashen; de pool maakt bij
   // het volgende verzoek een nieuwe. Alleen de foutcode loggen, nooit de verbindings-URL.

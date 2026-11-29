@@ -150,6 +150,13 @@ test('databasepool: tijdslimiet per query en naam van de verbinding', { skip: SK
   assert.deepEqual(await db.query('SELECT 1 AS ok'), [{ ok: 1 }]);
 
   // De opdrachtregel (back-up, sleutelrotatie, import) vraagt om geen limiet: lang werk wordt daar niet afgebroken.
+  // Ook als de rol zelf een limiet heeft: de 0 moet echt meegestuurd worden (een ruime waarde, andere tests merken er niets van).
+  await db.query("ALTER ROLE CURRENT_USER SET statement_timeout = '7min'");
+  testContext.after(async () => {
+    const cleanup = createDatabase(DATABASE_URL);
+    await cleanup.query('ALTER ROLE CURRENT_USER RESET statement_timeout');
+    await cleanup.close();
+  });
   const unlimited = createDatabase(DATABASE_URL, { statementTimeoutMs: 0 });
   testContext.after(() => unlimited.close());
   assert.deepEqual(await unlimited.query("SELECT current_setting('statement_timeout') AS timeout"), [{ timeout: '0' }]);
