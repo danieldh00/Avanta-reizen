@@ -74,6 +74,12 @@ test('velden van een reis controleren', () => {
   assert.equal(ok.values.bodyHtml, '<p>Tekst</p>');
   const bad = validateTrip({ title: '', slug: 'fout!', departure_date: '2027-13-01', price: 'gratis', capacity: '-1', duration_days: '0', offer_until: 'morgen' });
   assert.deepEqual(Object.keys(bad.errors).sort(), ['capacity', 'departure_date', 'duration_days', 'offer_until', 'price', 'slug', 'title']);
+  const long = validateTrip({ title: 'x'.repeat(201), departure_date: '1999-12-31', tagline: 'y'.repeat(301), body_html: 'z'.repeat(200_001) });
+  assert.equal(long.errors.title, 'Maximaal 200 tekens.', 'een te lange titel krijgt een melding in plaats van stil inkorten');
+  assert.equal(long.errors.tagline, 'Maximaal 300 tekens.');
+  assert.equal(long.errors.departure_date, 'Vul een geldige vertrekdatum in.', 'buiten 2000-2100');
+  assert.equal(long.errors.body_html, 'De tekst is te lang.');
+  assert.equal(long.values.bodyHtml, '');
 });
 
 test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {

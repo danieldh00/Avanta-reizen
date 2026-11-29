@@ -17,6 +17,7 @@ const { normalizeSiteUrl } = require('../site/seo');
 const { sanitizeHtml, plainText } = require('../../tools/import/sanitize');
 const { formatDate } = require('../site/format');
 const { TODAY_SQL } = require('../shared/dates');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 
 /** Status van een infobrief. */
 const STATUSES = { concept: 'Concept', verzenden: 'Wordt verzonden', verzonden: 'Verzonden' };
@@ -52,24 +53,32 @@ const RECIPIENT_COLUMNS = `b.id AS booking_id, b.status AS booking_status, b.ano
   trim(concat_ws(' ', coalesce(nullif(p.call_name, ''), nullif(b.call_name, ''), nullif(p.first_names, ''), b.first_names), coalesce(nullif(p.last_name, ''), b.last_name))) AS display_name,
   coalesce(nullif(p.email, ''), b.email) AS email, p.guardian_data`;
 
+/** Velden van het formulier van een concept (Zod via `shared/form-schema.js`). */
+const INPUT_FIELDS = /** @type {const} */ ([
+  { name: 'onderwerp', max: LIMITS.subject, messages: { max: `Het onderwerp mag hoogstens ${LIMITS.subject} tekens hebben.` } },
+  { name: 'tekst', type: 'richtext', max: LIMITS.body, messages: { max: `De tekst mag hoogstens ${LIMITS.body.toLocaleString('nl-NL')} tekens hebben.` } },
+  { name: 'nieuw', type: 'checkbox' },
+  { name: 'ouders', type: 'checkbox' },
+]);
+
+/** Het schema van een concept. */
+const INPUT_SCHEMA = schemaFromFields(INPUT_FIELDS);
+
 /**
- * Leest en controleert het formulier van een concept. De tekst wordt opgeschoond met de allowlist van de site.
- * @param {Record<string, any>} body Formulier (`req.body`).
+ * Leest en controleert het formulier van een concept met het Zod-schema `INPUT_SCHEMA`. De tekst wordt opgeschoond met
+ * de allowlist van de site.
+ * @param {Record<string, unknown>} body Formulier (`req.body`).
  * @returns {{values: {subject: string, bodyHtml: string, includeNew: boolean, includeGuardians: boolean}, errors: Record<string, string>}}
  *   Waarden en foutmeldingen per veld.
  */
 function parseInput(body) {
-  const subject = String(body.onderwerp ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  const rawBody = String(body.tekst ?? '');
-  const errors = {};
-  if (subject.length > LIMITS.subject) errors.onderwerp = `Het onderwerp mag hoogstens ${LIMITS.subject} tekens hebben.`;
-  if (rawBody.length > LIMITS.body) errors.tekst = `De tekst mag hoogstens ${LIMITS.body.toLocaleString('nl-NL')} tekens hebben.`;
+  const { values: form, errors } = parseForm(INPUT_SCHEMA, INPUT_FIELDS, body);
   return {
     values: {
-      subject: errors.onderwerp ? subject.slice(0, LIMITS.subject) : subject,
-      bodyHtml: errors.tekst ? '' : sanitizeHtml(rawBody),
-      includeNew: body.nieuw === 'ja',
-      includeGuardians: body.ouders === 'ja',
+      subject: errors.onderwerp ? form.onderwerp.slice(0, LIMITS.subject) : form.onderwerp,
+      bodyHtml: errors.tekst ? '' : sanitizeHtml(form.tekst),
+      includeNew: form.nieuw === 'ja',
+      includeGuardians: form.ouders === 'ja',
     },
     errors,
   };

@@ -10,7 +10,8 @@
 const { sanitizeHtml } = require('../../tools/import/sanitize');
 const { TYPE_ICONS } = require('../site/icons');
 const { categoryPath } = require('../site/format');
-const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
+const { lockMediaForUse, mediaUrl } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { slugify, isValidSlug, isDuplicateSlug, recordMove } = require('./slugs');
 const { TODAY_SQL } = require('../shared/dates');
 const { asError } = require('../shared/errors');
@@ -31,39 +32,50 @@ const IMAGE_WIDTH = 1600;
 const CATEGORY_COLUMNS = `c.id, c.slug, c.name, c.kind, c.icon, c.intro, c.body_html, c.image_url, c.sort_order, c.show_on_home,
   c.legacy_id, c.iso_code, c.updated_at`;
 
+/** Melding bij een ongeldige volgorde. */
+const SORT_MESSAGE = 'Vul een heel getal in tussen -9999 en 9999.';
+
+/** Velden van het formulier van een categorie (Zod via `shared/form-schema.js`). */
+const CATEGORY_FIELDS = /** @type {const} */ ([
+  { name: 'name', required: true, max: LIMITS.name, messages: { required: 'Vul een naam in.' } },
+  { name: 'slug' },
+  { name: 'kind', required: true, options: Object.keys(KINDS).map((value) => ({ value })), messages: { required: 'Kies een soort.', invalid: 'Kies een soort.' } },
+  { name: 'icon', options: ICON_CHOICES.map((value) => ({ value })), messages: { invalid: 'Kies een icoon uit de lijst.' } },
+  { name: 'intro', type: 'textarea', max: LIMITS.intro },
+  { name: 'body_html', type: 'richtext', max: LIMITS.body, messages: { max: 'De tekst is te lang.' } },
+  { name: 'sort_order', type: 'integer', min: -9999, max: 9999, messages: { invalid: SORT_MESSAGE } },
+  { name: 'show_on_home', type: 'checkbox', checkedValue: '1' },
+]);
+
 /**
- * Leest en controleert de velden van een categorie uit een formulier.
- * @param {any} body Ingezonden velden.
- * @returns {{values: any, errors: any}} Opgeschoonde waarden en fouten per veld.
+ * De slug van een categorie: de ingevulde (in kleine letters), anders gemaakt uit de naam.
+ * @param {{slug: string, name: string}} values Schone waarden.
+ * @returns {string} Slug.
+ */
+const categorySlug = (values) => values.slug.toLowerCase() || slugify(values.name);
+
+/** Het schema van een categorie: de regels uit `CATEGORY_FIELDS`, plus de vorm van de (afgeleide) slug. */
+const CATEGORY_SCHEMA = schemaFromFields(CATEGORY_FIELDS).superRefine((values, issues) => {
+  if (!isValidSlug(categorySlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: 'Gebruik alleen kleine letters, cijfers en streepjes (maximaal 80 tekens).' });
+});
+
+/**
+ * Leest en controleert de velden van een categorie uit een formulier met het Zod-schema `CATEGORY_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: any, errors: Record<string, string>}} Opgeschoonde waarden en fouten per veld.
  */
 function validateCategory(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const name = cleanText(text('name'), LIMITS.name);
-  if (!name) errors.name = 'Vul een naam in.';
-  const slug = text('slug').trim().toLowerCase() || slugify(name);
-  if (!isValidSlug(slug)) errors.slug = 'Gebruik alleen kleine letters, cijfers en streepjes (maximaal 80 tekens).';
-  const kind = text('kind');
-  if (!Object.hasOwn(KINDS, kind)) errors.kind = 'Kies een soort.';
-  const icon = text('icon');
-  if (icon && !ICON_CHOICES.includes(icon)) errors.icon = 'Kies een icoon uit de lijst.';
-  const intro = text('intro').replace(/\r\n/g, '\n').trim();
-  if (intro.length > LIMITS.intro) errors.intro = `Maximaal ${LIMITS.intro} tekens.`;
-  const rawBody = text('body_html');
-  if (rawBody.length > LIMITS.body) errors.body_html = 'De tekst is te lang.';
-  const sortText = text('sort_order').trim() || '0';
-  const sortOrder = Number(sortText);
-  if (!/^-?\d{1,4}$/.test(sortText)) errors.sort_order = 'Vul een heel getal in tussen -9999 en 9999.';
+  const { values: form, errors } = parseForm(CATEGORY_SCHEMA, CATEGORY_FIELDS, body);
   return {
     values: {
-      name,
-      slug,
-      kind,
-      icon,
-      intro,
-      bodyHtml: errors.body_html ? '' : sanitizeHtml(rawBody),
-      sortOrder: Number.isInteger(sortOrder) ? sortOrder : 0,
-      showOnHome: body.show_on_home === '1',
+      name: form.name,
+      slug: categorySlug(form),
+      kind: form.kind,
+      icon: form.icon,
+      intro: form.intro,
+      bodyHtml: errors.body_html ? '' : sanitizeHtml(form.body_html),
+      sortOrder: form.sort_order && !errors.sort_order ? Number(form.sort_order) : 0,
+      showOnHome: form.show_on_home === '1',
     },
     errors,
   };

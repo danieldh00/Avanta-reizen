@@ -15,6 +15,7 @@ const { createMediaLibrary } = require('../media/library');
 const { pickerFilter, pickerPhotos, renderPhotoPicker } = require('../media/picker');
 const { createCategories, validateCategory, KINDS, ICON_CHOICES, LIMITS } = require('./categories');
 const { RICHTEXT_HELP } = require('../cms/block-editor');
+const { validId } = require('../shared/text');
 
 /** Basispad van het scherm. */
 const BASE = '/app/reistypes-en-landen/';
@@ -278,7 +279,7 @@ function createCategoryRoutes(options) {
     try {
       const none = req.body.geen === '1';
       const mediaId = none ? null : req.body.media_id;
-      if (!none && (typeof mediaId !== 'string' || !/^\d{1,9}$/.test(mediaId))) {
+      if (!none && (typeof mediaId !== 'string' || !validId(mediaId))) {
         const category = await loadOr404(req, res);
         if (!category) return undefined;
         return res.status(422).send(await renderItem(req, category, { error: 'Kies een foto.' }));
@@ -300,7 +301,7 @@ function createCategoryRoutes(options) {
 
   router.post(routePath('/reistypes-en-landen/:id(\\d{1,9})/samenvoegen/'), guard, auth.checkCsrf, async (req, res, next) => {
     try {
-      const target = typeof req.body.doel === 'string' && /^\d{1,9}$/.test(req.body.doel) ? Number(req.body.doel) : null;
+      const target = typeof req.body.doel === 'string' && validId(req.body.doel) ? Number(req.body.doel) : null;
       const showError = async (status, message) => {
         const category = await loadOr404(req, res);
         if (!category) return undefined;

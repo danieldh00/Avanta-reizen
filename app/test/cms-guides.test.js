@@ -15,7 +15,7 @@ const { createDatabase } = require('../src/database/db');
 const { createApp } = require('../src/server');
 const { hashPassword } = require('../src/crm/passwords');
 const { COOKIE_NAME } = require('../src/crm/auth');
-const { validateGuideFields, arrangedPositions, galleryFingerprint, GUIDE_LIMITS } = require('../src/trips/guides');
+const { validateGuideFields, validateNewGuide, arrangedPositions, galleryFingerprint, GUIDE_LIMITS } = require('../src/trips/guides');
 const { normalizeSiteContent } = require('../src/site/site-content');
 const { guideExtra } = require('../src/site/content');
 const { transferFixedContent } = require('../src/site/content-transfer');
@@ -70,6 +70,9 @@ test('reisleiders: velden en de gegevens voor de site (zonder database)', () => 
   assert.equal(validateGuideFields({ name: 'A', sort_order: '12' }).values.sortOrder, 12);
   assert.equal(validateGuideFields({ name: 'A' }).values.sortOrder, null, 'leeg = ongewijzigd');
   assert.ok(validateGuideFields({ name: 'A', sort_order: '1.5' }).errors.sort_order);
+  assert.deepEqual(validateNewGuide({ name: ' Anna  Maria ', slug: '' }), { values: { name: 'Anna Maria', slug: 'anna-maria' }, errors: {} });
+  assert.deepEqual(validateNewGuide({ name: 'A<b>', slug: 'Fout' }).errors, { name: `Maximaal ${GUIDE_LIMITS.name} tekens, zonder < of >.`, slug: 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).' });
+  assert.equal(validateNewGuide({}).errors.name, 'Vul een voornaam in.');
 });
 
 test('reisleiders in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {

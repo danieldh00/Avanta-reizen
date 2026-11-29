@@ -202,6 +202,17 @@ async function parseFormAsync(schema, fields, body) {
 }
 
 /**
+ * De eerste melding in de volgorde van de velden, voor een scherm dat één melding boven het formulier toont.
+ * @param {Record<string, string>} errors Meldingen per veld (uit `parseForm`).
+ * @param {ReadonlyArray<{name: string}>} fields Velden, in de volgorde van het formulier.
+ * @returns {string} De eerste melding, een melding zonder veld als die er alleen is, of leeg.
+ */
+function firstMessage(errors, fields) {
+  const field = fields.find((item) => Object.hasOwn(errors, item.name));
+  return field ? errors[field.name] : errors._form || '';
+}
+
+/**
  * Een lijst id's uit een formulierveld dat één of meer keer voorkomt (selectievakjes, meervoudige keuze): alleen
  * gehele getallen van hoogstens negen cijfers, zonder dubbele.
  * @param {unknown} value Invoer.
@@ -212,4 +223,4 @@ function idList(value) {
   return [...new Set(items.filter((item) => typeof item === 'string' && /^\d{1,9}$/.test(item)).map(Number))];
 }
 
-module.exports = { fieldSchema, schemaFromFields, parseForm, parseFormAsync, cleanFieldInput, isValidDate, idList, EMAIL_PATTERN, PHONE_PATTERN, MESSAGES };
+module.exports = { fieldSchema, schemaFromFields, parseForm, parseFormAsync, firstMessage, cleanFieldInput, isValidDate, idList, EMAIL_PATTERN, PHONE_PATTERN, MESSAGES };

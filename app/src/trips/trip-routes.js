@@ -16,6 +16,7 @@ const { searchPatterns } = require('../persons/person-routes');
 const { formatDate, isoDate, tripPath } = require('../site/format');
 const { KINDS } = require('./categories');
 const { createTrips, validateTrip, eurosText, LIMITS } = require('./trips');
+const { idList } = require('../shared/form-schema');
 const { createTripMedia, ROLES, MAX_GALLERY, GALLERY_TEXT_LIMIT } = require('./trip-media');
 const { createMediaLibrary, mediaUrl } = require('../media/library');
 const { pickerFilter, pickerPhotos, renderPhotoPicker } = require('../media/picker');
@@ -529,7 +530,7 @@ function createTripRoutes(options) {
   router.post(routePath('/reizen/:id(\\d{1,9})/fotos/'), guard, auth.checkCsrf, async (req, res, next) => {
     try {
       const role = Object.hasOwn(ROLES, req.body.rol) ? req.body.rol : null;
-      const ids = [...new Set([].concat(req.body.media_id ?? []).filter((id) => typeof id === 'string' && /^\d{1,9}$/.test(id)).map(Number))].slice(0, MAX_GALLERY);
+      const ids = idList(req.body.media_id).slice(0, MAX_GALLERY);
       if (!role || !ids.length) return await photoError(req, res, 422, 'Kies een of meer foto\'s en waar ze komen.');
       return await afterPhotoChange(req, res, await tripMedia.add(req.params.id, ids, role, photoContext(req)));
     } catch (error) {

@@ -14,8 +14,9 @@ const { createMediaLibrary } = require('../media/library');
 const { pickerFilter, pickerPhotos, renderPhotoPicker } = require('../media/picker');
 const { searchPatterns } = require('../persons/person-routes');
 const { fieldRow, invalidAttributes, RICHTEXT_HELP } = require('../cms/block-editor');
-const { MAX_SLUG_LENGTH, slugify, isValidSlug } = require('./slugs');
-const { createGuides, validateGuideFields, galleryFingerprint, GUIDE_LIMITS, PHOTO_FIELDS } = require('./guides');
+const { MAX_SLUG_LENGTH } = require('./slugs');
+const { validId } = require('../shared/text');
+const { createGuides, validateGuideFields, validateNewGuide, galleryFingerprint, GUIDE_LIMITS, PHOTO_FIELDS } = require('./guides');
 
 /** Basispad van het scherm. */
 const BASE = '/app/reisleiders/';
@@ -319,13 +320,7 @@ function createGuideRoutes(options) {
   router.get('/reisleiders/', guard, handle(async (req, res) => res.send(await renderList(req))));
 
   router.post('/reisleiders/nieuw/', guard, auth.checkCsrf, handle(async (req, res) => {
-    const name = typeof req.body.name === 'string' ? req.body.name.replace(/\s+/g, ' ').trim().slice(0, GUIDE_LIMITS.name + 1) : '';
-    const slug = (typeof req.body.slug === 'string' ? req.body.slug.trim() : '') || slugify(name);
-    const errors = {};
-    if (!name) errors.name = 'Vul een voornaam in.';
-    else if (name.length > GUIDE_LIMITS.name || /[<>]/.test(name)) errors.name = `Maximaal ${GUIDE_LIMITS.name} tekens, zonder < of >.`;
-    if (!isValidSlug(slug)) errors.slug = 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).';
-    const values = { name, slug };
+    const { values, errors } = validateNewGuide(req.body);
     const outcome = Object.keys(errors).length ? { errors } : await guides.create(values, {
       userId: req.user.id,
       audit: (client, id) => auth.audit(req, { userId: req.user.id, action: 'reisleider.nieuw', entity: 'guides', entityId: id }, client),
@@ -371,7 +366,7 @@ function createGuideRoutes(options) {
     if (!guide) return undefined;
     const none = req.body.geen === '1';
     const mediaId = none ? null : req.body.media_id;
-    if (!none && (typeof mediaId !== 'string' || !/^\d{1,9}$/.test(mediaId))) return res.status(422).send(await renderPhoto(req, guide, req.params.kind, { error: 'Kies een foto.' }));
+    if (!none && (typeof mediaId !== 'string' || !validId(mediaId))) return res.status(422).send(await renderPhoto(req, guide, req.params.kind, { error: 'Kies een foto.' }));
     const outcome = await guides.setPhoto(guide.id, req.params.kind, none ? null : Number(mediaId), contextFor(req, guide, 'reisleider.foto'));
     if (outcome === 'weg') return notFound(req, res);
     if (outcome === 'foto-weg') return res.status(409).send(await renderPhoto(req, guide, req.params.kind, { error: 'Deze foto bestaat niet meer. Kies een andere.' }));
@@ -406,7 +401,7 @@ function createGuideRoutes(options) {
     const guide = await loadOr404(req, res);
     if (!guide) return undefined;
     const ids = [].concat(req.body.media_id || []);
-    const valid = ids.length > 0 && ids.length <= GUIDE_LIMITS.gallery && ids.every((id) => typeof id === 'string' && /^\d{1,9}$/.test(id));
+    const valid = ids.length > 0 && ids.length <= GUIDE_LIMITS.gallery && ids.every((id) => typeof id === 'string' && validId(id));
     if (!valid) return res.status(422).send(await renderGalleryPicker(req, guide, { error: 'Kies een of meer foto\'s.' }));
     const outcome = await guides.addGalleryPhotos(guide.id, ids.map(Number), contextFor(req, guide, 'reisleider.galerij'));
     if (outcome === 'weg') return notFound(req, res);

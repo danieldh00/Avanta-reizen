@@ -7,7 +7,7 @@
  */
 const { sanitizeHtml } = require('../../tools/import/sanitize');
 const { tripPath } = require('../site/format');
-const { cleanText } = require('../media/library');
+const { schemaFromFields, parseForm, isValidDate, idList } = require('../shared/form-schema');
 const { slugify, isValidSlug, isDuplicateSlug, recordMove, MAX_SLUG_LENGTH } = require('./slugs');
 const { bookedSeatsSql } = require('./seats');
 const { TODAY_SQL } = require('../shared/dates');
@@ -61,87 +61,112 @@ function eurosText(cents) {
 }
 
 /**
- * Of een tekst een geldige datum (jjjj-mm-dd) is.
+ * Of een tekst een geldige datum (jjjj-mm-dd) is, binnen de jaren waarin een reis kan vallen (2000 tot en met 2100).
  * @param {string} text Invoer.
  * @returns {boolean} Waar als de datum bestaat.
  */
 function isDate(text) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const date = new Date(`${text}T12:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text && text >= '2000-01-01' && text <= '2100-12-31';
+  return isValidDate(text) && text >= '2000-01-01' && text <= '2100-12-31';
 }
 
+/** Melding bij een ongeldig bedrag. */
+const MONEY_MESSAGE = `Vul een bedrag in euro's in (bijvoorbeeld 1849 of 1849,50; maximaal ${MAX_EUROS}).`;
+
 /**
- * Een lijst id's uit een formulierveld (één waarde of herhaald), alleen gehele getallen, zonder dubbele.
- * @param {*} value Invoer.
- * @returns {number[]} Id's.
+ * Een bedragveld van het formulier.
+ * @template {string} Name
+ * @param {Name} name Naam van het veld.
+ * @returns {{name: Name, check: (value: string) => boolean, messages: {invalid: string}}} Veld.
  */
-function idList(value) {
-  return [...new Set([].concat(value ?? []).filter((item) => typeof item === 'string' && /^\d{1,9}$/.test(item)).map(Number))];
-}
+const moneyField = (name) => ({ name, check: (/** @type {string} */ value) => parseEuros(value).ok, messages: { invalid: MONEY_MESSAGE } });
 
 /**
- * Leest en controleert de velden van een reis uit een formulier.
- * @param {any} body Ingezonden velden.
- * @returns {{values: any, errors: any}} Opgeschoonde waarden en fouten per veld.
+ * Een veld met een heel getal dat ook leeg mag zijn.
+ * @template {string} Name
+ * @param {Name} name Naam van het veld.
+ * @param {number} min Laagste waarde.
+ * @param {number} max Hoogste waarde.
+ * @returns {{name: Name, type: 'integer', min: number, max: number, messages: {invalid: string}}} Veld.
+ */
+const optionalIntegerField = (name, min, max) => ({ name, type: /** @type {const} */ ('integer'), min, max, messages: { invalid: `Vul een heel getal in van ${min} tot en met ${max}, of laat het leeg.` } });
+
+/** Velden van het reisformulier (Zod via `shared/form-schema.js`); landen, types en de reisleider zijn id-lijsten. */
+const TRIP_FIELDS = /** @type {const} */ ([
+  { name: 'title', required: true, max: LIMITS.title, messages: { required: 'Vul een titel in.' } },
+  { name: 'trip_code', max: LIMITS.trip_code },
+  { name: 'slug' },
+  { name: 'departure_date', type: 'date', required: true, check: isDate, messages: { required: 'Vul een geldige vertrekdatum in.', invalid: 'Vul een geldige vertrekdatum in.' } },
+  { name: 'offer_until', type: 'date', check: isDate, messages: { invalid: 'Vul een geldige datum in, of laat het leeg.' } },
+  moneyField('price'),
+  moneyField('old_price'),
+  moneyField('extra_costs'),
+  moneyField('deposit'),
+  { name: 'duration_label', max: LIMITS.duration_label },
+  optionalIntegerField('duration_days', 1, 400),
+  optionalIntegerField('capacity', 0, 10000),
+  { name: 'price_note', max: LIMITS.price_note },
+  { name: 'status_label', max: LIMITS.status_label },
+  { name: 'tagline', max: LIMITS.tagline },
+  { name: 'summary', type: 'textarea', max: LIMITS.summary },
+  { name: 'body_html', type: 'richtext', max: LIMITS.body, messages: { max: 'De tekst is te lang.' } },
+  { name: 'guaranteed', type: 'checkbox', checkedValue: '1' },
+  { name: 'fully_booked', type: 'checkbox', checkedValue: '1' },
+  { name: 'is_new', type: 'checkbox', checkedValue: '1' },
+  { name: 'published', type: 'checkbox', checkedValue: '1' },
+]);
+
+/**
+ * De slug van een reis: de ingevulde (in kleine letters), anders gemaakt uit de titel.
+ * @param {{slug: string, title: string}} values Schone waarden.
+ * @returns {string} Slug.
+ */
+const tripSlug = (values) => values.slug.toLowerCase() || slugify(values.title);
+
+/** Het schema van het reisformulier: per veld de regels uit `TRIP_FIELDS`, plus de vorm van de (afgeleide) slug. */
+const TRIP_SCHEMA = schemaFromFields(TRIP_FIELDS).superRefine((values, issues) => {
+  if (!isValidSlug(tripSlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: 'Gebruik alleen kleine letters, cijfers en streepjes (maximaal 80 tekens).' });
+});
+
+/**
+ * Een getal uit een gecontroleerd veld, of null als het leeg of fout is.
+ * @param {string} value Schone waarde.
+ * @param {(string|undefined)} error Melding bij het veld.
+ * @returns {(number|null)} Getal.
+ */
+const numberOrNull = (value, error) => (value && !error ? Number(value) : null);
+
+/**
+ * Leest en controleert de velden van een reis uit een formulier met het Zod-schema `TRIP_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: any, errors: Record<string, string>}} Opgeschoonde waarden en fouten per veld.
  */
 function validateTrip(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  const title = cleanText(text('title'), LIMITS.title);
-  if (!title) errors.title = 'Vul een titel in.';
-  const tripCode = cleanText(text('trip_code'), LIMITS.trip_code);
-  const slug = text('slug').trim().toLowerCase() || slugify(title);
-  if (!isValidSlug(slug)) errors.slug = 'Gebruik alleen kleine letters, cijfers en streepjes (maximaal 80 tekens).';
-  const departure = text('departure_date').trim();
-  if (!isDate(departure)) errors.departure_date = 'Vul een geldige vertrekdatum in.';
-  const offerUntil = text('offer_until').trim();
-  if (offerUntil && !isDate(offerUntil)) errors.offer_until = 'Vul een geldige datum in, of laat het leeg.';
+  const { values: form, errors } = parseForm(TRIP_SCHEMA, TRIP_FIELDS, body);
+  /** @type {Record<string, (number|null)>} */
   const money = {};
-  for (const [field, key] of Object.entries(MONEY_FIELDS)) {
-    const parsed = parseEuros(text(field));
-    if (!parsed.ok) errors[field] = `Vul een bedrag in euro's in (bijvoorbeeld 1849 of 1849,50; maximaal ${MAX_EUROS}).`;
-    money[key] = parsed.cents;
-  }
-  const integer = (name, min, max) => {
-    const value = text(name).trim();
-    if (!value) return null;
-    if (!/^\d{1,5}$/.test(value) || Number(value) < min || Number(value) > max) {
-      errors[name] = `Vul een heel getal in van ${min} tot en met ${max}, of laat het leeg.`;
-      return null;
-    }
-    return Number(value);
-  };
-  const durationDays = integer('duration_days', 1, 400);
-  const capacity = integer('capacity', 0, 10000);
-  const multiline = (name) => text(name).replace(/\r\n/g, '\n').trim();
-  const tagline = cleanText(text('tagline'), LIMITS.tagline);
-  const summary = multiline('summary');
-  if (summary.length > LIMITS.summary) errors.summary = `Maximaal ${LIMITS.summary} tekens.`;
-  const rawBody = text('body_html');
-  if (rawBody.length > LIMITS.body) errors.body_html = 'De tekst is te lang.';
+  for (const [field, key] of Object.entries(MONEY_FIELDS)) money[key] = parseEuros(form[/** @type {keyof typeof form} */ (field)]).cents;
   // Een reis heeft hoogstens één reisleider; de koppeltabel `trip_guides` blijft, met één rij per reis.
   const guideIds = idList(body.reisleider).slice(0, 1);
   return {
     values: {
-      title,
-      slug,
-      tripCode,
-      departureDate: departure,
-      offerUntil: offerUntil || null,
+      title: form.title,
+      slug: tripSlug(form),
+      tripCode: form.trip_code,
+      departureDate: form.departure_date,
+      offerUntil: form.offer_until || null,
       ...money,
-      durationLabel: cleanText(text('duration_label'), LIMITS.duration_label),
-      durationDays,
-      capacity,
-      priceNote: cleanText(text('price_note'), LIMITS.price_note),
-      statusLabel: cleanText(text('status_label'), LIMITS.status_label),
-      tagline,
-      summary,
-      bodyHtml: errors.body_html ? '' : sanitizeHtml(rawBody),
-      guaranteed: body.guaranteed === '1',
-      fullyBooked: body.fully_booked === '1',
-      isNew: body.is_new === '1',
-      published: body.published === '1',
+      durationLabel: form.duration_label,
+      durationDays: numberOrNull(form.duration_days, errors.duration_days),
+      capacity: numberOrNull(form.capacity, errors.capacity),
+      priceNote: form.price_note,
+      statusLabel: form.status_label,
+      tagline: form.tagline,
+      summary: form.summary,
+      bodyHtml: errors.body_html ? '' : sanitizeHtml(form.body_html),
+      guaranteed: form.guaranteed === '1',
+      fullyBooked: form.fully_booked === '1',
+      isNew: form.is_new === '1',
+      published: form.published === '1',
       categoryIds: idList(body.categorie),
       guideIds,
     },
