@@ -145,6 +145,11 @@ Regels:
   Heeft een PR iets op de server nodig dat `install.sh` (draait bij elke update) niet zelf doet: één regel in
   `HOST_TASKS` (`app/src/system/host-tasks.js`) én een functie `hosttask_<id>` + id in `deploy/apps01/servertaken.sh`;
   Daniël draait dan het vaste commando uit Beheer > Servertaken.
+- **Structuurcheck bij elke grote mijlpaal**: draai de skill `/structuurcheck` (typecontrole, architectuur, tests,
+  beveiliging, beheer) zonder dat Daniël erom vraagt. Een grote mijlpaal is: de afronding van een pakket uit het
+  vervolgplan, een nieuwe minor-versie (bijv. 0.36 → 0.37), een migratie die een nieuw domein of nieuwe tabellen met
+  persoonsgegevens toevoegt, en altijd vóór de livegang (`docs/GO-LIVE.md`). Bevindingen gaan als .xlsx naar de
+  projectbestanden (`audit/`); fixen pas na Daniëls akkoord.
 - Ruwe bestanden van GitHub altijd op een vaste commit-SHA, nooit op een branch.
 - **Nooit `pkill -f`** in de cloud-sandbox; stop een testserver op poortnummer (`kill $(lsof -ti tcp:<poort>)`).
 
