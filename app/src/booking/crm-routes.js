@@ -18,6 +18,7 @@ const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const ui = require('../crm/ui');
 const payments = require('../payments/payments');
 const { allowedKey, queryText } = require('../shared/text');
+const { cleanFieldInput } = require('../shared/form-schema');
 
 /** De statussen met hun naam op het scherm, in volgorde. */
 const STATUSES = Object.fromEntries(['nieuw', 'bevestigd', 'aanbetaald', 'betaald', 'geannuleerd'].map((status) => [status, ui.statusLabel(status)]));
@@ -62,13 +63,12 @@ function canTransition(from, to) {
 }
 
 /**
- * Leest een notitie: stuurtekens weg, regeleinden behouden, ingekort.
+ * Leest een notitie: schoongemaakt als een tekstvak (`cleanFieldInput`), ingekort.
  * @param {*} value Invoer.
  * @returns {string} Tekst.
  */
 function noteField(value) {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\r\n/g, '\n').trim().slice(0, NOTE_MAX) : '';
+  return cleanFieldInput({ type: 'textarea' }, value).slice(0, NOTE_MAX);
 }
 
 /**

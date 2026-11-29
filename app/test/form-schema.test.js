@@ -117,6 +117,8 @@ test('newPasswordRule: eerst de wachtwoordcontrole, dan de herhaling', async () 
   assert.deepEqual((await parseFormAsync(schema, NEW_PASSWORD_FIELDS, { password: 'sterk genoeg', password2: 'anders' })).errors, { password2: 'De wachtwoorden zijn niet gelijk.' });
   assert.deepEqual((await parseFormAsync(schema, NEW_PASSWORD_FIELDS, { password: ' sterk genoeg ', password2: ' sterk genoeg ' })).errors, {});
   assert.deepEqual(seen, ['jan@example.com', 'jan@example.com', 'jan@example.com']);
+  const withName = schemaFromFields([{ name: 'naam', required: true }, ...NEW_PASSWORD_FIELDS]).superRefine(newPasswordRule(passwordCheck, () => ''));
+  assert.deepEqual((await parseFormAsync(withName, [{ name: 'naam' }, ...NEW_PASSWORD_FIELDS], { password: 'zwak' })).errors, { naam: 'Dit veld is verplicht.', password: 'Te zwak.' }, 'de wachtwoordregel draait ook als een ander veld fout is');
   const single = schemaFromFields([{ name: 'password', type: 'password' }]).superRefine(newPasswordRule(passwordCheck, () => '', { repeat: false }));
   assert.deepEqual((await parseFormAsync(single, [{ name: 'password', type: 'password' }], { password: 'sterk genoeg' })).errors, {});
 });

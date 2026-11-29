@@ -20,6 +20,7 @@ const { fieldRow, invalidAttributes, RICHTEXT_HELP } = require('../cms/block-edi
 const ui = require('../crm/ui');
 const infobrieven = require('./infobrieven');
 const { asError } = require('../shared/errors');
+const { idList } = require('../shared/form-schema');
 
 /** Adres van het overzicht (voor links) en het pad binnen de router van `/app`. */
 const BASE = '/app/infobrieven/';
@@ -177,7 +178,7 @@ function createInfobriefRoutes(options) {
 
   router.post(`${ROUTE}nieuw/`, guard, auth.checkCsrf, async (req, res, next) => {
     try {
-      const tripId = /^\d{1,9}$/.test(String(req.body.reis || '')) ? Number(req.body.reis) : 0;
+      const tripId = idList(req.body.reis)[0] || 0;
       const id = await db.transaction(async (client) => {
         const created = await infobrieven.createInfobrief(client, { tripId, userId: req.user.id });
         if (created) await auth.audit(req, { userId: req.user.id, action: 'infobrief.aangemaakt', entity: 'infobrieven', entityId: created }, client);

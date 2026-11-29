@@ -5,6 +5,7 @@
  * Alleen de logica en de queries; de schermen staan in `message-routes.js`.
  */
 const { searchPatterns } = require('../persons/person-routes');
+const { cleanFieldInput } = require('../shared/form-schema');
 
 /** De statussen van een bericht met hun naam op het scherm. */
 const MESSAGE_STATUSES = {
@@ -31,8 +32,7 @@ const SEARCH_TEXT = "lower(m.name || ' ' || m.email || ' ' || m.phone || ' ' || 
  * @returns {string} Tekst.
  */
 function messageNote(value) {
-  // eslint-disable-next-line no-control-regex
-  return typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\r\n/g, '\n').trim().slice(0, MESSAGE_NOTE_MAX) : '';
+  return cleanFieldInput({ type: 'textarea' }, value).slice(0, MESSAGE_NOTE_MAX);
 }
 
 /**

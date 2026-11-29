@@ -8,6 +8,7 @@
  * foto's uit de bibliotheek, migratie 34) worden hier beheerd. Elke wijziging schrijft de audit in dezelfde transactie; alle vragen met gebonden parameters.
  */
 const { cleanText, lockMediaForUse, mediaUrl } = require('../media/library');
+const { schemaFromFields, parseForm } = require('../shared/form-schema');
 const { slugify, isValidSlug, recordMove } = require('./slugs');
 const crypto = require('node:crypto');
 const { sanitizeHtml } = require('../../tools/import/sanitize');
@@ -32,54 +33,82 @@ const PHOTO_FIELDS = Object.freeze({
 const GUIDE_COLUMNS = `g.id, g.slug, g.legacy_id, g.name, g.surname, g.intro, g.body_html, g.photo_url, g.image_url, g.city, g.since,
   g.quote, g.published, g.sort_order, g.managed_in_crm, g.updated_at, g.gallery, g.gallery_title, g.gallery_subtitle`;
 
+/** Velden van het profiel van een reisleider (Zod via `shared/form-schema.js`). */
+const GUIDE_FIELDS = /** @type {const} */ ([
+  { name: 'name', required: true, max: GUIDE_LIMITS.name, messages: { required: 'Vul een voornaam in.' } },
+  { name: 'surname', max: GUIDE_LIMITS.surname },
+  { name: 'slug' },
+  { name: 'city', max: GUIDE_LIMITS.city },
+  { name: 'since', check: (/** @type {string} */ value) => /^(19|20)\d\d$/.test(value), messages: { invalid: 'Vul een jaartal in (bijv. 2015).' } },
+  { name: 'quote', max: GUIDE_LIMITS.quote },
+  { name: 'intro', type: 'textarea', max: GUIDE_LIMITS.intro },
+  { name: 'sort_order', type: 'integer', min: -SORT_ORDER_LIMIT, max: SORT_ORDER_LIMIT, messages: { invalid: 'Vul een heel getal in.' } },
+  { name: 'body', type: 'richtext', max: GUIDE_LIMITS.body },
+]);
+
+/** Melding bij een ongeldig adres. */
+const GUIDE_SLUG_MESSAGE = 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).';
+
+/** Melding bij een te lange voornaam of een voornaam met `<` of `>` (formulier *Nieuwe reisleider*). */
+const NEW_GUIDE_NAME_MESSAGE = `Maximaal ${GUIDE_LIMITS.name} tekens, zonder < of >.`;
+
+/** Velden van het formulier *Nieuwe reisleider*: alleen voornaam en adres. */
+const NEW_GUIDE_FIELDS = /** @type {const} */ ([
+  {
+    name: 'name', required: true, max: GUIDE_LIMITS.name, check: (/** @type {string} */ value) => !/[<>]/.test(value),
+    messages: { required: 'Vul een voornaam in.', max: NEW_GUIDE_NAME_MESSAGE, invalid: NEW_GUIDE_NAME_MESSAGE },
+  },
+  { name: 'slug' },
+]);
+
 /**
- * Leest en controleert het profiel van een reisleider uit een formulier; de tekst gaat door `sanitizeHtml`.
- * @param {any} body Ingezonden velden.
- * @returns {{values: any, errors: any}} Waarden (`name`, `surname`, `slug`, `city`, `since`, `quote`, `intro`,
+ * Het adres van een reisleider: het ingevulde, anders gemaakt uit de voornaam.
+ * @param {{slug: string, name: string}} values Schone waarden.
+ * @returns {string} Slug.
+ */
+const guideSlug = (values) => values.slug || slugify(values.name);
+
+/** Het schema van het profiel: de regels uit `GUIDE_FIELDS`, plus de vorm van het (afgeleide) adres. */
+const GUIDE_SCHEMA = schemaFromFields(GUIDE_FIELDS).superRefine((values, issues) => {
+  if (!isValidSlug(guideSlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: GUIDE_SLUG_MESSAGE });
+});
+
+/** Het schema van *Nieuwe reisleider*: de regels uit `NEW_GUIDE_FIELDS`, plus de vorm van het (afgeleide) adres. */
+const NEW_GUIDE_SCHEMA = schemaFromFields(NEW_GUIDE_FIELDS).superRefine((values, issues) => {
+  if (!isValidSlug(guideSlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: GUIDE_SLUG_MESSAGE });
+});
+
+/**
+ * Leest en controleert het formulier *Nieuwe reisleider* met het Zod-schema `NEW_GUIDE_SCHEMA`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: {name: string, slug: string}, errors: Record<string, string>}} Voornaam, adres en fouten per veld.
+ */
+function validateNewGuide(body) {
+  const { values, errors } = parseForm(NEW_GUIDE_SCHEMA, NEW_GUIDE_FIELDS, body);
+  return { values: { name: values.name, slug: guideSlug(values) }, errors };
+}
+
+/**
+ * Leest en controleert het profiel van een reisleider uit een formulier met het Zod-schema `GUIDE_SCHEMA`; de tekst
+ * gaat door `sanitizeHtml`.
+ * @param {Record<string, unknown>} body Ingezonden velden.
+ * @returns {{values: any, errors: Record<string, string>}} Waarden (`name`, `surname`, `slug`, `city`, `since`, `quote`, `intro`,
  *   `bodyHtml`, `bodyInput`, `sortOrder`: lager staat eerder in de lijst op de site, null = ongewijzigd) en fouten per veld.
  */
 function validateGuideFields(body) {
-  const text = (name) => (typeof body[name] === 'string' ? body[name] : '');
-  const errors = {};
-  /**
-   * Eén tekstregel met maximale lengte.
-   * @param {string} name Veld.
-   * @param {number} max Maximum.
-   * @returns {string} Opgeschoonde tekst.
-   */
-  const line = (name, max) => {
-    const value = cleanText(text(name), max + 1);
-    if (value.length > max) errors[name] = `Maximaal ${max} tekens.`;
-    return value.slice(0, max);
-  };
-  const name = line('name', GUIDE_LIMITS.name);
-  if (!name && !errors.name) errors.name = 'Vul een voornaam in.';
-  const slug = text('slug').trim() || slugify(name);
-  if (!isValidSlug(slug)) errors.slug = 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).';
-  const since = text('since').trim();
-  if (since && !/^(19|20)\d\d$/.test(since)) errors.since = 'Vul een jaartal in (bijv. 2015).';
-  const intro = text('intro').replace(/\r\n/g, '\n').trim();
-  if (intro.length > GUIDE_LIMITS.intro) errors.intro = `Maximaal ${GUIDE_LIMITS.intro} tekens.`;
-  const sortInput = text('sort_order').trim();
-  /** @type {(number|null)} */
-  let sortOrder = null;
-  if (sortInput && (!/^-?\d{1,6}$/.test(sortInput) || Math.abs(Number(sortInput)) > SORT_ORDER_LIMIT)) errors.sort_order = 'Vul een heel getal in.';
-  else if (sortInput) sortOrder = Number(sortInput);
-  const bodyInput = text('body');
-  if (bodyInput.length > GUIDE_LIMITS.body) errors.body = `Maximaal ${GUIDE_LIMITS.body} tekens.`;
+  const { values: form, errors } = parseForm(GUIDE_SCHEMA, GUIDE_FIELDS, body);
   return {
     values: {
-      name,
-      surname: line('surname', GUIDE_LIMITS.surname),
-      slug,
-      city: line('city', GUIDE_LIMITS.city),
-      since: errors.since ? '' : since,
-      quote: line('quote', GUIDE_LIMITS.quote),
-      // eslint-disable-next-line no-control-regex
-      intro: intro.slice(0, GUIDE_LIMITS.intro).replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, ''),
-      bodyHtml: errors.body ? '' : sanitizeHtml(bodyInput),
-      bodyInput: bodyInput.slice(0, GUIDE_LIMITS.body),
-      sortOrder,
+      name: form.name,
+      surname: form.surname,
+      slug: guideSlug(form),
+      city: form.city,
+      since: errors.since ? '' : form.since,
+      quote: form.quote,
+      intro: form.intro,
+      bodyHtml: errors.body ? '' : sanitizeHtml(form.body),
+      bodyInput: form.body,
+      sortOrder: form.sort_order && !errors.sort_order ? Number(form.sort_order) : null,
     },
     errors,
   };
@@ -389,4 +418,4 @@ function createGuides(options) {
   return { list, get, create, update, setOnline, setPhoto, addGalleryPhotos, arrangeGallery, setGalleryText, remove };
 }
 
-module.exports = { createGuides, adoptFixedGuide, validateGuideFields, galleryFingerprint, arrangedPositions, GUIDE_LIMITS, PHOTO_FIELDS };
+module.exports = { createGuides, adoptFixedGuide, validateGuideFields, validateNewGuide, galleryFingerprint, arrangedPositions, GUIDE_LIMITS, PHOTO_FIELDS };

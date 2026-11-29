@@ -11,7 +11,7 @@ const express = require('express');
 const { routePath } = require('../route-path');
 const { html, raw } = require('../site/html');
 const { formatDate } = require('../site/format');
-const { isValidDate } = require('../booking/fields');
+const { schemaFromFields, parseForm, firstMessage } = require('../shared/form-schema');
 const { roleHasGlobalRight } = require('../crm/rights');
 const { renderCrmPage, renderAlert, formatDateTime } = require('../crm/layout');
 const { STATUSES } = require('../booking/crm-routes');
@@ -19,7 +19,7 @@ const payments = require('./payments');
 const { createRateLimiter } = require('../security/rate-limit');
 const { reminderKind, KIND_LABELS } = require('./payment-reminders');
 const { ONLINE_STATES } = require('./online-payments');
-const { cleanLine, allowedKey } = require('../shared/text');
+const { allowedKey } = require('../shared/text');
 
 /** Hoogstens zoveel herinneringen met de hand per medewerker per tien minuten. */
 const REMINDER_LIMIT = 30;
@@ -55,43 +55,92 @@ function linesVersion(lines) {
   return `${maxId(lines.payments)}.${maxId(lines.charges)}.${lines.charges.length}`;
 }
 
-/**
- * Controleert het formulier van een betaling.
- * @param {any} body Formulier.
- * @param {string} today Vandaag (jjjj-mm-dd).
- * @returns {{values: any, error: string}} Waarden en een foutmelding (leeg als alles klopt).
- */
-function validatePayment(body, today) {
-  const method = Object.hasOwn(payments.PAYMENT_METHODS, body.wijze) ? body.wijze : '';
-  const amountCents = payments.parseAmount(body.bedrag);
-  const receivedOn = typeof body.datum === 'string' ? body.datum : '';
-  const note = cleanLine(body.toelichting, payments.NOTE_MAX);
-  const values = { method, amountCents, receivedOn, note, amountText: cleanLine(body.bedrag, 20) };
-  if (!method) return { values, error: 'Kies hoe er is betaald.' };
-  if (amountCents === null || amountCents === 0) return { values, error: 'Vul een bedrag in, bijvoorbeeld 250,00.' };
-  if (amountCents < 0 && method !== 'correctie') return { values, error: 'Een negatief bedrag (terugbetaling of vergissing) kan alleen als correctie.' };
-  if (method === 'correctie' && !note) return { values, error: 'Vul bij een correctie een toelichting in.' };
-  if (!isValidDate(receivedOn) || receivedOn < '2000-01-01' || receivedOn > today) return { values, error: 'Vul de datum van ontvangst in (niet in de toekomst).' };
-  return { values, error: '' };
-}
+/** Hoogste lengte van de invoer van een bedrag (ook wat bij een fout terug in het formulier komt). */
+const AMOUNT_MAX_LENGTH = 20;
 
 /**
- * Controleert het formulier van een bedrag dat kantoor toevoegt.
- * @param {any} body Formulier.
- * @returns {{values: any, error: string}} Waarden (korting als negatief bedrag) en een foutmelding.
+ * Of een bedrag is ingevuld als een geldig bedrag dat niet nul is.
+ * @param {string} value Schone invoer.
+ * @returns {boolean} Waar als het klopt.
+ */
+const isAmount = (value) => {
+  const cents = payments.parseAmount(value);
+  return cents !== null && cents !== 0;
+};
+
+/**
+ * Velden van het formulier van een betaling (Zod via `shared/form-schema.js`), in de volgorde waarin de meldingen
+ * tellen: het scherm toont de eerste.
+ * @param {string} today Vandaag (jjjj-mm-dd); een ontvangstdatum ligt niet in de toekomst.
+ */
+const paymentFields = (today) => /** @type {const} */ ([
+  { name: 'wijze', required: true, options: Object.keys(payments.PAYMENT_METHODS).map((value) => ({ value })), messages: { required: 'Kies hoe er is betaald.', invalid: 'Kies hoe er is betaald.' } },
+  { name: 'bedrag', required: true, max: AMOUNT_MAX_LENGTH, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 250,00.', max: 'Vul een bedrag in, bijvoorbeeld 250,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 250,00.' } },
+  { name: 'toelichting', max: payments.NOTE_MAX },
+  {
+    name: 'datum', type: 'date', required: true, check: (/** @type {string} */ value) => value >= '2000-01-01' && value <= today,
+    messages: { required: 'Vul de datum van ontvangst in (niet in de toekomst).', invalid: 'Vul de datum van ontvangst in (niet in de toekomst).' },
+  },
+]);
+
+/**
+ * Het schema van een betaling: de regels per veld, plus een negatief bedrag alleen als correctie en een correctie
+ * altijd met toelichting.
+ * @param {ReturnType<typeof paymentFields>} fields Velden.
+ */
+const paymentSchema = (fields) => schemaFromFields(fields).superRefine((values, issues) => {
+  const cents = payments.parseAmount(values.bedrag) || 0;
+  if (cents < 0 && values.wijze !== 'correctie') issues.addIssue({ code: 'custom', path: ['bedrag'], message: 'Een negatief bedrag (terugbetaling of vergissing) kan alleen als correctie.' });
+  if (values.wijze === 'correctie' && !values.toelichting) issues.addIssue({ code: 'custom', path: ['toelichting'], message: 'Vul bij een correctie een toelichting in.' });
+});
+
+/**
+ * Controleert het formulier van een betaling met het Zod-schema.
+ * @param {Record<string, unknown>} body Formulier.
+ * @param {string} today Vandaag (jjjj-mm-dd).
+ * @returns {{values: {method: string, amountCents: (number|null), receivedOn: string, note: string, amountText: string}, error: string}}
+ *   Waarden en de eerste foutmelding (leeg als alles klopt).
+ */
+function validatePayment(body, today) {
+  const fields = paymentFields(today);
+  const { values: form, errors } = parseForm(paymentSchema(fields), fields, body);
+  const values = {
+    method: errors.wijze ? '' : form.wijze,
+    amountCents: payments.parseAmount(form.bedrag),
+    receivedOn: form.datum,
+    note: form.toelichting,
+    amountText: form.bedrag.slice(0, AMOUNT_MAX_LENGTH),
+  };
+  return { values, error: firstMessage(errors, fields) };
+}
+
+/** Velden van het formulier van een bedrag dat kantoor toevoegt, in de volgorde waarin de meldingen tellen. */
+const CHARGE_FIELDS = /** @type {const} */ ([
+  { name: 'soort', required: true, options: payments.MANUAL_CHARGE_KINDS.map((value) => ({ value })), messages: { required: 'Kies het soort bedrag.', invalid: 'Kies het soort bedrag.' } },
+  { name: 'bedrag', required: true, max: AMOUNT_MAX_LENGTH, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 50,00.', max: 'Vul een bedrag in, bijvoorbeeld 50,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 50,00.' } },
+  { name: 'omschrijving', max: payments.DESCRIPTION_MAX },
+]);
+
+/** Het schema van een bedrag: zonder minteken (behalve *overig*), en *overig* altijd met omschrijving. */
+const CHARGE_SCHEMA = schemaFromFields(CHARGE_FIELDS).superRefine((values, issues) => {
+  const cents = payments.parseAmount(values.bedrag) || 0;
+  if (values.soort !== 'overig' && cents < 0) issues.addIssue({ code: 'custom', path: ['bedrag'], message: 'Vul het bedrag zonder minteken in; een korting gaat er vanzelf af.' });
+  if (values.soort === 'overig' && !values.omschrijving) issues.addIssue({ code: 'custom', path: ['omschrijving'], message: 'Vul een omschrijving in.' });
+});
+
+/**
+ * Controleert het formulier van een bedrag dat kantoor toevoegt, met het Zod-schema `CHARGE_SCHEMA`.
+ * @param {Record<string, unknown>} body Formulier.
+ * @returns {{values: {kind: string, description: string, amountText: string, amountCents: (number|null)}, error: string}}
+ *   Waarden (korting als negatief bedrag) en de eerste foutmelding.
  */
 function validateCharge(body) {
-  const kind = payments.MANUAL_CHARGE_KINDS.includes(body.soort) ? body.soort : '';
-  const amount = payments.parseAmount(body.bedrag);
-  const description = cleanLine(body.omschrijving, payments.DESCRIPTION_MAX);
-  /** @type {{kind: string, description: string, amountText: string, amountCents: number|null}} */
-  const values = { kind, description, amountText: cleanLine(body.bedrag, 20), amountCents: null };
-  if (!kind) return { values, error: 'Kies het soort bedrag.' };
-  if (amount === null || amount === 0) return { values, error: 'Vul een bedrag in, bijvoorbeeld 50,00.' };
-  if (kind !== 'overig' && amount < 0) return { values, error: 'Vul het bedrag zonder minteken in; een korting gaat er vanzelf af.' };
-  if (kind === 'overig' && !description) return { values, error: 'Vul een omschrijving in.' };
-  values.amountCents = kind === 'korting' ? -amount : amount;
-  return { values, error: '' };
+  const { values: form, errors } = parseForm(CHARGE_SCHEMA, CHARGE_FIELDS, body);
+  const error = firstMessage(errors, CHARGE_FIELDS);
+  const amount = payments.parseAmount(form.bedrag);
+  const kind = errors.soort ? '' : form.soort;
+  const amountCents = error || amount === null ? null : (kind === 'korting' ? -amount : amount);
+  return { values: { kind, description: form.omschrijving, amountText: form.bedrag.slice(0, AMOUNT_MAX_LENGTH), amountCents }, error };
 }
 
 /**
