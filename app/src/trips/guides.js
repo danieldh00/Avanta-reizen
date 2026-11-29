@@ -46,6 +46,9 @@ const GUIDE_FIELDS = /** @type {const} */ ([
   { name: 'body', type: 'richtext', max: GUIDE_LIMITS.body },
 ]);
 
+/** Melding bij een ongeldig adres. */
+const GUIDE_SLUG_MESSAGE = 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).';
+
 /** Melding bij een te lange voornaam of een voornaam met `<` of `>` (formulier *Nieuwe reisleider*). */
 const NEW_GUIDE_NAME_MESSAGE = `Maximaal ${GUIDE_LIMITS.name} tekens, zonder < of >.`;
 
@@ -69,9 +72,6 @@ const guideSlug = (values) => values.slug || slugify(values.name);
 const GUIDE_SCHEMA = schemaFromFields(GUIDE_FIELDS).superRefine((values, issues) => {
   if (!isValidSlug(guideSlug(values))) issues.addIssue({ code: 'custom', path: ['slug'], message: GUIDE_SLUG_MESSAGE });
 });
-
-/** Melding bij een ongeldig adres. */
-const GUIDE_SLUG_MESSAGE = 'Gebruik kleine letters, cijfers en streepjes (bijv. martijn).';
 
 /** Het schema van *Nieuwe reisleider*: de regels uit `NEW_GUIDE_FIELDS`, plus de vorm van het (afgeleide) adres. */
 const NEW_GUIDE_SCHEMA = schemaFromFields(NEW_GUIDE_FIELDS).superRefine((values, issues) => {

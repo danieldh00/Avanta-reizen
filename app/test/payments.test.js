@@ -110,6 +110,7 @@ test('formulieren controleren', () => {
   assert.equal(validatePayment({ wijze: 'correctie', bedrag: 'abc', datum: 'morgen' }, today).error, 'Vul een bedrag in, bijvoorbeeld 250,00.', 'de eerste melding in de volgorde van het formulier');
   assert.equal(validatePayment({ wijze: 'bank', bedrag: '10', datum: today, toelichting: 'x'.repeat(1000) }, today).error, `Maximaal ${require('../src/payments/payments').NOTE_MAX} tekens.`);
   assert.equal(validateCharge({ soort: 'overig', bedrag: '-5' }).error, 'Vul een omschrijving in.');
+  assert.equal(validateCharge({ soort: 'overig', bedrag: '1'.repeat(21) }).error, 'Vul een bedrag in, bijvoorbeeld 50,00.', 'te lange invoer van een bedrag');
   assert.equal(validateCharge({ soort: 'overig', bedrag: '-5', omschrijving: 'Terug' }).values.amountCents, -500);
   assert.match(validateCharge({ soort: 'overig', bedrag: '-50' }).error, /omschrijving/);
   assert.equal(validateCharge({ soort: 'overig', bedrag: '-50', omschrijving: 'Teruggave excursie' }).values.amountCents, -5000);

@@ -55,6 +55,9 @@ function linesVersion(lines) {
   return `${maxId(lines.payments)}.${maxId(lines.charges)}.${lines.charges.length}`;
 }
 
+/** Hoogste lengte van de invoer van een bedrag (ook wat bij een fout terug in het formulier komt). */
+const AMOUNT_MAX_LENGTH = 20;
+
 /**
  * Of een bedrag is ingevuld als een geldig bedrag dat niet nul is.
  * @param {string} value Schone invoer.
@@ -72,7 +75,7 @@ const isAmount = (value) => {
  */
 const paymentFields = (today) => /** @type {const} */ ([
   { name: 'wijze', required: true, options: Object.keys(payments.PAYMENT_METHODS).map((value) => ({ value })), messages: { required: 'Kies hoe er is betaald.', invalid: 'Kies hoe er is betaald.' } },
-  { name: 'bedrag', required: true, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 250,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 250,00.' } },
+  { name: 'bedrag', required: true, max: AMOUNT_MAX_LENGTH, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 250,00.', max: 'Vul een bedrag in, bijvoorbeeld 250,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 250,00.' } },
   { name: 'toelichting', max: payments.NOTE_MAX },
   {
     name: 'datum', type: 'date', required: true, check: (/** @type {string} */ value) => value >= '2000-01-01' && value <= today,
@@ -106,7 +109,7 @@ function validatePayment(body, today) {
     amountCents: payments.parseAmount(form.bedrag),
     receivedOn: form.datum,
     note: form.toelichting,
-    amountText: form.bedrag,
+    amountText: form.bedrag.slice(0, AMOUNT_MAX_LENGTH),
   };
   return { values, error: firstMessage(errors, fields) };
 }
@@ -114,7 +117,7 @@ function validatePayment(body, today) {
 /** Velden van het formulier van een bedrag dat kantoor toevoegt, in de volgorde waarin de meldingen tellen. */
 const CHARGE_FIELDS = /** @type {const} */ ([
   { name: 'soort', required: true, options: payments.MANUAL_CHARGE_KINDS.map((value) => ({ value })), messages: { required: 'Kies het soort bedrag.', invalid: 'Kies het soort bedrag.' } },
-  { name: 'bedrag', required: true, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 50,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 50,00.' } },
+  { name: 'bedrag', required: true, max: AMOUNT_MAX_LENGTH, check: isAmount, messages: { required: 'Vul een bedrag in, bijvoorbeeld 50,00.', max: 'Vul een bedrag in, bijvoorbeeld 50,00.', invalid: 'Vul een bedrag in, bijvoorbeeld 50,00.' } },
   { name: 'omschrijving', max: payments.DESCRIPTION_MAX },
 ]);
 
@@ -137,7 +140,7 @@ function validateCharge(body) {
   const amount = payments.parseAmount(form.bedrag);
   const kind = errors.soort ? '' : form.soort;
   const amountCents = error || amount === null ? null : (kind === 'korting' ? -amount : amount);
-  return { values: { kind, description: form.omschrijving, amountText: form.bedrag, amountCents }, error };
+  return { values: { kind, description: form.omschrijving, amountText: form.bedrag.slice(0, AMOUNT_MAX_LENGTH), amountCents }, error };
 }
 
 /**
