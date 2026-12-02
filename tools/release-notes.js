@@ -24,7 +24,7 @@ const CHANGELOG_PATH = `${APP_FOLDER}/CHANGELOG.md`;
 const CHANGELOG_HEADING = /^# Changelog\r?\n\r?\n/;
 
 /**
- * Leest één bestand uit `changes/`: kopregels (titel, optioneel bump), het kopje Nieuws
+ * Leest één bestand uit `changes/`: kopregels (titel, optioneel bump: patch, minor of major), het kopje Nieuws
  * (punten voor gebruikers) en het kopje Changelog (vrije markdown).
  * @param {string} text Inhoud van het bestand.
  * @returns {{title: string, bump: string, items: string[], changelog: string}} De gelezen wijziging.
@@ -42,7 +42,8 @@ function parseFragment(text) {
   if (!title) throw new Error('de kop mist "titel:"');
   if (title.length > 120) throw new Error('de titel is langer dan 120 tekens');
   const bump = header.bump || 'patch';
-  if (!['patch', 'minor'].includes(bump)) throw new Error('bump mag alleen patch of minor zijn (major doet alleen de beheerder)');
+  // major alleen op uitdrukkelijk woord van de beheerder (zie changes/README.md).
+  if (!['patch', 'minor', 'major'].includes(bump)) throw new Error('bump mag alleen patch, minor of major zijn');
 
   const sections = { nieuws: '', changelog: '' };
   let current = null;
@@ -68,14 +69,15 @@ function parseFragment(text) {
 
 /**
  * Berekent het volgende versienummer: patch + 1, na x.y.9 komt x.(y+1).0; met bump minor
- * komt x.(y+1).0. Een major-versie verhoogt alleen de beheerder met de hand.
+ * komt x.(y+1).0, met bump major (x+1).0.0.
  * @param {string} version Huidige versie (x.y.z).
- * @param {string} [bump] 'patch' (standaard) of 'minor'.
+ * @param {string} [bump] 'patch' (standaard), 'minor' of 'major'.
  * @returns {string} De nieuwe versie.
  */
 function nextVersion(version, bump = 'patch') {
   const [major, minor, patch] = String(version).split('.').map(Number);
   if ([major, minor, patch].some((part) => !Number.isInteger(part))) throw new Error(`onbekende versie: ${version}`);
+  if (bump === 'major') return `${major + 1}.0.0`;
   if (bump === 'minor' || patch >= 9) return `${major}.${minor + 1}.0`;
   return `${major}.${minor}.${patch + 1}`;
 }
