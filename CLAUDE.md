@@ -31,7 +31,7 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
 - **Versie en releasenotes zijn automatisch**: een PR verandert `version` in `app/package.json` en `app/CHANGELOG.md`
   **niet**. Elke PR die `app/` wijzigt voegt één bestand `changes/<korte-naam>.md` toe (formaat: `changes/README.md`).
   Na de merge geeft `release.yml` (`tools/release-notes.js`) elk fragment het volgende versienummer (patch + 1, na x.y.9
-  de volgende minor; `bump: minor` kan; major alleen op Daniëls woord), werkt beide bestanden bij, verwijdert het
+  de volgende minor; `bump: minor` kan; `bump: major` alleen op Daniëls woord), werkt beide bestanden bij, verwijdert het
   fragment en commit naar `main` met `[skip ci]`. De PR-check `version-must-increase` bewaakt dat; alleen docs/CI zonder
   effect: label `geen-releasenotes`. Voor de push naar de beschermde `main` is het secret `RELEASE_PUSH_TOKEN` nodig
   (beheerder-PAT) met *Repository admin* als bypass in de ruleset.

@@ -23,17 +23,19 @@ test('parseFragment: een nieuwspunt over meerdere regels blijft heel', () => {
   assert.deepEqual(fragment.items, ['Eerste regel van een lang punt, dat hier verdergaat.', 'Tweede punt.']);
 });
 
-test('parseFragment weigert een fragment zonder changelog, titel of met major', () => {
+test('parseFragment weigert een fragment zonder changelog, titel of met een onbekende bump', () => {
   assert.throws(() => notes.parseFragment('---\ntitel: x\n---\n## Nieuws\n- a\n'), /Changelog/);
   assert.throws(() => notes.parseFragment('---\nbump: patch\n---\n## Changelog\na\n'), /titel/);
-  assert.throws(() => notes.parseFragment('---\ntitel: x\nbump: major\n---\n## Changelog\na\n'), /bump/);
+  assert.throws(() => notes.parseFragment('---\ntitel: x\nbump: groot\n---\n## Changelog\na\n'), /bump/);
+  assert.equal(notes.parseFragment('---\ntitel: x\nbump: major\n---\n## Changelog\na\n').bump, 'major');
   assert.throws(() => notes.parseFragment('geen kop'), /kop/);
 });
 
-test('nextVersion: patch, overloop na 9 en minor', () => {
+test('nextVersion: patch, overloop na 9, minor en major', () => {
   assert.equal(notes.nextVersion('0.1.0'), '0.1.1');
   assert.equal(notes.nextVersion('0.1.9'), '0.2.0');
   assert.equal(notes.nextVersion('1.4.3', 'minor'), '1.5.0');
+  assert.equal(notes.nextVersion('0.37.8', 'major'), '1.0.0');
   assert.throws(() => notes.nextVersion('abc'), /onbekende versie/);
 });
 
