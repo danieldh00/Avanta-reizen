@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — 2026-12-02 — Versie 1.0.0
+
+- De nieuwe website en het CRM gaan verder als versie 1.0.0.
+
+- Versienummer naar 1.0.0 (major, op woord van de beheerder). Het releasescript kent daarvoor nu `bump: major`
+  in `changes/<naam>.md` (`tools/release-notes.js`, `changes/README.md`).
+- Image: `apk upgrade` bij het bouwen, zodat beveiligingsupdates van Alpine (OpenSSL: `libssl3`, `libcrypto3`)
+  meekomen voordat het basisimage is bijgewerkt (`app/Dockerfile`).
+
 ## 0.37.8 — 2026-11-29 — Invoercontrole met Zod voor het CMS, de blokken en Beheer
 
 - Een te lange titel, inleiding of SEO-tekst bij een pagina, bericht, menu-item, FAQ of lijstkop geeft nu een melding bij het veld, in plaats van dat de invoer stil werd ingekort.
