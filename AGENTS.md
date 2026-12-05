@@ -23,7 +23,7 @@ Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/
 | `tools/release-notes.js` | verwerkt fragmenten na de merge; controleert PR's (`--pull-request`) |
 | `tests/` | `node --test` voor de hulpmiddelen |
 | `docs/` | `WERKWIJZE.md` (projectonafhankelijk), `AVANTA-CONTEXT.md` (product), `ARCHITECTUUR.md` (modules, kernbestanden, parallel werken), `CLAUDE-sjabloon.md` |
-| `.claude/agents/` | verkenners `map`, `callers`, `tests` |
+| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`), `skills/` (`/nieuwe-migratie`, `/servertaak`, `/pr-afronden`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie, ESLint op elk bewerkt bestand in `app/` |
 | `.github/workflows/` | `ci.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
 
 ## Commando's
@@ -59,3 +59,7 @@ node tools/release-notes.js --check                              # fragmenten co
 7. Projectgeheugen compact houden: geen lijsten met afgeronde PR-nummers.
 8. **Verkenners** (`.claude/agents/`): breed zoeken (`map`), aanroepen vinden (`callers`) en tests draaien (`tests`)
    via deze subagents; de hoofdsessie schrijft de code en beslist.
+9. **Skills** (`.claude/skills/`): `/nieuwe-migratie`, `/servertaak` en `/pr-afronden` volgen de vaste stappen; gebruik ze
+   in plaats van de regels zelf bij elkaar te zoeken. De hooks in `.claude/settings.json` weigeren `pkill -f`, pushen
+   naar main, `app/CHANGELOG.md`, het versienummer, een migratie die al op main staat en verwijzingen naar andere
+   projecten (`tests/claude-hooks.test.js`).
