@@ -23,7 +23,7 @@ Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/
 | `tools/release-notes.js` | verwerkt fragmenten na de merge; controleert PR's (`--pull-request`) |
 | `tests/` | `node --test` voor de hulpmiddelen |
 | `docs/` | `WERKWIJZE.md` (projectonafhankelijk), `AVANTA-CONTEXT.md` (product), `ARCHITECTUUR.md` (modules, kernbestanden, parallel werken), `CLAUDE-sjabloon.md` |
-| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`), `skills/` (`/nieuwe-migratie`, `/servertaak`, `/pr-afronden`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie, ESLint op elk bewerkt bestand in `app/` |
+| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`), `skills/` (`/nieuwe-migratie`, `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie, ESLint op elk bewerkt bestand in `app/` |
 | `.github/workflows/` | `ci.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
 
 ## Commando's
