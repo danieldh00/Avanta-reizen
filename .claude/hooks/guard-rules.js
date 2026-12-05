@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 
 /** Verboden projectnamen, in stukken geschreven (zelfde lijst als `tests/geen-andere-projecten.test.js`). */
 const FORBIDDEN_NAMES = [['aqua', 'tech']];
@@ -78,4 +78,51 @@ function checkFileChange(change, options = {}) {
   return null;
 }
 
-module.exports = { checkCommand, checkFileChange, existsOnMain, hasForbiddenName };
+/**
+ * Geeft de bestanden die de branch ten opzichte van origin/main wijzigt (vastgelegd en nog niet vastgelegd).
+ * @param {string} projectDir Root van de repo.
+ * @returns {string[]} Paden vanaf de root.
+ */
+function changedFilesSinceMain(projectDir) {
+  const run = (args) => execFileSync('git', args, { cwd: projectDir, encoding: 'utf8' }).split('\n').filter(Boolean);
+  try {
+    return [...new Set([...run(['diff', '--name-only', '--diff-filter=AM', 'origin/main...HEAD']), ...run(['diff', '--name-only', 'HEAD'])])];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Draait de controle van de releasenotes (`tools/release-notes.js --check`).
+ * @param {string} projectDir Root van de repo.
+ * @returns {string | null} Foutmelding van de controle, of null als hij slaagt.
+ */
+function runReleaseNotesCheck(projectDir) {
+  const result = spawnSync(process.execPath, ['tools/release-notes.js', '--check'], { cwd: projectDir, encoding: 'utf8' });
+  return result.status === 0 ? null : `${result.stdout}${result.stderr}`.trim();
+}
+
+/**
+ * Controle vóór `git push`: wijzigt de branch iets in app/, dan hoort er een fragment in changes/ bij en moeten alle
+ * fragmenten kloppen. Bewust zonder releasenotes (label `geen-releasenotes`): zet `AVANTA_GEEN_RELEASENOTES=1` voor
+ * het commando.
+ * @param {string} command Het shell-commando.
+ * @param {{changedFiles: () => string[], releaseNotesCheck: () => string | null}} sources Bronnen (te vervangen in tests).
+ * @returns {string | null} Reden om te weigeren, of null als het mag.
+ */
+function checkPush(command, sources) {
+  if (!/\bgit\s+push\b/.test(command) || /\bAVANTA_GEEN_RELEASENOTES=1\b/.test(command)) return null;
+  const files = sources.changedFiles();
+  const touchesApp = files.some((file) => file.startsWith('app/'));
+  const hasFragment = files.some((file) => /^changes\/(?!README\.md$)[^/]+\.md$/.test(file));
+  if (touchesApp && !hasFragment) {
+    return 'Deze branch wijzigt app/ maar heeft geen releasenotes. Voeg changes/<naam>.md toe (changes/README.md). Bewust zonder (label geen-releasenotes)? Zet AVANTA_GEEN_RELEASENOTES=1 voor het commando.';
+  }
+  if (hasFragment) {
+    const error = sources.releaseNotesCheck();
+    if (error) return `De releasenotes kloppen niet (node tools/release-notes.js --check):\n${error}`;
+  }
+  return null;
+}
+
+module.exports = { checkCommand, checkFileChange, checkPush, changedFilesSinceMain, existsOnMain, hasForbiddenName, runReleaseNotesCheck };

@@ -23,7 +23,7 @@ Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/
 | `tools/release-notes.js` | verwerkt fragmenten na de merge; controleert PR's (`--pull-request`) |
 | `tests/` | `node --test` voor de hulpmiddelen |
 | `docs/` | `WERKWIJZE.md` (projectonafhankelijk), `AVANTA-CONTEXT.md` (product), `ARCHITECTUUR.md` (modules, kernbestanden, parallel werken), `CLAUDE-sjabloon.md` |
-| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`), `skills/` (`/nieuwe-migratie`, `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie, ESLint op elk bewerkt bestand in `app/` |
+| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`, `design`), `skills/` (`/nieuwe-migratie`, `/nieuw-crm-scherm`, `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie (ook releasenotes vóór `git push`), ESLint op elk bewerkt bestand in `app/` |
 | `.github/workflows/` | `ci.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
 
 ## Commando's
@@ -57,9 +57,10 @@ node tools/release-notes.js --check                              # fragmenten co
 5. **Na de merge afronden**: één korte afsluitende melding met de uitkomst; geen extra verificatierondes, tenzij Daniël erom vraagt.
 6. **Simpele klussen** (tekst, releasenotes, kleine fixes) mogen op een lichter model.
 7. Projectgeheugen compact houden: geen lijsten met afgeronde PR-nummers.
-8. **Verkenners** (`.claude/agents/`): breed zoeken (`map`), aanroepen vinden (`callers`) en tests draaien (`tests`)
+8. **Verkenners** (`.claude/agents/`): breed zoeken (`map`), aanroepen vinden (`callers`), tests draaien (`tests`) en de
+   design-controle draaien (`design`)
    via deze subagents; de hoofdsessie schrijft de code en beslist.
-9. **Skills** (`.claude/skills/`): `/nieuwe-migratie`, `/servertaak` en `/pr-afronden` volgen de vaste stappen; gebruik ze
+9. **Skills** (`.claude/skills/`): `/nieuwe-migratie`, `/nieuw-crm-scherm`, `/servertaak` en `/pr-afronden` volgen de vaste stappen; gebruik ze
    in plaats van de regels zelf bij elkaar te zoeken. De hooks in `.claude/settings.json` weigeren `pkill -f`, pushen
-   naar main, `app/CHANGELOG.md`, het versienummer, een migratie die al op main staat en verwijzingen naar andere
-   projecten (`tests/claude-hooks.test.js`).
+   naar main, `app/CHANGELOG.md`, het versienummer, een migratie die al op main staat, verwijzingen naar andere
+   projecten en een `git push` zonder releasenotes bij een wijziging in `app/` (`tests/claude-hooks.test.js`).

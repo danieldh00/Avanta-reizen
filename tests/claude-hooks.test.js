@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { checkCommand, checkFileChange } = require('../.claude/hooks/guard-rules');
+const { checkCommand, checkFileChange, checkPush } = require('../.claude/hooks/guard-rules');
 
 const ROOT = path.join(__dirname, '..');
 const forbiddenName = ['aqua', 'tech'].join('');
@@ -36,6 +36,17 @@ test('checkFileChange bewaakt CHANGELOG, versie, migraties op main en andere pro
   assert.match(checkFileChange({ relativePath: 'docs/x.md', newText: `zoals bij ${forbiddenName}` }), /andere projecten/);
   assert.match(checkFileChange({ relativePath: `docs/${forbiddenName}.md`, newText: '' }), /andere projecten/);
   assert.equal(checkFileChange({ relativePath: 'docs/x.md', newText: 'gewone tekst' }), null);
+});
+
+test('checkPush eist releasenotes bij een wijziging in app/', () => {
+  const sources = (files, error = null) => ({ changedFiles: () => files, releaseNotesCheck: () => error });
+  assert.match(checkPush('git push -u origin claude/x', sources(['app/src/server.js'])), /geen releasenotes/);
+  assert.match(checkPush('git push', sources(['app/src/server.js', 'changes/README.md'])), /geen releasenotes/);
+  assert.equal(checkPush('git push', sources(['app/src/server.js', 'changes/nieuw-scherm.md'])), null);
+  assert.match(checkPush('git push', sources(['app/a.js', 'changes/x.md'], 'titel ontbreekt')), /titel ontbreekt/);
+  assert.equal(checkPush('git push', sources(['docs/x.md', '.claude/settings.json'])), null);
+  assert.equal(checkPush('AVANTA_GEEN_RELEASENOTES=1 git push', sources(['app/a.js'])), null);
+  assert.equal(checkPush('git status', sources(['app/a.js'])), null);
 });
 
 /**

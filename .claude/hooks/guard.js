@@ -6,7 +6,7 @@
 'use strict';
 
 const path = require('node:path');
-const { checkCommand, checkFileChange, existsOnMain } = require('./guard-rules');
+const { checkCommand, checkFileChange, checkPush, changedFilesSinceMain, existsOnMain, runReleaseNotesCheck } = require('./guard-rules');
 
 /**
  * Leest stdin helemaal in.
@@ -25,9 +25,15 @@ async function readStdin() {
  */
 function evaluate(event) {
   const input = event.tool_input ?? {};
-  if (event.tool_name === 'Bash') return checkCommand(String(input.command ?? ''));
-  if (!input.file_path) return null;
   const projectDir = process.env.CLAUDE_PROJECT_DIR || event.cwd || process.cwd();
+  if (event.tool_name === 'Bash') {
+    const command = String(input.command ?? '');
+    return checkCommand(command) ?? checkPush(command, {
+      changedFiles: () => changedFilesSinceMain(projectDir),
+      releaseNotesCheck: () => runReleaseNotesCheck(projectDir),
+    });
+  }
+  if (!input.file_path) return null;
   const relativePath = path.relative(projectDir, path.resolve(projectDir, input.file_path)).split(path.sep).join('/');
   if (relativePath.startsWith('..')) return null;
   const edits = Array.isArray(input.edits) ? input.edits : [input];
