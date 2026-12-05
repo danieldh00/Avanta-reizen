@@ -1,0 +1,84 @@
+/**
+ * Tests voor de PreToolUse-hook in `.claude/hooks/`: de regels in `guard-rules.js` en het script `guard.js` zelf
+ * (JSON op stdin, exit 2 met reden bij een overtreding).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { checkCommand, checkFileChange, checkPush } = require('../.claude/hooks/guard-rules');
+
+const ROOT = path.join(__dirname, '..');
+const forbiddenName = ['aqua', 'tech'].join('');
+
+test('checkCommand weigert pkill -f en pushen naar main', () => {
+  assert.match(checkCommand('pkill -f node'), /pkill -f/);
+  assert.match(checkCommand('sleep 1; pkill -9f server'), /pkill -f/);
+  assert.match(checkCommand('pkill --full server'), /pkill -f/);
+  assert.match(checkCommand('git push origin main'), /main/);
+  assert.match(checkCommand('git push origin HEAD:main'), /main/);
+  assert.equal(checkCommand('pkill node'), null);
+  assert.equal(checkCommand('kill $(lsof -ti tcp:3400)'), null);
+  assert.equal(checkCommand('git push -u origin claude/project-thread'), null);
+  assert.equal(checkCommand('git push -u origin claude/main-menu'), null);
+});
+
+test('checkFileChange bewaakt CHANGELOG, versie, migraties op main en andere projecten', () => {
+  assert.match(checkFileChange({ relativePath: 'app/CHANGELOG.md', newText: 'x' }), /changes/);
+  assert.match(checkFileChange({ relativePath: 'app/package.json', oldText: '"version": "1.0.0"', newText: '"version": "1.0.1"' }), /versienummer/);
+  assert.equal(checkFileChange({ relativePath: 'app/package.json', oldText: '"zod": "4"', newText: '"zod": "5"' }), null);
+
+  const migration = 'app/src/database/migrations/001-content-van-de-website.js';
+  assert.match(checkFileChange({ relativePath: migration, newText: 'x' }, { existsOnMain: () => true }), /nooit meer/);
+  assert.equal(checkFileChange({ relativePath: migration, newText: 'x' }, { existsOnMain: () => false }), null);
+  assert.equal(checkFileChange({ relativePath: 'app/src/database/migrations/laatste-migratie.txt', newText: 'x' }, { existsOnMain: () => true }), null);
+
+  assert.match(checkFileChange({ relativePath: 'docs/x.md', newText: `zoals bij ${forbiddenName}` }), /andere projecten/);
+  assert.match(checkFileChange({ relativePath: `docs/${forbiddenName}.md`, newText: '' }), /andere projecten/);
+  assert.equal(checkFileChange({ relativePath: 'docs/x.md', newText: 'gewone tekst' }), null);
+});
+
+test('checkPush eist releasenotes bij een wijziging in app/', () => {
+  const sources = (files, error = null) => ({ changedFiles: () => files, releaseNotesCheck: () => error });
+  assert.match(checkPush('git push -u origin claude/x', sources(['app/src/server.js'])), /geen releasenotes/);
+  assert.match(checkPush('git push', sources(['app/src/server.js', 'changes/README.md'])), /geen releasenotes/);
+  assert.equal(checkPush('git push', sources(['app/src/server.js', 'changes/nieuw-scherm.md'])), null);
+  assert.match(checkPush('git push', sources(['app/a.js', 'changes/x.md'], 'titel ontbreekt')), /titel ontbreekt/);
+  assert.equal(checkPush('git push', sources(['docs/x.md', '.claude/settings.json'])), null);
+  assert.equal(checkPush('AVANTA_GEEN_RELEASENOTES=1 git push', sources(['app/a.js'])), null);
+  assert.equal(checkPush('git status', sources(['app/a.js'])), null);
+});
+
+/**
+ * Draait guard.js met een hook-invoer.
+ * @param {any} event De invoer die Claude Code op stdin zet.
+ * @returns {import('node:child_process').SpawnSyncReturns<string>} Resultaat van het script.
+ */
+function runGuard(event) {
+  return spawnSync(process.execPath, [path.join(ROOT, '.claude/hooks/guard.js')], {
+    input: JSON.stringify(event),
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_PROJECT_DIR: ROOT },
+  });
+}
+
+test('guard.js geeft exit 2 met reden bij een overtreding en 0 anders', () => {
+  const blocked = runGuard({ tool_name: 'Bash', tool_input: { command: 'pkill -f node' } });
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /pkill -f/);
+
+  const changelog = runGuard({ tool_name: 'Write', tool_input: { file_path: path.join(ROOT, 'app/CHANGELOG.md'), content: 'x' } });
+  assert.equal(changelog.status, 2);
+
+  const multi = runGuard({ tool_name: 'MultiEdit', tool_input: { file_path: 'docs/x.md', edits: [{ old_string: 'a', new_string: forbiddenName }] } });
+  assert.equal(multi.status, 2);
+
+  assert.equal(runGuard({ tool_name: 'Bash', tool_input: { command: 'npm test' } }).status, 0);
+  assert.equal(runGuard({ tool_name: 'Write', tool_input: { file_path: '/tmp/buiten-repo.md', content: forbiddenName } }).status, 0);
+  assert.equal(runGuard({ tool_name: 'Read', tool_input: { file_path: 'README.md' } }).status, 0);
+});
+
+test('guard.js laat de actie door bij onleesbare invoer', () => {
+  const result = spawnSync(process.execPath, [path.join(ROOT, '.claude/hooks/guard.js')], { input: 'geen json', encoding: 'utf8' });
+  assert.equal(result.status, 0);
+});
