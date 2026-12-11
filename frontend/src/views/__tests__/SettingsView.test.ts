@@ -88,6 +88,57 @@ describe('SettingsView', () => {
     expect(wrapper.text()).toContain('Organisatie: Weblog');
   });
 
+  it('ignores the answer of a section the user already left', async () => {
+    getSettingGroups.mockResolvedValueOnce(GROUPS);
+    let answerContact: (value: SettingSection) => void = () => undefined;
+    getSettingSection
+      .mockReturnValueOnce(new Promise<SettingSection>((resolve) => (answerContact = resolve)))
+      .mockResolvedValueOnce(section('weblog'));
+    const { wrapper, router } = await mountAt('/app/beheer/instellingen/organisatie/contact');
+
+    await router.push('/app/beheer/instellingen/organisatie/weblog');
+    await flushPromises();
+    answerContact(section('contact'));
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Organisatie: Weblog');
+  });
+
+  it('keeps the new section when a save of the old one finishes later', async () => {
+    getSettingGroups.mockResolvedValueOnce(GROUPS);
+    getSettingSection.mockResolvedValueOnce(section('contact')).mockResolvedValueOnce(section('weblog'));
+    let answerSave: (value: SettingSection) => void = () => undefined;
+    let failSave: (reason: unknown) => void = () => undefined;
+    saveSettingSection
+      .mockReturnValueOnce(new Promise<SettingSection>((resolve) => (answerSave = resolve)))
+      .mockReturnValueOnce(new Promise<SettingSection>((_resolve, reject) => (failSave = reject)));
+    const { wrapper, router } = await mountAt('/app/beheer/instellingen/organisatie/contact');
+
+    await wrapper.find('input').setValue('Middelburg');
+    await wrapper.find('form').trigger('submit');
+    await router.push('/app/beheer/instellingen/organisatie/weblog');
+    await flushPromises();
+    answerSave(section('contact', 'Middelburg'));
+    await flushPromises();
+
+    expect(showToast).toHaveBeenCalledWith('Instellingen opgeslagen.');
+    expect(wrapper.text()).toContain('Organisatie: Weblog');
+
+    getSettingSection.mockResolvedValueOnce(section('contact'));
+    await router.push('/app/beheer/instellingen/organisatie/contact');
+    await flushPromises();
+    await wrapper.find('input').setValue('Vlissingen');
+    await wrapper.find('form').trigger('submit');
+    getSettingSection.mockResolvedValueOnce(section('weblog'));
+    await router.push('/app/beheer/instellingen/organisatie/weblog');
+    await flushPromises();
+    failSave(new ApiValidationError('Controleer de velden.', { 'values.org_city': ['Fout.'] }));
+    await flushPromises();
+
+    expect(showToast).toHaveBeenCalledWith('Opslaan is niet gelukt.', 'error');
+    expect(wrapper.text()).not.toContain('Controleer de gemarkeerde velden.');
+  });
+
   it('saves the section and shows the stored values', async () => {
     getSettingGroups.mockResolvedValueOnce(GROUPS);
     getSettingSection.mockResolvedValueOnce(section('contact'));

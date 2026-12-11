@@ -34,6 +34,9 @@ const saveError = ref<string | null>(null);
 const fieldErrors = ref<Record<string, string[]>>({});
 
 const BASE = '/app/beheer/instellingen';
+// Counts section changes: an answer that arrives after the user opened another section belongs to the old one and is
+// ignored, so the form always matches the URL.
+let sectionTicket = 0;
 const param = (name: string): string => {
   const value = route.params[name];
   return typeof value === 'string' ? value : '';
@@ -61,14 +64,16 @@ async function loadSection(): Promise<void> {
     await router.replace(`${BASE}/${first.id}/${first.sections[0].id}`);
     return;
   }
+  const ticket = ++sectionTicket;
   section.value = null;
   loadError.value = null;
   saveError.value = null;
   fieldErrors.value = {};
   try {
-    section.value = await getSettingSection(param('group'), param('section'));
+    const loaded = await getSettingSection(param('group'), param('section'));
+    if (ticket === sectionTicket) section.value = loaded;
   } catch (caught) {
-    loadError.value = caught;
+    if (ticket === sectionTicket) loadError.value = caught;
   }
 }
 
@@ -81,14 +86,18 @@ watch(() => [route.params.group, route.params.section], load, { immediate: true 
 
 async function save(values: Record<string, SettingValue>, clear: string[]): Promise<void> {
   if (section.value === null || saving.value) return;
+  const ticket = sectionTicket;
   saving.value = true;
   saveError.value = null;
   fieldErrors.value = {};
   try {
-    section.value = await saveSettingSection(section.value.group.id, section.value.section.id, values, clear);
+    const saved = await saveSettingSection(section.value.group.id, section.value.section.id, values, clear);
     showToast('Instellingen opgeslagen.');
+    if (ticket === sectionTicket) section.value = saved;
   } catch (caught) {
-    if (caught instanceof ApiValidationError) {
+    if (ticket !== sectionTicket) {
+      showToast('Opslaan is niet gelukt.', 'error');
+    } else if (caught instanceof ApiValidationError) {
       // The message of a 422 repeats the first field error; the fields show their own messages.
       fieldErrors.value = { ...caught.fieldErrors };
       saveError.value = 'Controleer de gemarkeerde velden.';
