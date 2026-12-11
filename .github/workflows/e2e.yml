@@ -106,6 +106,12 @@ jobs:
           echo "AVANTA_E2E_EDITOR_PASSWORD=$editor_password" >> "$GITHUB_ENV"
           echo "AVANTA_E2E_EDITOR_EMAIL=e2e-redactie@example.com" >> "$GITHUB_ENV"
           printf '%s\n' "$editor_password" | php artisan user:create e2e-redactie@example.com --name="E2E Redactie" --role=redacteur --password-stdin
+          # Fourth user with role kantoor (right reizen and others), again its own login limit.
+          office_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$office_password"
+          echo "AVANTA_E2E_OFFICE_PASSWORD=$office_password" >> "$GITHUB_ENV"
+          echo "AVANTA_E2E_OFFICE_EMAIL=e2e-kantoor@example.com" >> "$GITHUB_ENV"
+          printf '%s\n' "$office_password" | php artisan user:create e2e-kantoor@example.com --name="E2E Kantoor 2" --role=kantoor --password-stdin
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/artisan.log"; exit 1
