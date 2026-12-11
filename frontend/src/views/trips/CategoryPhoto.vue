@@ -60,8 +60,10 @@ const save = useSubmit(async () => {
   emit('changed', await setCategoryImage(category.id, chosen.value));
 });
 
+/** Saves the photo chosen in the dialog; nothing chosen or the same photo sends nothing (removing is "Geen foto"). */
 async function choose(): Promise<void> {
   picking.value = false;
+  if (chosen.value === null || chosen.value === category.image?.id) return;
   await save.submit();
 }
 
