@@ -24,6 +24,15 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - Inloggen, mislukte pogingen, blokkades en uitloggen staan in het auditlog (`audit_log`, append-only via een
   databasetrigger, IP ingekort, nooit het getypte e-mailadres).
 
+## Auditlog (`app/Domains/Audit`)
+- `GET /api/auditlog` (50 per pagina, nieuwste eerst) met de filters `gebruiker` (id of `systeem`), `actie`, `soort`,
+  `record`, `van` en `tot` (kalenderdagen in Europe/Amsterdam, beide inclusief), `zoek` en `pagina`;
+  `GET /api/auditlog/keuzes` geeft de keuzes voor de filters. Alleen met het recht `gebruikers`.
+- `GET /api/auditlog.xlsx` met dezelfde filters: Excel via OpenSpout, maximaal 50.000 regels (anders 422 met een
+  melding), 10 exports per 10 minuten per gebruiker; de export komt eerst zelf in het auditlog (`audit.exported`).
+- Een nieuwe actie krijgt een Nederlandse omschrijving in de provider van haar domein:
+  `$this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels->actions([...]))`.
+
 ## Instellingen (`app/Domains/Settings`)
 - Beheer > Instellingen via `GET /api/instellingen` (groepen en secties), `GET /api/instellingen/{groep}/{sectie}`
   (velden met huidige waarden) en `PATCH /api/instellingen/{groep}/{sectie}` met `{"values": {"<sleutel>": …}}`.

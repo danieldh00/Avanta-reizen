@@ -6,7 +6,7 @@ hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een e
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Fase 1 (kern): 1.3 wachtwoord en Mijn account. Klaar: 1.1 rollen en rechten, 1.1b CRM-schil, 1.2 gebruikersbeheer. Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Fase 1 (kern): 1.4 auditlog-scherm. Klaar: 1.1 rollen en rechten, 1.1b CRM-schil, 1.2 gebruikersbeheer, 1.3 wachtwoord en Mijn account. Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
@@ -30,10 +30,11 @@ Tot en met 1.1 in deze tabel (bevroren; kern-PR's blijven hier); daarna één be
 | 1.1 | Rollen en rechten: dezelfde 5 rollen en 18 rechten als het huidige CRM (`Role`, `Permission`), kolom `users.role` (migratie 0004), één Gate per recht (`can:<recht>` op een route), `/api/user` geeft rol en rechten; SPA: `meta.permission` op een route, scherm "Geen toegang", menu via `visibleNav`; serviceproviders van domeinen worden vanzelf geladen | #191 |
 | 1.1b | CRM-schil op `/app` (`CrmLayout`: menu per recht, kruimelpad, uitloggen) met overzichtsscherm; routes en menu per domein vanzelf geladen (`src/views/<domein>/routes.ts`, `nav.ts`); backend: disks `media` en `media-incoming` voor de fotobibliotheek | #193 |
 | 1.2 | Gebruikersbeheer: `/api/gebruikers` (lijst, uitnodigen per mail via de queue, naam en rol wijzigen, blokkeren met einde van alle sessies, nieuwe uitnodiging), beschermingen (eigen rol, zichzelf blokkeren, laatste beheerder), `/api/auth/uitnodiging` met wachtwoordregels; migratie 0006 (`blocked_at`, `last_login_at`, `password_reset_tokens`); scherm Gebruikers (lijst + zijpaneel) en `/wachtwoord-instellen`; e2e als beheerder | #197 |
-| 1.3 | Wachtwoord en Mijn account: `/api/auth/wachtwoord-vergeten` (zelfde antwoord voor elk adres, geen link voor geblokkeerden) en `/api/auth/wachtwoord-herstellen` (broker `users`, 60 minuten), `/api/account` (naam), `/api/account/wachtwoord` (met huidig wachtwoord, andere sessies eindigen) en `/api/account/overal-uitloggen`; beveiligingsmail na elk nieuw wachtwoord; `UserSessions` beëindigt sessies en remember-token (ook bij blokkeren en uitnodiging); schermen `/wachtwoord-vergeten`, `/wachtwoord-herstellen` en `/app/account`. "Ingelogd blijven" per rol bestond al (0.7, `docs/adr/0007`) | (deze PR) |
+| 1.3 | Wachtwoord en Mijn account: `/api/auth/wachtwoord-vergeten` (zelfde antwoord voor elk adres, geen link voor geblokkeerden) en `/api/auth/wachtwoord-herstellen` (broker `users`, 60 minuten), `/api/account` (naam), `/api/account/wachtwoord` (met huidig wachtwoord, andere sessies eindigen) en `/api/account/overal-uitloggen`; beveiligingsmail na elk nieuw wachtwoord; `UserSessions` beëindigt sessies en remember-token (ook bij blokkeren en uitnodiging); schermen `/wachtwoord-vergeten`, `/wachtwoord-herstellen` en `/app/account`. "Ingelogd blijven" per rol bestond al (0.7, `docs/adr/0007`) | #200 |
+| 1.4 | Auditlog: `/api/auditlog` (filters op gebruiker, actie, soort record, record, periode in Amsterdam, zoeken; 50 per pagina), `/api/auditlog/keuzes`, `/api/auditlog.xlsx` (OpenSpout, max. 50.000 regels, export zelf geaudit, limiet 10 per 10 minuten), recht `gebruikers` zoals in het huidige CRM; `AuditLabels` (omschrijving per actie, per domein geregistreerd), `Identity\UserDirectory` (id en naam voor andere domeinen); scherm `/app/auditlog` met zijpaneel; PHP-extensie `zip` in het API-image | (deze PR) |
 
 ## Volgende
-1.4 auditlog-scherm met .xlsx-export. 0.5 Docker en proxy loopt in #182 (stand: `docs/stand/0.5-docker-en-proxy.md`).
+3.6 tweestapsverificatie (vóór de livegang), daarna de kluis-cast (samen met de mensen-thread, 2.B1), back-up van de nieuwe database en de rest van structuurcheck M0. Migraties: 0008 (reistypes en landen, inhoud-thread), dan 0009 (deelnemers, mensen-thread); één migratie-PR tegelijk.
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
