@@ -74,8 +74,9 @@ jobs:
           # Review nodig = er is code gewijzigd, behalve als dat alleen het veld "version" in package.json/package-lock.json is
           # (een versie-bump). Een ontbrekende diff of een andere regel in die bestanden telt als code. De job slaagt dan
           # zonder review, zodat de verplichte check niet ontbreekt.
+          # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) tellen niet als code.
           needs_review=$(echo "$objects" | jq -s --arg re '^(app/|backend/|frontend/|ops/|tools/|deploy/|scripts/|docker-compose\.yml|Dockerfile)' '
-            [ .[] | select(.filename | test($re)) ] as $code
+            [ .[] | select((.filename | test($re)) and (.filename | test("\\.md$") | not)) ] as $code
             | ($code | length) > 0
               and ($code | all(
                   (.filename | test("^app/package(-lock)?\\.json$"))
@@ -175,6 +176,8 @@ jobs:
             model="$MODEL_FULL"
           fi
           echo "$files"
+          # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
+          files=$(printf '%s\n' "$files" | grep -Ev '\.md$' || true)
           relevant=$(echo "$files" | grep -Ev '(^|/)vendor/|\.(png|jpe?g|webp|svg|woff2?)$' | grep -E '^(app/|backend/|frontend/|ops/|deploy/|docker-compose\.yml|Dockerfile)' || true)
           if [ -n "$relevant" ]; then
             echo "review=true" >> "$GITHUB_OUTPUT"

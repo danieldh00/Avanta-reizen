@@ -26,7 +26,7 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   (`claude-review.yml`: jobs *Claude code review* en *Claude security review*, de verplichte controles; opmerkingen
   oplossen of met reden beantwoorden) → auto-merge. Na het mergen de branch verwijderen.
 - **Harde regel: nooit mergen zonder geslaagde Claude code review én security review** op de huidige head. Geen
-  admin-merge, geen bypass van de ruleset. Wat de workflow zelf bewust overslaat (docs/tests-only) valt erbuiten.
+  admin-merge, geen bypass van de ruleset. Wat de workflow zelf bewust overslaat (docs/tests-only, `.md`-bestanden) valt erbuiten.
 - Loopt `main` voor op je branch: `git fetch origin main && git rebase origin/main` vlak voor de merge.
 - **Versie en releasenotes zijn automatisch**: een PR verandert `version` in `app/package.json` en `app/CHANGELOG.md`
   **niet**. Elke PR die `app/` wijzigt voegt één bestand `changes/<korte-naam>.md` toe (formaat: `changes/README.md`).
@@ -35,7 +35,9 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   fragment en commit naar `main` met `[skip ci]`. De PR-check `version-must-increase` bewaakt dat; alleen docs/CI zonder
   effect: label `geen-releasenotes`. Voor de push naar de beschermde `main` is het secret `RELEASE_PUSH_TOKEN` nodig
   (beheerder-PAT) met *Repository admin* als bypass in de ruleset.
-- **Kosten van de Claude-review** zijn begrensd: docs/tests-only wordt overgeslagen, concept-PR's worden niet
+- **Kosten van de Claude-review** zijn begrensd: docs/tests-only wordt overgeslagen, en `.md`-bestanden (docs,
+  `changes/`, README's, `CLAUDE.md`, `AGENTS.md`, skills) tellen in geen enkele workflow als code: een PR met alleen
+  `.md` laat geen tests en geen review draaien, de verplichte controles slagen dan zonder werk; concept-PR's worden niet
   gereviewd, een volgende push wordt alleen op het nieuwe deel beoordeeld; het model komt uit de repository-variabelen
   `CLAUDE_REVIEW_MODEL` (eerste review) en `CLAUDE_REVIEW_MODEL_PUSH` (per push). De reviews draaien op het
   Claude-abonnement (secret `CLAUDE_CODE_OAUTH_TOKEN`, aanmaken met `claude setup-token`).
