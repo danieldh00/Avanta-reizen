@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.9 — 2026-12-11 — Landen kiezen bij een foto in de nieuwe fotobibliotheek
+
+- In de nieuwe fotobibliotheek kiest u bij een foto welke landen erop staan. Zo vindt u de foto terug bij een reis of land.
+
+- Nieuw component `MultiSelect` in de componentenbibliotheek: meerdere keuzes uit een lange lijst, gekozen waarden als
+  chips met een knop om ze weg te halen, zoekveld met een korte lijst vinkjes en een maximum. Herbruikbaar voor de
+  categorieën van een reis.
+- Zijpaneel van de fotobibliotheek: veld "Landen op deze foto"; opslaan stuurt `country_ids` alleen mee als de keuze
+  veranderde.
+- Backend: `GET /api/media/landen` (recht `media`, limiet `media`) geeft id en naam van alle landen via de nieuwe
+  overzichtsservice `Trips\CountryDirectory`, zodat een redacteur zonder recht `reizen` toch landen kan kiezen.
+
 ## 1.1.8 — 2026-12-11 — Deelnemers in de nieuwe stack (API)
 
 - Nieuwe stack, fase 2.B1: tabellen `persons` en `consents` (migratie 0009) en de API `/api/deelnemers`: lijst met
