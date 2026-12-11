@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Seals every registered column again with the current key after a key rotation, then runs the recompute callbacks
  * (derived values such as match keys). Values already sealed with the current key are skipped, so running it twice
- * is safe. Works in chunks, one transaction per chunk. Reports counts only, never values.
+ * is safe. Each write is conditional on the value that was read, so a concurrent change by the app is never
+ * overwritten. Works in chunks, one transaction per chunk. Reports counts only, never values.
  */
 final class VaultRotator
 {
@@ -48,9 +49,15 @@ final class VaultRotator
                         $updates = $this->resealed($table, $columns, $values);
                         if ($updates !== []) {
                             $changed++;
-                            if (! $dryRun) {
-                                DB::table($table)->where('id', $values['id'])->update($updates);
-                            }
+                        }
+                        if ($dryRun) {
+                            continue;
+                        }
+                        // Conditional per column: a value the app changed after this chunk was read stays as it
+                        // is (it is already sealed with the current key), so the rotation never loses an update.
+                        foreach ($updates as $column => $resealed) {
+                            DB::table($table)->where('id', $values['id'])->where($column, $values[$column])
+                                ->update([$column => $resealed]);
                         }
                     }
                 });

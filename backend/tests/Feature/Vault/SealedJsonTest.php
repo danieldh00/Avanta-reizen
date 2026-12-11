@@ -112,6 +112,27 @@ class SealedJsonTest extends TestCase
         app(Vault::class);
     }
 
+    public function test_rotation_never_overwrites_a_concurrent_change(): void
+    {
+        $record = SealedRecord::create(['name' => 'Jan', 'secret_data' => ['church' => 'PKN']]);
+        config(['vault.key' => self::NEW_KEY, 'vault.previous_keys' => self::KEY]);
+        $this->app->forgetInstance(Vault::class);
+        app(SealedColumns::class)->register('vault_test_records', ['secret_data']);
+
+        // Right after the rotation has read its chunk, the app changes the block.
+        $changed = false;
+        DB::listen(function ($query) use ($record, &$changed): void {
+            if (! $changed && str_contains($query->sql, 'from "vault_test_records"') && str_starts_with($query->sql, 'select')) {
+                $changed = true;
+                SealedRecord::query()->findOrFail($record->id)->update(['secret_data' => ['church' => 'RKK']]);
+            }
+        });
+        app(VaultRotator::class)->rotate();
+
+        $this->assertTrue($changed);
+        $this->assertSame(['church' => 'RKK'], SealedRecord::query()->findOrFail($record->id)->secret_data);
+    }
+
     public function test_rotation_reseals_everything_with_the_new_key(): void
     {
         $record = SealedRecord::create(['name' => 'Jan', 'secret_data' => ['church' => 'PKN'], 'other_data' => ['a' => 'b']]);

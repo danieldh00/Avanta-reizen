@@ -91,7 +91,11 @@ final class Vault
             throw new VaultException('Sealed value does not open (key, context or data do not match).');
         }
 
-        return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        try {
+            return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new VaultException('Sealed value is not valid JSON.');
+        }
     }
 
     /** Whether a sealed value already uses the current key (then a rotation can skip it). */
