@@ -150,11 +150,13 @@ class SealedJsonTest extends TestCase
             return 0;
         });
 
-        $this->assertSame(['vault_test_records' => 1], app(VaultRotator::class)->rotate(dryRun: true));
+        // Other domains register their own tables (persons); only this table matters here.
+        $this->assertSame(1, app(VaultRotator::class)->rotate(dryRun: true)['vault_test_records']);
         $this->assertSame(0, $recomputed);
-        $this->assertSame(['vault_test_records' => 1, 'match_keys' => 0], app(VaultRotator::class)->rotate());
+        $report = app(VaultRotator::class)->rotate();
+        $this->assertSame([1, 0], [$report['vault_test_records'], $report['match_keys']]);
         $this->assertSame(1, $recomputed);
-        $this->assertSame(['vault_test_records' => 0, 'match_keys' => 0], app(VaultRotator::class)->rotate());
+        $this->assertSame(0, app(VaultRotator::class)->rotate()['vault_test_records']);
 
         config(['vault.previous_keys' => '']);
         $this->app->forgetInstance(Vault::class);
