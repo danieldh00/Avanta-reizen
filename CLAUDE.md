@@ -184,6 +184,7 @@ smoketest het image. Layout controleren met `tools/design-check/check.js --paths
 ## Graphify (code-graph voor sessies)
 Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
 - `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
+- Zoek tekst-, SQL- of migratie-inhoud direct met `rg`, niet met `graphify query` (gemeten: zes keer duurder). `graphify callers` mist PHP-aanroepen via statische calls en `app()`: controleer PHP-callers altijd met `rg`.
 - `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na elke Edit/Write werkt de PostToolUse-hook
   `.claude/hooks/graphify-update.sh` de graaf op de achtergrond bij (ongeveer 1 seconde, faalt stil).
 - Sturing: `.claude/hooks/graphify-guard.sh` geeft bij Grep/Read een hint met graph-treffers (blokkeert nooit). Docs: `graphify section "<kopje>"`. Geen `graphify claude install`.
