@@ -26,7 +26,7 @@ Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonde
 |---|---|
 | `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`api`, FastCGI) |
 | `/api/health` | bestaande app (healthcheck van bewaking en scripts) |
-| `/spa-assets/…` (en tijdelijk `/assets/…`) | SPA-build, onveranderlijk gecachet |
+| `/spa-assets/…` | SPA-build, onveranderlijk gecachet |
 | paden in `web/spa-paths.conf` (nu `/nieuw/`) | SPA (`index.html`, niet gecachet) |
 | al het andere | bestaande app |
 

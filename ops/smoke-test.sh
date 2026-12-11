@@ -68,7 +68,7 @@ expect "/nieuw/ -> SPA shell" body_has 'id="app"'
 expect "/nieuw/ -> SPA content security policy" header_has Content-Security-Policy "script-src 'self'"
 expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 
-asset=$(sed -n 's/.*src="\(\/[a-z-]*assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
+asset=$(sed -n 's/.*src="\(\/spa-assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
 if [ -n "$asset" ]; then
   fetch "$asset"
   expect "$asset -> 200" [ "$status" = 200 ]

@@ -76,12 +76,8 @@ server {
         include /etc/nginx/snippets/legacy.conf;
     }
 
-    # SPA build output: file names carry a content hash, so they can be cached forever. Vite writes them to
-    # /spa-assets/ (assetsDir, phase 0.4); /assets/ is Vite's default and only stays until that build is on main.
+    # SPA build output (Vite assetsDir): file names carry a content hash, so they can be cached forever.
     location ^~ /spa-assets/ {
-        include /etc/nginx/snippets/spa-asset.conf;
-    }
-    location ^~ /assets/ {
         include /etc/nginx/snippets/spa-asset.conf;
     }
 
