@@ -35,7 +35,7 @@ const RULES = [
     id: 'frontend-fetch',
     message: 'roep fetch alleen aan in frontend/src/api/http.ts (gebruik api.request)',
     appliesTo: (file) => file.startsWith('frontend/src/') && file !== 'frontend/src/api/http.ts' && !TEST_FILE.test(file),
-    check: (line) => /(?<![\w.])fetch\(/.test(line),
+    check: (line) => /(?<![\w$.])fetch\(|\b(?:window|globalThis|self)\.fetch\(/.test(line),
   },
   {
     id: 'frontend-axios',

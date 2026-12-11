@@ -11,6 +11,9 @@ test('frontend: fetch alleen in src/api/http.ts, niet in tests meegeteld', () =>
   assert.deepEqual(guards.checkFile('frontend/src/api/http.ts', 'return fetch(path, init);'), []);
   assert.deepEqual(guards.checkFile('frontend/src/api/__tests__/http.test.ts', 'vi.stubGlobal("fetch", fetch(1));'), []);
   assert.deepEqual(guards.checkFile('frontend/src/views/X.vue', 'refetch(); prefetch(); this.fetch()'), []);
+  for (const call of ['window.fetch("/api/x")', 'globalThis.fetch(url)', 'self.fetch(url)']) {
+    assert.equal(guards.checkFile('frontend/src/a.ts', call).length, 1, call);
+  }
 });
 
 test('frontend: geen axios', () => {
