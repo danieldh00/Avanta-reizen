@@ -16,6 +16,7 @@ export { default as EmailInput } from './EmailInput.vue';
 export { default as EmptyState } from './EmptyState.vue';
 export { default as ErrorState } from './ErrorState.vue';
 export { default as ExportButton } from './ExportButton.vue';
+export { default as FileInput } from './FileInput.vue';
 export { default as FilterBar } from './FilterBar.vue';
 export { default as FilterChips } from './FilterChips.vue';
 export { default as FormField } from './FormField.vue';
@@ -25,6 +26,7 @@ export { default as MoneyInput } from './MoneyInput.vue';
 export { default as NoticeMessage } from './NoticeMessage.vue';
 export { default as PageHeader } from './PageHeader.vue';
 export { default as PanelTabs } from './PanelTabs.vue';
+export { default as PhotoGrid } from './PhotoGrid.vue';
 export { default as RadioGroup } from './RadioGroup.vue';
 export { default as SelectInput } from './SelectInput.vue';
 export { default as SettingsForm } from './SettingsForm.vue';
@@ -34,7 +36,16 @@ export { default as StatusBadge } from './StatusBadge.vue';
 export { default as SubNav } from './SubNav.vue';
 export { default as TextArea } from './TextArea.vue';
 export { default as TextInput } from './TextInput.vue';
-export type { BadgeTone, DataColumn, DataSort, FilterChip, PanelTab, SelectOption, SubNavGroup } from './types';
+export type {
+  BadgeTone,
+  DataColumn,
+  DataSort,
+  FilterChip,
+  PanelTab,
+  PhotoTile,
+  SelectOption,
+  SubNavGroup,
+} from './types';
 export type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
 export type { IconName } from './icons';
 export { showToast, dismissToast } from './toast';

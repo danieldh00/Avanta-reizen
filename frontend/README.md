@@ -33,3 +33,10 @@ Beheer > Instellingen (`/app/beheer/instellingen/:groep/:sectie`, recht `systeem
 `GET /api/instellingen` en bouwt per sectie het formulier met `SettingsForm`. Opslaan stuurt alleen de gewijzigde
 velden (`PATCH`); geheimen worden nooit getoond en zijn te wissen met het vinkje "wissen". Een nieuwe instelling komt
 alleen in de backend (`backend/app/Domains/Settings`); het scherm toont hem vanzelf.
+
+## Fotobibliotheek
+
+Website > Fotobibliotheek (`/app/fotobibliotheek/:id?`, recht `media`) toont de foto's met `PhotoGrid`, zoekt met
+`FilterBar` en uploadt met `FileInput` naar `POST /api/media`. Een nieuwe foto heeft status "Wordt verwerkt" tot de
+queue de WebP-varianten heeft gemaakt; lijst en zijpaneel vragen dan elke 3 seconden opnieuw (hooguit 40 keer).
+Afbeeldingen komen van `/api-media/` (in productie door nginx geserveerd, niet door Laravel).

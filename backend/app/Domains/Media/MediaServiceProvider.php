@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Domains\Media;
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Photo library: throttles for browsing and for uploads (an upload costs a queue job with image processing).
+ */
+class MediaServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        RateLimiter::for('media', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));
+        RateLimiter::for('media-upload', fn (Request $request): array => [
+            Limit::perMinute(20)->by('minute:'.$this->key($request)),
+            Limit::perHour(200)->by('hour:'.$this->key($request)),
+        ]);
+    }
+
+    private function key(Request $request): string
+    {
+        $id = $request->user()?->getAuthIdentifier();
+
+        return is_string($id) ? $id : (string) $request->ip();
+    }
+}
