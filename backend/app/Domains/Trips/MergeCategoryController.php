@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Domains\Trips;
+
+use App\Domains\Audit\AuditLog;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * POST /api/reistypes-en-landen/{category}/samenvoegen ({"target_id": uuid}): merges a duplicate into another
+ * category of the same kind. The photos of the source move to the target and the source is deleted. Another kind
+ * is refused, so photos of a country never end up on a travel type. Trips and the 301 from the old address follow
+ * once those tables exist (packages 2.A5 and 2.A7).
+ */
+class MergeCategoryController
+{
+    public function __invoke(Request $request, TripCategory $category, AuditLog $audit): JsonResponse
+    {
+        $request->validate(['target_id' => ['required', 'uuid']], [], ['target_id' => 'doel']);
+        $targetId = $request->string('target_id')->value();
+        if ($targetId === $category->id) {
+            throw ValidationException::withMessages(['target_id' => 'Kies een andere categorie om mee samen te voegen.']);
+        }
+        $userId = $request->user()?->getAuthIdentifier();
+
+        $target = DB::transaction(function () use ($category, $targetId, $audit, $userId): TripCategory {
+            // Lock both rows in id order, so two merges at the same time cannot deadlock.
+            $rows = TripCategory::query()->whereKey([$category->id, $targetId])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $source = $rows->get($category->id);
+            $target = $rows->get($targetId);
+            if ($source === null) {
+                abort(404);
+            }
+            if ($target === null) {
+                throw ValidationException::withMessages(['target_id' => 'Deze categorie bestaat niet meer.']);
+            }
+            if ($source->kind !== $target->kind) {
+                throw ValidationException::withMessages(['target_id' => 'Voeg alleen samen met een categorie van dezelfde soort.']);
+            }
+            DB::statement(
+                'INSERT INTO media_countries (media_id, category_id) SELECT media_id, ? FROM media_countries WHERE category_id = ? ON CONFLICT DO NOTHING',
+                [$target->id, $source->id],
+            );
+            $audit->record('trip_category.merged', is_string($userId) ? $userId : null, $target, ['source' => $source->slug]);
+            $source->delete();
+
+            return $target;
+        });
+
+        return response()->json(CategoryPresenter::detail($target->load('image')->loadCount('photos')));
+    }
+}

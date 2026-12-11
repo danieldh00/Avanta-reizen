@@ -2,10 +2,13 @@
 
 namespace App\Domains\Media;
 
+use App\Domains\Trips\CategoryKind;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Input of PATCH /api/media/{media}: the texts of a photo. Fields not sent stay as they are.
+ * Input of PATCH /api/media/{media}: the texts of a photo and the countries on it (`country_ids`, destinations
+ * only; the list replaces the current one). Fields not sent stay as they are.
  */
 class UpdateMediaRequest extends FormRequest
 {
@@ -21,6 +24,9 @@ class UpdateMediaRequest extends FormRequest
             'alt_text' => $text(300),
             'caption' => $text(500),
             'photographer' => $text(100),
+            'country_ids' => ['sometimes', 'array', 'max:50'],
+            'country_ids.*' => ['uuid', 'distinct',
+                Rule::exists('trip_categories', 'id')->where('kind', CategoryKind::Destination->value)],
         ];
     }
 
@@ -29,7 +35,16 @@ class UpdateMediaRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['title' => 'titel', 'alt_text' => 'beschrijving', 'caption' => 'bijschrift', 'photographer' => 'fotograaf'];
+        return ['title' => 'titel', 'alt_text' => 'beschrijving', 'caption' => 'bijschrift', 'photographer' => 'fotograaf',
+            'country_ids' => 'landen', 'country_ids.*' => 'land'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['country_ids.*.exists' => 'Kies alleen landen uit de lijst.'];
     }
 
     /**
@@ -40,10 +55,26 @@ class UpdateMediaRequest extends FormRequest
     public function texts(): array
     {
         $texts = [];
-        foreach ($this->validated() as $key => $value) {
+        foreach ($this->safe()->except('country_ids') as $key => $value) {
             $texts[(string) $key] = is_string($value) ? trim($value) : '';
         }
 
         return $texts;
+    }
+
+    /**
+     * The validated country ids, or null when the field was not sent.
+     *
+     * @return list<string>|null
+     */
+    public function countryIds(): ?array
+    {
+        if (! $this->exists('country_ids')) {
+            return null;
+        }
+
+        $ids = $this->validated('country_ids', []);
+
+        return is_array($ids) ? array_values(array_filter($ids, is_string(...))) : [];
     }
 }
