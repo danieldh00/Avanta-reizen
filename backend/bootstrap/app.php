@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA mode: requests from the SPA's own origin get the session cookie and CSRF protection.
         $middleware->statefulApi();
+        // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.
+        $middleware->appendToGroup('web', 'throttle:csrf-cookie');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => true);

@@ -46,7 +46,7 @@ class LoginTest extends TestCase
         $this->withHeaders(self::SPA_ORIGIN)
             ->postJson('/api/auth/login', ['email' => 'kantoor@example.com', 'password' => 'not-the-password'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('email');
+            ->assertJsonValidationErrors(['email' => 'Het e-mailadres of het wachtwoord klopt niet.']);
 
         $this->assertGuest();
         $entry = AuditEntry::query()->where('action', 'auth.failed')->sole();
@@ -77,6 +77,14 @@ class LoginTest extends TestCase
             ->assertUnprocessable();
 
         $hasher->shouldHaveReceived('check')->once()->with('whatever-password', 'dummy-hash');
+    }
+
+    public function test_missing_fields_get_dutch_messages(): void
+    {
+        $this->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/auth/login', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email' => 'E-mailadres is verplicht.', 'password' => 'Wachtwoord is verplicht.']);
     }
 
     public function test_login_is_limited_to_five_attempts_per_minute(): void
