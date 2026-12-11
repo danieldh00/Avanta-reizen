@@ -60,6 +60,14 @@ describe('MoneyInput', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([250]);
   });
 
+  it('resets invalid when the field unmounts', async () => {
+    const wrapper = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100 } });
+    await wrapper.find('input').setValue('veel');
+    await wrapper.find('input').trigger('blur');
+    wrapper.unmount();
+    expect(wrapper.emitted('update:invalid')?.at(-1)).toEqual([false]);
+  });
+
   it('clears the message when the parent sets a new amount', async () => {
     const wrapper = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100 } });
     await wrapper.find('input').setValue('veel');

@@ -37,6 +37,7 @@ const form = ref({
   description: '',
   featured: false,
 });
+const priceInvalid = ref(false);
 const confirmOpen = ref(false);
 
 function save(): void {
@@ -73,7 +74,12 @@ function remove(): void {
         <DateInput v-model="form.returnDate" label="Terugkomst" />
       </div>
       <div class="showcase-form__row">
-        <MoneyInput v-model="form.priceCents" label="Reissom" help="Opgeslagen in centen" />
+        <MoneyInput
+          v-model="form.priceCents"
+          v-model:invalid="priceInvalid"
+          label="Reissom"
+          help="Opgeslagen in centen"
+        />
         <TextInput v-model="form.capacity" label="Plaatsen" error="Minimaal 1 plaats" />
       </div>
       <RadioGroup
@@ -94,7 +100,7 @@ function remove(): void {
           ><AppButton variant="danger" icon="trash" @click="confirmOpen = true">Verwijderen</AppButton></template
         >
         <AppButton variant="secondary" @click="emit('close')">Annuleren</AppButton>
-        <AppButton @click="save">Opslaan</AppButton>
+        <AppButton :disabled="priceInvalid" @click="save">Opslaan</AppButton>
       </ActionBar>
     </template>
     <ConfirmDialog

@@ -69,6 +69,17 @@ describe('ComponentShowcase', () => {
     expect(wrapper.find('.toast-host').text()).toContain('Reis verwijderd');
   });
 
+  it('blocks Opslaan while the amount is invalid', async () => {
+    const wrapper = await mountShowcase();
+    const money = wrapper.find('input[inputmode="decimal"]');
+    await money.setValue('veel');
+    await money.trigger('blur');
+    expect(wrapper.findAll('.action-bar button').at(-1)?.attributes('disabled')).toBeDefined();
+    await money.setValue('1.300,00');
+    await money.trigger('blur');
+    expect(wrapper.findAll('.action-bar button').at(-1)?.attributes('disabled')).toBeUndefined();
+  });
+
   it('cancels the panel and the confirmation', async () => {
     const wrapper = await mountShowcase();
     await wrapper.findAll('.action-bar button')[0]?.trigger('click');

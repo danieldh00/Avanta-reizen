@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { formatAmount, parseEuroToCents } from './format';
 import FormField from './FormField.vue';
 
@@ -24,6 +24,11 @@ watch(model, (cents) => {
   if (cents === parseEuroToCents(text.value)) return;
   text.value = cents === null ? '' : formatAmount(cents);
   localError.value = undefined;
+  invalid.value = false;
+});
+
+// The typed text disappears with the field (for example on a tab switch), so the flag must not outlive it.
+onBeforeUnmount(() => {
   invalid.value = false;
 });
 
