@@ -6,6 +6,8 @@ import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import SetPasswordView from '../SetPasswordView.vue';
 
 const acceptInvite = vi.hoisted(() => vi.fn());
+const resetPassword = vi.hoisted(() => vi.fn());
+vi.mock('@/api/account', () => ({ resetPassword }));
 // A made-up passphrase, no real secret.
 const phrase = 'zomer-tent-kompas-42';
 vi.mock('@/api/users', () => ({ acceptInvite }));
@@ -15,6 +17,8 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
     history: createMemoryHistory(),
     routes: [
       { path: '/wachtwoord-instellen', component: SetPasswordView },
+      { path: '/wachtwoord-herstellen', component: SetPasswordView, props: { purpose: 'reset' } },
+      { path: '/wachtwoord-vergeten', name: 'forgot-password', component: { template: '<p />' } },
       { path: '/inloggen', name: 'login', component: { template: '<p />' } },
     ],
   });
@@ -83,5 +87,35 @@ describe('SetPasswordView', () => {
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(wrapper.text()).toContain('Er ging iets mis');
+  });
+
+  it('sets a new password after a forgotten one, and links to a new link when it expired', async () => {
+    resetPassword
+      .mockResolvedValueOnce('Je nieuwe wachtwoord is ingesteld. Je kunt nu inloggen.')
+      .mockRejectedValueOnce(new ApiValidationError('Verlopen.', { email: ['Deze link is ongeldig of verlopen.'] }));
+    const wrapper = await mountAt('/wachtwoord-herstellen?token=abc&email=kim%40example.com');
+    expect(wrapper.get('h1').text()).toBe('Nieuw wachtwoord kiezen');
+
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(resetPassword).toHaveBeenCalledWith({
+      email: 'kim@example.com',
+      token: 'abc',
+      password: '',
+      confirmation: '',
+    });
+    expect(acceptInvite).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Je nieuwe wachtwoord is ingesteld.');
+
+    const expired = await mountAt('/wachtwoord-herstellen?token=oud&email=kim%40example.com');
+    await expired.get('form').trigger('submit');
+    await flushPromises();
+    expect(expired.text()).toContain('Deze link is ongeldig of verlopen.');
+    expect(expired.find('a[href="/wachtwoord-vergeten"]').exists()).toBe(true);
+  });
+
+  it('says so when a reset link is incomplete', async () => {
+    const wrapper = await mountAt('/wachtwoord-herstellen?email=kim%40example.com');
+    expect(wrapper.text()).toContain('vraag een nieuwe link aan');
   });
 });

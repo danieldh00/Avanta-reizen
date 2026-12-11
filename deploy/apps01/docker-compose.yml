@@ -98,6 +98,10 @@ services:
     environment:
       # cloudflared is the only proxy whose X-Forwarded-For nginx trusts (install.sh keeps its address current).
       TRUSTED_PROXY: ${TRUST_PROXY:?zet TRUST_PROXY (IP van de cloudflared-container) in .env}
+      # Upstreams by container name, not by service name: web is also on the shared tunnel network, where other
+      # stacks on this host can have a service called "app" or "api", and Docker DNS would answer with theirs.
+      API_UPSTREAM: avanta-api-1:9000
+      LEGACY_UPSTREAM: avanta-app-1:3400
     networks:
       tunnel:
         aliases: [avanta-app]

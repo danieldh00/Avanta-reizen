@@ -31,8 +31,10 @@ npm run test:e2e                      # start zelf vite preview; Laravel moet op
 
 In de cloud-sandbox: `AVANTA_CHROMIUM_PATH` naar de vooraf geïnstalleerde Chromium; voor de inlogtest
 `AVANTA_E2E_EMAIL` en `AVANTA_E2E_PASSWORD` van een gebruiker uit `php artisan user:create --password-stdin`
-(zonder rol); voor schermen met een recht `AVANTA_E2E_ADMIN_EMAIL` en `AVANTA_E2E_ADMIN_PASSWORD` (`--role=beheerder`).
-De loginlimiet is 5 per minuut per adres: log per viewport per spec hooguit één keer in.
+(zonder rol); voor schermen met een recht `AVANTA_E2E_ADMIN_EMAIL` en `AVANTA_E2E_ADMIN_PASSWORD` (`--role=beheerder`) en
+`AVANTA_E2E_EDITOR_EMAIL` en `AVANTA_E2E_EDITOR_PASSWORD` (`--role=redacteur`, onder meer de fotobibliotheek).
+De loginlimiet is 5 per minuut per adres: log per viewport per spec hooguit één keer in, en geef een nieuwe spec met
+veel logins een eigen gebruiker (in `.github/workflows/e2e.yml`).
 
 ## Regels
 

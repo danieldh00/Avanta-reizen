@@ -41,6 +41,11 @@ export function clearSession(): void {
   loaded = false;
 }
 
+/** Show a changed name at once (Mijn account), without reloading the session. */
+export function renameSessionUser(name: string): void {
+  if (user.value) user.value = { ...user.value, name };
+}
+
 export function useSession(): { user: Readonly<Ref<SessionUser | null>> } {
   return { user };
 }
