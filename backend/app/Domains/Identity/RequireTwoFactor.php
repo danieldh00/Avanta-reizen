@@ -13,8 +13,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RequireTwoFactor
 {
-    /** Paths that stay reachable without two-factor authentication. */
-    private const ALLOWED = ['api/user', 'api/auth/*', 'api/account', 'api/account/*'];
+    /**
+     * Paths that stay reachable without two-factor authentication: the current user, the login flow itself (Fortify
+     * under /api/auth, including setting up 2FA and logging out) and the three actions of Mijn account, by exact path.
+     * Warning: a new route under /api/auth is reachable without 2FA, so put only login and 2FA steps there; a new
+     * Mijn-account route is blocked until it is added here on purpose (TwoFactorTest checks this list).
+     */
+    private const ALLOWED = ['api/user', 'api/auth/*', 'api/account', 'api/account/wachtwoord', 'api/account/overal-uitloggen'];
 
     public function __construct(private readonly TwoFactorRequirement $requirement) {}
 

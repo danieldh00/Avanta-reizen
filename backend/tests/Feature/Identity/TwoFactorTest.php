@@ -182,6 +182,18 @@ class TwoFactorTest extends TestCase
         $this->actingAs($office->refresh())->withHeaders(self::SPA)->getJson('/api/media')->assertOk();
     }
 
+    public function test_only_the_setup_paths_stay_reachable_while_two_factor_is_missing(): void
+    {
+        $this->requireFor('iedereen');
+        $user = User::factory()->create(['name' => 'Kim'])->refresh();
+        $this->actingAs($user)->withHeaders(self::SPA);
+
+        $this->patchJson('/api/account', ['name' => 'Kim de Vries'])->assertOk();
+        $this->getJson('/api/auth/user/confirmed-password-status')->assertOk();
+        $this->getJson('/api/gebruikers')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+        $this->postJson('/api/account/overal-uitloggen', ['password' => UserFactory::PASSWORD])->assertSuccessful();
+    }
+
     public function test_everyone_means_every_role(): void
     {
         $this->requireFor('iedereen');
