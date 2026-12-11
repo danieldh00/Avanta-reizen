@@ -54,11 +54,18 @@ class IdentityServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('ip:'.$request->ip()),
             ];
         });
-        // The 2FA code after the password: five attempts per minute per pending login (and per IP as a fallback).
-        RateLimiter::for('two-factor', function (Request $request): Limit {
+        // The 2FA code after the password, per pending login (the user's id; per IP as a fallback): five attempts per
+        // minute, and at most 20 per hour and 50 per day, so someone with a leaked password cannot guess the six-digit
+        // code over time. Logging in again does not reset these limits, because the key is the user, not the session.
+        RateLimiter::for('two-factor', function (Request $request): array {
             $pending = $request->session()->get('login.id');
+            $key = is_scalar($pending) ? 'login:'.$pending : 'ip:'.$request->ip();
 
-            return Limit::perMinute(5)->by(is_string($pending) ? 'login:'.$pending : 'ip:'.$request->ip());
+            return [
+                Limit::perMinute(5)->by('minute|'.$key),
+                Limit::perHour(20)->by('hour|'.$key),
+                Limit::perDay(50)->by('day|'.$key),
+            ];
         });
         RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
 

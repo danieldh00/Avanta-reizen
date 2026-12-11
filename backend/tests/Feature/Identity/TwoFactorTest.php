@@ -131,6 +131,26 @@ class TwoFactorTest extends TestCase
         $this->withHeaders(self::SPA)->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertTooManyRequests();
     }
 
+    public function test_the_challenge_has_an_hourly_limit_that_a_new_login_does_not_reset(): void
+    {
+        $user = User::factory()->create(['email' => 'kim@example.com']);
+        $secret = $this->withTwoFactor($user);
+        $login = fn () => $this->withHeaders(self::SPA)->postJson('/api/auth/login', ['email' => 'kim@example.com', 'password' => UserFactory::PASSWORD]);
+
+        for ($round = 0; $round < 4; $round++) {
+            $this->travel(61)->seconds();
+            $login()->assertOk();
+            for ($attempt = 0; $attempt < 5; $attempt++) {
+                $this->withHeaders(self::SPA)->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
+            }
+        }
+
+        $this->travel(61)->seconds();
+        $login()->assertOk();
+        $this->withHeaders(self::SPA)->postJson('/api/auth/two-factor-challenge', ['code' => $this->code($secret)])->assertTooManyRequests();
+        $this->assertGuest();
+    }
+
     public function test_switching_off_needs_the_password_and_is_audited_with_mail(): void
     {
         Notification::fake();

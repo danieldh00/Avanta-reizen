@@ -15,7 +15,7 @@ titel: Tweestapsverificatie in de nieuwe stack (fase 3.6)
 - Backend: Fortify-functie `twoFactorAuthentication` (bevestigen met een eerste code, wachtwoord opnieuw bevestigen
   binnen 15 minuten) onder `/api/auth`; migratie 0010 (`two_factor_secret`, `two_factor_recovery_codes`,
   `two_factor_confirmed_at` op `users`); geheim en herstelcodes versleuteld met de app-sleutel. Limiet op de
-  inlogcode: 5 per minuut per inlogpoging.
+  inlogcode per gebruiker: 5 per minuut, 20 per uur en 50 per dag (opnieuw inloggen zet de teller niet terug).
 - Instelling `two_factor_required_for` (groep `toegang`); middleware `RequireTwoFactor` in de groep `api` weigert
   alles behalve `/api/user`, `/api/auth/*` en `/api/account*` met 403 `two_factor_required` zolang het verplicht is
   en nog niet aan staat. `/api/user` geeft `two_factor_enabled` en `two_factor_required`.
