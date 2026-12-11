@@ -1,8 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Domains\Audit\PurgeAuditLogCommand;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Retention of the audit log (24 months). Runs once the scheduler runs in the containers (ops/).
+Schedule::command(PurgeAuditLogCommand::class)->dailyAt('03:30')->timezone('Europe/Amsterdam');
