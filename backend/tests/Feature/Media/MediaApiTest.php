@@ -13,6 +13,7 @@ use App\Domains\Media\ProcessUploadJob;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -291,10 +292,10 @@ class MediaApiTest extends TestCase
         $first = $items->first();
         $this->assertIsArray($first);
         $this->assertSame(['id', 'name'], array_keys($first));
+        // Sorted by the database collation, as the other lists are.
         $names = $items->pluck('name')->all();
-        $sorted = $names;
-        sort($sorted);
-        $this->assertSame($sorted, $names);
+        $expected = DB::table('trip_categories')->where('kind', 'bestemming')->orderBy('name')->pluck('name')->all();
+        $this->assertSame($expected, $names);
         $this->assertContains('Nederland', $names);
     }
 }
