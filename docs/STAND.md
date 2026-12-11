@@ -11,15 +11,17 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 ## Klaar
 | Pakket | Wat | PR |
 |---|---|---|
-| 0.1 | Monorepo-skelet en ADR's | (deze PR) |
+| 0.1 | Monorepo-skelet en ADR's | #178 |
+| 0.1b | CI-jobs `backend` (Pint, PHPUnit op PostgreSQL, composer audit) en `frontend` (vue-tsc, build, npm audit); Claude-reviews ook voor `backend/`, `frontend/`, `ops/` | (deze PR) |
 
 ## Volgende
-0.2 kwaliteitspoorten backend · 0.3 kwaliteitspoorten frontend · 0.4 CI en vangrails · 0.5 Docker en proxy ·
+CI-jobs `backend` en `frontend` + reviews ook voor de nieuwe mappen · 0.2 kwaliteitspoorten backend · 0.3 kwaliteitspoorten frontend · 0.4 CI en vangrails · 0.5 Docker en proxy ·
 0.6 mockup schermopbouw (3 opties) · 0.7a componentenbibliotheek · 0.7 inloggen + auditlog · 0.8 Claude-inrichting.
 
 ## Snelheid (gemeten per fase)
 Nog geen schermen om te meten; de eerste meting volgt bij 0.7 (loginscherm tegen het huidige inlogscherm, 60 ms RTT).
 
 ## Open voor Daniël
+- Ruleset van main: de nieuwe jobs `backend` en `frontend` als verplichte controle toevoegen (komt ook in de afvinklijst van 0.4).
 - Na 0.4: afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`).
 - Na 0.6: keuze uit drie mockups voor de schermopbouw.
