@@ -54,10 +54,13 @@ class UploadMediaController
         try {
             ProcessUploadJob::dispatch($media->id, $path);
         } catch (Throwable $failure) {
-            // Without a job the row would stay "processing" for ever: mark it failed and drop the upload.
-            $media->status = MediaStatus::Failed;
-            $media->save();
+            // Without a job the row would stay "processing" for ever: drop the upload and mark the row failed. Both in
+            // their own rescue, so the dispatch error always decides the response.
             rescue(fn () => Storage::disk(Media::INCOMING_DISK)->delete($path), report: false);
+            rescue(function () use ($media): void {
+                $media->status = MediaStatus::Failed;
+                $media->save();
+            });
             throw $failure;
         }
 
