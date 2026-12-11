@@ -23,3 +23,17 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   minimaal 12 tekens en niet bekend uit datalekken; `--password-stdin` voor scripts).
 - Inloggen, mislukte pogingen, blokkades en uitloggen staan in het auditlog (`audit_log`, append-only via een
   databasetrigger, IP ingekort, nooit het getypte e-mailadres).
+
+## Instellingen (`app/Domains/Settings`)
+- Beheer > Instellingen via `GET /api/instellingen` (groepen en secties), `GET /api/instellingen/{groep}/{sectie}`
+  (velden met huidige waarden) en `PATCH /api/instellingen/{groep}/{sectie}` met `{"values": {"<sleutel>": …}}`.
+  Alleen met het recht `systeem`; 60 verzoeken per minuut per gebruiker.
+- Een instelling is een `SettingField` (type, label, hulptekst, standaardwaarde, grenzen) in een `SettingSection` van
+  een `SettingGroup`. Een domein registreert zijn eigen groep in de `boot()` van zijn service provider met
+  `app(SettingsRegistry::class)->add(...)`; een sleutel (snake_case) mag maar één keer voorkomen. Geen eigen tabel of
+  losse env-variabele voor een instelling.
+- Andere domeinen lezen een waarde met `app(SettingsService::class)->get('<sleutel>')`: opgeslagen waarde, anders de
+  standaardwaarde. Alleen afwijkende waarden staan in de tabel `settings`.
+- Opslaan gebeurt per sectie in één transactie met één auditregel (`settings.updated`, alleen de gewijzigde sleutels).
+  Geheimen (`SettingType::Secret`) staan versleuteld met `APP_KEY` in de database, gaan nooit naar de SPA (alleen
+  `is_set`) en blijven ongewijzigd bij een leeg veld.
