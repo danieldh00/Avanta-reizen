@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterView, useRoute, useRouter } from 'vue-router';
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { logout } from '@/api/auth';
 import { AppButton, AppShell, NoticeMessage, type Crumb } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
@@ -47,8 +47,16 @@ const signOut = useSubmit(async () => {
   <AppShell v-if="user" :groups="groups" :crumbs="crumbs" :user="shellUser" site-href="/">
     <template #user-menu>
       <NoticeMessage v-if="signOut.error.value" tone="error">{{ signOut.error.value }}</NoticeMessage>
+      <RouterLink class="crm-layout__account" to="/app/account">Mijn account</RouterLink>
       <AppButton variant="outline" :busy="signOut.busy.value" @click="signOut.submit">Uitloggen</AppButton>
     </template>
     <RouterView />
   </AppShell>
 </template>
+
+<style scoped>
+.crm-layout__account {
+  display: block;
+  padding: 0.5rem 0;
+}
+</style>

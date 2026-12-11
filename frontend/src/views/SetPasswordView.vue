@@ -1,13 +1,29 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { resetPassword } from '@/api/account';
 import { acceptInvite } from '@/api/users';
 import { AppButton, NoticeMessage, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { LOGIN_ROUTE } from '@/router/guard';
 
-// /wachtwoord-instellen?token=…&email=…: the first password of an invited user. Public route; the token from the
-// mail is the proof. Afterwards the user logs in on the normal login screen.
+// /wachtwoord-instellen?token=…&email=…: the first password of an invited user (purpose invite), and
+// /wachtwoord-herstellen?token=…&email=…: a new password after "Wachtwoord vergeten" (purpose reset). Public routes;
+// the token from the mail is the proof. Afterwards the user logs in on the normal login screen.
+const props = withDefaults(defineProps<{ purpose?: 'invite' | 'reset' }>(), { purpose: 'invite' });
+const TEXT = {
+  invite: {
+    title: 'Wachtwoord instellen',
+    incomplete: 'Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe uitnodiging.',
+    button: 'Wachtwoord instellen',
+  },
+  reset: {
+    title: 'Nieuw wachtwoord kiezen',
+    incomplete: 'Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe link aan.',
+    button: 'Wachtwoord opslaan',
+  },
+} as const;
+const text = computed(() => TEXT[props.purpose]);
 const route = useRoute();
 const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''));
 const email = computed(() => (typeof route.query.email === 'string' ? route.query.email : ''));
@@ -17,12 +33,13 @@ const done = ref<string | null>(null);
 
 const submit = useSubmit(async () => {
   try {
-    done.value = await acceptInvite({
+    const input = {
       email: email.value,
       token: token.value,
       password: password.value,
       confirmation: confirmation.value,
-    });
+    };
+    done.value = props.purpose === 'reset' ? await resetPassword(input) : await acceptInvite(input);
   } finally {
     password.value = '';
     confirmation.value = '';
@@ -38,13 +55,13 @@ const generalError = computed(() =>
 <template>
   <main class="set-password">
     <p class="set-password__brand">Avanta Reizen</p>
-    <h1>Wachtwoord instellen</h1>
+    <h1>{{ text.title }}</h1>
     <template v-if="done">
       <NoticeMessage tone="success">{{ done }}</NoticeMessage>
       <p><RouterLink :to="{ name: LOGIN_ROUTE }">Naar inloggen</RouterLink></p>
     </template>
     <NoticeMessage v-else-if="token === '' || email === ''" tone="error">
-      Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe uitnodiging.
+      {{ text.incomplete }}
     </NoticeMessage>
     <form v-else class="set-password__form" novalidate @submit.prevent="submit.submit">
       <p>Kies een wachtwoord voor {{ email }}. Minimaal 12 tekens; een lange zin is sterk en goed te onthouden.</p>
@@ -65,7 +82,10 @@ const generalError = computed(() =>
         autocomplete="new-password"
         required
       />
-      <AppButton type="submit" :busy="submit.busy.value">Wachtwoord instellen</AppButton>
+      <AppButton type="submit" :busy="submit.busy.value">{{ text.button }}</AppButton>
+      <p v-if="purpose === 'reset' && linkError">
+        <RouterLink to="/wachtwoord-vergeten">Vraag een nieuwe link aan</RouterLink>
+      </p>
     </form>
   </main>
 </template>

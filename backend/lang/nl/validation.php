@@ -10,7 +10,9 @@ return [
     ],
     'boolean' => ':Attribute moet ja of nee zijn.',
     'confirmed' => ':Attribute komt niet overeen met de bevestiging.',
+    'current_password' => 'Het huidige wachtwoord klopt niet.',
     'date' => ':Attribute is geen geldige datum.',
+    'different' => ':Attribute moet anders zijn dan het :other.',
     'email' => ':Attribute is geen geldig e-mailadres.',
     'exists' => 'De gekozen :attribute bestaat niet.',
     'in' => ':Attribute: kies een van de mogelijkheden.',
@@ -37,6 +39,7 @@ return [
     'uuid' => ':Attribute is geen geldige verwijzing.',
 
     'attributes' => [
+        'current_password' => 'huidige wachtwoord',
         'email' => 'e-mailadres',
         'name' => 'naam',
         'password' => 'wachtwoord',
