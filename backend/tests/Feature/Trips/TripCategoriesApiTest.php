@@ -11,6 +11,7 @@ use App\Domains\Media\MediaStatus;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\TripCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -64,7 +65,16 @@ class TripCategoriesApiTest extends TestCase
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['name' => 'x', 'kind' => 'type'])->assertForbidden();
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson(self::URL.'/'.$category->id, ['name' => 'x'])->assertForbidden();
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->deleteJson(self::URL.'/'.$category->id)->assertForbidden();
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->putJson(self::URL.'/'.$category->id.'/foto', ['media_id' => null])->assertForbidden();
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL.'/'.$category->id.'/samenvoegen', ['target_id' => $category->id])->assertForbidden();
         $this->assertDatabaseHas('trip_categories', ['id' => $category->id, 'name' => 'Kamperen']);
+    }
+
+    public function test_photo_and_merge_need_a_session(): void
+    {
+        $category = $this->travelType();
+        $this->withHeaders(self::SPA_ORIGIN)->putJson(self::URL.'/'.$category->id.'/foto', ['media_id' => null])->assertUnauthorized();
+        $this->withHeaders(self::SPA_ORIGIN)->postJson(self::URL.'/'.$category->id.'/samenvoegen', ['target_id' => $category->id])->assertUnauthorized();
     }
 
     public function test_all_countries_of_the_world_are_seeded_and_can_be_filtered(): void
@@ -237,6 +247,46 @@ class TripCategoriesApiTest extends TestCase
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/123')->assertNotFound();
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->patchJson(self::URL.'/'.Str::uuid(), ['name' => 'x'])->assertNotFound();
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->deleteJson(self::URL.'/'.Str::uuid())->assertNotFound();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->putJson(self::URL.'/'.Str::uuid().'/foto', ['media_id' => null])->assertNotFound();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->putJson(self::URL.'/123/foto', ['media_id' => null])->assertNotFound();
+        $target = $this->travelType()->id;
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL.'/'.Str::uuid().'/samenvoegen', ['target_id' => $target])->assertNotFound();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL.'/123/samenvoegen', ['target_id' => $target])->assertNotFound();
+    }
+
+    public function test_a_slug_taken_at_the_same_time_gets_a_field_error_not_a_500(): void
+    {
+        // Simulates another request that saves the same slug between the validation and the insert or update.
+        $sneakIn = function (TripCategory $category): void {
+            DB::table('trip_categories')->insert(['id' => (string) Str::uuid7(), 'slug' => $category->slug, 'name' => 'Tegelijk',
+                'kind' => 'type', 'created_at' => now(), 'updated_at' => now()]);
+        };
+        $office = $this->office();
+        $existing = $this->travelType();
+
+        TripCategory::creating($sneakIn);
+        TripCategory::updating($sneakIn);
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['name' => 'Wintersport', 'kind' => 'type'])
+            ->assertUnprocessable()->assertJsonValidationErrors('slug');
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->patchJson(self::URL.'/'.$existing->id, ['slug' => 'zomersport'])
+            ->assertUnprocessable()->assertJsonValidationErrors('slug');
+        $this->assertSame('kamperen', $existing->refresh()->slug);
+    }
+
+    public function test_a_country_that_changes_kind_at_the_same_time_is_not_linked(): void
+    {
+        $photo = $this->photo();
+        $country = $this->country('JO');
+        // Simulates another request that makes the country "overig" between the validation and the link.
+        Media::saving(function () use ($country): void {
+            DB::table('trip_categories')->where('id', $country->id)->update(['kind' => 'overig']);
+        });
+
+        $this->actingAs(User::factory()->role(Role::Editor)->create())->withHeaders(self::SPA_ORIGIN)
+            ->patchJson('/api/media/'.$photo->id, ['title' => 'Petra', 'country_ids' => [$country->id]])
+            ->assertUnprocessable()->assertJsonValidationErrors('country_ids');
+        $this->assertDatabaseMissing('media_countries', ['media_id' => $photo->id]);
+        $this->assertSame('Woestijn', $photo->refresh()->title);
     }
 
     public function test_a_photo_gets_its_countries_in_the_photo_library(): void
