@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Participants: throttles, the sealed columns for the key rotation (with the match keys) and `vault:rotate`.
+ * Participants: throttles, the sealed columns for the key rotation (with the match keys), `vault:rotate` and
+ * `persons:demo` (test data).
  */
 class PersonsServiceProvider extends ServiceProvider
 {
@@ -24,7 +25,7 @@ class PersonsServiceProvider extends ServiceProvider
         $sealed->registerRecompute('persons.match_key', fn (): int => app(PersonMatchKey::class)->recomputeAll());
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RotateVaultKeysCommand::class]);
+            $this->commands([RotateVaultKeysCommand::class, SeedDemoPersonsCommand::class]);
         }
     }
 

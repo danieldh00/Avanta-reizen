@@ -29,6 +29,7 @@ export { default as PanelTabs } from './PanelTabs.vue';
 export { default as PhotoGrid } from './PhotoGrid.vue';
 export { default as RadioGroup } from './RadioGroup.vue';
 export { default as SelectInput } from './SelectInput.vue';
+export { default as SensitiveBlock } from './SensitiveBlock.vue';
 export { default as SettingsForm } from './SettingsForm.vue';
 export { default as SidePanel } from './SidePanel.vue';
 export { default as SplitView } from './SplitView.vue';
