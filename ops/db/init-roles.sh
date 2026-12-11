@@ -10,7 +10,7 @@ set -eu
 export PGPASSWORD
 PGPASSWORD=$(cat "$POSTGRES_PASSWORD_FILE")
 
-quiet_session="SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_error_verbosity = 'terse';"
+quiet_session="SET log_statement = 'none'; SET log_min_duration_statement = -1; SET log_min_error_statement = 'panic'; SET log_error_verbosity = 'terse';"
 
 app_password=$(cat "$APP_DB_PASSWORD_FILE")
 {

@@ -81,6 +81,10 @@ fi
 fetch /spa-assets/does-not-exist.js
 expect "/spa-assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
 
+# Burst of 80 parallel requests: nginx must start answering 429 (limit 20/s, burst 40).
+limited=$(seq 1 80 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$base/api/status" | grep -c '^429$' || true)
+expect "/api/... -> rate limited under a burst ($limited x 429)" [ "$limited" -gt 0 ]
+
 if $containers; then
   cd "$(dirname "$0")"
   for service in api worker scheduler web app; do

@@ -6,6 +6,11 @@
 # ${VARS} are filled in by the image entrypoint (envsubst) from the container environment.
 
 # Scheme as seen by the visitor: the tunnel/proxy in front terminates TLS and says so in X-Forwarded-Proto.
+# Rate limit per client address (after real_ip) for everything Laravel answers; Laravel adds its own throttle per
+# route group on top. Anonymous /sanctum/csrf-cookie starts a database session, so it must not be unlimited.
+limit_req_zone $binary_remote_addr zone=laravel_rate:10m rate=20r/s;
+limit_req_status 429;
+
 map $http_x_forwarded_proto $forwarded_proto {
     default $scheme;
     https https;
