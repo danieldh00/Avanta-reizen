@@ -1,5 +1,7 @@
 <?php
 
+use App\Domains\Identity\User;
+
 return [
 
     /*
@@ -60,10 +62,9 @@ return [
     */
 
     'providers' => [
-        // Phase 0.7 switches this to the eloquent driver with App\Models\User (uuid, timestamptz).
         'users' => [
-            'driver' => 'database',
-            'table' => 'users',
+            'driver' => 'eloquent',
+            'model' => User::class,
         ],
     ],
 
@@ -107,5 +108,12 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+     * "Ingelogd blijven" (docs/adr/0007): how long the remember cookie lasts for users that may use it, and the
+     * longest a session of a user with rights on special personal data (gegevens.*) may last.
+     */
+    'remember_days' => (int) env('AUTH_REMEMBER_DAYS', 30),
+    'sensitive_session_hours' => 24,
 
 ];

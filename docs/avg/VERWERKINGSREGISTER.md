@@ -77,6 +77,7 @@ Opzet, stand 23-11-2026. Avanta Reizen stelt het register vast en houdt het bij.
 | Betrokkenen | Medewerkers, reisleiders en andere gebruikers van het CRM |
 | Gegevens | Naam, e-mail, rol, wachtwoord-hash, tweestapsgeheim (versleuteld), sessies, auditlog met ingekort IP-adres |
 | Bewaartermijn | Auditlog 24 maanden, IP-adres daarin 90 dagen |
+| Nieuwe stack (in opbouw) | `backend/` bewaart dezelfde gebruikersgegevens (naam, e-mail in kleine letters, wachtwoord-hash, sessies). Het auditlog daar is append-only (de database weigert wijzigen en verwijderen) en bewaart het IP-adres direct ingekort (IPv4 /24, IPv6 /48). Bij een mislukte inlogpoging wordt het getypte e-mailadres niet bewaard, alleen het id van de gebruiker als het adres bestaat. De bewaartermijn van 24 maanden krijgt vóór de livegang een eigen opruimtaak |
 
 ### 7. Back-ups
 
