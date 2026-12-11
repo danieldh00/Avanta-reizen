@@ -7,6 +7,7 @@ description: Bouwt een nieuw scherm in het CRM (/app/) volgens de vaste opbouw (
 
 Opbouw en regels: `docs/ARCHITECTUUR.md` §3a, `docs/WERKWIJZE.md` (*Leesbare code*) en `CLAUDE.md` (*Checklist voor
 elke nieuwe feature*). Kijk naar een bestaand scherm als voorbeeld, zoals `app/src/contact/message-routes.js`.
+Voorbeelden en aanroepen vind je met `graphify outline BESTAND` en `graphify callers NAAM` in plaats van brede greps.
 
 ## Stappen
 
