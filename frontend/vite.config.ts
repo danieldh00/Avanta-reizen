@@ -19,5 +19,8 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
+    // Own folder for built files, so nginx can send /spa-assets/ to the SPA without clashing with the old app's
+    // /css, /js and /images during the strangler phase (docs/adr/0003).
+    assetsDir: 'spa-assets',
   },
 });

@@ -19,7 +19,7 @@ const PINNED_IMAGE = /@sha256:[0-9a-f]{64}\b/;
  * Bekende images met een versietag; een verwijzing hiernaar moet een digest hebben. De tag moet op een versie lijken,
  * zodat `postgres://postgres:wachtwoord@…` en `chown node:node` niet meetellen.
  */
-const IMAGE_NAMES = /(?<![\w/:@.-])(postgres|node|aquasec\/trivy|zricethezav\/gitleaks|ghcr\.io\/zaproxy\/zaproxy):(?:v?\d[\w.-]*|stable|latest|lts[\w.-]*|alpine[\w.-]*)/g;
+const IMAGE_NAMES = /(?<![\w/:@.-])(postgres|node|aquasec\/trivy|zricethezav\/gitleaks|ghcr\.io\/zaproxy\/zaproxy|semgrep\/semgrep):(?:v?\d[\w.-]*|stable|latest|lts[\w.-]*|alpine[\w.-]*)/g;
 
 /**
  * Leest een bestand als regels met hun nummer.

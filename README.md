@@ -12,7 +12,9 @@ docker compose exec app node tools/import-wordpress.js   # content + afbeeldinge
 ### Nieuwe stack (in opbouw)
 De ombouw naar Laravel (JSON-API) en een Vue-SPA voor CRM, Beheer en reizigersaccount loopt naast de huidige app:
 `backend/` en `frontend/` (elk met een eigen README), besluiten in `docs/adr/`, de stand in `docs/STAND.md`. De huidige
-app in `app/` blijft werken tot de cutover.
+app in `app/` blijft werken tot de cutover. CI en vangrails van de nieuwe stack: `codeql.yml`, `semgrep.yml`,
+`guards.yml` (`tools/stack-guards.js`), `images.yml`; repo-instellingen in `docs/GITHUB-INSTELLINGEN.md`. Snelle
+controles vóór een push: `git config core.hooksPath .githooks`.
 
 Testomgeving op apps01 (`avanta.den-hollander.com`, losse binding op de bestaande Cloudflare-tunnel): zie `deploy/apps01/README.md`.
 Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-wordpress.js` en `DATABASE_URL=… node src/server.js`.

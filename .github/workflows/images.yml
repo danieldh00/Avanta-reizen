@@ -1,0 +1,93 @@
+name: Images
+
+# Bouwt de images van de nieuwe stack (ops/: api, web, db) met docker compose, start ze, draait de rooktest en scant
+# ze met Trivy. Zelfde aanpak als ci.yml: een job `changes` bepaalt of de PR iets raakt dat in een image komt, geen
+# paths-filter op workflowniveau (een overgeslagen job telt als geslaagd). Geheimen maakt ops/init-secrets.sh per run
+# aan; er staan geen geheimen in de repo of in deze workflow.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: images-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      images: ${{ steps.scope.outputs.images }}
+    steps:
+      - name: Raakt deze wijziging een image?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$NUMBER" ]; then
+            echo "images=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename') || { echo "images=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if echo "$files" | grep -Eq '^(ops/|backend/|frontend/|app/Dockerfile|app/package|deploy/apps01/app-rol\.sql|\.github/workflows/images\.yml)'; then
+            echo "images=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "images=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # De naam `ops-images` is bedoeld als verplichte controle op main (docs/GITHUB-INSTELLINGEN.md).
+  ops-images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    defaults:
+      run:
+        working-directory: ops
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Tot ops/ op main staat (pakket 0.5) is er niets te bouwen; de job slaagt dan zonder stappen.
+      - name: Is er een compose-bestand?
+        id: present
+        working-directory: .
+        run: |
+          if [ -f ops/docker-compose.yml ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; echo "Nog geen ops/docker-compose.yml: niets te bouwen."; fi
+      - name: Geheimen voor deze run en images bouwen
+        if: steps.present.outputs.build == 'true'
+        run: |
+          ./init-secrets.sh
+          docker compose build
+      - name: Starten en wachten op gezond
+        if: steps.present.outputs.build == 'true'
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+      - name: Rooktest
+        if: steps.present.outputs.build == 'true'
+        run: ./smoke-test.sh --containers
+      - name: Status en logs bij een fout
+        if: failure() && steps.present.outputs.build == 'true'
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 80
+      # Zelfde scan als de job image in ci.yml; uitzonderingen alleen met reden in ops/.trivyignore.
+      - name: Image-scan (Trivy)
+        if: steps.present.outputs.build == 'true'
+        run: |
+          for image in avanta-api:local avanta-web:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" "$TRIVY_IMAGE" \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /src/.trivyignore \
+              --exit-code 1 --no-progress "$image"
+          done
+      - name: Opruimen
+        if: always() && steps.present.outputs.build == 'true'
+        run: docker compose down -v
