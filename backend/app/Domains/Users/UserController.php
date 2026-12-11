@@ -19,7 +19,7 @@ class UserController
     public function index(): JsonResponse
     {
         $users = User::query()
-            ->select(['id', 'name', 'email', 'role', 'email_verified_at', 'blocked_at', 'last_login_at', 'created_at'])
+            ->select(['id', 'name', 'email', 'role', 'email_verified_at', 'blocked_at', 'last_login_at', 'created_at', 'two_factor_secret', 'two_factor_confirmed_at'])
             ->orderBy('name')
             ->get();
 
@@ -79,6 +79,11 @@ class UserController
         return response()->json(['data' => $this->present($user)]);
     }
 
+    public function resetTwoFactor(Request $request, User $user): JsonResponse
+    {
+        return response()->json(['data' => $this->present($this->users->resetTwoFactor($this->actor($request), $user))]);
+    }
+
     /** @return array<string, string|bool|null> */
     private function present(User $user): array
     {
@@ -90,6 +95,7 @@ class UserController
             'role_label' => $user->role?->label(),
             'blocked' => $user->isBlocked(),
             'invite_pending' => $user->hasPendingInvite(),
+            'two_factor_enabled' => $user->hasTwoFactor(),
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'created_at' => $user->created_at->toIso8601String(),
         ];

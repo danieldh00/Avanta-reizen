@@ -21,6 +21,8 @@ const OFFICE = {
   role_label: 'Kantoor',
   permissions: ['reizen'],
   trip_scoped: false,
+  two_factor_enabled: false,
+  two_factor_required: false,
 };
 
 const NAV: DomainNav[] = [

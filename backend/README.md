@@ -23,6 +23,14 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   minimaal 12 tekens en niet bekend uit datalekken; `--password-stdin` voor scripts).
 - Inloggen, mislukte pogingen, blokkades en uitloggen staan in het auditlog (`audit_log`, append-only via een
   databasetrigger, IP ingekort, nooit het getypte e-mailadres).
+- Tweestapsverificatie (TOTP, Fortify): aanzetten met `POST /api/auth/user/two-factor-authentication` na
+  `POST /api/auth/user/confirm-password`, bevestigen met `POST /api/auth/user/confirmed-two-factor-authentication`,
+  herstelcodes via `/api/auth/user/two-factor-recovery-codes`. Na een geslaagde login met 2FA antwoordt
+  `/api/auth/login` met `two_factor: true`; daarna `POST /api/auth/two-factor-challenge` (`code` of
+  `recovery_code`; per gebruiker 5 per minuut, 20 per uur, 50 per dag). Geheim en herstelcodes staan versleuteld met `APP_KEY` in `users`.
+- Verplicht maken via de instelling `two_factor_required_for` (`niemand`, `gegevens`, `iedereen`):
+  `RequireTwoFactor` laat dan alleen `/api/user`, `/api/auth/*` en `/api/account*` door (403 `two_factor_required`).
+  Een beheerder zet het voor een ander uit met `POST /api/gebruikers/{id}/tweestapsverificatie-uitzetten`.
 
 ## Auditlog (`app/Domains/Audit`)
 - `GET /api/auditlog` (50 per pagina, nieuwste eerst) met de filters `gebruiker` (id of `systeem`), `actie`, `soort`,

@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Settings\SettingsRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,11 @@ class IdentityServiceProvider extends ServiceProvider
                 'auth.logout' => 'Uitgelogd',
                 'auth.failed' => 'Inloggen mislukt',
                 'auth.lockout' => 'Tijdelijk geblokkeerd na te veel pogingen',
+                'auth.two_factor_failed' => 'Verkeerde code bij tweestapsverificatie',
+                'auth.recovery_code_used' => 'Ingelogd met een herstelcode',
+                'user.two_factor_enabled' => 'Tweestapsverificatie aangezet',
+                'user.two_factor_disabled' => 'Tweestapsverificatie uitgezet',
+                'user.recovery_codes_generated' => 'Nieuwe herstelcodes gemaakt',
             ])
             ->subject(User::class, 'Gebruiker'));
         if ($this->app->runningInConsole()) {
@@ -48,9 +54,23 @@ class IdentityServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('ip:'.$request->ip()),
             ];
         });
+        // The 2FA code after the password, per pending login (the user's id; per IP as a fallback): five attempts per
+        // minute, and at most 20 per hour and 50 per day, so someone with a leaked password cannot guess the six-digit
+        // code over time. Logging in again does not reset these limits, because the key is the user, not the session.
+        RateLimiter::for('two-factor', function (Request $request): array {
+            $pending = $request->session()->get('login.id');
+            $key = is_scalar($pending) ? 'login:'.$pending : 'ip:'.$request->ip();
+
+            return [
+                Limit::perMinute(5)->by('minute|'.$key),
+                Limit::perHour(20)->by('hour|'.$key),
+                Limit::perDay(50)->by('day|'.$key),
+            ];
+        });
         RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
 
         Event::subscribe(AuthAuditSubscriber::class);
+        $this->app->make(SettingsRegistry::class)->add(SecuritySettings::group());
 
         $this->defineGates();
     }

@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
  */
 class CurrentUserController
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, TwoFactorRequirement $twoFactor): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -25,6 +25,8 @@ class CurrentUserController
             'permissions' => array_map(fn (Permission $permission): string => $permission->value, $user->permissions()),
             'trip_scoped' => $user->role?->isTripScoped() ?? false,
             'may_stay_logged_in' => $user->mayStayLoggedIn(),
+            'two_factor_enabled' => $user->hasTwoFactor(),
+            'two_factor_required' => $twoFactor->appliesTo($user),
         ]);
     }
 }

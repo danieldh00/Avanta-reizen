@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * A user of the CRM, Beheer or the traveller account.
@@ -20,12 +21,15 @@ use Illuminate\Notifications\Notifiable;
  * @property Role|null $role
  * @property CarbonImmutable|null $blocked_at
  * @property CarbonImmutable|null $last_login_at
+ * @property string|null $two_factor_secret
+ * @property string|null $two_factor_recovery_codes
+ * @property CarbonImmutable|null $two_factor_confirmed_at
  * @property CarbonImmutable $created_at
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasUuids, Notifiable;
+    use HasFactory, HasUuids, Notifiable, TwoFactorAuthenticatable;
 
     /** @var list<string> */
     // `role` is not fillable on purpose: a role is only set explicitly by code that checked the right (user:create,
@@ -33,7 +37,7 @@ class User extends Authenticatable
     protected $fillable = ['name', 'email', 'password'];
 
     /** @var list<string> */
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     /**
      * Rights of the user, from the role. Without a role there are none.
@@ -90,6 +94,20 @@ class User extends Authenticatable
         return true;
     }
 
+    /** Two-factor authentication is on: set up and confirmed with a first code (Fortify, `confirm` option). */
+    public function hasTwoFactor(): bool
+    {
+        // Raw attributes: a user built in memory (not read from the database) has no 2FA columns at all.
+        return ($this->attributes['two_factor_secret'] ?? null) !== null
+            && ($this->attributes['two_factor_confirmed_at'] ?? null) !== null;
+    }
+
+    /** Whether the role gives rights on special personal data (gegevens.*). */
+    public function hasSpecialDataRights(): bool
+    {
+        return ! $this->mayStayLoggedIn();
+    }
+
     /**
      * @return array<string, string>
      */
@@ -101,6 +119,7 @@ class User extends Authenticatable
             'role' => Role::class,
             'blocked_at' => 'immutable_datetime',
             'last_login_at' => 'immutable_datetime',
+            'two_factor_confirmed_at' => 'immutable_datetime',
         ];
     }
 

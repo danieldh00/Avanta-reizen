@@ -6,9 +6,10 @@ import { AppButton, ConfirmDialog, NoticeMessage, PageHeader, showToast, TextInp
 import { useSubmit } from '@/composables/useSubmit';
 import { LOGIN_ROUTE } from '@/router/guard';
 import { clearSession, renameSessionUser, useSession } from '@/session';
+import TwoFactorSection from './TwoFactorSection.vue';
 
-// /app/account (Mijn account): the user's own name, a new password (needs the current one) and logging out on every
-// device. E-mail address and role are shown only; an administrator changes them.
+// /app/account (Mijn account): the user's own name, a new password (needs the current one), two-factor
+// authentication and logging out on every device. E-mail address and role are shown only; an administrator changes them.
 const router = useRouter();
 const { user } = useSession();
 
@@ -60,6 +61,8 @@ const signOutEverywhere = useSubmit(async () => {
         <div><AppButton type="submit" :busy="saveName.busy.value">Opslaan</AppButton></div>
       </form>
     </section>
+
+    <div class="my-account__section"><TwoFactorSection /></div>
 
     <section class="my-account__section" aria-labelledby="my-account-password">
       <h2 id="my-account-password">Wachtwoord wijzigen</h2>
