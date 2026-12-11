@@ -1,0 +1,50 @@
+# backend/ — werkgeheugen (Laravel-API)
+
+Pure JSON-API van de nieuwe stack (`docs/adr/0001`). Bij tegenspraak geldt de root-`CLAUDE.md`; dit bestand vult hem
+aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs, meldingen aan gebruikers
+(`lang/nl/`) en PR-teksten in het **Nederlands**.
+
+## Kaart
+| Pad | Inhoud |
+|---|---|
+| `app/Domains/<Onderwerp>/` | alles van één domein: model, controller, service provider, commando's, `<onderwerp>-routes.php` |
+| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create` |
+| `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`) |
+| `app/Domains/System/` | `/api/status` |
+| `app/Support/DomainRoutes.php` | laadt elk `*-routes.php` onder `app/Domains/` (geen `routes/web.php`) |
+| `app/Providers/AppServiceProvider.php` | strikte modellen buiten productie, limieten per routegroep |
+| `bootstrap/app.php` | routes, `statefulApi`, limiet op `/sanctum/csrf-cookie`, JSON-fouten |
+| `config/` | enige plek voor `env()` (`tools/stack-guards.js`); CORS staat uit (`config/cors.php`) |
+| `database/migrations/` | `NNNN_naam.php`, laatste in `database/laatste-migratie.txt` |
+| `lang/nl/` | meldingen van Fortify en de invoercontrole |
+| `tests/Feature/<Onderwerp>/`, `tests/Unit/` | PHPUnit op PostgreSQL (`app_test`), nooit SQLite |
+
+## Commando's
+```sh
+composer install
+php artisan test                      # cloud-sandbox: DB_HOST/DB_PORT/DB_USERNAME komen uit de SessionStart-hook
+vendor/bin/pint --test                # opmaak (composer lint)
+php -d memory_limit=1G vendor/phpstan/phpstan/phpstan analyse --no-progress   # Larastan level max (composer analyse)
+php artisan test --coverage --min=80  # zoals CI (pcov nodig)
+```
+Weigert de sandbox de downloads van `composer install`, haal dan de pakketten uit `composer.lock` op met
+`git fetch --depth 1` per pakket en draai daarna `composer dump-autoload` (werkwijze in de projectgeheugen-notities).
+
+## Regels
+- **Datamodel** (`docs/adr/0005`, `tests/Unit/MigrationConventionsTest.php`): primaire sleutel `uuid` (`HasUuids`),
+  verwijzingen `foreignUuid`, tijden `timestampTz`/`timestampsTz`, bedragen in centen als `bigInteger`, geen
+  `float`/`decimal`, geen `morphs`, geen `softDeletes`. CHECK-constraints in de migratie zelf.
+- **Migraties**: één bestand per migratie met het eerstvolgende nummer, bestandsnaam ook in
+  `database/laatste-migratie.txt` (geeft met opzet een conflict). Een migratie op `main` verandert nooit meer;
+  eerst toevoegen, weghalen of verplicht maken pas in een latere release. Skill `/nieuwe-migratie`.
+- **Routes**: alleen in `app/Domains/<Onderwerp>/<onderwerp>-routes.php`. Elke routegroep een eigen limiet
+  (`RateLimiter::for` in de service provider van het domein of `AppServiceProvider`) en `auth:sanctum` tenzij hij
+  bewust openbaar is. Antwoorden als JSON; invoer via een Form Request of `Validator`. Skill `/nieuwe-route`.
+- **Rechten op de server**: een id uit de URL altijd samen met eigenaar of recht opzoeken. Tests per route: zonder
+  sessie 401, ontbrekend recht 403, record van een ander 404.
+- **Auditlog**: elke beheeractie en elke inzage van bijzondere gegevens via `AuditLog::record`; nooit wachtwoorden,
+  tokens of de inhoud van persoonsgegevens in metadata.
+- **Gevoelige velden** (`docs/adr/0006`, `docs/beveiliging/SLEUTELBELEID.md`): eigen cast in het kluisformaat van de
+  oude app (AES-256-GCM, sleutel-id, AAD per blok); losse geheimen mogen Laravel `encrypted`.
+- **Geen `trustProxies`**: nginx geeft het echte IP als `REMOTE_ADDR` door (`docs/STAND.md`).
+- **Releasenotes**: elke wijziging in `backend/` krijgt een fragment `changes/<naam>.md`.

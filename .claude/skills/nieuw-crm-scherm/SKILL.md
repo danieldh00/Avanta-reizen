@@ -1,6 +1,6 @@
 ---
 name: nieuw-crm-scherm
-description: Bouwt een nieuw scherm in het CRM (/app/) volgens de vaste opbouw (routebestand, ingang van de module, menu, rechten, tests, design-controle, documentatie). Gebruik bij elk nieuw CRM- of Beheerscherm.
+description: Bouwt een nieuw scherm in het CRM van de oude app (app/, /app/) volgens de vaste opbouw (routebestand, ingang van de module, menu, rechten, tests, design-controle, documentatie). Gebruik bij een nieuw CRM- of Beheerscherm in app/; voor de nieuwe Vue-SPA is het /nieuw-scherm.
 ---
 
 # Nieuw CRM-scherm

@@ -1,6 +1,7 @@
 # AGENTS.md — Avanta Reizen
 
 Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/src/<map>/CLAUDE.md` (bestanden per map),
+`backend/CLAUDE.md` en `frontend/CLAUDE.md` (nieuwe stack: Laravel-API en Vue-SPA, stand in `docs/STAND.md`),
 `docs/ARCHITECTUUR.md` (modules en parallel werken), `README.md` (overzicht).
 **Eén bron voor de regels:** staat iets in beide, dan geldt `CLAUDE.md`; dit bestand is de snelle kaart.
 
@@ -19,12 +20,14 @@ Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/
 | `app/tools/import-wordpress.js` | import van www.avantareizen.nl |
 | `app/test/` | `node --test`, één `<onderwerp>.test.js` per module of scherm; DB-tests met `TEST_DATABASE_URL` |
 | `app/package.json`, `app/CHANGELOG.md` | versie en changelog (beide automatisch, nooit zelf) |
+| `backend/` | nieuwe Laravel-API: `app/Domains/<Onderwerp>/` (routes, modellen, commando's), migraties `NNNN_naam.php`; zie `backend/CLAUDE.md` |
+| `frontend/` | nieuwe Vue-SPA: `src/api/` (Zod-clients), `src/components/` (bibliotheek), `src/views/`, `e2e/`; zie `frontend/CLAUDE.md` |
 | `changes/` | releasenotes-fragmenten (zie `changes/README.md`) |
 | `tools/release-notes.js` | verwerkt fragmenten na de merge; controleert PR's (`--pull-request`) |
 | `tests/` | `node --test` voor de hulpmiddelen |
 | `docs/` | `WERKWIJZE.md` (projectonafhankelijk), `AVANTA-CONTEXT.md` (product), `ARCHITECTUUR.md` (modules, kernbestanden, parallel werken), `CLAUDE-sjabloon.md` |
-| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`, `design`), `skills/` (`/nieuwe-migratie`, `/nieuw-crm-scherm`, `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci`, `TEST_DATABASE_URL`), harde regels afvangen vóór een commando of schrijfactie (ook releasenotes vóór `git push`), ESLint op elk bewerkt bestand in `app/` |
-| `.github/workflows/` | `ci.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
+| `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`, `design`), `skills/` (`/nieuwe-migratie` (beide stacks), `/nieuwe-route` en `/nieuw-scherm` (nieuwe stack), `/nieuw-crm-scherm` (oude app), `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci` in `app/` en `frontend/`, `composer install`, `TEST_DATABASE_URL` en `DB_*`), harde regels afvangen vóór een commando of schrijfactie (ook releasenotes vóór `git push`, migraties op main, geen `backend/routes/web.php`), na elke bewerking ESLint (`app/`), ESLint + Prettier (`frontend/`) of Pint (`backend/`) |
+| `.github/workflows/` | `ci.yml` (ook jobs `backend`, `frontend`), `e2e.yml`, `codeql.yml`, `semgrep.yml`, `guards.yml`, `images.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
 
 ## Commando's
 ```sh
@@ -33,6 +36,9 @@ npm run lint && npm run typecheck                                # ESLint en JSD
 DATABASE_URL=postgres://… PORT=3400 node src/server.js           # site op http://localhost:3400/
 node --test "tests/*.test.js"                                    # releasescript (root)
 node tools/release-notes.js --check                              # fragmenten controleren
+node tools/stack-guards.js                                       # vangrails nieuwe stack
+cd backend && php artisan test && vendor/bin/pint --test         # nieuwe backend (zie backend/CLAUDE.md)
+cd frontend && npm run lint && npm run test:coverage             # nieuwe SPA (zie frontend/CLAUDE.md)
 ```
 
 ## Werkwijze en PR
@@ -40,7 +46,7 @@ node tools/release-notes.js --check                              # fragmenten co
   werkt `docs/WERKWIJZE.md` bij in dezelfde PR.**
 - Nooit rechtstreeks op `main`. Branch vers vanaf `origin/main` (`feature/<naam>` of `claude/<naam>`), kleine PR's,
   één onderwerp per PR.
-- Volgorde: wijzigen → geraakte tests → `changes/<naam>.md` (als `app/` wijzigt) → `README.md` bij features/setup →
+- Volgorde: wijzigen → geraakte tests → `changes/<naam>.md` (als `app/`, `backend/` of `frontend/` wijzigt) → `README.md` bij features/setup →
   push → draft-PR → *ready for review* → CI groen + verplichte **Claude code review** en **Claude security review** →
   bevindingen oplossen vóór auto-merge.
 - **Versie en `app/CHANGELOG.md` nooit zelf aanraken**; `release.yml` doet dat na de merge. Alleen docs/CI zonder

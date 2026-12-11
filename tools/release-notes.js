@@ -221,7 +221,9 @@ function evaluatePullRequest(change) {
     if (forbidden.includes(file.name)) problems.push(`${file.name} wordt na het mergen automatisch bijgewerkt; haal deze wijziging uit de PR en zet de notes in changes/<naam>.md.`);
   }
   if (change.versionLineChanged) problems.push(`Het versienummer in ${PACKAGE_PATH} wordt na het mergen automatisch verhoogd; haal die wijziging uit de PR.`);
+  // Tekstbestanden (.md, zoals een CLAUDE.md of README in een productmap) veranderen het product niet.
   const appChanged = change.files.some((file) => PRODUCT_FOLDERS.some((folder) => file.name.startsWith(`${folder}/`))
+    && !file.name.endsWith('.md')
     && !forbidden.includes(file.name)
     && !(file.status === 'A' && startFiles.includes(file.name)));
   const hasFragment = change.files.some((file) => file.status !== 'D' && /^changes\/(?!README\.md$)[^/]+\.md$/.test(file.name));

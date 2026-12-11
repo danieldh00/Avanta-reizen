@@ -42,8 +42,11 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   `CLAUDE_REVIEW_MODEL` (eerste review) en `CLAUDE_REVIEW_MODEL_PUSH` (per push). De reviews draaien op het
   Claude-abonnement (secret `CLAUDE_CODE_OAUTH_TOKEN`, aanmaken met `claude setup-token`).
 
-- **Geen Vue**: de ombouw naar Vue is op 25-11-2026 gestopt en helemaal teruggedraaid (besluit Daniël: trager dan de
-  schermen van de server; `docs/VUE-OMBOUW.md`). Schermen blijven server-gerenderd; niet opnieuw beginnen zonder zijn besluit.
+- **Twee stacks naast elkaar**: `app/` (Node, server-gerenderd) draait tot de overstap; de eerste Vue-poging binnen
+  `app/` is op 25-11-2026 teruggedraaid (`docs/VUE-OMBOUW.md`) en komt daar niet terug. Sinds 11-12-2026 bouwt Daniëls
+  ombouw de nieuwe stack in `backend/` (Laravel-API) en `frontend/` (Vue-SPA) voor CRM, Beheer en reizigersaccount;
+  de publieke site blijft voorlopig server-gerenderd (`docs/adr/0004`). Regels per stack: `backend/CLAUDE.md` en
+  `frontend/CLAUDE.md`; stand: `docs/STAND.md`.
 
 ## Stack en mappen
 Node 22 + Express 5 (routes met een patroon per parameter via `routePath`, `app/src/route-path.js`), server-gerenderde HTML, PostgreSQL 17 (enige database), geen CDN's. Eén bouwstap, alleen in het image: `app/tools/minify-public.js`
@@ -84,7 +87,7 @@ niet deze tabel (alleen een nieuwe map krijgt hier een regel).
 | `app/tools/layout-compare.js` | DOM-meting nieuw tegen live op 1440/375 (referentie `test/fixtures/layout-live.json`, test met `LAYOUT_BASE_URL`) |
 | `app/test/` | `node --test`, één `<onderwerp>.test.js` per module of scherm (bijv. `payments.test.js`, `cms-faq.test.js`); `units.test.js` zonder database, de rest met PostgreSQL via `TEST_DATABASE_URL`; `helpers/`, `fixtures/` |
 | `changes/`, `tools/`, `tests/` | releasenotes-fragmenten en het releasescript (root) |
-| `backend/`, `frontend/` | nieuwe stack in opbouw (Laravel-API en Vue-SPA, strangler naast `app/`); besluiten in `docs/adr/`, stand in `docs/STAND.md`. Code, identifiers en codecommentaar daar in het Engels; docs en UI-teksten in het Nederlands |
+| `backend/`, `frontend/` | nieuwe stack in opbouw (Laravel-API en Vue-SPA, strangler naast `app/`); eigen werkgeheugen in `backend/CLAUDE.md` en `frontend/CLAUDE.md`, besluiten in `docs/adr/`, stand in `docs/STAND.md`. Code, identifiers en codecommentaar daar in het Engels; docs en UI-teksten in het Nederlands |
 
 Regels:
 - **HTML altijd via `html\`…\``** (escapet alles); `raw()` alleen voor HTML die bij de import door `sanitizeHtml` is gegaan.

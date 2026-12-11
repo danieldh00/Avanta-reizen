@@ -4,7 +4,7 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Fase 0 (fundament), pakket 0.7 (inloggen + auditlog), deel 2 inlogscherm in de SPA. Klaar: 0.1–0.4. 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Fase 0 (fundament), pakket 0.8 (Claude-inrichting en structuurcheck M0). Klaar: 0.1–0.7. 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
@@ -20,11 +20,12 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 | 0.6 | Schermopbouw: drie mockups, Daniël koos optie B (gedeeld scherm: lijst links, zijpaneel van 520 px rechts; onder 1024 px schermvullend, onder 720 px ingeklapt menu) | geen code |
 | 0.7 (deel 1) | Backend inloggen: gebruikers (uuid), Fortify headless + Sanctum SPA onder `/api/auth`, `/api/user`, ingelogd blijven per rol, append-only auditlog met bewaartermijn (`audit:purge`), `user:create`; migraties 0001–0003 | #186 |
 | 0.7a | Componentenbibliotheek in `frontend/src/components/` (AppShell, PageHeader, FilterBar, DataList, SplitView, SidePanel, PanelTabs, invoervelden met MoneyInput in centen, ActionBar, ConfirmDialog, StatusBadge, meldingen, staten, ExportButton), elk met Vitest + axe; lintregel en conventietest tegen kale tabellen, invoer, knoppen en dialogen in views; voorbeeldpagina `/componenten` alleen in ontwikkeling | #187 |
-| 0.7 (deel 2) | Inlogscherm in de SPA (`/inloggen`, terug naar `?terug=`), uitloggen, Nederlandse meldingen van Laravel (`lang/nl`), CORS uit, limiet op `/sanctum/csrf-cookie`, e2e-test van inloggen | (deze PR) |
+| 0.7 (deel 2) | Inlogscherm in de SPA (`/inloggen`, terug naar `?terug=`), uitloggen, Nederlandse meldingen van Laravel (`lang/nl`), CORS uit, limiet op `/sanctum/csrf-cookie`, e2e-test van inloggen | #189 |
+| 0.8 (deel 1) | Claude-inrichting voor de nieuwe stack: `backend/CLAUDE.md`, `frontend/CLAUDE.md`, hooks (sandbox met `app_test` en `DB_*`, Pint/ESLint/Prettier na elke bewerking, migraties en `routes/web.php` bewaakt), skills `/nieuwe-route` en `/nieuw-scherm`, `/nieuwe-migratie` en `/pr-afronden` voor beide stacks; `.md` in een productmap vraagt geen releasenotes | (deze PR) |
 
 ## Volgende
 0.5 Docker en proxy ·
-0.8 Claude-inrichting en structuurcheck M0.
+0.8 deel 2: structuurcheck M0 (.xlsx in de projectbestanden).
 
 ## Snelheid (gemeten per fase)
 - 0.7 inlogscherm: eerste keer laden 185 kB JS (63 kB gzip) in de hoofdbundel plus 9 kB (4 kB gzip) voor het
