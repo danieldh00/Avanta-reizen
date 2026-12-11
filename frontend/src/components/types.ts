@@ -1,0 +1,45 @@
+/**
+ * Prop types of the library components, in a plain .ts file so every tool (ESLint's type service included) sees them;
+ * types exported from a .vue file are only visible to vue-tsc.
+ */
+
+/** One column of a DataList. */
+export interface DataColumn<Item> {
+  key: string;
+  label: string;
+  /** Low-priority columns disappear while the side panel is open (`compact`). */
+  priority?: 'high' | 'low';
+  align?: 'start' | 'end';
+  sortable?: boolean;
+  /** Plain text of the cell; a slot named `cell-<key>` replaces it. */
+  value?: (row: Item) => string | number;
+}
+
+/** Sort order of a DataList. */
+export interface DataSort {
+  key: string;
+  direction: 'asc' | 'desc';
+}
+
+/** One quick filter of FilterChips. */
+export interface FilterChip {
+  value: string;
+  label: string;
+  count?: number;
+}
+
+/** One tab of PanelTabs. */
+export interface PanelTab {
+  key: string;
+  label: string;
+  count?: number;
+}
+
+/** One choice of SelectInput or RadioGroup. */
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Colour of a StatusBadge; each domain maps its own statuses to one of these. */
+export type BadgeTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'outline' | 'cancelled';

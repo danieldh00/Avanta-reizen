@@ -43,6 +43,8 @@ jobs:
             exit 0
           fi
           files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename') || { echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
+          files=$(printf '%s\n' "$files" | grep -Ev '\.md$' || true)
           if echo "$files" | grep -Eq '^(app/|tools/|deploy/|backend/|frontend/|ops/|docker-compose\.yml|Dockerfile|\.github/)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

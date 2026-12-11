@@ -26,7 +26,7 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   (`claude-review.yml`: jobs *Claude code review* en *Claude security review*, de verplichte controles; opmerkingen
   oplossen of met reden beantwoorden) → auto-merge. Na het mergen de branch verwijderen.
 - **Harde regel: nooit mergen zonder geslaagde Claude code review én security review** op de huidige head. Geen
-  admin-merge, geen bypass van de ruleset. Wat de workflow zelf bewust overslaat (docs/tests-only) valt erbuiten.
+  admin-merge, geen bypass van de ruleset. Wat de workflow zelf bewust overslaat (docs/tests-only, `.md`-bestanden) valt erbuiten.
 - Loopt `main` voor op je branch: `git fetch origin main && git rebase origin/main` vlak voor de merge.
 - **Versie en releasenotes zijn automatisch**: een PR verandert `version` in `app/package.json` en `app/CHANGELOG.md`
   **niet**. Elke PR die `app/` wijzigt voegt één bestand `changes/<korte-naam>.md` toe (formaat: `changes/README.md`).
@@ -35,13 +35,18 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   fragment en commit naar `main` met `[skip ci]`. De PR-check `version-must-increase` bewaakt dat; alleen docs/CI zonder
   effect: label `geen-releasenotes`. Voor de push naar de beschermde `main` is het secret `RELEASE_PUSH_TOKEN` nodig
   (beheerder-PAT) met *Repository admin* als bypass in de ruleset.
-- **Kosten van de Claude-review** zijn begrensd: docs/tests-only wordt overgeslagen, concept-PR's worden niet
+- **Kosten van de Claude-review** zijn begrensd: docs/tests-only wordt overgeslagen, en `.md`-bestanden (docs,
+  `changes/`, README's, `CLAUDE.md`, `AGENTS.md`, skills) tellen in geen enkele workflow als code: een PR met alleen
+  `.md` laat geen tests en geen review draaien, de verplichte controles slagen dan zonder werk; concept-PR's worden niet
   gereviewd, een volgende push wordt alleen op het nieuwe deel beoordeeld; het model komt uit de repository-variabelen
   `CLAUDE_REVIEW_MODEL` (eerste review) en `CLAUDE_REVIEW_MODEL_PUSH` (per push). De reviews draaien op het
   Claude-abonnement (secret `CLAUDE_CODE_OAUTH_TOKEN`, aanmaken met `claude setup-token`).
 
-- **Geen Vue**: de ombouw naar Vue is op 25-11-2026 gestopt en helemaal teruggedraaid (besluit Daniël: trager dan de
-  schermen van de server; `docs/VUE-OMBOUW.md`). Schermen blijven server-gerenderd; niet opnieuw beginnen zonder zijn besluit.
+- **Twee stacks naast elkaar**: `app/` (Node, server-gerenderd) draait tot de overstap; de eerste Vue-poging binnen
+  `app/` is op 25-11-2026 teruggedraaid (`docs/VUE-OMBOUW.md`) en komt daar niet terug. Sinds 11-12-2026 bouwt Daniëls
+  ombouw de nieuwe stack in `backend/` (Laravel-API) en `frontend/` (Vue-SPA) voor CRM, Beheer en reizigersaccount;
+  de publieke site blijft voorlopig server-gerenderd (`docs/adr/0004`). Regels per stack: `backend/CLAUDE.md` en
+  `frontend/CLAUDE.md`; stand: `docs/STAND.md`.
 
 ## Stack en mappen
 Node 22 + Express 5 (routes met een patroon per parameter via `routePath`, `app/src/route-path.js`), server-gerenderde HTML, PostgreSQL 17 (enige database), geen CDN's. Eén bouwstap, alleen in het image: `app/tools/minify-public.js`
@@ -82,7 +87,7 @@ niet deze tabel (alleen een nieuwe map krijgt hier een regel).
 | `app/tools/layout-compare.js` | DOM-meting nieuw tegen live op 1440/375 (referentie `test/fixtures/layout-live.json`, test met `LAYOUT_BASE_URL`) |
 | `app/test/` | `node --test`, één `<onderwerp>.test.js` per module of scherm (bijv. `payments.test.js`, `cms-faq.test.js`); `units.test.js` zonder database, de rest met PostgreSQL via `TEST_DATABASE_URL`; `helpers/`, `fixtures/` |
 | `changes/`, `tools/`, `tests/` | releasenotes-fragmenten en het releasescript (root) |
-| `backend/`, `frontend/` | nieuwe stack in opbouw (Laravel-API en Vue-SPA, strangler naast `app/`); besluiten in `docs/adr/`, stand in `docs/STAND.md`. Code, identifiers en codecommentaar daar in het Engels; docs en UI-teksten in het Nederlands |
+| `backend/`, `frontend/` | nieuwe stack in opbouw (Laravel-API en Vue-SPA, strangler naast `app/`); eigen werkgeheugen in `backend/CLAUDE.md` en `frontend/CLAUDE.md`, besluiten in `docs/adr/`, stand in `docs/STAND.md`. Code, identifiers en codecommentaar daar in het Engels; docs en UI-teksten in het Nederlands |
 
 Regels:
 - **HTML altijd via `html\`…\``** (escapet alles); `raw()` alleen voor HTML die bij de import door `sanitizeHtml` is gegaan.
@@ -182,6 +187,7 @@ smoketest het image. Layout controleren met `tools/design-check/check.js --paths
 ## Graphify (code-graph voor sessies)
 Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
 - `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
+- Zoek tekst-, SQL- of migratie-inhoud direct met `rg`, niet met `graphify query` (gemeten: zes keer duurder). `graphify callers` mist PHP-aanroepen via statische calls en `app()`: controleer PHP-callers altijd met `rg`.
 - `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na elke Edit/Write werkt de PostToolUse-hook
   `.claude/hooks/graphify-update.sh` de graaf op de achtergrond bij (ongeveer 1 seconde, faalt stil).
 - Sturing: `.claude/hooks/graphify-guard.sh` geeft bij Grep/Read een hint met graph-treffers (blokkeert nooit). Docs: `graphify section "<kopje>"`. Geen `graphify claude install`.

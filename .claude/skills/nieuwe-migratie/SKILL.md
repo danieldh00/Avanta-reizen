@@ -41,3 +41,20 @@ Volledige regels: `docs/ARCHITECTUUR.md` §3. Er loopt hoogstens één migratie-
 Een andere PR nam hetzelfde nummer. Rebase op `origin/main`, hernoem je bestand naar het volgende nummer, pas `id` en
 `laatste-migratie.txt` aan en draai de migratietests opnieuw. Een migratie die al op main staat verander je nooit
 (de PreToolUse-hook weigert dat ook).
+
+## Nieuwe stack (`backend/`)
+
+Zelfde principes, andere vorm (`backend/CLAUDE.md`, *Regels*):
+
+1. Nummer: `cat backend/database/laatste-migratie.txt`; het nieuwe bestand heet `backend/database/migrations/NNNN_korte_naam.php`
+   (vier cijfers, snake_case, Engels) en komt ook in `laatste-migratie.txt`.
+2. Anonieme klasse `return new class extends Migration` met `up()` en `down()`; een PHPDoc boven de klasse zegt wat en
+   waarom.
+3. Datamodel: `uuid('id')->primary()`, `foreignUuid(...)`, `timestampTz`/`timestampsTz`, bedragen in centen
+   (`bigInteger`), CHECK-constraints met `DB::statement`. Geen `id()`, `foreignId`, `timestamps()`, `float`/`decimal`,
+   `morphs`, `softDeletes` of SQLite-code: `tests/Unit/MigrationConventionsTest.php` weigert ze.
+4. Expand/contract zoals hierboven: eerst toevoegen, weghalen of verplicht maken pas in een latere release.
+5. Testen:
+   ```sh
+   cd backend && php artisan test --filter=MigrationConventions && php artisan test
+   ```

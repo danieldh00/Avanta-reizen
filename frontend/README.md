@@ -10,3 +10,19 @@ npm ci
 npm run dev          # http://localhost:5173/
 npm run build        # typecontrole (vue-tsc) en productiebuild in dist/
 ```
+
+## Componentenbibliotheek
+
+Schermen worden samengesteld uit de componenten in `src/components/` (ADR 0009), geïmporteerd uit `@/components`.
+De vaste opbouw is het gedeelde scherm (keuze 0.6, optie B): `AppShell` met daarin `SplitView`; links `PageHeader`,
+`FilterBar` en `DataList`, rechts bij een open record `SidePanel` met `PanelTabs`, invoervelden en `ActionBar`
+(Verwijderen links, Opslaan rechts). Onder 1024 px vult het zijpaneel het scherm, onder 720 px klapt het menu in en
+toont `DataList` kaarten.
+
+- Bekijk alle componenten met voorbeeldgegevens op `http://localhost:5173/componenten` (alleen `npm run dev`).
+- Views gebruiken geen kale `<table>`, `<input>`, `<select>`, `<textarea>`, `<dialog>` of `<button>`: ESLint en
+  `src/components/__tests__/conventions.test.ts` bewaken dat.
+- Bedragen in centen (`MoneyInput`, `formatEuro`; bind `v-model:invalid` en blokkeer Opslaan zolang het bedrag ongeldig is), tijden in Europe/Amsterdam (`formatDate`), exports alleen als
+  .xlsx (`ExportButton`).
+- Nieuw component: eigen bestand (onder 200 regels) in `src/components/`, export in `index.ts`, test met
+  `expectNoAxeViolations` in `src/components/__tests__/`.

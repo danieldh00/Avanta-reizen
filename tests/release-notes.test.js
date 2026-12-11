@@ -78,6 +78,12 @@ test('evaluatePullRequest: wijziging in backend/ of frontend/ vraagt ook om rele
   assert.deepEqual(notes.evaluatePullRequest({ files: [{ status: 'M', name: 'ops/web/nginx.conf' }], versionLineChanged: false, labels: [] }), []);
 });
 
+test('evaluatePullRequest: alleen .md in een productmap vraagt geen releasenotes', () => {
+  for (const name of ['backend/CLAUDE.md', 'frontend/README.md', 'app/src/crm/CLAUDE.md']) {
+    assert.deepEqual(notes.evaluatePullRequest({ files: [{ status: 'A', name }], versionLineChanged: false, labels: [] }), [], name);
+  }
+});
+
 test('evaluatePullRequest: eigen versie- of changelogwijziging faalt', () => {
   const problems = notes.evaluatePullRequest({
     files: [{ status: 'M', name: 'app/CHANGELOG.md' }, { status: 'A', name: 'changes/x.md' }],

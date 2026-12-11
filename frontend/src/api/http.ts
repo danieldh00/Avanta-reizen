@@ -73,7 +73,11 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+const TOO_MANY_REQUESTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.';
+
 async function failure(response: Response): Promise<ApiError> {
+  // The rate limiter answers in English without a field; the SPA shows its own Dutch sentence.
+  if (response.status === 429) return new ApiError(429, TOO_MANY_REQUESTS);
   const parsed = laravelErrorSchema.safeParse(await readJson(response));
   const message =
     parsed.success && parsed.data.message !== undefined ? parsed.data.message : `Fout ${String(response.status)}`;

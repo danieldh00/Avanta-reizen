@@ -37,6 +37,8 @@ jobs:
             exit 0
           fi
           files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename') || { echo "stack=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
+          files=$(printf '%s\n' "$files" | grep -Ev '\.md$' || true)
           if echo "$files" | grep -Eq '^(backend/|frontend/|\.github/workflows/e2e\.yml)'; then
             echo "stack=true" >> "$GITHUB_OUTPUT"
           else
@@ -86,6 +88,12 @@ jobs:
         working-directory: backend
         run: |
           php artisan migrate --force
+          # Test user with a password made per run; it only exists in this job's database.
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "AVANTA_E2E_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "AVANTA_E2E_EMAIL=e2e@example.com" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | php artisan user:create e2e@example.com --name="E2E Kantoor" --password-stdin
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/artisan.log"; exit 1
