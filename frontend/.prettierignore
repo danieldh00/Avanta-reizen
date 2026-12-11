@@ -4,3 +4,6 @@ node_modules/
 package-lock.json
 test-results/
 playwright-report/
+
+# .md-only PRs run no CI, so Markdown is not part of the format check (CLAUDE.md, README).
+*.md
