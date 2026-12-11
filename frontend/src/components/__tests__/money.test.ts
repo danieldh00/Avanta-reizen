@@ -60,14 +60,16 @@ describe('MoneyInput', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([250]);
   });
 
-  it('resets invalid when the field unmounts', async () => {
+  it('keeps invalid after unmounting and shows the message again when mounted while invalid', async () => {
     const wrapper = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100 } });
     await wrapper.find('input').setValue('veel');
     await wrapper.find('input').trigger('blur');
     const emitted = wrapper.emitted('update:invalid') ?? [];
-    expect(emitted.at(-1)).toEqual([true]);
     wrapper.unmount();
-    expect(emitted.at(-1)).toEqual([false]);
+    expect(emitted.at(-1)).toEqual([true]);
+    const again = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100, invalid: true } });
+    expect(again.text()).toContain('Vul een bedrag in');
+    expect(again.find('input').attributes('aria-invalid')).toBe('true');
   });
 
   it('clears the message when the parent sets a new amount', async () => {

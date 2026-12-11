@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { formatAmount, parseEuroToCents } from './format';
 import FormField from './FormField.vue';
 
@@ -17,7 +17,10 @@ const { error } = defineProps<{
 }>();
 
 const text = ref(model.value === null ? '' : formatAmount(model.value));
-const localError = ref<string | undefined>(undefined);
+const INVALID_MESSAGE = 'Vul een bedrag in, bijvoorbeeld 1.245,00';
+// Mounted again while still invalid (for example after a tab switch): show the message again, so the blocked Opslaan
+// is explained. The flag itself stays set until a valid amount arrives.
+const localError = ref<string | undefined>(invalid.value ? INVALID_MESSAGE : undefined);
 const shownError = computed(() => localError.value ?? error);
 
 watch(model, (cents) => {
@@ -27,15 +30,10 @@ watch(model, (cents) => {
   invalid.value = false;
 });
 
-// The typed text disappears with the field (for example on a tab switch), so the flag must not outlive it.
-onBeforeUnmount(() => {
-  invalid.value = false;
-});
-
 function commit(): void {
   const cents = parseEuroToCents(text.value);
   if (Number.isNaN(cents)) {
-    localError.value = 'Vul een bedrag in, bijvoorbeeld 1.245,00';
+    localError.value = INVALID_MESSAGE;
     invalid.value = true;
     return;
   }

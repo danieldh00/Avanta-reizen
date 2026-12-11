@@ -75,8 +75,14 @@ describe('ComponentShowcase', () => {
     await money.setValue('veel');
     await money.trigger('blur');
     expect(wrapper.findAll('.action-bar button').at(-1)?.attributes('disabled')).toBeDefined();
-    await money.setValue('1.300,00');
-    await money.trigger('blur');
+    // Another tab and back: Opslaan stays blocked and the message is shown again.
+    await wrapper.findAll('[role="tab"]')[1]?.trigger('click');
+    expect(wrapper.findAll('.action-bar button').at(-1)?.attributes('disabled')).toBeDefined();
+    await wrapper.findAll('[role="tab"]')[0]?.trigger('click');
+    expect(wrapper.find('.side-panel__body').text()).toContain('Vul een bedrag in');
+    const moneyAgain = wrapper.find('input[inputmode="decimal"]');
+    await moneyAgain.setValue('1.300,00');
+    await moneyAgain.trigger('blur');
     expect(wrapper.findAll('.action-bar button').at(-1)?.attributes('disabled')).toBeUndefined();
   });
 
