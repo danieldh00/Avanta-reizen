@@ -41,6 +41,16 @@ describe('api.request', () => {
     expect((init?.headers as Record<string, string>)['X-XSRF-TOKEN']).toBeUndefined();
   });
 
+  it('turns a 429 into a Dutch message', async () => {
+    fetchMock.mockResolvedValueOnce(json(429, { message: 'Too Many Attempts.' }));
+
+    const error: unknown = await api.request('/api/x', { schema: okSchema }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(429);
+    expect((error as ApiError).message).toBe('Te veel pogingen. Wacht een minuut en probeer het opnieuw.');
+  });
+
   it('fetches the CSRF cookie first and sends it back on a POST', async () => {
     fetchMock.mockImplementationOnce(() => {
       document.cookie = 'XSRF-TOKEN=abc%3D';

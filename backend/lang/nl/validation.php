@@ -1,0 +1,39 @@
+<?php
+
+// Validation messages for the rules the API uses. Rules without a line here fall back to English (fallback_locale);
+// add a line when a form starts using a new rule.
+return [
+    'accepted' => ':Attribute moet worden geaccepteerd.',
+    'array' => ':Attribute moet een lijst zijn.',
+    'boolean' => ':Attribute moet ja of nee zijn.',
+    'confirmed' => ':Attribute komt niet overeen met de bevestiging.',
+    'date' => ':Attribute is geen geldige datum.',
+    'email' => ':Attribute is geen geldig e-mailadres.',
+    'exists' => 'De gekozen :attribute bestaat niet.',
+    'in' => 'De gekozen :attribute is ongeldig.',
+    'integer' => ':Attribute moet een geheel getal zijn.',
+    'max' => [
+        'numeric' => ':Attribute mag niet groter zijn dan :max.',
+        'string' => ':Attribute mag niet meer dan :max tekens hebben.',
+        'array' => ':Attribute mag niet meer dan :max onderdelen hebben.',
+    ],
+    'min' => [
+        'numeric' => ':Attribute moet minstens :min zijn.',
+        'string' => ':Attribute moet minstens :min tekens hebben.',
+        'array' => ':Attribute moet minstens :min onderdelen hebben.',
+    ],
+    'password' => [
+        'uncompromised' => 'Dit wachtwoord komt voor in een bekend datalek. Kies een ander wachtwoord.',
+    ],
+    'required' => ':Attribute is verplicht.',
+    'string' => ':Attribute moet tekst zijn.',
+    'unique' => ':Attribute is al in gebruik.',
+    'uuid' => ':Attribute is geen geldige verwijzing.',
+
+    'attributes' => [
+        'email' => 'e-mailadres',
+        'name' => 'naam',
+        'password' => 'wachtwoord',
+        'remember' => 'ingelogd blijven',
+    ],
+];
