@@ -3,6 +3,7 @@
 namespace Tests\Feature\Trips;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Audit\AuditLabels;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Media\Media;
@@ -312,5 +313,12 @@ class TripCategoriesApiTest extends TestCase
 
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson($url, ['country_ids' => []])->assertOk()->assertJsonCount(0, 'countries');
         $this->assertDatabaseMissing('media_countries', ['media_id' => $photo->id]);
+    }
+
+    public function test_the_audit_log_names_the_actions_in_dutch(): void
+    {
+        $labels = $this->app->make(AuditLabels::class);
+        $this->assertSame('Reistypes of landen samengevoegd', $labels->action('trip_category.merged'));
+        $this->assertSame('Reistype of land', $labels->subjectLabel((new TripCategory)->getMorphClass()));
     }
 }
