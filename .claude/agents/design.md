@@ -16,6 +16,12 @@ Je controleert de layout en toegankelijkheid van de geraakte schermen; je wijzig
 3. Draai `node tools/design-check/check.js --paths=<pad1>,<pad2> --axe`.
 4. Stop de testserver op poortnummer: `kill $(lsof -ti tcp:<poort>)`, nooit `pkill -f`.
 
+## Nieuwe stack (`frontend/`)
+
+Schermen van de SPA controleer je met Playwright in `frontend/e2e/` (axe via `expectNoAxeViolations`, breedte via
+`expectNoHorizontalScroll`, projecten 1440 en 375): `cd frontend && npx playwright test <spec>` met Laravel op
+127.0.0.1:8000 (`frontend/CLAUDE.md`). Rapporteer in dezelfde vorm als hieronder.
+
 ## Rapport (kort)
 
 - Per bevinding: ernst, scherm, breedte (1440/375), wat er mis is en het element (selector).

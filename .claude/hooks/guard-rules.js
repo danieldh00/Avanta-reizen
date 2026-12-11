@@ -10,7 +10,10 @@ const { execFileSync, spawnSync } = require('node:child_process');
 /** Verboden projectnamen, in stukken geschreven (zelfde lijst als `tests/geen-andere-projecten.test.js`). */
 const FORBIDDEN_NAMES = [['aqua', 'tech']];
 const FORBIDDEN_PATTERNS = FORBIDDEN_NAMES.map((parts) => new RegExp(parts.join('[\\s_-]?'), 'i'));
-const MIGRATION_FILE = /^app\/src\/database\/migrations\/\d{3}-[^/]+\.js$/;
+/** Migraties van de oude app (`NNN-naam.js`) en van de nieuwe backend (`NNNN_naam.php`). */
+const MIGRATION_FILE = /^(app\/src\/database\/migrations\/\d{3}-[^/]+\.js|backend\/database\/migrations\/\d{4}_[^/]+\.php)$/;
+/** Mappen waarvan een wijziging releasenotes nodig heeft (zelfde lijst als PRODUCT_FOLDERS in tools/release-notes.js). */
+const PRODUCT_FOLDERS = ['app/', 'backend/', 'frontend/'];
 
 /**
  * Controleert een shell-commando.
@@ -66,6 +69,9 @@ function checkFileChange(change, options = {}) {
   if (relativePath === 'app/package.json' && /"version"\s*:/.test(newText + oldText)) {
     return 'Het versienummer in app/package.json gaat automatisch via release.yml; een PR verandert het niet.';
   }
+  if (relativePath === 'backend/routes/web.php') {
+    return 'De backend is een pure JSON-API: geen routes/web.php. Zet routes in app/Domains/<Onderwerp>/<onderwerp>-routes.php (backend/CLAUDE.md).';
+  }
   if (MIGRATION_FILE.test(relativePath)) {
     const onMain = options.existsOnMain ?? (() => false);
     if (onMain(relativePath)) {
@@ -103,7 +109,7 @@ function runReleaseNotesCheck(projectDir) {
 }
 
 /**
- * Controle vóór `git push`: wijzigt de branch iets in app/, dan hoort er een fragment in changes/ bij en moeten alle
+ * Controle vóór `git push`: wijzigt de branch iets in app/, backend/ of frontend/, dan hoort er een fragment in changes/ bij en moeten alle
  * fragmenten kloppen. Bewust zonder releasenotes (label `geen-releasenotes`): zet `AVANTA_GEEN_RELEASENOTES=1` voor
  * het commando.
  * @param {string} command Het shell-commando.
@@ -113,10 +119,10 @@ function runReleaseNotesCheck(projectDir) {
 function checkPush(command, sources) {
   if (!/\bgit\s+push\b/.test(command) || /\bAVANTA_GEEN_RELEASENOTES=1\b/.test(command)) return null;
   const files = sources.changedFiles();
-  const touchesApp = files.some((file) => file.startsWith('app/'));
+  const touchesApp = files.some((file) => !file.endsWith('.md') && PRODUCT_FOLDERS.some((folder) => file.startsWith(folder)));
   const hasFragment = files.some((file) => /^changes\/(?!README\.md$)[^/]+\.md$/.test(file));
   if (touchesApp && !hasFragment) {
-    return 'Deze branch wijzigt app/ maar heeft geen releasenotes. Voeg changes/<naam>.md toe (changes/README.md). Bewust zonder (label geen-releasenotes)? Zet AVANTA_GEEN_RELEASENOTES=1 voor het commando.';
+    return 'Deze branch wijzigt app/, backend/ of frontend/ maar heeft geen releasenotes. Voeg changes/<naam>.md toe (changes/README.md). Bewust zonder (label geen-releasenotes)? Zet AVANTA_GEEN_RELEASENOTES=1 voor het commando.';
   }
   if (hasFragment) {
     const error = sources.releaseNotesCheck();

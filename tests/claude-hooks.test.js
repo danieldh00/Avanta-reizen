@@ -1,12 +1,13 @@
 /**
  * Tests voor de PreToolUse-hook in `.claude/hooks/`: de regels in `guard-rules.js` en het script `guard.js` zelf
- * (JSON op stdin, exit 2 met reden bij een overtreding), en de Graphify-hooks `graphify-update.sh` en `graphify-guard.sh`.
+ * (JSON op stdin, exit 2 met reden bij een overtreding), de PostToolUse-hook `lint-file.js` en de Graphify-hooks `graphify-update.sh` en `graphify-guard.sh`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { checkCommand, checkFileChange, checkPush } = require('../.claude/hooks/guard-rules');
+const { checksFor, lintFile } = require('../.claude/hooks/lint-file');
 
 const ROOT = path.join(__dirname, '..');
 const forbiddenName = ['aqua', 'tech'].join('');
@@ -47,6 +48,34 @@ test('checkPush eist releasenotes bij een wijziging in app/', () => {
   assert.equal(checkPush('git push', sources(['docs/x.md', '.claude/settings.json'])), null);
   assert.equal(checkPush('AVANTA_GEEN_RELEASENOTES=1 git push', sources(['app/a.js'])), null);
   assert.equal(checkPush('git status', sources(['app/a.js'])), null);
+});
+
+test('checkFileChange bewaakt de nieuwe backend: migraties op main en geen routes/web.php', () => {
+  const migration = 'backend/database/migrations/0001_create_users_table.php';
+  assert.match(checkFileChange({ relativePath: migration, newText: 'x' }, { existsOnMain: () => true }), /staat al op main/);
+  assert.equal(checkFileChange({ relativePath: migration, newText: 'x' }, { existsOnMain: () => false }), null);
+  assert.match(checkFileChange({ relativePath: 'backend/routes/web.php', newText: '<?php' }), /JSON-API/);
+  assert.equal(checkFileChange({ relativePath: 'backend/routes/api.php', newText: '<?php' }), null);
+});
+
+test('checkPush eist releasenotes ook bij backend/ en frontend/', () => {
+  const sources = (files) => ({ changedFiles: () => files, releaseNotesCheck: () => null });
+  assert.match(checkPush('git push', sources(['backend/app/Domains/Audit/AuditLog.php'])), /geen releasenotes/);
+  assert.match(checkPush('git push', sources(['frontend/src/views/LoginView.vue'])), /geen releasenotes/);
+  assert.equal(checkPush('git push', sources(['frontend/src/a.ts', 'changes/x.md'])), null);
+  assert.equal(checkPush('git push', sources(['docs/STAND.md'])), null);
+  assert.equal(checkPush('git push', sources(['backend/CLAUDE.md'])), null);
+});
+
+test('lint-file.js kiest de controles per deel van de repo', () => {
+  assert.deepEqual(checksFor('app/src/server.js')?.checks.map((check) => check.name), ['ESLint']);
+  assert.deepEqual(checksFor('frontend/src/views/LoginView.vue')?.checks.map((check) => check.name), ['ESLint', 'Prettier']);
+  assert.equal(checksFor('frontend/src/main.ts')?.folder, 'frontend');
+  assert.deepEqual(checksFor('backend/app/Domains/Audit/AuditLog.php')?.checks.map((check) => check.name), ['Pint']);
+  assert.equal(checksFor('backend/vendor/laravel/framework/x.php'), null);
+  assert.equal(checksFor('docs/STAND.md'), null);
+  assert.equal(lintFile(ROOT, 'bestaat-niet/x.ts'), null);
+  assert.equal(lintFile(ROOT, 'docs/STAND.md'), null);
 });
 
 /**
