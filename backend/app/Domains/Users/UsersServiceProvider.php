@@ -2,6 +2,7 @@
 
 namespace App\Domains\Users;
 
+use App\Domains\Audit\AuditLabels;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,6 +16,14 @@ class UsersServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels->actions([
+            'user.invited' => 'Gebruiker uitgenodigd',
+            'user.invite_resent' => 'Uitnodiging opnieuw verstuurd',
+            'user.invite_accepted' => 'Uitnodiging geaccepteerd',
+            'user.updated' => 'Gebruiker gewijzigd',
+            'user.blocked' => 'Gebruiker geblokkeerd',
+            'user.unblocked' => 'Gebruiker gedeblokkeerd',
+        ]));
         // At least 12 characters and not in a known leak; the leak check fails open when the service is unreachable.
         Password::defaults(fn (): Password => Password::min(12)->max(200)->uncompromised());
 

@@ -10,8 +10,8 @@ defineProps<{
   help?: string | undefined;
   error?: string | undefined;
   required?: boolean;
-  min?: string;
-  max?: string;
+  min?: string | undefined;
+  max?: string | undefined;
 }>();
 </script>
 

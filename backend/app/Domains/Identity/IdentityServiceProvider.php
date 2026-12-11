@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity;
 
+use App\Domains\Audit\AuditLabels;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,14 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
+            ->actions([
+                'auth.login' => 'Ingelogd',
+                'auth.logout' => 'Uitgelogd',
+                'auth.failed' => 'Inloggen mislukt',
+                'auth.lockout' => 'Tijdelijk geblokkeerd na te veel pogingen',
+            ])
+            ->subject(User::class, 'Gebruiker'));
         if ($this->app->runningInConsole()) {
             $this->commands([CreateUserCommand::class]);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Settings;
 
+use App\Domains\Audit\AuditLabels;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +27,8 @@ class SettingsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
+            ->actions(['settings.updated' => 'Instellingen gewijzigd']));
         RateLimiter::for('settings', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
     }
 }

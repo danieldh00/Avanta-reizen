@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
 
 // Gebruikers as an administrator (second e2e user, role beheerder): the list, inviting a user and the panel.
-// One login per viewport (login limit); the invited address differs per viewport.
+// One login per viewport (login limit); the invited address differs per viewport. The same session then checks the
+// Auditlog, so that screen needs no login of its own.
 const email = process.env.AVANTA_E2E_ADMIN_EMAIL;
 const password = process.env.AVANTA_E2E_ADMIN_PASSWORD;
 
@@ -34,6 +35,24 @@ test('an administrator invites a user from Gebruikers', async ({ page }, testInf
 
   await expect(page.getByText(`Uitnodiging verstuurd naar collega-${testInfo.project.name}@example.com`)).toBeVisible();
   await expect(page).toHaveURL(/\/app\/gebruikers\/[0-9a-f-]{36}$/);
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.goto('/app/auditlog');
+  await expect(page.getByRole('heading', { name: 'Auditlog', level: 1 })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Zoek op actie of record' }).fill('user.invited');
+  const invited = page.getByText('Gebruiker uitgenodigd').locator('visible=true').first();
+  await expect(invited).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Excel (.xlsx)' })).toHaveAttribute(
+    'href',
+    /^\/api\/auditlog\.xlsx\?zoek=user\.invited$/,
+  );
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await invited.click();
+  await expect(page.getByRole('heading', { name: 'Gebruiker uitgenodigd', level: 2 })).toBeVisible();
+  await expect(page.getByText('E2E Beheer').locator('visible=true').first()).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
 });

@@ -8,14 +8,15 @@
 FROM php:8.5-fpm-alpine@sha256:cb7b14ce4f380d9c3785a6a5c88fb1624026bdf6c907c5620605809cc541adc5 AS base
 # Runtime libraries plus the extensions Laravel needs on top of the official image: pdo_pgsql (PostgreSQL),
 # intl (locale-aware formatting), pcntl (graceful stop of queue:work), gd with JPEG, PNG and WebP (photo variants of
-# the media library) and exif (orientation of uploaded photos). fcgi provides cgi-fcgi for the health check.
+# the media library), exif (orientation of uploaded photos) and zip (Excel exports with OpenSpout). fcgi provides
+# cgi-fcgi for the health check.
 # `apk upgrade` pulls in Alpine security fixes that are not yet in the base image.
 RUN apk upgrade --no-cache \
-  && apk add --no-cache fcgi icu-libs libpq libjpeg-turbo libpng libwebp \
+  && apk add --no-cache fcgi icu-libs libpq libjpeg-turbo libpng libwebp libzip \
   && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libjpeg-turbo-dev libpng-dev \
-    libwebp-dev \
+    libwebp-dev libzip-dev \
   && docker-php-ext-configure gd --with-jpeg --with-webp \
-  && docker-php-ext-install -j"$(nproc)" exif gd intl pcntl pdo_pgsql \
+  && docker-php-ext-install -j"$(nproc)" exif gd intl pcntl pdo_pgsql zip \
   && apk del --no-network .build-deps \
   && rm -rf /tmp/* /usr/src/php*
 COPY ops/app/php.ini /usr/local/etc/php/conf.d/zz-avanta.ini
