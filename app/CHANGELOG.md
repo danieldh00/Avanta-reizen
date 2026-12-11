@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 — 2026-12-11 — Instellingenscherm in de nieuwe SPA (fase 2.A1, deel 2)
+
+- Beheer > Instellingen in de nieuwe SPA (`/app/beheer/instellingen`, recht `systeem`): groepen en secties in een
+  submenu, per sectie een formulier dat alleen gewijzigde velden opslaat. Geheimen blijven leeg en tonen alleen of ze
+  gezet zijn; met "wissen" haal je een geheim weg. Foutmeldingen van de server staan bij het veld.
+- Nieuwe componenten `SubNav` (submenu met titels per groep) en `SettingsForm` (formulier uit de velddefinities).
+
 ## 1.0.9 — 2026-12-11 — Instellingen in de nieuwe backend (fase 2.A1, deel 1)
 
 - Nieuw domein `backend/app/Domains/Settings`: tabel `settings` (migratie 0005), velddefinities per groep en sectie
