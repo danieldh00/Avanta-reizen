@@ -23,11 +23,12 @@ Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonde
 |---|---|
 | `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`app`, FastCGI) |
 | `/api/health` | bestaande app (healthcheck van bewaking en scripts) |
-| `/assets/…` | SPA-build, onveranderlijk gecachet |
+| `/spa-assets/…` (en tijdelijk `/assets/…`) | SPA-build, onveranderlijk gecachet |
 | paden in `web/spa-paths.conf` (nu `/nieuw/`) | SPA (`index.html`, niet gecachet) |
 | al het andere | bestaande app |
 
-Een scherm overzetten naar de SPA = een `location` erbij in `web/spa-paths.conf` (voorbeeld staat in het bestand).
+De SPA houdt de URL's van de oude schermen (`/app/…`, `/account/…`). Een scherm overzetten naar de SPA = een
+`location` erbij in `web/spa-paths.conf` (voorbeeld staat in het bestand).
 Terugdraaien = die regel weer weg.
 
 **Vertrouwde proxy.** nginx neemt `X-Forwarded-For` alleen over van `TRUSTED_PROXY` (de tunnel of proxy ervoor) en

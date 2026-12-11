@@ -68,17 +68,17 @@ expect "/nieuw/ -> SPA shell" body_has 'id="app"'
 expect "/nieuw/ -> SPA content security policy" header_has Content-Security-Policy "script-src 'self'"
 expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 
-asset=$(sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
+asset=$(sed -n 's/.*src="\(\/[a-z-]*assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
 if [ -n "$asset" ]; then
   fetch "$asset"
   expect "$asset -> 200" [ "$status" = 200 ]
   expect "$asset -> cached immutable" header_has Cache-Control immutable
 else
-  fail "/nieuw/ -> no /assets/*.js in the SPA shell"
+  fail "/nieuw/ -> no /spa-assets/*.js in the SPA shell"
 fi
 
-fetch /assets/does-not-exist.js
-expect "/assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
+fetch /spa-assets/does-not-exist.js
+expect "/spa-assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
 
 if $containers; then
   cd "$(dirname "$0")"

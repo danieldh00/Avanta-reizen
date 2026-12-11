@@ -1,7 +1,7 @@
 # Strangler proxy (docs/adr/0003): one origin for both stacks.
 #   /api, /sanctum, /up            -> Laravel (php-fpm)
 #   /api/health                    -> existing Node app (its health check, used by monitoring and scripts)
-#   /assets/ and the new screens   -> Vue SPA build (spa-paths.conf)
+#   /spa-assets/ and new screens   -> Vue SPA build (spa-paths.conf)
 #   everything else                -> existing Node app
 # ${VARS} are filled in by the image entrypoint (envsubst) from the container environment.
 
@@ -76,11 +76,13 @@ server {
         include /etc/nginx/snippets/legacy.conf;
     }
 
-    # SPA build output: file names carry a content hash, so they can be cached forever.
+    # SPA build output: file names carry a content hash, so they can be cached forever. Vite writes them to
+    # /spa-assets/ (assetsDir, phase 0.4); /assets/ is Vite's default and only stays until that build is on main.
+    location ^~ /spa-assets/ {
+        include /etc/nginx/snippets/spa-asset.conf;
+    }
     location ^~ /assets/ {
-        include /etc/nginx/snippets/spa-headers.conf;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        try_files $uri =404;
+        include /etc/nginx/snippets/spa-asset.conf;
     }
 
     # Paths of the screens that already moved to the SPA.
