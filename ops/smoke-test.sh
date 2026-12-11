@@ -1,6 +1,7 @@
 #!/bin/sh
 # Smoke test of the strangler proxy: checks per path that the right stack answers, with the expected headers, and
-# (with --containers) that the containers run unprivileged on a read-only root filesystem.
+# (with --containers) that the containers run unprivileged on a read-only root filesystem, that nginx serves the
+# media volume under /api-media/ and that a back-up can be made and put back.
 # Usage: ./smoke-test.sh [--containers] [base-url]     default base-url: http://127.0.0.1:8080
 set -u
 
@@ -93,12 +94,45 @@ expect "/api/... -> rate limited under a burst ($limited x 429)" [ "$limited" -g
 
 if $containers; then
   cd "$(dirname "$0")"
-  for service in api worker scheduler web app; do
+  for service in api worker scheduler web app backup; do
     uid=$(docker compose exec -T "$service" id -u 2>/dev/null | tr -d '\r')
     expect "$service runs as non-root (uid ${uid:-?})" is_non_root_uid "$uid"
     expect "$service has a read-only root filesystem" \
       sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
   done
+
+  # Media: a file written by the API container (as Laravel would) is served read-only by nginx.
+  docker compose exec -T api sh -c 'mkdir -p "$MEDIA_ROOT/sm" && printf "RIFF0000WEBP" > "$MEDIA_ROOT/sm/smoke-320.webp" \
+    && printf "x" > "$MEDIA_ROOT/sm/.hidden" && chmod 0644 "$MEDIA_ROOT/sm/smoke-320.webp" "$MEDIA_ROOT/sm/.hidden"'
+  fetch /api-media/sm/smoke-320.webp
+  expect "/api-media/ file -> 200 from the media volume" [ "$status" = 200 ]
+  expect "/api-media/ file -> image/webp" header_has Content-Type image/webp
+  expect "/api-media/ file -> nosniff" header_has X-Content-Type-Options nosniff
+  expect "/api-media/ file -> cached immutable" header_has Cache-Control immutable
+  fetch /api-media/sm/
+  expect "/api-media/ directory -> no listing ($status)" sh -c "[ $status = 404 ] || [ $status = 403 ]"
+  fetch /api-media/sm/.hidden
+  expect "/api-media/ hidden file -> 404" [ "$status" = 404 ]
+  fetch /api-media/sm/missing.webp
+  expect "/api-media/ unknown file -> 404" [ "$status" = 404 ]
+  status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api-media/sm/smoke-320.webp")
+  expect "/api-media/ POST -> refused ($status)" [ "$status" = 403 ]
+  expect "web cannot write the media volume" \
+    sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
+
+  # Back-up: make one now, remove the test file, put the back-up back and expect the file again.
+  backup_output=$(docker compose exec -T backup avanta-backup now 2>&1)
+  stamp=$(printf '%s\n' "$backup_output" | sed -n 's/.*back-up \([0-9]\{8\}-[0-9]\{6\}\) klaar.*/\1/p' | tail -n 1)
+  expect "backup -> encrypted back-up made (${stamp:-none})" [ -n "$stamp" ]
+  expect "backup -> no readable dump on the volume" \
+    sh -c "! docker compose exec -T backup sh -c 'head -c 5 /backups/api-$stamp.dump.gpg' | grep -q PGDMP"
+  docker compose exec -T api rm -f "/var/www/html/storage/app/media/sm/smoke-320.webp"
+  expect "backup-restore -> database and media put back" \
+    docker compose --profile restore run --rm -T backup-restore restore "$stamp"
+  owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/sm/smoke-320.webp 2>/dev/null | tr -d '\r')
+  expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
+  fetch /up
+  expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
 fi
 
 if [ "$failures" -gt 0 ]; then

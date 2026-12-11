@@ -2,6 +2,7 @@
 #   /api, /sanctum, /up            -> Laravel (php-fpm, service api)
 #   /api/health                    -> existing Node app (its health check, used by monitoring and scripts)
 #   /spa-assets/ and new screens   -> Vue SPA build (spa-paths.conf)
+#   /api-media/                    -> photo variants of the new media library, straight from the media volume
 #   everything else                -> existing Node app (service app)
 # ${VARS} are filled in by the image entrypoint (envsubst) from the container environment.
 
@@ -84,6 +85,12 @@ server {
     # SPA build output (Vite assetsDir): file names carry a content hash, so they can be cached forever.
     location ^~ /spa-assets/ {
         include /etc/nginx/snippets/spa-asset.conf;
+    }
+
+    # Photo variants of the new media library (Laravel MEDIA_URL, default /api-media), read-only from the shared
+    # volume; never PHP. /media/ stays with the existing app until the cutover.
+    location ^~ /api-media/ {
+        include /etc/nginx/snippets/media.conf;
     }
 
     # Paths of the screens that already moved to the SPA.

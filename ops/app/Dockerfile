@@ -7,12 +7,15 @@
 
 FROM php:8.5-fpm-alpine@sha256:cb7b14ce4f380d9c3785a6a5c88fb1624026bdf6c907c5620605809cc541adc5 AS base
 # Runtime libraries plus the extensions Laravel needs on top of the official image: pdo_pgsql (PostgreSQL),
-# intl (locale-aware formatting) and pcntl (graceful stop of queue:work). fcgi provides cgi-fcgi for the health check.
+# intl (locale-aware formatting), pcntl (graceful stop of queue:work), gd with JPEG, PNG and WebP (photo variants of
+# the media library) and exif (orientation of uploaded photos). fcgi provides cgi-fcgi for the health check.
 # `apk upgrade` pulls in Alpine security fixes that are not yet in the base image.
 RUN apk upgrade --no-cache \
-  && apk add --no-cache fcgi icu-libs libpq \
-  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev \
-  && docker-php-ext-install -j"$(nproc)" intl pcntl pdo_pgsql \
+  && apk add --no-cache fcgi icu-libs libpq libjpeg-turbo libpng libwebp \
+  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libjpeg-turbo-dev libpng-dev \
+    libwebp-dev \
+  && docker-php-ext-configure gd --with-jpeg --with-webp \
+  && docker-php-ext-install -j"$(nproc)" exif gd intl pcntl pdo_pgsql \
   && apk del --no-network .build-deps \
   && rm -rf /tmp/* /usr/src/php*
 COPY ops/app/php.ini /usr/local/etc/php/conf.d/zz-avanta.ini
@@ -35,10 +38,13 @@ COPY --chmod=0755 ops/app/entrypoint.sh /usr/local/bin/avanta-entrypoint
 COPY --chmod=0755 ops/app/healthcheck.sh /usr/local/bin/avanta-healthcheck
 # storage/ is the only writable application path; it becomes a volume in compose. A fresh named volume copies this
 # skeleton (with its www-data ownership) from the image.
-RUN mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions \
-    storage/framework/views storage/logs \
+# storage/app/media (photo variants, own volume) is readable for nginx, which serves it read-only under /api-media/;
+# storage/app/media-incoming (uploads waiting for the worker) stays private like the rest.
+RUN mkdir -p storage/app/private storage/app/public storage/app/media storage/app/media-incoming \
+    storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
   && chown -R www-data:www-data storage \
-  && chmod -R u+rwX,go-rwx storage
+  && chmod -R u+rwX,go-rwx storage \
+  && chmod go+rx storage/app/media
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \

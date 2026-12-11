@@ -27,7 +27,8 @@ Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonde
 | `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`api`, FastCGI) |
 | `/api/health` | bestaande app (healthcheck van bewaking en scripts) |
 | `/spa-assets/…` | SPA-build, onveranderlijk gecachet |
-| paden in `web/spa-paths.conf` (nu `/nieuw/`) | SPA (`index.html`, niet gecachet) |
+| paden in `web/spa-paths.conf` (nu `/inloggen` en `/nieuw/`) | SPA (`index.html`, niet gecachet) |
+| `/api-media/…` | fotovarianten van de nieuwe mediabibliotheek, alleen-lezen uit het volume `api-media` (nooit PHP) |
 | al het andere | bestaande app |
 
 De SPA houdt de URL's van de oude schermen (`/app/…`, `/account/…`). Een scherm overzetten naar de SPA = een
@@ -43,7 +44,7 @@ het vaste adres van `web` op het interne netwerk (`WEB_PROXY_IP`). Laravel krijg
 
 Alleen als bestanden in `ops/secrets/` (staat in `.gitignore`), nooit in compose of `.env`:
 `postgres_password`, `app_db_password` (met `app_database_url`, de volledige verbindings-URL voor de bestaande app),
-`api_db_password`, `app_key`. `./init-secrets.sh` maakt ze één keer aan en
+`api_db_password`, `app_key`, `backup_key` (wachtwoord van de back-ups van de nieuwe stack). `./init-secrets.sh` maakt ze één keer aan en
 overschrijft nooit iets. De bestaande app leest `DATABASE_URL_FILE` zelf. Het API-image zet elke `NAAM_FILE` bij het starten om in `NAAM` (`app/entrypoint.sh`), zodat
 Laravel gewoon zijn omgevingsvariabelen leest.
 
@@ -59,10 +60,28 @@ docker compose up -d --build
 
 De site staat dan op http://127.0.0.1:8080/. Stoppen: `docker compose down` (met `-v` gaan ook de databases weg).
 
+## Media en back-up
+
+- **Media.** Laravel schrijft fotovarianten in `MEDIA_ROOT` (`storage/app/media`, eigen volume `api-media`, gedeeld
+  door `api` en `worker`); nginx serveert ze alleen-lezen onder `MEDIA_URL` (`/api-media/`). Bestanden moeten
+  leesbaar zijn voor nginx: schijf `media` met zichtbaarheid *public* (0644/0755). Uploads die op de worker wachten
+  staan in `storage/app/media-incoming` op het gedeelde volume `api-storage` (privé, niet in de back-up).
+  `/media/` blijft tot de overstap van de bestaande app.
+- **Back-up** (service `backup`, `backup/backup.sh`): dagelijks om `BACKUP_AT` (standaard 03:15) en bij het starten
+  als de nieuwste ouder is dan een dag. Per keer twee bestanden in het volume `api-backups`: `pg_dump` van
+  `avanta_api` en een tar van `api-media`, elk direct versleuteld met GnuPG (AES-256) met `backup_key`; nooit
+  onversleuteld op schijf. Bewaard: `BACKUP_KEEP_DAYS` dagen (standaard 14).
+  - Nu een back-up: `docker compose exec backup avanta-backup now`; overzicht: `… avanta-backup list`.
+  - Terugzetten: `docker compose --profile restore run --rm backup-restore restore JJJJMMDD-UUMMSS` (database met
+    `--clean`, media met de oorspronkelijke eigenaar). De rooktest doet dit elke run.
+  - Zonder `backup_key` is een back-up onleesbaar: bewaar een kopie in de wachtwoordkluis.
+  - Nog niet: een kopie buiten de server en een automatische hersteltest zoals bij de bestaande app.
+
 ## Testomgeving
 
-Uitrollen op de testomgeving gaat alleen via een servertaak (Beheer > Servertaken), na akkoord van Daniël. Die
-servertaak volgt in een aparte PR.
+`deploy/apps01/docker-compose.yml` breidt elke service hier uit; `deploy/apps01/install.sh` (draait bij elke update)
+maakt de geheimen en start de hele stack. Op de testomgeving zijn op de server op dezelfde manier `backup` en
+`backup-restore` beschikbaar.
 
 ## Nog niet in dit pakket
 
