@@ -104,10 +104,11 @@ final class ImageProcessor
         if (in_array($orientation, [2, 4, 5, 7], true)) {
             imageflip($image, IMG_FLIP_HORIZONTAL);
         }
+        // imagerotate turns counter-clockwise. After the mirror above: 5 (transpose) needs 90, 7 (transverse) 270.
         $angle = match ($orientation) {
             3, 4 => 180,
-            5, 6 => 270,
-            7, 8 => 90,
+            6, 7 => 270,
+            5, 8 => 90,
             default => 0,
         };
         if ($angle === 0) {

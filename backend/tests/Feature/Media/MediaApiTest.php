@@ -10,10 +10,12 @@ use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
 use App\Domains\Media\ProcessUploadJob;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 /**
@@ -210,6 +212,25 @@ class MediaApiTest extends TestCase
 
         $this->assertSame(0, Media::query()->count());
         $this->assertSame(1, AuditEntry::query()->where('action', 'media.deleted')->where('subject_id', $media->id)->count());
+        Storage::disk(Media::DISK)->assertMissing('ab/foto-400.webp');
+        Storage::disk(Media::DISK)->assertMissing('ab/foto-800.webp');
+    }
+
+    public function test_an_upload_that_cannot_be_stored_leaves_no_row_and_no_job(): void
+    {
+        Queue::fake();
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+        $disk->shouldReceive('delete')->once()->andReturn(true);
+        Storage::set(Media::INCOMING_DISK, $disk);
+
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)
+            ->post('/api/media', ['file' => UploadedFile::fake()->createWithContent('a.jpg', $this->jpeg())], ['Accept' => 'application/json'])
+            ->assertServerError();
+
+        $this->assertSame(0, Media::query()->count());
+        $this->assertSame(0, AuditEntry::query()->where('action', 'media.uploaded')->count());
+        Queue::assertNothingPushed();
     }
 
     public function test_an_unknown_or_malformed_id_answers_404(): void
