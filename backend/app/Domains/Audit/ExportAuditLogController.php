@@ -27,7 +27,8 @@ class ExportAuditLogController
         AuditWorkbook $workbook,
     ): BinaryFileResponse {
         $query = $request->apply(AuditEntry::query()->select(AuditEntryPresenter::COLUMNS));
-        if ((clone $query)->limit(self::MAX_ROWS + 1)->count() > self::MAX_ROWS) {
+        // Is there a row past the maximum? Stops reading there instead of counting the whole selection.
+        if ((clone $query)->offset(self::MAX_ROWS)->limit(1)->exists()) {
             throw ValidationException::withMessages([
                 'van' => 'Deze selectie heeft meer dan '.number_format(self::MAX_ROWS, 0, ',', '.').' regels. Kies een kortere periode of een filter.',
             ]);
