@@ -19,7 +19,7 @@ let loaded = false;
 export async function ensureSession(): Promise<SessionUser | null> {
   if (loaded) return user.value;
   try {
-    user.value = await api.request('/api/user', { schema: sessionUserSchema });
+    user.value = await api.request('/api/user', { schema: sessionUserSchema, handleUnauthorized: false });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     user.value = null;

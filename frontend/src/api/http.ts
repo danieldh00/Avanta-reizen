@@ -14,6 +14,11 @@ export interface RequestOptions<Schema extends z.ZodType> {
   body?: unknown;
   schema: Schema;
   signal?: AbortSignal;
+  /**
+   * Call the unauthorized handler on a 401 (default true). The session check sets it to false: it runs inside the
+   * router guard, which makes its own redirect with the right return path.
+   */
+  handleUnauthorized?: boolean;
 }
 
 const SAFE_METHODS: ReadonlySet<Method> = new Set(['GET']);
@@ -89,7 +94,7 @@ export async function request<Schema extends z.ZodType>(
     await refreshCsrfCookie();
     response = await send(path, method, options.body, options.signal);
   }
-  if (response.status === 401) unauthorizedHandler?.();
+  if (response.status === 401 && options.handleUnauthorized !== false) unauthorizedHandler?.();
   if (!response.ok) throw await failure(response);
 
   const parsed = options.schema.safeParse(response.status === 204 ? undefined : await readJson(response));

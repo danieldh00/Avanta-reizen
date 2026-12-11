@@ -82,6 +82,15 @@ describe('api.request', () => {
     expect((error as ApiError).message).toBe('Unauthenticated.');
   });
 
+  it('skips the unauthorized handler when the caller handles 401 itself', async () => {
+    const handler = vi.fn();
+    onUnauthorized(handler);
+    fetchMock.mockResolvedValueOnce(json(401));
+
+    await expect(api.request('/api/user', { schema: okSchema, handleUnauthorized: false })).rejects.toThrow(ApiError);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('turns a 422 into field errors', async () => {
     document.cookie = 'XSRF-TOKEN=t';
     fetchMock.mockResolvedValueOnce(json(422, { message: 'Ongeldig.', errors: { email: ['Verplicht.'] } }));
