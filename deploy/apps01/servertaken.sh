@@ -63,7 +63,7 @@ health_version() { curl -fsS -m 10 "http://127.0.0.1:$(app_port)/api/health" 2>/
 remote_status() {
   section "Containers"
   local name state health restarts
-  for name in avanta-app-1 avanta-db-1; do
+  for name in avanta-app-1 avanta-db-1 avanta-api-1 avanta-web-1 avanta-worker-1 avanta-scheduler-1; do
     if ! docker inspect "$name" >/dev/null 2>&1; then fail "$name bestaat niet"; continue; fi
     state="$(docker inspect -f '{{.State.Status}}' "$name")"
     health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$name")"

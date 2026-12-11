@@ -1,0 +1,96 @@
+# Strangler proxy (docs/adr/0003): one origin for both stacks.
+#   /api, /sanctum, /up            -> Laravel (php-fpm, service api)
+#   /api/health                    -> existing Node app (its health check, used by monitoring and scripts)
+#   /spa-assets/ and new screens   -> Vue SPA build (spa-paths.conf)
+#   everything else                -> existing Node app (service app)
+# ${VARS} are filled in by the image entrypoint (envsubst) from the container environment.
+
+# Scheme as seen by the visitor: the tunnel/proxy in front terminates TLS and says so in X-Forwarded-Proto.
+# Rate limit per client address (after real_ip) for everything Laravel answers; Laravel adds its own throttle per
+# route group on top. Anonymous /sanctum/csrf-cookie starts a database session, so it must not be unlimited.
+limit_req_zone $binary_remote_addr zone=laravel_rate:10m rate=20r/s;
+limit_req_status 429;
+
+map $http_x_forwarded_proto $forwarded_proto {
+    default $scheme;
+    https https;
+    http http;
+}
+
+map $forwarded_proto $fastcgi_https {
+    https on;
+    default "";
+}
+
+map $forwarded_proto $hsts_header {
+    https "max-age=31536000; includeSubDomains";
+    default "";
+}
+
+# Docker's DNS (filled in by the entrypoint): upstream addresses are re-resolved, so a recreated api or app
+# container is found again without restarting nginx.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+# No keepalive to php-fpm: a kept FastCGI connection occupies a php-fpm child, which starves the pool under load.
+upstream laravel {
+    zone laravel 64k;
+    server ${API_UPSTREAM} resolve;
+}
+
+upstream legacy {
+    zone legacy 64k;
+    server ${LEGACY_UPSTREAM} resolve;
+    keepalive 16;
+}
+
+server {
+    listen ${WEB_PORT};
+    server_name _;
+
+    # Trust X-Forwarded-For only from the proxy in front (tunnel); every other source keeps its own address.
+    set_real_ip_from ${TRUSTED_PROXY};
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    client_max_body_size 50m;
+    root /usr/share/nginx/html;
+
+    # Liveness of nginx itself (container health check); does not depend on either stack.
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Laravel: JSON API, Sanctum CSRF cookie and the health check.
+    location = /api {
+        include /etc/nginx/snippets/laravel.conf;
+    }
+    location ^~ /api/ {
+        include /etc/nginx/snippets/laravel.conf;
+    }
+    location ^~ /sanctum/ {
+        include /etc/nginx/snippets/laravel.conf;
+    }
+    location = /up {
+        include /etc/nginx/snippets/laravel.conf;
+    }
+
+    # The existing app's health check stays where monitoring and the deploy scripts expect it.
+    location = /api/health {
+        include /etc/nginx/snippets/legacy.conf;
+    }
+
+    # SPA build output (Vite assetsDir): file names carry a content hash, so they can be cached forever.
+    location ^~ /spa-assets/ {
+        include /etc/nginx/snippets/spa-asset.conf;
+    }
+
+    # Paths of the screens that already moved to the SPA.
+    include /etc/nginx/spa-paths.conf;
+
+    # Everything else: the existing Node app.
+    location / {
+        include /etc/nginx/snippets/legacy.conf;
+    }
+}

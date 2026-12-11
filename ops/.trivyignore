@@ -1,0 +1,1 @@
+# Trivy exceptions for the ops/ images (avanta-api, avanta-web). One CVE per line, each with the reason above it.

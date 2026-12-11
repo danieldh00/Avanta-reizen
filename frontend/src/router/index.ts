@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { clearSession } from '@/session';
 import { onUnauthorized } from '@/api/http';
 import { devRoutes } from './dev-routes';
+import { domainRoutes } from './domains';
 import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
 
 // Routes are private by default; a public route sets meta.public (see guard.ts).
@@ -17,6 +18,12 @@ const routes: RouteRecordRaw[] = [
     name: LOGIN_ROUTE,
     component: () => import('@/views/LoginView.vue'),
     meta: { public: true },
+  },
+  {
+    // CRM shell: every CRM and Beheer screen is a child, found in src/views/<domain>/routes.ts (see domains.ts).
+    path: '/app',
+    component: () => import('@/views/CrmLayout.vue'),
+    children: [{ path: '', name: 'overview', component: () => import('@/views/CrmOverviewView.vue') }, ...domainRoutes],
   },
   {
     path: '/geen-toegang',

@@ -1,0 +1,194 @@
+# Both stacks behind one nginx (strangler, docs/adr/0003), for local use and the test environment.
+#   web       nginx: SPA build, /api /sanctum /up to Laravel, everything else to the existing app
+#   api       Laravel API (php-fpm)          worker / scheduler: same image, own command
+#   migrate   one-shot: Laravel migrations    db-init: one-shot: database roles (no superuser for the apps)
+#   app       the existing Node app (app/)    db: PostgreSQL 17
+# Until the cutover (phase 4) the existing app keeps the service name "app" and its volume, so the test environment's
+# scripts and a rollback to an older commit find it unchanged; afterwards the Laravel service can take over the name.
+# Start: ./init-secrets.sh && docker compose up -d --build   Check: ./smoke-test.sh   Details: README.md
+# Settings in .env next to this file (see .env.example); secrets only as files in SECRETS_DIR (default secrets/,
+# see init-secrets.sh).
+name: ${COMPOSE_PROJECT_NAME:-avanta-ops}
+
+x-api: &api
+  image: ${AVANTA_API_IMAGE:-avanta-api:local}
+  build:
+    context: ..
+    dockerfile: ops/app/Dockerfile
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment: &api-env
+    APP_NAME: Avanta Reizen
+    APP_URL: ${SITE_URL:-http://localhost:8080}
+    APP_KEY_FILE: /run/secrets/app_key
+    APP_LOCALE: nl
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: avanta_api
+    DB_USERNAME: avanta_api
+    DB_PASSWORD_FILE: /run/secrets/api_db_password
+    # Sessions live in the database (migration 0002); cache and queue follow later in phase 0.7.
+    SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
+    CACHE_STORE: ${API_CACHE_STORE:-file}
+    QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-sync}
+  secrets: [app_key, api_db_password]
+  volumes:
+    - api-storage:/var/www/html/storage
+  networks: [internal]
+
+services:
+  db:
+    image: postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: avanta
+      POSTGRES_DB: avanta
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avanta -d avanta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db-init:
+    image: postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
+    restart: "no"
+    command: ["sh", "/init/init-roles.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: avanta
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+      API_DB_PASSWORD_FILE: /run/secrets/api_db_password
+    secrets: [postgres_password, app_db_password, api_db_password]
+    volumes:
+      - ./db/init-roles.sh:/init/init-roles.sh:ro
+      - ./db/api-role.sql:/init/api-role.sql:ro
+      - ../deploy/apps01/app-rol.sql:/init/app-rol.sql:ro
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    <<: *api
+    restart: "no"
+    command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    stop_signal: SIGTERM
+    stop_grace_period: 60s
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *api
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  app:
+    image: ${AVANTA_IMAGE:-avanta-reizen:local}
+    build:
+      context: ../app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      # The app (server and its CLIs) reads the full connection URL from this file; the password is not in compose.
+      DATABASE_URL_FILE: /run/secrets/app_database_url
+      # The only proxy the app trusts: the fixed address of nginx on the internal network.
+      TRUST_PROXY: ${WEB_PROXY_IP:-172.30.80.10}
+      SITE_URL: ${SITE_URL:-http://localhost:8080}
+      SITE_INDEXABLE: "false"
+    secrets: [app_database_url]
+    volumes:
+      - app-data:/data
+    networks: [internal]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  web:
+    image: ${AVANTA_WEB_IMAGE:-avanta-web:local}
+    build:
+      context: ..
+      dockerfile: ops/web/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      # Port nginx listens on inside the container.
+      WEB_PORT: "${WEB_PORT:-8080}"
+      # Address (or CIDR) of the proxy/tunnel in front whose X-Forwarded-For is trusted.
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
+    ports:
+      # Only on this machine; the tunnel or reverse proxy in front takes it outside. WEB_HOST_PORT set but empty =
+      # any free port (the test environment reaches nginx through the tunnel network instead).
+      - "${WEB_BIND:-127.0.0.1}:${WEB_HOST_PORT-8080}:${WEB_PORT:-8080}"
+    networks:
+      internal:
+        # Fixed, so the existing app can trust exactly this proxy (TRUST_PROXY accepts one exact address).
+        ipv4_address: ${WEB_PROXY_IP:-172.30.80.10}
+    depends_on:
+      api:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-172.30.80.0/24}
+
+volumes:
+  db-data:
+  api-storage:
+  app-data:
+
+secrets:
+  postgres_password:
+    file: ${SECRETS_DIR:-./secrets}/postgres_password
+  app_db_password:
+    file: ${SECRETS_DIR:-./secrets}/app_db_password
+  app_database_url:
+    file: ${SECRETS_DIR:-./secrets}/app_database_url
+  api_db_password:
+    file: ${SECRETS_DIR:-./secrets}/api_db_password
+  app_key:
+    file: ${SECRETS_DIR:-./secrets}/app_key

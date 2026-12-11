@@ -23,17 +23,24 @@ test('wrong credentials show a message under the e-mail address', async ({ page 
   await expectNoHorizontalScroll(page);
 });
 
-test('logging in returns to the start page, logging out ends the session', async ({ page }) => {
-  await page.goto('/inloggen?terug=/');
+test('logging in returns to the CRM shell, logging out ends the session', async ({ page }) => {
+  // One login per viewport for the whole flow: the login limit allows five attempts per minute per address.
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)app$/);
   await page.getByLabel('E-mailadres').fill(email ?? '');
   await page.getByLabel('Wachtwoord').fill(password ?? '');
   await page.getByLabel('Ingelogd blijven').check();
   await page.getByRole('button', { name: 'Inloggen' }).click();
 
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Ingelogd als E2E Kantoor.')).toBeVisible();
+  // CRM shell: the user has no role, so the menu holds only the overview.
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('heading', { name: 'Overzicht' })).toBeVisible();
+  await expect(page.getByText('Welkom, E2E Kantoor.')).toBeVisible();
   await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 
+  await page.goto('/');
+  await expect(page.getByText('Ingelogd als E2E Kantoor.')).toBeVisible();
   await page.getByRole('button', { name: 'Uitloggen' }).click();
   await expect(page).toHaveURL(/\/inloggen$/);
   await page.goto('/');
