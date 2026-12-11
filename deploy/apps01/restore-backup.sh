@@ -24,8 +24,8 @@ docker compose ps --status running --services | grep -qx app || die "de app draa
 
 if [ -f "$source_arg" ]; then
   echo "Back-up naar het datavolume kopiëren..."
-  docker compose cp "$source_arg" "app:/data/backups/$name"
-  docker compose exec -T -u root app chown node:node "/data/backups/$name"
+  # Als de gebruiker van de app wegschrijven (de container heeft geen rechten om eigenaren te wijzigen).
+  docker compose exec -T app sh -c 'cat > "/data/backups/$1"' sh "$name" < "$source_arg"
 fi
 docker compose exec -T app test -f "/data/backups/$name" || die "$name staat niet in /data/backups (geef het volledige pad)"
 
@@ -60,7 +60,7 @@ docker compose stop app
 echo "4/5 Terugzetten (één transactie)..."
 status=0
 docker compose run --rm --no-deps -T --entrypoint sh app -c \
-  'pg_restore --clean --if-exists --no-owner --no-acl --single-transaction -d "$DATABASE_URL" /data/backups/.herstel.dump; status=$?; rm -f /data/backups/.herstel.dump; exit $status' \
+  'url="${DATABASE_URL:-$(cat "$DATABASE_URL_FILE")}"; pg_restore --clean --if-exists --no-owner --no-acl --single-transaction -d "$url" /data/backups/.herstel.dump; status=$?; rm -f /data/backups/.herstel.dump; exit $status' \
   || status=$?
 
 echo "5/5 App starten..."

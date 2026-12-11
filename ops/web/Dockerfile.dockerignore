@@ -1,0 +1,6 @@
+# Build context is the repository root; only send what the web image needs.
+*
+!frontend/
+!ops/web/
+frontend/node_modules/
+frontend/dist/

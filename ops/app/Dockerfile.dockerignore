@@ -1,0 +1,9 @@
+# Build context is the repository root; only send what the API image needs.
+*
+!backend/
+!ops/app/
+backend/vendor/
+backend/node_modules/
+backend/.env
+backend/storage/
+backend/bootstrap/cache/*.php

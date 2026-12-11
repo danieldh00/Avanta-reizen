@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installeert of werkt de testomgeving bij op apps01 (herhaalbaar): repo op de gekozen ref, .env met gegenereerde
-# geheimen bij de eerste keer, koppeling aan het netwerk van de bestaande cloudflared, image bouwen, stack starten,
+# geheimen bij de eerste keer, geheimbestanden voor de containers, koppeling aan het netwerk van de bestaande
+# cloudflared, images bouwen, stack starten (nginx vóór de bestaande app en de Laravel-API, ops/docker-compose.yml),
 # gezondheid controleren en bij een lege database de content importeren.
 # Draait als root op apps01; normaal aangeroepen door pve-setup.sh vanaf de Proxmox-host.
 # Gebruik: sudo install.sh [git-ref]      Optioneel: TUNNEL_CONTAINER (naam van de cloudflared-container), BASE_DIR,
@@ -94,24 +95,54 @@ grep -q '^UPDATE_DIR=' .env || echo "UPDATE_DIR=$update_dir" >> .env
 sed -i "s|^UPDATE_DIR=.*|UPDATE_DIR=$update_dir|" .env
 export UPDATE_DIR="$update_dir"
 
+# Geheimen voor de containers alleen als bestanden (ops/README.md, Geheimen), buiten de repo. De wachtwoorden die al in
+# .env staan blijven daar leidend: een terugrol naar een oudere commit (stack zonder nginx) gebruikt ze nog uit .env.
+# De map is alleen voor root; de bestanden zelf zijn leesbaar, omdat de containers als eigen gebruiker draaien.
+secrets_dir="$BASE_DIR/secrets"
+install -d -m 700 "$secrets_dir"
+write_secret() { # write_secret NAAM WAARDE: alleen schrijven als de inhoud verandert
+  [ "$(cat "$secrets_dir/$1" 2>/dev/null || true)" = "$2" ] && return 0
+  (umask 022; printf '%s' "$2" > "$secrets_dir/.$1.tmp") && mv -f "$secrets_dir/.$1.tmp" "$secrets_dir/$1"
+}
+write_secret postgres_password "$(sed -n 's/^POSTGRES_PASSWORD=//p' .env | tail -n 1)"
+app_db_password="$(sed -n 's/^APP_DB_PASSWORD=//p' .env | tail -n 1)"
+write_secret app_db_password "$app_db_password"
+write_secret app_database_url "postgres://avanta_app:$app_db_password@db:5432/avanta"
+unset app_db_password
+[ -s "$secrets_dir/api_db_password" ] || write_secret api_db_password "$(openssl rand -hex 32)"
+[ -s "$secrets_dir/app_key" ] || write_secret app_key "base64:$(openssl rand -base64 32 | tr -d '\n')"
+# nginx luistert op 3400 en neemt de alias avanta-app in het tunnelnetwerk over (de tunnelregel blijft gelijk); zijn
+# eigen poort op de host is willekeurig vrij, de scripts praten via APP_PORT rechtstreeks met de bestaande app.
+for setting in "SECRETS_DIR=$secrets_dir" "WEB_PORT=3400" "WEB_HOST_PORT="; do
+  key="${setting%%=*}"
+  grep -q "^$key=" .env || echo "$key=" >> .env
+  sed -i "s|^$key=.*|$setting|" .env
+done
+export SECRETS_DIR="$secrets_dir" WEB_PORT=3400 WEB_HOST_PORT=
+
 if [ "${INSTALL_PHASE:-}" = "build" ]; then
-  docker compose build app
-  echo "Image gebouwd voor $(git -C "$REPO_DIR" rev-parse --short HEAD); nog niet gestart."
+  docker compose build
+  echo "Images gebouwd voor $(git -C "$REPO_DIR" rev-parse --short HEAD); nog niet gestart."
   exit 0
 fi
 
-# Eerst de database, dan de rol van de app (herhaalbaar; als beheerder `avanta`, het wachtwoord via stdin), dan de app.
-docker compose up -d --wait db
-app_db_password="$(sed -n 's/^APP_DB_PASSWORD=//p' .env | tail -n 1)"
-# Eerst het loggen van deze sessie dichtzetten (als superuser, alleen deze verbinding): ook bij een fout komt het
-# wachtwoord dan niet in de log van de databasecontainer (geen statement, geen context met de dynamische SQL).
-{ printf "SET log_statement = 'none'; SET log_min_duration_statement = -1; SET log_min_error_statement = 'panic'; SET log_error_verbosity = 'terse';\n"
-  printf "SELECT set_config('avanta.app_password', '%s', false);\n" "$app_db_password"; cat "$STACK_DIR/app-rol.sql"; } \
-  | docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U avanta -d avanta >/dev/null \
-  || die "databaserol avanta_app inrichten mislukt (zie app-rol.sql)"
-unset app_db_password
-echo "Databaserol avanta_app ingericht (eigenaar van de database, geen superuser)."
-docker compose up -d --build --remove-orphans
+# Database, rollen (db-init: avanta_app en avanta_api, geen superuser, app-rol.sql en ops/db/api-role.sql), migraties
+# van Laravel en daarna alle services. Wordt een service niet gezond, dan faalt de installatie en rolt update.sh terug.
+stack_failed() {
+  docker compose ps -a >&2
+  docker compose logs --tail 30 db-init migrate api web app >&2
+  die "$1"
+}
+docker compose up -d --build --remove-orphans || stack_failed "de stack start niet"
+for service in app api web; do
+  for _ in $(seq 1 150); do
+    [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "avanta-$service-1" 2>/dev/null)" = healthy ] && break
+    sleep 2
+  done
+  [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "avanta-$service-1" 2>/dev/null)" = healthy ] \
+    || stack_failed "$service is niet gezond geworden"
+done
+echo "Stack gezond: bestaande app, Laravel-API en nginx."
 
 # Automatisch bijwerken: update.sh via een systemd-timer (elke 15 minuten de branch AVANTA_TRACK volgen).
 if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
@@ -220,13 +251,13 @@ for _ in $(seq 1 45); do
     trips="$(docker compose exec -T db psql -U avanta -d avanta -tAc 'SELECT count(*) FROM trips' 2>/dev/null || echo onbekend)"
     if [ "$trips" = "0" ]; then
       echo "Database leeg: content en afbeeldingen van www.avantareizen.nl importeren (enkele minuten)..."
-      docker compose exec -T app node tools/import-wordpress.js \
+      docker compose exec -T app sh -c 'DATABASE_URL="$(cat "$DATABASE_URL_FILE")" exec node tools/import-wordpress.js' \
         || echo "WAARSCHUWING: import mislukt; volgende run probeert het opnieuw." >&2
     elif [ "$trips" != "onbekend" ] && ! docker compose exec -T app sh -c 'test -f /data/homepage.json && grep -Eq "\"version\" *: *2[^0-9]" /data/site-content.json' 2>/dev/null; then
       # Bestaande installatie zonder (actuele) vaste inhoud: alleen die ophalen. Versie 2 van site-content.json heeft
       # ook de blogtags, het uitgelichte bericht, de aanmeldkop en de fotogalerijen van berichten en pagina's.
       echo "Vaste inhoud van www.avantareizen.nl ophalen (homepage, lijstkoppen, reisleiders; enkele minuten)..."
-      docker compose exec -T app node tools/import-wordpress.js --alleen-vaste-inhoud \
+      docker compose exec -T app sh -c 'DATABASE_URL="$(cat "$DATABASE_URL_FILE")" exec node tools/import-wordpress.js --alleen-vaste-inhoud' \
         || echo "WAARSCHUWING: ophalen vaste inhoud mislukt; de site toont de standaardteksten, volgende run probeert het opnieuw." >&2
     fi
     docker compose ps

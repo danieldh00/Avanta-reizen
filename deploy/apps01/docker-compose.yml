@@ -1,67 +1,120 @@
-# Test/staging-stack op apps01 (Proxmox): app + eigen PostgreSQL 17. Geen eigen tunnel: de bestaande cloudflared op
-# apps01 stuurt avanta.den-hollander.com door naar http://avanta-app:3400 via zijn Docker-netwerk.
-# Projectnaam vast op "avanta", zodat containers, netwerk en volumes los staan van andere stacks op de host.
-# Instellingen in .env naast dit bestand (zie .env.example); uitleg en commando's in README.md.
+# Test/staging stack on apps01 (Proxmox): both stacks behind one nginx (docs/adr/0003). Every service extends its
+# definition in ops/docker-compose.yml (images, read-only containers, secrets as files); this file only adds what is
+# specific to apps01. No own tunnel: the existing cloudflared on apps01 forwards the test hostname to
+# http://avanta-app:3400, and that alias now belongs to nginx (web), which listens on 3400.
+# Project name fixed to "avanta", so containers, network and volumes stay apart from other stacks on the host; the
+# existing app keeps its service name "app" and the volumes app-data and db-data, so data carries over and a rollback
+# to an older commit (single-app stack) finds them unchanged.
+# Settings in .env next to this file (see .env.example; install.sh fills it); secrets as files in SECRETS_DIR.
 name: avanta
 
+x-ops: &ops
+  file: ../../ops/docker-compose.yml
+
+x-build-label: &build-label
+  labels:
+    nl.avantareizen.stack: avanta
+
 services:
-  app:
-    # Lokaal gebouwd uit ../../app; zodra het GHCR-image bestaat: AVANTA_IMAGE=ghcr.io/... en `docker compose pull`.
-    image: ${AVANTA_IMAGE:-avanta-reizen:local}
-    build:
-      context: ../../app
-      labels:
-        nl.avantareizen.stack: avanta
-    restart: unless-stopped
-    environment:
-      # Eigen rol zonder superuser-rechten (P7.4); install.sh maakt hem aan met app-rol.sql vóór de app start.
-      DATABASE_URL: postgres://avanta_app:${APP_DB_PASSWORD:?zet APP_DB_PASSWORD in .env (install.sh doet dat)}@db:5432/avanta
-      SITE_URL: ${SITE_URL:?zet SITE_URL in .env}
-      SITE_INDEXABLE: "${SITE_INDEXABLE:-false}"
-      AVANTA_MASTER_KEY: ${AVANTA_MASTER_KEY:-}
-      # Na een sleutelrotatie (servertaken.sh sleutel-roteren) de vorige sleutels, kommagescheiden, nieuwste eerst.
-      AVANTA_MASTER_KEY_PREVIOUS: ${AVANTA_MASTER_KEY_PREVIOUS:-}
-      TRUST_PROXY: ${TRUST_PROXY:?zet TRUST_PROXY (IP van de cloudflared-container) in .env}
-      # Updaten vanuit de app (Beheer > Systeem > Updates en onderhoud), zie update.sh: de status alleen-lezen, alleen de
-      # aanvraagmap is schrijfbaar (uid 1000). install.sh maakt beide mappen aan en zet UPDATE_DIR in .env.
-      UPDATE_STATUS_DIR: /update/status
-      UPDATE_REQUEST_DIR: /update/request
-    # Alleen op de host zelf (curl-test); cloudflared praat via het tunnelnetwerk met avanta-app:3400.
-    ports:
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3400}:3400"
-    volumes:
-      - app-data:/data
-      - ${UPDATE_DIR:-/opt/apps/avanta/update}/status:/update/status:ro
-      - ${UPDATE_DIR:-/opt/apps/avanta/update}/request:/update/request
-    networks:
-      default:
-      tunnel:
-        aliases: [avanta-app]
+  db:
+    extends: { <<: *ops, service: db }
+
+  db-init:
+    extends: { <<: *ops, service: db-init }
     depends_on:
       db:
         condition: service_healthy
 
-  db:
-    image: postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
-    restart: unless-stopped
+  migrate:
+    extends: { <<: *ops, service: migrate }
+    build: *build-label
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  api:
+    extends: { <<: *ops, service: api }
+    build: *build-label
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    extends: { <<: *ops, service: worker }
+    build: *build-label
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    extends: { <<: *ops, service: scheduler }
+    build: *build-label
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # The existing Node app: visitors only reach it through nginx. Its own port stays open on the host (loopback) for
+  # the scripts (install.sh, update.sh, restore-backup.sh): a direct request there may see the version on /api/health.
+  app:
+    extends: { <<: *ops, service: app }
+    build: *build-label
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3400}:3400"
     environment:
-      POSTGRES_USER: avanta
-      POSTGRES_DB: avanta
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
+      SITE_URL: ${SITE_URL:?zet SITE_URL in .env}
+      SITE_INDEXABLE: "${SITE_INDEXABLE:-false}"
+      AVANTA_MASTER_KEY: ${AVANTA_MASTER_KEY:-}
+      # After a key rotation (servertaken.sh sleutel-roteren) the previous keys, comma-separated, newest first.
+      AVANTA_MASTER_KEY_PREVIOUS: ${AVANTA_MASTER_KEY_PREVIOUS:-}
+      # Updating from the app (Beheer > Systeem > Updates en onderhoud), see update.sh: status read-only, only the
+      # request directory is writable (uid 1000). install.sh creates both and sets UPDATE_DIR in .env.
+      UPDATE_STATUS_DIR: /update/status
+      UPDATE_REQUEST_DIR: /update/request
     volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U avanta -d avanta"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      - ${UPDATE_DIR:-/opt/apps/avanta/update}/status:/update/status:ro
+      - ${UPDATE_DIR:-/opt/apps/avanta/update}/request:/update/request
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  web:
+    extends: { <<: *ops, service: web }
+    build: *build-label
+    environment:
+      # cloudflared is the only proxy whose X-Forwarded-For nginx trusts (install.sh keeps its address current).
+      TRUSTED_PROXY: ${TRUST_PROXY:?zet TRUST_PROXY (IP van de cloudflared-container) in .env}
+    networks:
+      tunnel:
+        aliases: [avanta-app]
+    depends_on:
+      api:
+        condition: service_healthy
+      app:
+        condition: service_healthy
 
 volumes:
-  app-data:
   db-data:
+  app-data:
+  api-storage:
 
 networks:
-  # Het netwerk van de bestaande cloudflared-container; install.sh zoekt het op en zet het in .env.
+  internal:
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-172.30.80.0/24}
+  # The network of the existing cloudflared container; install.sh looks it up and writes it to .env.
   tunnel:
     external: true
     name: ${TUNNEL_NETWORK:?zet TUNNEL_NETWORK in .env (netwerk van de bestaande cloudflared)}
+
+secrets:
+  postgres_password:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env (install.sh doet dat)}/postgres_password
+  app_db_password:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/app_db_password
+  app_database_url:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/app_database_url
+  api_db_password:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/api_db_password
+  app_key:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/app_key
