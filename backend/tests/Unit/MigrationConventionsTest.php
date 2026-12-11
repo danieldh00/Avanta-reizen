@@ -12,7 +12,8 @@ use Tests\TestCase;
 class MigrationConventionsTest extends TestCase
 {
     /**
-     * Framework tables whose schema Laravel dictates; their migrations may use other key types.
+     * Framework tables whose schema Laravel dictates; their migrations may use other key types. They are renamed to
+     * NNNN_create_..._table.php when added (not Laravel's 0001_01_01_ names), so they follow the numbering rule.
      *
      * @var list<string>
      */
@@ -26,7 +27,7 @@ class MigrationConventionsTest extends TestCase
     private const FORBIDDEN = [
         '/->id\(/' => 'use $table->uuid(\'id\')->primary() instead of ->id()',
         '/->(big|medium|small|tiny)?[iI]ncrements\(/' => 'auto-increment keys are not allowed; use uuid',
-        '/->(foreignId|unsignedBigInteger)\(/' => 'use ->foreignUuid() for references',
+        '/->(foreignId|foreignIdFor|unsignedBigInteger|unsignedInteger)\(/' => 'use ->foreignUuid() for references',
         '/->autoIncrement\(/' => 'auto-increment keys are not allowed; use uuid',
         '/->(nullable)?[mM]orphs\(/' => 'use ->uuidMorphs() / ->nullableUuidMorphs()',
         '/->timestamps\(/' => 'use ->timestampsTz()',
@@ -66,10 +67,10 @@ class MigrationConventionsTest extends TestCase
 
     public function test_the_rules_catch_a_forbidden_migration(): void
     {
-        $bad = "Schema::create('x', function (Blueprint \$table) { \$table->id(); \$table->timestamps(); \$table->decimal('price'); \$table->integer('seq')->autoIncrement(); \$table->nullableMorphs('owner'); \$table->uuidMorphs('subject'); \$table->time('starts'); });";
+        $bad = "Schema::create('x', function (Blueprint \$table) { \$table->id(); \$table->timestamps(); \$table->decimal('price'); \$table->integer('seq')->autoIncrement(); \$table->nullableMorphs('owner'); \$table->uuidMorphs('subject'); \$table->time('starts'); \$table->foreignIdFor(User::class); });";
         $broken = array_filter(self::FORBIDDEN, fn (string $rule, string $pattern): bool => preg_match($pattern, $bad) === 1, ARRAY_FILTER_USE_BOTH);
 
-        $this->assertCount(6, $broken);
+        $this->assertCount(7, $broken);
     }
 
     public function test_the_default_connection_is_postgresql(): void
