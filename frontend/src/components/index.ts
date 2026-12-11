@@ -1,0 +1,39 @@
+/**
+ * The component library (ADR 0009). Views import from '@/components' only; that also loads the design tokens and the
+ * font once. Screens are built from these parts plus an API client, never from bare tables, inputs or dialogs.
+ */
+import './styles/tokens.css';
+
+export { default as ActionBar } from './ActionBar.vue';
+export { default as AppButton } from './AppButton.vue';
+export { default as AppIcon } from './AppIcon.vue';
+export { default as AppShell } from './AppShell.vue';
+export { default as CheckboxInput } from './CheckboxInput.vue';
+export { default as ConfirmDialog } from './ConfirmDialog.vue';
+export { default as DataList } from './DataList.vue';
+export { default as DateInput } from './DateInput.vue';
+export { default as EmailInput } from './EmailInput.vue';
+export { default as EmptyState } from './EmptyState.vue';
+export { default as ErrorState } from './ErrorState.vue';
+export { default as ExportButton } from './ExportButton.vue';
+export { default as FilterBar } from './FilterBar.vue';
+export { default as FilterChips } from './FilterChips.vue';
+export { default as FormField } from './FormField.vue';
+export { default as ListPagination } from './ListPagination.vue';
+export { default as LoadingState } from './LoadingState.vue';
+export { default as MoneyInput } from './MoneyInput.vue';
+export { default as NoticeMessage } from './NoticeMessage.vue';
+export { default as PageHeader } from './PageHeader.vue';
+export { default as PanelTabs } from './PanelTabs.vue';
+export { default as RadioGroup } from './RadioGroup.vue';
+export { default as SelectInput } from './SelectInput.vue';
+export { default as SidePanel } from './SidePanel.vue';
+export { default as SplitView } from './SplitView.vue';
+export { default as StatusBadge } from './StatusBadge.vue';
+export { default as TextArea } from './TextArea.vue';
+export { default as TextInput } from './TextInput.vue';
+export type { BadgeTone, DataColumn, DataSort, FilterChip, PanelTab, SelectOption } from './types';
+export type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
+export type { IconName } from './icons';
+export { showToast, dismissToast } from './toast';
+export { formatAmount, formatDate, formatDateTime, formatEuro, parseEuroToCents } from './format';
