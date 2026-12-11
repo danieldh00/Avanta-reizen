@@ -6,13 +6,15 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Fortify;
 
 /**
- * Logging in and out (Fortify headless), "Ingelogd blijven" per role (docs/adr/0007) and the audit of auth events.
+ * Logging in and out (Fortify headless), "Ingelogd blijven" per role (docs/adr/0007), the audit of auth events and
+ * one Gate per right (Permission).
  */
 class IdentityServiceProvider extends ServiceProvider
 {
@@ -40,6 +42,19 @@ class IdentityServiceProvider extends ServiceProvider
         RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
 
         Event::subscribe(AuthAuditSubscriber::class);
+
+        $this->defineGates();
+    }
+
+    /**
+     * One Gate per right, with the right's own name (`can:reizen` on a route, Gate::allows('reizen') in code). The
+     * Gate allows the right as such; for a trip-scoped role the query must still filter on the user's departures.
+     */
+    private function defineGates(): void
+    {
+        foreach (Permission::cases() as $permission) {
+            Gate::define($permission->value, fn (User $user): bool => $user->hasPermission($permission));
+        }
     }
 
     /**

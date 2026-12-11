@@ -11,7 +11,7 @@ Regels: `backend/CLAUDE.md`. Code en commentaar in het Engels, meldingen in `lan
 
 1. **Domein kiezen**: `backend/app/Domains/<Onderwerp>/`. Bestaat het domein nog niet, maak de map met een
    `<onderwerp>-routes.php` en, als het eigen limieten of commando's heeft, een `<Onderwerp>ServiceProvider` in
-   `bootstrap/providers.php`. `DomainRoutes` laadt het routebestand vanzelf; nooit `routes/web.php`.
+   dezelfde map. `DomainRoutes` laadt het routebestand en `DomainProviders` de provider vanzelf; nooit `routes/web.php`.
 2. **Route** in `<onderwerp>-routes.php`, met:
    - `auth:sanctum`, tenzij de route bewust openbaar is (dan in de PR-tekst zeggen waarom);
    - een eigen limiet `throttle:<naam>` met `RateLimiter::for('<naam>', …)` (per gebruiker, of per IP als openbaar);
@@ -19,7 +19,8 @@ Regels: `backend/CLAUDE.md`. Code en commentaar in het Engels, meldingen in `lan
 3. **Controller** (één actie per klasse met `__invoke` of een resourcecontroller) in de domeinmap. Invoer via een
    Form Request of `Validator::make` met regels; ontbrekende Nederlandse meldingen in `lang/nl/validation.php`.
 4. **Rechten op de server**: een id uit de URL altijd samen met eigenaar of recht opzoeken (`firstOrFail` binnen die
-   scope, zodat een record van een ander 404 geeft). Ontbrekend recht: 403 via een Gate of Policy.
+   scope, zodat een record van een ander 404 geeft). Ontbrekend recht: 403 via `can:<recht>` op de route
+   (Gate per `Permission`) of een Policy; reisleider alleen eigen reizen (`hasGlobalPermission` voor ongefilterde lijsten).
 5. **Auditlog**: elke beheeractie en elke inzage van bijzondere gegevens met `AuditLog::record('<onderwerp>.<actie>',
    $actorId, $subject, ['reason' => …])`; nooit inhoud van persoonsgegevens, wachtwoorden of tokens.
 6. **Antwoord** als JSON met alleen de velden die de SPA nodig heeft (een API Resource of een array); geen

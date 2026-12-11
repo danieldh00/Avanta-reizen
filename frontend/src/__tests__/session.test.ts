@@ -5,7 +5,15 @@ import { clearSession, ensureSession, useSession } from '@/session';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('@/api/http', () => ({ api: { request } }));
 
-const USER = { id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11', name: 'Test', email: 'test@example.com' };
+const USER = {
+  id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
+  name: 'Test',
+  email: 'test@example.com',
+  role: 'kantoor',
+  role_label: 'Kantoor',
+  permissions: ['reizen'],
+  trip_scoped: false,
+};
 
 describe('session', () => {
   beforeEach(() => {

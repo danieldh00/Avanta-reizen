@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Identity;
 
+use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -29,6 +30,19 @@ class CreateUserCommandTest extends TestCase
         $user = User::query()->where('email', 'beheer@example.com')->sole();
         $this->assertSame('Beheer', $user->name);
         $this->assertTrue(Hash::check('een-lang-genoeg-wachtwoord', $user->password));
+    }
+
+    public function test_it_sets_a_role_and_refuses_an_unknown_one(): void
+    {
+        $this->command(['email' => 'kantoor@example.com', '--name' => 'Kantoor', '--role' => 'kantoor'])
+            ->expectsQuestion('Wachtwoord', 'een-lang-genoeg-wachtwoord')
+            ->assertSuccessful();
+        $this->assertSame(Role::Office, User::query()->where('email', 'kantoor@example.com')->sole()->role);
+
+        $this->command(['email' => 'x@example.com', '--name' => 'X', '--role' => 'superuser'])
+            ->expectsQuestion('Wachtwoord', 'een-lang-genoeg-wachtwoord')
+            ->assertFailed();
+        $this->assertFalse(User::query()->where('email', 'x@example.com')->exists());
     }
 
     public function test_it_refuses_a_short_password_a_missing_name_and_a_duplicate_address(): void

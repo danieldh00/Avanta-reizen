@@ -2,7 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { clearSession } from '@/session';
 import { onUnauthorized } from '@/api/http';
 import { devRoutes } from './dev-routes';
-import { authGuard, LOGIN_ROUTE } from './guard';
+import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
 
 // Routes are private by default; a public route sets meta.public (see guard.ts).
 const routes: RouteRecordRaw[] = [
@@ -17,6 +17,11 @@ const routes: RouteRecordRaw[] = [
     name: LOGIN_ROUTE,
     component: () => import('@/views/LoginView.vue'),
     meta: { public: true },
+  },
+  {
+    path: '/geen-toegang',
+    name: NO_ACCESS_ROUTE,
+    component: () => import('@/views/NoAccessView.vue'),
   },
   ...(import.meta.env.DEV ? devRoutes : []),
 ];

@@ -17,6 +17,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $email
  * @property string $password
  * @property CarbonImmutable|null $email_verified_at
+ * @property Role|null $role
  */
 class User extends Authenticatable
 {
@@ -24,19 +25,34 @@ class User extends Authenticatable
     use HasFactory, HasUuids, Notifiable;
 
     /** @var list<string> */
-    protected $fillable = ['name', 'email', 'password'];
+    protected $fillable = ['name', 'email', 'password', 'role'];
 
     /** @var list<string> */
     protected $hidden = ['password', 'remember_token'];
 
     /**
-     * Rights of the user. Roles and rights follow in phase 1; until then nobody has rights.
+     * Rights of the user, from the role. Without a role there are none.
      *
-     * @return list<string>
+     * @return list<Permission>
      */
     public function permissions(): array
     {
-        return [];
+        return $this->role?->permissions() ?? [];
+    }
+
+    /** Whether the user has the right, possibly limited to their own departures (see Role::isTripScoped). */
+    public function hasPermission(Permission $permission): bool
+    {
+        return in_array($permission, $this->permissions(), true);
+    }
+
+    /**
+     * Whether the user has the right for all records, not only for their own departures. Use this on every screen or
+     * query that does not filter on the user's departures itself.
+     */
+    public function hasGlobalPermission(Permission $permission): bool
+    {
+        return $this->hasPermission($permission) && ! ($this->role?->isTripScoped() ?? false);
     }
 
     /**
@@ -46,7 +62,7 @@ class User extends Authenticatable
     public function mayStayLoggedIn(): bool
     {
         foreach ($this->permissions() as $permission) {
-            if (str_starts_with($permission, 'gegevens.')) {
+            if ($permission->isSpecialData()) {
                 return false;
             }
         }
@@ -62,6 +78,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'immutable_datetime',
             'password' => 'hashed',
+            'role' => Role::class,
         ];
     }
 

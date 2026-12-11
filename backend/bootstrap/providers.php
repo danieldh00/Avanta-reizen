@@ -1,9 +1,10 @@
 <?php
 
-use App\Domains\Identity\IdentityServiceProvider;
 use App\Providers\AppServiceProvider;
+use App\Support\DomainProviders;
 
+// Domain service providers (app/Domains/<Topic>/<Name>ServiceProvider.php) are found automatically.
 return [
     AppServiceProvider::class,
-    IdentityServiceProvider::class,
+    ...DomainProviders::discover(dirname(__DIR__).'/app/Domains'),
 ];

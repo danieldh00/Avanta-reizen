@@ -3,11 +3,18 @@ import { z } from 'zod';
 import { ApiError } from './api/errors';
 import { api } from './api/http';
 
-/** The logged-in user as the SPA knows it. The endpoint follows in phase 0.7. */
+/**
+ * The logged-in user as GET /api/user returns it. `permissions` holds the right keys (see permissions.ts);
+ * `trip_scoped` means the rights only cover the user's own trips (tour leader), which the server filters.
+ */
 export const sessionUserSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   email: z.email(),
+  role: z.string().nullable(),
+  role_label: z.string().nullable(),
+  permissions: z.array(z.string()),
+  trip_scoped: z.boolean(),
 });
 
 export type SessionUser = z.infer<typeof sessionUserSchema>;

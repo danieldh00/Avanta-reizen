@@ -5,28 +5,32 @@ vult hem aan voor `frontend/`. Code, identifiers en codecommentaar in het **Enge
 het **Nederlands**.
 
 ## Kaart
-| Pad | Inhoud |
-|---|---|
-| `src/api/http.ts` | de enige plek die `fetch` aanroept: `api.request(pad, { schema })` met Zod, CSRF (419 opnieuw), 401 naar inloggen, 422 naar veldfouten, 429 als Nederlandse melding |
-| `src/api/<onderwerp>.ts` | API-client per onderwerp met het Zod-schema van het antwoord (`auth.ts`, `system.ts`) |
-| `src/components/` | componentenbibliotheek (`docs/adr/0009`), import alleen via `@/components`; voorbeelden op `/componenten` |
-| `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier |
-| `src/router/` | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `safe-redirect.ts`, `dev-routes.ts` |
-| `src/session.ts` | huidige gebruiker (`ensureSession`, `clearSession`, `useSession`) |
-| `src/views/` | schermen, alleen opgebouwd uit componenten en een API-client |
-| `e2e/` | Playwright op 1440 en 375 px met axe (`a11y.ts`) tegen Laravel en de gebouwde SPA |
+
+| Pad                            | Inhoud                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/api/http.ts`              | de enige plek die `fetch` aanroept: `api.request(pad, { schema })` met Zod, CSRF (419 opnieuw), 401 naar inloggen, 422 naar veldfouten, 429 als Nederlandse melding |
+| `src/api/<onderwerp>.ts`       | API-client per onderwerp met het Zod-schema van het antwoord (`auth.ts`, `system.ts`)                                                                               |
+| `src/components/`              | componentenbibliotheek (`docs/adr/0009`), import alleen via `@/components`; voorbeelden op `/componenten`                                                           |
+| `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier                                                                                                                |
+| `src/router/`                  | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `safe-redirect.ts`, `dev-routes.ts`                                                               |
+| `src/session.ts`               | huidige gebruiker (`ensureSession`, `clearSession`, `useSession`)                                                                                                   |
+| `src/views/`                   | schermen, alleen opgebouwd uit componenten en een API-client                                                                                                        |
+| `e2e/`                         | Playwright op 1440 en 375 px met axe (`a11y.ts`) tegen Laravel en de gebouwde SPA                                                                                   |
 
 ## Commando's
+
 ```sh
 npm ci
 npm run lint && npm run format:check && npm run typecheck
 npm run test:coverage                 # Vitest, drempel 80%
 npm run test:e2e                      # start zelf vite preview; Laravel moet op 127.0.0.1:8000 draaien
 ```
+
 In de cloud-sandbox: `AVANTA_CHROMIUM_PATH` naar de vooraf geïnstalleerde Chromium; voor de inlogtest
 `AVANTA_E2E_EMAIL` en `AVANTA_E2E_PASSWORD` van een gebruiker uit `php artisan user:create --password-stdin`.
 
 ## Regels
+
 - **Schermen uit componenten**: geen kale `<table>`, `<input>`, `<select>`, `<textarea>`, `<dialog>` of `<button>`
   in `src/views/` (ESLint + `conventions.test.ts`). Ontbreekt er iets, maak dan een component (onder 200 regels,
   export in `index.ts`, test met `expectNoAxeViolations`). Skill `/nieuw-scherm`.
@@ -34,7 +38,8 @@ In de cloud-sandbox: `AVANTA_CHROMIUM_PATH` naar de vooraf geïnstalleerde Chrom
   Een antwoord dat niet past is een `ApiContractError`, geen stille fout.
 - **Formulieren** via `useSubmit`; veldfouten met `fieldError('<veld>')` naast het veld. Controle op de server is
   leidend; de SPA verbergt alleen.
-- **Routes zijn privé** tenzij `meta.public: true`. Terugkeren na inloggen alleen via `safeRedirect`.
+- **Routes zijn privé** tenzij `meta.public: true`. Een scherm dat een recht vraagt krijgt `meta.permission: '<recht>'`
+  (anders scherm "Geen toegang"); menu-items met `permission` en `visibleNav` (`src/permissions.ts`), knoppen met `can()`. Terugkeren na inloggen alleen via `safeRedirect`.
 - **TypeScript strict** en `strictTypeChecked`: geen `any`, geen onnodige type-asserties.
 - Bedragen in centen (`MoneyInput`, `formatEuro`), tijden in Europe/Amsterdam (`formatDate`), exports alleen .xlsx.
 - Netjes op 1440 en 375 px; een nieuw scherm krijgt een e2e-test met `expectNoAxeViolations` en

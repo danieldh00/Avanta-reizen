@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Identity;
 
+use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,24 +37,11 @@ class UserTest extends TestCase
 
     public function test_only_users_without_rights_on_special_data_may_stay_logged_in(): void
     {
-        $plain = new User;
-        $sensitive = new class extends User
-        {
-            public function permissions(): array
-            {
-                return ['reizen.lezen', 'gegevens.medisch'];
-            }
-        };
-        $other = new class extends User
-        {
-            public function permissions(): array
-            {
-                return ['reizen.lezen'];
-            }
-        };
-
-        $this->assertTrue($plain->mayStayLoggedIn());
-        $this->assertFalse($sensitive->mayStayLoggedIn());
-        $this->assertTrue($other->mayStayLoggedIn());
+        $this->assertTrue((new User)->mayStayLoggedIn());
+        $this->assertTrue((new User(['role' => Role::Editor]))->mayStayLoggedIn());
+        $this->assertTrue((new User(['role' => Role::Accounting]))->mayStayLoggedIn());
+        $this->assertFalse((new User(['role' => Role::Office]))->mayStayLoggedIn());
+        $this->assertFalse((new User(['role' => Role::TripLeader]))->mayStayLoggedIn());
+        $this->assertFalse((new User(['role' => Role::Administrator]))->mayStayLoggedIn());
     }
 }
