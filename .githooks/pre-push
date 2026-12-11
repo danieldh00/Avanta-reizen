@@ -1,0 +1,3 @@
+#!/bin/sh
+# Snelle controles vóór een push (zie .githooks/pre-push.mjs). Aanzetten per clone: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/.githooks/pre-push.mjs" "$@"

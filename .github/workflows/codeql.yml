@@ -1,0 +1,72 @@
+name: CodeQL
+
+# Statische analyse van de Vue-SPA (frontend/, TypeScript en Vue) met CodeQL. Besluit 11-12-2026: alleen frontend/ en
+# een verplichte controle in de ruleset van main (job `codeql`); PHP (backend/) dekt Semgrep (semgrep.yml), omdat
+# CodeQL geen PHP kent. De oude app (app/) valt erbuiten: daar is CodeQL in november bewust verwijderd.
+# Een PR die frontend/ niet raakt slaat de analyse over; een overgeslagen job telt als geslaagd.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 1"
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ steps.scope.outputs.frontend }}
+    steps:
+      - name: Raakt deze wijziging frontend/?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$NUMBER" ]; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename') || { echo "frontend=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if echo "$files" | grep -Eq '^(frontend/|\.github/workflows/codeql\.yml)'; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # De naam `codeql` staat als verplichte controle in de ruleset van main; wijzig hem alleen samen met de ruleset.
+  codeql:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths:
+              - frontend/src
+            paths-ignore:
+              - "**/__tests__/**"
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: frontend

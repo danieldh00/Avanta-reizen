@@ -69,6 +69,15 @@ test('evaluatePullRequest: app-wijziging zonder fragment faalt, met label of fra
   assert.deepEqual(notes.evaluatePullRequest({ files: [{ status: 'M', name: 'README.md' }], versionLineChanged: false, labels: [] }), []);
 });
 
+test('evaluatePullRequest: wijziging in backend/ of frontend/ vraagt ook om releasenotes', () => {
+  for (const name of ['backend/app/Models/User.php', 'frontend/src/main.ts']) {
+    const file = { status: 'M', name };
+    assert.equal(notes.evaluatePullRequest({ files: [file], versionLineChanged: false, labels: [] }).length, 1, name);
+    assert.deepEqual(notes.evaluatePullRequest({ files: [file, { status: 'A', name: 'changes/x.md' }], versionLineChanged: false, labels: [] }), []);
+  }
+  assert.deepEqual(notes.evaluatePullRequest({ files: [{ status: 'M', name: 'ops/web/nginx.conf' }], versionLineChanged: false, labels: [] }), []);
+});
+
 test('evaluatePullRequest: eigen versie- of changelogwijziging faalt', () => {
   const problems = notes.evaluatePullRequest({
     files: [{ status: 'M', name: 'app/CHANGELOG.md' }, { status: 'A', name: 'changes/x.md' }],

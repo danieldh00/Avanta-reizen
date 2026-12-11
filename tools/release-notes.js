@@ -21,6 +21,8 @@ const PACKAGE_FILE = path.join(APP_DIR, 'package.json');
 const CHANGELOG_FILE = path.join(APP_DIR, 'CHANGELOG.md');
 const PACKAGE_PATH = `${APP_FOLDER}/package.json`;
 const CHANGELOG_PATH = `${APP_FOLDER}/CHANGELOG.md`;
+/** Mappen met product: een wijziging daarin vraagt om releasenotes (docs/adr/0008; nieuwe stack naast app/). */
+const PRODUCT_FOLDERS = [APP_FOLDER, 'backend', 'frontend'];
 const CHANGELOG_HEADING = /^# Changelog\r?\n\r?\n/;
 
 /**
@@ -219,7 +221,7 @@ function evaluatePullRequest(change) {
     if (forbidden.includes(file.name)) problems.push(`${file.name} wordt na het mergen automatisch bijgewerkt; haal deze wijziging uit de PR en zet de notes in changes/<naam>.md.`);
   }
   if (change.versionLineChanged) problems.push(`Het versienummer in ${PACKAGE_PATH} wordt na het mergen automatisch verhoogd; haal die wijziging uit de PR.`);
-  const appChanged = change.files.some((file) => file.name.startsWith(`${APP_FOLDER}/`)
+  const appChanged = change.files.some((file) => PRODUCT_FOLDERS.some((folder) => file.name.startsWith(`${folder}/`))
     && !forbidden.includes(file.name)
     && !(file.status === 'A' && startFiles.includes(file.name)));
   const hasFragment = change.files.some((file) => file.status !== 'D' && /^changes\/(?!README\.md$)[^/]+\.md$/.test(file.name));
