@@ -16,10 +16,11 @@ const { error } = defineProps<{
   required?: boolean;
 }>();
 
-const text = ref(model.value === null ? '' : formatAmount(model.value));
 const INVALID_MESSAGE = 'Vul een bedrag in, bijvoorbeeld 1.245,00';
-// Mounted again while still invalid (for example after a tab switch): show the message again, so the blocked Opslaan
-// is explained. The flag itself stays set until a valid amount arrives.
+// Mounted again while still invalid (for example after a tab switch): start with an empty field and show the message
+// again, so the blocked Opslaan is explained and the old amount is not shown as if it were valid. The flag itself
+// stays set until a valid amount arrives.
+const text = ref(invalid.value || model.value === null ? '' : formatAmount(model.value));
 const localError = ref<string | undefined>(invalid.value ? INVALID_MESSAGE : undefined);
 const shownError = computed(() => localError.value ?? error);
 
