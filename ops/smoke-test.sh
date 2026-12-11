@@ -81,6 +81,11 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
+for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten; do
+  fetch "$path"
+  expect "$path -> SPA shell" body_has 'id="app"'
+done
+
 fetch /nieuw/
 asset=$(sed -n 's/.*src="\(\/spa-assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
 if [ -n "$asset" ]; then
