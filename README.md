@@ -9,6 +9,11 @@ cp .env.example .env            # vul POSTGRES_PASSWORD in
 docker compose up -d --build    # site op http://localhost:3400/
 docker compose exec app node tools/import-wordpress.js   # content + afbeeldingen van de huidige site overnemen
 ```
+### Nieuwe stack (in opbouw)
+De ombouw naar Laravel (JSON-API) en een Vue-SPA voor CRM, Beheer en reizigersaccount loopt naast de huidige app:
+`backend/` en `frontend/` (elk met een eigen README), besluiten in `docs/adr/`, de stand in `docs/STAND.md`. De huidige
+app in `app/` blijft werken tot de cutover.
+
 Testomgeving op apps01 (`avanta.den-hollander.com`, losse binding op de bestaande Cloudflare-tunnel): zie `deploy/apps01/README.md`.
 Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-wordpress.js` en `DATABASE_URL=… node src/server.js`.
 
@@ -716,6 +721,10 @@ automatisch bijgewerkt uit releasenotes-fragmenten.
 | `app/src/cms/` | pagina's in blokken: `blocks.js` (bloktypes, stijlopties, controle), `block-render.js` (HTML per bloktype), `pages.js` (concept, publiceren, versies), `page-routes.js` (`/app/paginas/`), `page-render.js` (inhoud voor site en voorbeeld), `menus.js` + `menu-routes.js` (`/app/menus/`); homepage als blokpagina (`home-*`-blokken); `block-editor.js` (blokeditor, gedeeld); `posts.js` + `post-routes.js` (blog, `/app/blog/`); `post-terms.js` + `post-term-routes.js` (categorieën en tags) |
 | `app/src/mail/` | `mailer.js` (versturen via SMTP of Exchange-connector), `wan-ip.js` (WAN-IP van de server), `layout.js` (opmaak), `notifications.js` (meldingen aan kantoor) |
 | `app/src/dev/seed/` | testdata voor de testomgeving: `data.js` (vaste, verzonnen inhoud), `seed.js` (blokkade op productie, vullen, verwijderen), `cli.js` (opdrachtregel) |
+| `backend/` | nieuwe stack: Laravel 13 als JSON-API (`/api`, `/up`), één map per domein in `app/Domains/` |
+| `frontend/` | nieuwe stack: Vue 3 + TypeScript strict + Vite als SPA |
+| `docs/adr/` | besluiten over de ombouw (genummerd) |
+| `docs/STAND.md` | stand van de ombouw, per PR bijgewerkt |
 | `docs/OPZET-WEBSITE.md` | opzet, inventaris van de huidige site, fasering en open vragen |
 | `changes/` | releasenotes-fragmenten, zie `changes/README.md` |
 | `tools/release-notes.js` | verwerkt fragmenten; controleert PR's |
