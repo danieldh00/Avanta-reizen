@@ -183,5 +183,5 @@ Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/g
 - `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
 - `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na elke Edit/Write werkt de PostToolUse-hook
   `.claude/hooks/graphify-update.sh` de graaf op de achtergrond bij (ongeveer 1 seconde, faalt stil).
+- Sturing: `.claude/hooks/graphify-guard.sh` geeft bij Grep/Read een hint met graph-treffers (blokkeert nooit). Docs: `graphify section "<kopje>"`. Geen `graphify claude install`.
 - De subagents `callers` en `map` zoeken eerst met graphify (Bash alleen voor `graphify`), daarna met Grep.
-- Geen `graphify claude install` en geen Glob/Grep-hook.
