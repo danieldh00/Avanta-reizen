@@ -108,21 +108,22 @@ if $containers; then
       sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
   done
 
-  # Media: a file written by the API container (as Laravel would) is served read-only by nginx.
-  docker compose exec -T api sh -c 'mkdir -p "$MEDIA_ROOT/sm" && printf "RIFF0000WEBP" > "$MEDIA_ROOT/sm/smoke-320.webp" \
-    && printf "x" > "$MEDIA_ROOT/sm/.hidden" && chmod 0644 "$MEDIA_ROOT/sm/smoke-320.webp" "$MEDIA_ROOT/sm/.hidden"'
-  fetch /api-media/sm/smoke-320.webp
+  # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart
+  # from the real variants.
+  docker compose exec -T api sh -c 'mkdir -p "$MEDIA_ROOT/_smoke-test" && printf "RIFF0000WEBP" > "$MEDIA_ROOT/_smoke-test/smoke-320.webp" \
+    && printf "x" > "$MEDIA_ROOT/_smoke-test/.hidden" && chmod 0644 "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"'
+  fetch /api-media/_smoke-test/smoke-320.webp
   expect "/api-media/ file -> 200 from the media volume" [ "$status" = 200 ]
   expect "/api-media/ file -> image/webp" header_has Content-Type image/webp
   expect "/api-media/ file -> nosniff" header_has X-Content-Type-Options nosniff
   expect "/api-media/ file -> cached immutable" header_has Cache-Control immutable
-  fetch /api-media/sm/
+  fetch /api-media/_smoke-test/
   expect "/api-media/ directory -> no listing ($status)" sh -c "[ $status = 404 ] || [ $status = 403 ]"
-  fetch /api-media/sm/.hidden
+  fetch /api-media/_smoke-test/.hidden
   expect "/api-media/ hidden file -> 404" [ "$status" = 404 ]
-  fetch /api-media/sm/missing.webp
+  fetch /api-media/_smoke-test/missing.webp
   expect "/api-media/ unknown file -> 404" [ "$status" = 404 ]
-  status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api-media/sm/smoke-320.webp")
+  status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api-media/_smoke-test/smoke-320.webp")
   expect "/api-media/ POST -> refused ($status)" [ "$status" = 403 ]
   expect "web cannot write the media volume" \
     sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
@@ -134,19 +135,20 @@ if $containers; then
   expect "backup -> no readable dump on the volume" \
     sh -c "! docker compose exec -T backup sh -c 'head -c 5 /backups/api-$stamp.dump.gpg' | grep -q PGDMP"
   expect "backup -> archives decrypt and contain the media file" \
-    sh -c "docker compose exec -T backup avanta-backup verify '$stamp' | grep -q 'sm/smoke-320.webp'"
+    sh -c "docker compose exec -T backup avanta-backup verify '$stamp' | grep -q '_smoke-test/smoke-320.webp'"
 
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then
-    docker compose exec -T api rm -f "/var/www/html/storage/app/media/sm/smoke-320.webp"
+    docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
     expect "backup-restore -> database and media put back" \
       docker compose --profile restore run --rm -T backup-restore restore "$stamp"
-    owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/sm/smoke-320.webp 2>/dev/null | tr -d '\r')
+    owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')
     expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
     fetch /up
     expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
   fi
-  docker compose exec -T api sh -c 'rm -rf "$MEDIA_ROOT/sm"'
+  # Remove only the test's own files; its directory name can never be a variant directory (two hex characters).
+  docker compose exec -T api sh -c 'rm -f "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"; rmdir "$MEDIA_ROOT/_smoke-test" 2>/dev/null || true'
 fi
 
 if [ "$failures" -gt 0 ]; then
