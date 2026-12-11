@@ -726,7 +726,8 @@ automatisch bijgewerkt uit releasenotes-fragmenten.
 | `backend/` | nieuwe stack: Laravel 13 als JSON-API (`/api`, `/up`), één map per domein in `app/Domains/` |
 | `frontend/` | nieuwe stack: Vue 3 + TypeScript strict + Vite als SPA |
 | `docs/adr/` | besluiten over de ombouw (genummerd) |
-| `docs/STAND.md` | stand van de ombouw, per PR bijgewerkt |
+| `docs/STAND.md` | stand van de ombouw (alleen de kernthread werkt hem bij) |
+| `docs/stand/` | stand per PR van de ombouw, één bestand per PR (`docs/stand/README.md`) |
 | `docs/OPZET-WEBSITE.md` | opzet, inventaris van de huidige site, fasering en open vragen |
 | `changes/` | releasenotes-fragmenten, zie `changes/README.md` |
 | `tools/release-notes.js` | verwerkt fragmenten; controleert PR's |

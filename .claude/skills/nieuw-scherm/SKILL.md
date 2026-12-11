@@ -34,5 +34,5 @@ het Engels.
    npm run test:e2e   # met Laravel op 127.0.0.1:8000 en AVANTA_E2E_EMAIL/AVANTA_E2E_PASSWORD
    ```
    Bekijk het scherm zelf op 1440 en 375 px (een schermafbeelding alleen voor jezelf, niet in de repo).
-7. **Snelheid**: noteer de grootte van het nieuwe stuk bundel (`npm run build`) in `docs/STAND.md`, *Snelheid*.
-8. Afronden: `changes/<naam>.md`, `docs/STAND.md`, en skill `/pr-afronden`.
+7. **Snelheid**: noteer de grootte van het nieuwe stuk bundel (`npm run build`) in het stand-bestand van de PR (`docs/stand/<pakket>-<naam>.md`, kopje *Snelheid*; opbouw in `docs/stand/README.md`).
+8. Afronden: `changes/<naam>.md`, een stand-bestand in `docs/stand/` (alleen de kernthread werkt `docs/STAND.md` bij), en skill `/pr-afronden`.

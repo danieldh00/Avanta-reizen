@@ -27,7 +27,7 @@ Regels: `CLAUDE.md`, *Branchmodel* en *Checklist voor elke nieuwe feature*.
       ```
       Scherm of inloggen geraakt: ook `npm run test:e2e` (`frontend/CLAUDE.md`).
 - [ ] **Documentatie**: `README.md` bij features en instellingen; het `CLAUDE.md` van de geraakte map onder
-      `app/src/`, of `backend/CLAUDE.md` / `frontend/CLAUDE.md`; bij de ombouw ook `docs/STAND.md`; `docs/avg/` als er iets aan persoonsgegevens verandert.
+      `app/src/`, of `backend/CLAUDE.md` / `frontend/CLAUDE.md`; bij de ombouw een stand-bestand in `docs/stand/` (`docs/STAND.md` alleen vanuit de kernthread); `docs/avg/` als er iets aan persoonsgegevens verandert.
 - [ ] **UI geraakt?** `node tools/design-check/check.js --paths=<schermen> --axe` op 1440 en 375.
 - [ ] Geen modelnamen, geen verwijzing naar andere projecten, geen secrets of persoonsgegevens.
 

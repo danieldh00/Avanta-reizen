@@ -1,9 +1,12 @@
 import 'vue-router';
+import type { Permission } from '@/permissions';
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** Reachable without logging in. Routes without this flag are private. */
     public?: boolean;
+    /** Right needed to open the route; without it the user lands on the no-access screen. */
+    permission?: Permission;
   }
 }
 

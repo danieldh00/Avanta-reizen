@@ -31,7 +31,16 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->withHeaders(self::SPA_ORIGIN)->getJson('/api/user')
             ->assertOk()
-            ->assertExactJson(['id' => $user->id, 'name' => $user->name, 'email' => 'reisleider@example.com', 'may_stay_logged_in' => true]);
+            ->assertExactJson([
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => 'reisleider@example.com',
+                'role' => null,
+                'role_label' => null,
+                'permissions' => [],
+                'trip_scoped' => false,
+                'may_stay_logged_in' => true,
+            ]);
 
         $entry = AuditEntry::query()->where('action', 'auth.login')->sole();
         $this->assertSame($user->id, $entry->actor_id);

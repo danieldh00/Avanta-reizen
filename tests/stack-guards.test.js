@@ -45,6 +45,7 @@ test('IP-adressen: echte adressen afgekeurd, loopback, 0.0.0.0 en versies toeges
 test('modelnamen afgekeurd in de nieuwe stack en de docs ervan', () => {
   const name = ['claude', 'son' + 'net', '9'].join('-');
   assert.equal(guards.checkFile('docs/adr/0001-x.md', `Gebouwd met ${name}.`).length, 1);
+  assert.equal(guards.checkFile('docs/stand/2.A1-instellingen.md', `Gebouwd met ${name}.`).length, 1);
   assert.equal(guards.checkFile('frontend/src/a.ts', `// ${'Hai' + 'ku'} 5 wrote this`).length, 1);
   assert.deepEqual(guards.checkFile('app/src/x.js', name), [], 'de oude app valt buiten deze vangrail');
   assert.deepEqual(guards.checkFile('frontend/src/a.ts', '// Claude Code review'), []);

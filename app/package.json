@@ -1,6 +1,6 @@
 {
   "name": "avanta-reizen",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "description": "Avanta Reizen: website en (later) CRM",
   "main": "src/server.js",

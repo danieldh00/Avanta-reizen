@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -31,5 +32,11 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => self::$passwordHash ??= Hash::make(self::PASSWORD),
         ];
+    }
+
+    /** A user with the given role. */
+    public function role(Role $role): static
+    {
+        return $this->state(['role' => $role]);
     }
 }
