@@ -49,3 +49,12 @@ export interface SubNavGroup {
   title: string;
   items: readonly { label: string; to: string }[];
 }
+
+/** One photo in a PhotoGrid. `status` is shown instead of the image while there is no thumbnail yet. */
+export interface PhotoTile {
+  id: string;
+  title: string;
+  alt: string;
+  thumbnailUrl: string | null;
+  status?: string;
+}

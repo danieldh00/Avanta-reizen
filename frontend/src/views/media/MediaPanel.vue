@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue';
+import { deleteMedia, getMedia, updateMedia, type MediaDetail, type MediaTexts } from '@/api/media';
+import {
+  ActionBar,
+  AppButton,
+  ConfirmDialog,
+  ErrorState,
+  LoadingState,
+  NoticeMessage,
+  SidePanel,
+  StatusBadge,
+  TextArea,
+  TextInput,
+  formatDateTime,
+  showToast,
+  type BadgeTone,
+} from '@/components';
+import { useSubmit } from '@/composables/useSubmit';
+
+// One photo in the side panel: a preview, the facts and the four texts. Saving sends only the changed texts;
+// deleting asks first and removes the photo and its files for good.
+const { id } = defineProps<{ id: string }>();
+const emit = defineEmits<{ close: []; changed: []; removed: [] }>();
+
+type TextKey = keyof MediaTexts;
+const TEXT_KEYS: TextKey[] = ['title', 'alt_text', 'caption', 'photographer'];
+const POLL_MS = 3000;
+const MAX_POLLS = 40;
+
+const photo = ref<MediaDetail | null>(null);
+const loadError = ref<unknown>(null);
+const texts = ref<Record<TextKey, string>>({ title: '', alt_text: '', caption: '', photographer: '' });
+const confirming = ref(false);
+const deleting = ref(false);
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+let polls = 0;
+
+const STATUS: Record<MediaDetail['status'], { label: string; tone: BadgeTone }> = {
+  processing: { label: 'Wordt verwerkt', tone: 'info' },
+  ready: { label: 'Klaar', tone: 'success' },
+  failed: { label: 'Mislukt', tone: 'danger' },
+};
+
+const preview = computed(() => {
+  const variants = photo.value?.variants ?? [];
+  return (variants.find((variant) => variant.width >= 800) ?? variants.at(-1))?.url ?? null;
+});
+const facts = computed(() => {
+  const current = photo.value;
+  if (!current) return '';
+  const size = current.width && current.height ? `${String(current.width)} × ${String(current.height)} px` : null;
+  const source = current.source === 'import' ? 'Uit de oude site' : 'Geüpload';
+  return [size, source, `toegevoegd ${formatDateTime(current.created_at)}`].filter(Boolean).join(' · ');
+});
+
+function show(loaded: MediaDetail): void {
+  photo.value = loaded;
+  for (const key of TEXT_KEYS) texts.value[key] = loaded[key];
+}
+
+async function load(): Promise<void> {
+  loadError.value = null;
+  try {
+    show(await getMedia(id));
+    if (photo.value?.status === 'processing' && polls < MAX_POLLS) {
+      polls += 1;
+      pollTimer = setTimeout(() => void load(), POLL_MS);
+    }
+  } catch (caught) {
+    loadError.value = caught;
+  }
+}
+void load();
+onUnmounted(() => {
+  clearTimeout(pollTimer);
+});
+
+const save = useSubmit(async () => {
+  const current = photo.value;
+  if (!current) return;
+  const changed: MediaTexts = {};
+  for (const key of TEXT_KEYS) {
+    const value = texts.value[key].trim();
+    if (value !== current[key]) changed[key] = value;
+  }
+  if (Object.keys(changed).length > 0) {
+    show(await updateMedia(current.id, changed));
+    emit('changed');
+  }
+  showToast('Foto opgeslagen.');
+});
+
+async function remove(): Promise<void> {
+  confirming.value = false;
+  deleting.value = true;
+  try {
+    await deleteMedia(id);
+    showToast('Foto verwijderd.');
+    emit('removed');
+  } catch {
+    showToast('Verwijderen is niet gelukt.', 'error');
+  } finally {
+    deleting.value = false;
+  }
+}
+</script>
+
+<template>
+  <SidePanel :title="photo?.title || 'Foto'" :subtitle="facts" @close="emit('close')">
+    <template v-if="photo" #badge>
+      <StatusBadge :tone="STATUS[photo.status].tone">{{ STATUS[photo.status].label }}</StatusBadge>
+    </template>
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!photo" />
+    <form v-else id="media-form" class="media-panel" novalidate @submit.prevent="save.submit">
+      <img v-if="preview" class="media-panel__preview" :src="preview" :alt="photo.alt_text" />
+      <NoticeMessage v-if="photo.status === 'failed'" tone="error">
+        Deze foto kon niet worden verwerkt. Verwijder hem en upload hem opnieuw.
+      </NoticeMessage>
+      <NoticeMessage v-if="save.error.value" tone="error">{{ save.error.value }}</NoticeMessage>
+      <TextInput v-model="texts.title" label="Titel" :maxlength="200" :error="save.fieldError('title')" />
+      <TextInput
+        v-model="texts.alt_text"
+        label="Beschrijving (alt-tekst)"
+        help="Wat staat er op de foto? Voor schermlezers en zoekmachines."
+        :maxlength="300"
+        :error="save.fieldError('alt_text')"
+      />
+      <TextArea v-model="texts.caption" label="Bijschrift" :maxlength="500" :error="save.fieldError('caption')" />
+      <TextInput
+        v-model="texts.photographer"
+        label="Fotograaf"
+        :maxlength="100"
+        :error="save.fieldError('photographer')"
+      />
+    </form>
+    <template v-if="photo" #actions>
+      <ActionBar>
+        <template #start>
+          <AppButton variant="danger" icon="trash" :busy="deleting" @click="confirming = true">Verwijderen</AppButton>
+        </template>
+        <AppButton type="submit" form="media-form" :busy="save.busy.value">Opslaan</AppButton>
+      </ActionBar>
+    </template>
+  </SidePanel>
+  <ConfirmDialog
+    :open="confirming"
+    title="Foto verwijderen?"
+    confirm-label="Verwijderen"
+    danger
+    @confirm="remove"
+    @cancel="confirming = false"
+  >
+    De foto en alle formaten ervan worden definitief verwijderd. Staat hij nog op een pagina of reis, dan verdwijnt hij
+    daar ook.
+  </ConfirmDialog>
+</template>
+
+<style scoped>
+.media-panel {
+  display: grid;
+  gap: 1rem;
+}
+.media-panel__preview {
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: var(--av-radius);
+  background: var(--av-surface-alt);
+}
+</style>

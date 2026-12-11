@@ -46,14 +46,16 @@ async function refreshCsrfCookie(): Promise<void> {
 
 async function send(path: string, method: Method, body: unknown, signal: AbortSignal | undefined): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // A FormData body (file upload) sets its own multipart Content-Type with the boundary.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (!SAFE_METHODS.has(method)) {
     if (readCookie(CSRF_COOKIE) === undefined) await refreshCsrfCookie();
     const token = readCookie(CSRF_COOKIE);
     if (token !== undefined) headers['X-XSRF-TOKEN'] = token;
   }
   const init: RequestInit = { method, headers, credentials: 'same-origin' };
-  if (body !== undefined) init.body = JSON.stringify(body);
+  if (body !== undefined) init.body = isForm ? body : JSON.stringify(body);
   if (signal !== undefined) init.signal = signal;
   return fetch(path, init);
 }

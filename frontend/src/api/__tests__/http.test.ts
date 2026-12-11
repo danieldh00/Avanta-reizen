@@ -68,6 +68,19 @@ describe('api.request', () => {
     expect(init?.body).toBe('{"a":1}');
   });
 
+  it('sends FormData as is, without a JSON Content-Type', async () => {
+    document.cookie = 'XSRF-TOKEN=abc';
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    const form = new FormData();
+    form.append('title', 'Kamp');
+
+    await api.request('/api/x', { method: 'POST', body: form, schema: okSchema });
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.body).toBe(form);
+    expect((init?.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+  });
+
   it('refreshes the CSRF cookie and retries once on 419', async () => {
     document.cookie = 'XSRF-TOKEN=old';
     fetchMock

@@ -38,3 +38,14 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   Geheimen (`SettingType::Secret`) staan versleuteld met `APP_KEY` in de database, gaan nooit naar de SPA (alleen
   `is_set`) en blijven ongewijzigd bij een leeg veld; wissen kan alleen expliciet met `{"clear": ["<sleutel>"]}`.
 - Webadressen in instellingen moeten met `https://` beginnen.
+
+## Fotobibliotheek (`app/Domains/Media`)
+- `GET /api/media?zoek=&pagina=`, `POST /api/media` (multipart `file`, optioneel `title`, `alt_text`; antwoord 202 met
+  status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`) en `DELETE /api/media/{id}`.
+  Alleen met het recht `media`; uploads 20 per minuut en 200 per uur per gebruiker.
+- Foto's staan alleen op schijf: disk `media` (`MEDIA_ROOT`, publiek onder `MEDIA_URL`), pad
+  `<eerste 2 tekens van de id>/<id>-<breedte>.webp`. Een upload wacht op de privé-disk `media-incoming` tot
+  `ProcessUploadJob` hem verwerkt; daarna is het origineel weg.
+- `ImageProcessor` (GD): alleen JPEG, PNG en WebP op inhoud, maximaal 40 megapixel, kortste zijde minstens 200 px,
+  rechtzetten volgens EXIF, WebP 400/800/1600/2400 (nooit vergroot). Opnieuw coderen verwijdert EXIF en GPS. Het
+  image heeft daarvoor de PHP-extensies `gd` (jpeg, png, webp) en `exif` nodig.

@@ -1,0 +1,277 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+import { ApiError, ApiValidationError } from '@/api/errors';
+import type { MediaDetail, MediaSummary } from '@/api/media';
+import MediaView from '../media/MediaView.vue';
+
+const listMedia = vi.hoisted(() => vi.fn());
+const getMedia = vi.hoisted(() => vi.fn());
+const uploadMedia = vi.hoisted(() => vi.fn());
+const updateMedia = vi.hoisted(() => vi.fn());
+const deleteMedia = vi.hoisted(() => vi.fn());
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('@/api/media', async (original) => ({
+  ...(await original<object>()),
+  listMedia,
+  getMedia,
+  uploadMedia,
+  updateMedia,
+  deleteMedia,
+}));
+vi.mock('@/components/toast', async (original) => ({ ...(await original<object>()), showToast }));
+
+const ID = '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11';
+
+function summary(overrides: Partial<MediaSummary> = {}): MediaSummary {
+  return {
+    id: ID,
+    status: 'ready',
+    title: 'Kamp in Zweden',
+    alt_text: 'Tenten aan een meer',
+    width: 2400,
+    height: 1600,
+    thumbnail_url: '/api-media/0b/a-400.webp',
+    created_at: '2026-12-11T09:00:00+00:00',
+    ...overrides,
+  };
+}
+
+function detail(overrides: Partial<MediaDetail> = {}): MediaDetail {
+  return {
+    ...summary(),
+    source: 'upload',
+    caption: '',
+    photographer: '',
+    bytes: 1000,
+    variants: [
+      { width: 400, url: '/api-media/0b/a-400.webp' },
+      { width: 800, url: '/api-media/0b/a-800.webp' },
+    ],
+    updated_at: '2026-12-11T09:00:00+00:00',
+    ...overrides,
+  };
+}
+
+const page = (items: MediaSummary[], total = items.length) => ({ items, page: 1, pages: 1, total });
+
+async function mountAt(path: string): Promise<{ wrapper: ReturnType<typeof mount>; router: Router }> {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/app/fotobibliotheek/:id?', name: 'media', component: MediaView }],
+  });
+  await router.push(path);
+  await router.isReady();
+  const wrapper = mount(MediaView, { global: { plugins: [router] }, attachTo: document.body });
+  await flushPromises();
+  return { wrapper, router };
+}
+
+function chooseFiles(wrapper: ReturnType<typeof mount>, files: File[]): Promise<void> {
+  const input = wrapper.find<HTMLInputElement>('input[type="file"]');
+  Object.defineProperty(input.element, 'files', { value: files, configurable: true });
+  return input.trigger('change');
+}
+
+describe('MediaView', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.resetAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('shows the photos with their count and opens one in the panel', async () => {
+    listMedia.mockResolvedValue(page([summary()], 1));
+    getMedia.mockResolvedValueOnce(detail());
+    const { wrapper, router } = await mountAt('/app/fotobibliotheek');
+
+    expect(listMedia).toHaveBeenCalledWith('', 1);
+    expect(wrapper.text()).toContain("1 foto's");
+    expect(wrapper.find('img').attributes('alt')).toBe('Tenten aan een meer');
+
+    await wrapper.find('li button').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe(`/app/fotobibliotheek/${ID}`);
+    expect(getMedia).toHaveBeenCalledWith(ID);
+    expect(wrapper.find('.media-panel__preview').attributes('src')).toBe('/api-media/0b/a-800.webp');
+    expect(wrapper.text()).toContain('2400 × 1600 px');
+  });
+
+  it('names a photo without title', async () => {
+    listMedia.mockResolvedValue(page([summary({ title: '', alt_text: '' })]));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+    expect(wrapper.find('li button').text()).toBe('Zonder titel');
+  });
+
+  it('shows an empty state and an error that can be retried', async () => {
+    listMedia.mockRejectedValueOnce(new ApiError(500, 'Serverfout.')).mockResolvedValueOnce(page([]));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    expect(wrapper.text()).toContain('Serverfout.');
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain("Geen foto's gevonden");
+  });
+
+  it('searches after a short pause and goes back to the first page', async () => {
+    listMedia.mockResolvedValue({ items: [summary()], page: 1, pages: 3, total: 120 });
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    await wrapper.find('.list-pagination button:last-child').trigger('click');
+    await flushPromises();
+    expect(listMedia).toHaveBeenLastCalledWith('', 2);
+    await wrapper.find('input[type="search"]').setValue('zweden');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(listMedia).toHaveBeenLastCalledWith('zweden', 1);
+  });
+
+  it('checks again while a photo is being processed', async () => {
+    listMedia
+      .mockResolvedValueOnce(page([summary({ status: 'processing', thumbnail_url: null })]))
+      .mockResolvedValueOnce(page([summary()]));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    expect(wrapper.text()).toContain('Wordt verwerkt');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(listMedia).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).not.toContain('Wordt verwerkt');
+  });
+
+  it('uploads the chosen photos and reloads the list', async () => {
+    listMedia.mockResolvedValue(page([]));
+    uploadMedia.mockResolvedValue(detail({ status: 'processing' }));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    await chooseFiles(wrapper, [new File(['a'], 'a.jpg'), new File(['b'], 'b.jpg')]);
+    await flushPromises();
+
+    expect(uploadMedia).toHaveBeenCalledTimes(2);
+    expect(showToast).toHaveBeenCalledWith("2 foto's toegevoegd; ze worden verwerkt.");
+    expect(listMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens a single new photo in the panel', async () => {
+    listMedia.mockResolvedValue(page([]));
+    uploadMedia.mockResolvedValueOnce(detail({ status: 'processing' }));
+    getMedia.mockResolvedValueOnce(detail({ status: 'processing', variants: [] }));
+    const { wrapper, router } = await mountAt('/app/fotobibliotheek');
+
+    await chooseFiles(wrapper, [new File(['a'], 'a.jpg')]);
+    await flushPromises();
+
+    expect(showToast).toHaveBeenCalledWith('Foto toegevoegd; hij wordt verwerkt.');
+    expect(router.currentRoute.value.fullPath).toBe(`/app/fotobibliotheek/${ID}`);
+  });
+
+  it('shows why an upload was refused, with the file name when there were more', async () => {
+    listMedia.mockResolvedValue(page([]));
+    uploadMedia
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new ApiValidationError('Fout', { file: ['Kies een JPEG-, PNG- of WebP-foto.'] }));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    await chooseFiles(wrapper, [new File(['a'], 'a.jpg'), new File(['b'], 'b.gif')]);
+    await flushPromises();
+    expect(wrapper.text()).toContain('b.gif: Kies een JPEG-, PNG- of WebP-foto.');
+    expect(showToast).toHaveBeenCalledWith('Foto toegevoegd; hij wordt verwerkt.');
+
+    uploadMedia.mockRejectedValueOnce(new ApiError(429, 'Te veel pogingen.'));
+    await chooseFiles(wrapper, [new File(['c'], 'c.jpg')]);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Te veel pogingen.');
+  });
+
+  it('saves only the changed texts and empties a cleared one', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ photographer: 'Anna' }));
+    updateMedia.mockResolvedValueOnce(detail({ title: 'Meer', photographer: '' }));
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    const inputs = wrapper.findAll('.media-panel input');
+    await inputs[0]?.setValue('Meer');
+    await inputs[2]?.setValue('');
+    await wrapper.find('#media-form').trigger('submit');
+    await flushPromises();
+
+    expect(updateMedia).toHaveBeenCalledWith(ID, { title: 'Meer', photographer: '' });
+    expect(wrapper.find('.photo-grid').exists()).toBe(true);
+    expect(showToast).toHaveBeenCalledWith('Foto opgeslagen.');
+    expect(listMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows field errors from the server and does not call the server without changes', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail());
+    updateMedia.mockRejectedValueOnce(
+      new ApiValidationError('De titel is te lang.', { title: ['De titel is te lang.'] }),
+    );
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    await wrapper.find('#media-form').trigger('submit');
+    await flushPromises();
+    expect(updateMedia).not.toHaveBeenCalled();
+
+    await wrapper.find('.media-panel input').setValue('Heel lang');
+    await wrapper.find('#media-form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.findAll('.form-field__error').map((error) => error.text())).toContain('De titel is te lang.');
+  });
+
+  it('deletes a photo after confirmation and closes the panel', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ status: 'failed', variants: [] }));
+    deleteMedia.mockResolvedValueOnce(undefined);
+    const { wrapper, router } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    expect(wrapper.text()).toContain('Deze foto kon niet worden verwerkt.');
+    const remove = wrapper.findAll('button').find((button) => button.text() === 'Verwijderen');
+    await remove?.trigger('click');
+    const confirm = wrapper.findAll('dialog button').find((button) => button.text() === 'Verwijderen');
+    await confirm?.trigger('click');
+    await flushPromises();
+
+    expect(deleteMedia).toHaveBeenCalledWith(ID);
+    expect(showToast).toHaveBeenCalledWith('Foto verwijderd.');
+    expect(router.currentRoute.value.fullPath).toBe('/app/fotobibliotheek');
+  });
+
+  it('reports a failed delete and a photo that cannot be loaded', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail()).mockRejectedValueOnce(new ApiError(404, 'Niet gevonden.'));
+    deleteMedia.mockRejectedValueOnce(new ApiError(500, 'Kapot.'));
+    const { wrapper, router } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Verwijderen')
+      ?.trigger('click');
+    await wrapper
+      .findAll('dialog button')
+      .find((button) => button.text() === 'Verwijderen')
+      ?.trigger('click');
+    await flushPromises();
+    expect(showToast).toHaveBeenCalledWith('Verwijderen is niet gelukt.', 'error');
+
+    await router.push('/app/fotobibliotheek/1c5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Niet gevonden.');
+  });
+
+  it('checks an open photo again while it is being processed', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ status: 'processing', variants: [] })).mockResolvedValueOnce(detail());
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    expect(wrapper.text()).toContain('Wordt verwerkt');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(getMedia).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Klaar');
+  });
+});
