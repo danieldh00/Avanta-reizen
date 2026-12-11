@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.7 — 2026-12-11 — Kluis voor gevoelige velden in de nieuwe stack
+
+- Nieuwe stack: kluis in `backend/app/Support/Vault/` in het formaat van de huidige app (`v2.<sleutel-id>.<iv>.<tag>.<data>`,
+  AES-256-GCM, verplichte context per record en kolom, afgeleide sleutels met HKDF). Eloquent-cast `SealedJson` voor
+  blokken met bijzondere gegevens, `SealedColumns` en `VaultRotator` voor sleutelrotatie. Sleutels via
+  `config/vault.php` (`AVANTA_MASTER_KEY`, `AVANTA_MASTER_KEY_FILE`, `AVANTA_MASTER_KEY_PREVIOUS`). Sleutelbeleid in
+  `docs/beveiliging/SLEUTELBELEID.md` (fase 2.B1, deel 1).
+
+## 1.1.6 — 2026-12-11 — Scherm Reistypes en landen in de nieuwe stack (fase 2.A3)
+
+- Scherm Reizen > Reistypes en landen in de nieuwe SPA (`/app/reistypes-en-landen`, recht `reizen`): alle reistypes,
+  landen en overige categorieën in een lijst met een snelfilter per soort en zoeken op naam, slug of landcode.
+- In het zijpaneel: gegevens wijzigen, een foto uit de fotobibliotheek kiezen of weghalen, een dubbeling samenvoegen
+  met een categorie van dezelfde soort, en verwijderen na bevestiging. Een nieuwe categorie via "Nieuwe categorie".
+
 ## 1.1.5 — 2026-12-11 — Auditlog-scherm met Excel-export in de nieuwe stack (fase 1.4)
 
 - Nieuw scherm Auditlog in het nieuwe CRM (Beheer > Auditlog, recht gebruikers): wie wat deed en wanneer, met filters op gebruiker, actie, soort record en periode, zoeken, details per regel in het zijpaneel en een export naar Excel.
