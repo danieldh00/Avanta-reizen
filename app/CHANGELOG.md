@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8 — 2026-12-11 — CRM-schil in de nieuwe omgeving
+
+- Nieuwe stack (`frontend/`): CRM-schil op `/app` met hoofdmenu (alleen onderdelen waarvoor de gebruiker het recht
+  heeft), kruimelpad uit `meta.title`, uitloggen en een eerste overzichtsscherm. Routes en menu-onderdelen per domein
+  worden vanzelf geladen uit `src/views/<domein>/routes.ts` en `nav.ts`.
+- Nieuwe stack (`backend/`): disks `media` (fotobibliotheek, URL `MEDIA_URL`) en `media-incoming` (uploads voor
+  verwerking, niet publiek).
+
 ## 1.0.7 — 2026-12-11 — Rollen en rechten in de nieuwe omgeving
 
 - Nieuwe stack (`backend/`): de 5 rollen en 18 rechten van het CRM als `Role`/`Permission`, kolom `users.role`
