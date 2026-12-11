@@ -1,6 +1,6 @@
 /**
  * Tests voor de PreToolUse-hook in `.claude/hooks/`: de regels in `guard-rules.js` en het script `guard.js` zelf
- * (JSON op stdin, exit 2 met reden bij een overtreding), en de PostToolUse-hook `graphify-update.sh`.
+ * (JSON op stdin, exit 2 met reden bij een overtreding), en de Graphify-hooks `graphify-update.sh` en `graphify-guard.sh`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -95,5 +95,22 @@ test('graphify-update.sh doet niets en geeft exit 0 zonder graaf of in CI', () =
   const inCi = spawnSync('bash', [script], { env: { ...process.env, CLAUDE_PROJECT_DIR: emptyDir, GITHUB_ACTIONS: 'true' } });
   assert.equal(inCi.status, 0);
   assert.equal(fs.existsSync(path.join(emptyDir, 'graphify-out', '.update.lock')), false);
+  fs.rmSync(emptyDir, { recursive: true, force: true });
+});
+
+test('graphify-guard.sh is stil met exit 0 zonder graaf of in CI', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'graphify-guard-'));
+  const script = path.join(ROOT, '.claude/hooks/graphify-guard.sh');
+  const input = JSON.stringify({ tool_name: 'Grep', tool_input: { pattern: 'createServices' } });
+  const withoutGraph = spawnSync('bash', [script, 'search'], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: emptyDir, GITHUB_ACTIONS: '' } });
+  assert.equal(withoutGraph.status, 0);
+  assert.equal(withoutGraph.stdout, '');
+  fs.mkdirSync(path.join(emptyDir, 'graphify-out'));
+  fs.writeFileSync(path.join(emptyDir, 'graphify-out', 'graph.json'), '{}');
+  const inCi = spawnSync('bash', [script, 'search'], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: emptyDir, GITHUB_ACTIONS: 'true' } });
+  assert.equal(inCi.status, 0);
+  assert.equal(inCi.stdout, '');
   fs.rmSync(emptyDir, { recursive: true, force: true });
 });
