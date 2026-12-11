@@ -177,3 +177,9 @@ kill $(lsof -ti tcp:3400)                                                       
 In de cloud-sandbox: lokale PostgreSQL 16 in `/usr/lib/postgresql/16/bin` (poort 5433); Node's `fetch` door de proxy met
 `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`. Docker is daar niet beschikbaar; CI bouwt en
 smoketest het image. Layout controleren met `tools/design-check/check.js --paths=…` op 1440 en 375 px (zie README, design-controle).
+
+## Graphify (code-graph voor sessies)
+Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
+- `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
+- `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na grote wijzigingen: `graphify update .`.
+- Geen `graphify claude install` en geen Glob/Grep-hook.
