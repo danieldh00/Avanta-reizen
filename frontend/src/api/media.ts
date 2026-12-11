@@ -25,6 +25,7 @@ const mediaDetailSchema = mediaSummarySchema.extend({
   photographer: z.string(),
   bytes: z.number().int().nullable(),
   variants: z.array(z.object({ width: z.number().int(), url: z.string() })),
+  countries: z.array(z.object({ id: z.string(), name: z.string() })),
   updated_at: z.string(),
 });
 
@@ -40,6 +41,11 @@ export type MediaSummary = z.infer<typeof mediaSummarySchema>;
 export type MediaDetail = z.infer<typeof mediaDetailSchema>;
 export type MediaPage = z.infer<typeof mediaPageSchema>;
 export type MediaTexts = Partial<Record<'title' | 'alt_text' | 'caption' | 'photographer', string>>;
+/** A change of a photo: texts and, when sent, the full list of countries on it (destinations only). */
+export type MediaChange = MediaTexts & { country_ids?: string[] };
+
+const countryListSchema = z.object({ items: z.array(z.object({ id: z.string(), name: z.string() })) });
+export type MediaCountry = z.infer<typeof countryListSchema>['items'][number];
 
 /** The number of photos per page; the server uses the same. */
 export const MEDIA_PAGE_SIZE = 48;
@@ -62,10 +68,15 @@ export function uploadMedia(file: File): Promise<MediaDetail> {
   return api.request('/api/media', { method: 'POST', body: form, schema: mediaDetailSchema });
 }
 
-export function updateMedia(id: string, texts: MediaTexts): Promise<MediaDetail> {
+/** All countries a photo can be linked to, sorted by name (needs only the right "media"). */
+export async function listMediaCountries(): Promise<MediaCountry[]> {
+  return (await api.request('/api/media/landen', { schema: countryListSchema })).items;
+}
+
+export function updateMedia(id: string, change: MediaChange): Promise<MediaDetail> {
   return api.request(`/api/media/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    body: texts,
+    body: change,
     schema: mediaDetailSchema,
   });
 }

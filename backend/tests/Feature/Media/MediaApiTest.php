@@ -277,4 +277,24 @@ class MediaApiTest extends TestCase
 
         $this->assertSame(MediaStatus::Failed, $processing->refresh()->status);
     }
+
+    public function test_the_countries_for_a_photo_are_listed_for_the_right_media_only(): void
+    {
+        $this->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')->assertUnauthorized();
+        $accounting = User::factory()->role(Role::Accounting)->create();
+        $this->actingAs($accounting)->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')->assertForbidden();
+
+        // An editor has "media" but not "reizen", and still gets the countries: only id and name, sorted by name.
+        $items = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')
+            ->assertOk()->collect('items');
+        $this->assertCount(250, $items);
+        $first = $items->first();
+        $this->assertIsArray($first);
+        $this->assertSame(['id', 'name'], array_keys($first));
+        $names = $items->pluck('name')->all();
+        $sorted = $names;
+        sort($sorted);
+        $this->assertSame($sorted, $names);
+        $this->assertContains('Nederland', $names);
+    }
 }
