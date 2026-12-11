@@ -54,6 +54,27 @@ describe('StartView', () => {
     expect(wrapper.text()).toContain('niet bereikbaar');
   });
 
+  it('keeps the API version when loading the session fails', async () => {
+    getStatus.mockResolvedValueOnce({ name: 'Avanta Reizen', version: '1.2.3' });
+    session.ensureSession.mockRejectedValueOnce(new Error('500'));
+    const { wrapper } = await mountStart();
+    expect(wrapper.text()).toContain('Versie API: 1.2.3');
+    expect(wrapper.text()).not.toContain('niet bereikbaar');
+  });
+
+  it('shows an error when logging out fails', async () => {
+    session.user = ref({ id: 'x', name: 'Kantoor', email: 'kantoor@example.com' });
+    getStatus.mockResolvedValueOnce({ name: 'Avanta Reizen', version: '1.2.3' });
+    logout.mockRejectedValueOnce(new Error('offline'));
+    const { wrapper, router } = await mountStart();
+
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('Er ging iets mis');
+    expect(router.currentRoute.value.path).toBe('/');
+  });
+
   it('logs out and goes to the login screen', async () => {
     session.user = ref({ id: 'x', name: 'Kantoor', email: 'kantoor@example.com' });
     getStatus.mockResolvedValueOnce({ name: 'Avanta Reizen', version: '1.2.3' });
