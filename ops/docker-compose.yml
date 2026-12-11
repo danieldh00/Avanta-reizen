@@ -3,6 +3,7 @@
 #   api       Laravel API (php-fpm)          worker / scheduler: same image, own command
 #   migrate   one-shot: Laravel migrations    db-init: one-shot: database roles (no superuser for the apps)
 #   app       the existing Node app (app/)    db: PostgreSQL 17
+#   backup    daily encrypted back-up of the Laravel database and the media volume (backup-restore: profile restore)
 # Until the cutover (phase 4) the existing app keeps the service name "app" and its volume, so the test environment's
 # scripts and a rollback to an older commit find it unchanged; afterwards the Laravel service can take over the name.
 # Start: ./init-secrets.sh && docker compose up -d --build   Check: ./smoke-test.sh   Details: README.md
@@ -36,9 +37,14 @@ x-api: &api
     SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
     CACHE_STORE: ${API_CACHE_STORE:-file}
     QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-sync}
+    # Photo variants of the media library: own volume (served by nginx, in the back-up); uploads waiting for the
+    # worker stay in storage/app/media-incoming on the shared storage volume.
+    MEDIA_ROOT: /var/www/html/storage/app/media
+    MEDIA_URL: /api-media
   secrets: [app_key, api_db_password]
   volumes:
     - api-storage:/var/www/html/storage
+    - api-media:/var/www/html/storage/app/media
   networks: [internal]
 
 services:
@@ -115,6 +121,60 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Back-up of the new stack (ops/backup/backup.sh): daily at BACKUP_AT, kept BACKUP_KEEP_DAYS days, encrypted with
+  # the passphrase in the secret backup_key. Reads the media volume read-only.
+  backup:
+    image: ${AVANTA_BACKUP_IMAGE:-avanta-backup:local}
+    build:
+      context: ..
+      dockerfile: ops/backup/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment: &backup-env
+      PGHOST: db
+      PGDATABASE: avanta_api
+      PGUSER: avanta_api
+      PGPASSWORD_FILE: /run/secrets/api_db_password
+      BACKUP_KEY_FILE: /run/secrets/backup_key
+      BACKUP_AT: ${BACKUP_AT:-03:15}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: Europe/Amsterdam
+    secrets: &backup-secrets [api_db_password, backup_key]
+    volumes:
+      - api-backups:/backups
+      - api-media:/media:ro
+    networks: [internal]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # One-shot restore: docker compose --profile restore run --rm backup-restore restore JJJJMMDD-UUMMSS
+  # Runs as root (only the capabilities to write the media volume with its original owner); never started by `up`.
+  backup-restore:
+    image: ${AVANTA_BACKUP_IMAGE:-avanta-backup:local}
+    profiles: [restore]
+    restart: "no"
+    user: root
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    environment: *backup-env
+    secrets: *backup-secrets
+    volumes:
+      - api-backups:/backups
+      - api-media:/media
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
+
   app:
     image: ${AVANTA_IMAGE:-avanta-reizen:local}
     build:
@@ -156,6 +216,9 @@ services:
       WEB_PORT: "${WEB_PORT:-8080}"
       # Address (or CIDR) of the proxy/tunnel in front whose X-Forwarded-For is trusted.
       TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
+    volumes:
+      # Photo variants, served read-only under /api-media/.
+      - api-media:/srv/api-media:ro
     ports:
       # Only on this machine; the tunnel or reverse proxy in front takes it outside. WEB_HOST_PORT set but empty =
       # any free port (the test environment reaches nginx through the tunnel network instead).
@@ -179,6 +242,8 @@ networks:
 volumes:
   db-data:
   api-storage:
+  api-media:
+  api-backups:
   app-data:
 
 secrets:
@@ -192,3 +257,5 @@ secrets:
     file: ${SECRETS_DIR:-./secrets}/api_db_password
   app_key:
     file: ${SECRETS_DIR:-./secrets}/app_key
+  backup_key:
+    file: ${SECRETS_DIR:-./secrets}/backup_key

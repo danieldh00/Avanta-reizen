@@ -1,0 +1,3 @@
+# Build context of the back-up image: only its script.
+*
+!ops/backup/backup.sh

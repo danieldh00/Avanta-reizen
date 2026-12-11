@@ -1,12 +1,20 @@
 #!/bin/sh
 # Smoke test of the strangler proxy: checks per path that the right stack answers, with the expected headers, and
-# (with --containers) that the containers run unprivileged on a read-only root filesystem.
-# Usage: ./smoke-test.sh [--containers] [base-url]     default base-url: http://127.0.0.1:8080
+# (with --containers) that the containers run unprivileged on a read-only root filesystem, that nginx serves the
+# media volume under /api-media/ and that a back-up can be made and read back.
+# --restore-test (after --containers) also puts that back-up back into the RUNNING database and media volume: only on
+# a throwaway stack, everything written after the back-up is lost.
+# Usage: ./smoke-test.sh [--containers [--restore-test]] [base-url]     default base-url: http://127.0.0.1:8080
 set -u
 
 containers=false
 if [ "${1:-}" = "--containers" ]; then
   containers=true
+  shift
+fi
+restore_test=false
+if [ "${1:-}" = "--restore-test" ]; then
+  restore_test=true
   shift
 fi
 base=${1:-http://127.0.0.1:${WEB_HOST_PORT:-8080}}
@@ -93,12 +101,54 @@ expect "/api/... -> rate limited under a burst ($limited x 429)" [ "$limited" -g
 
 if $containers; then
   cd "$(dirname "$0")"
-  for service in api worker scheduler web app; do
+  for service in api worker scheduler web app backup; do
     uid=$(docker compose exec -T "$service" id -u 2>/dev/null | tr -d '\r')
     expect "$service runs as non-root (uid ${uid:-?})" is_non_root_uid "$uid"
     expect "$service has a read-only root filesystem" \
       sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
   done
+
+  # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart
+  # from the real variants.
+  docker compose exec -T api sh -c 'mkdir -p "$MEDIA_ROOT/_smoke-test" && printf "RIFF0000WEBP" > "$MEDIA_ROOT/_smoke-test/smoke-320.webp" \
+    && printf "x" > "$MEDIA_ROOT/_smoke-test/.hidden" && chmod 0644 "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"'
+  fetch /api-media/_smoke-test/smoke-320.webp
+  expect "/api-media/ file -> 200 from the media volume" [ "$status" = 200 ]
+  expect "/api-media/ file -> image/webp" header_has Content-Type image/webp
+  expect "/api-media/ file -> nosniff" header_has X-Content-Type-Options nosniff
+  expect "/api-media/ file -> cached immutable" header_has Cache-Control immutable
+  fetch /api-media/_smoke-test/
+  expect "/api-media/ directory -> no listing ($status)" sh -c "[ $status = 404 ] || [ $status = 403 ]"
+  fetch /api-media/_smoke-test/.hidden
+  expect "/api-media/ hidden file -> 404" [ "$status" = 404 ]
+  fetch /api-media/_smoke-test/missing.webp
+  expect "/api-media/ unknown file -> 404" [ "$status" = 404 ]
+  status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api-media/_smoke-test/smoke-320.webp")
+  expect "/api-media/ POST -> refused ($status)" [ "$status" = 403 ]
+  expect "web cannot write the media volume" \
+    sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
+
+  # Back-up: make one now and check that both archives decrypt and contain the test file (writes nothing back).
+  backup_output=$(docker compose exec -T backup avanta-backup now 2>&1)
+  stamp=$(printf '%s\n' "$backup_output" | sed -n 's/.*back-up \([0-9]\{8\}-[0-9]\{6\}\) klaar.*/\1/p' | tail -n 1)
+  expect "backup -> encrypted back-up made (${stamp:-none})" [ -n "$stamp" ]
+  expect "backup -> no readable dump on the volume" \
+    sh -c "! docker compose exec -T backup sh -c 'head -c 5 /backups/api-$stamp.dump.gpg' | grep -q PGDMP"
+  expect "backup -> archives decrypt and contain the media file" \
+    sh -c "docker compose exec -T backup avanta-backup verify '$stamp' | grep -q '_smoke-test/smoke-320.webp'"
+
+  # Optional, destructive: put the back-up back into the running stack (see the header).
+  if $restore_test; then
+    docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
+    expect "backup-restore -> database and media put back" \
+      docker compose --profile restore run --rm -T backup-restore restore "$stamp"
+    owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')
+    expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
+    fetch /up
+    expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
+  fi
+  # Remove only the test's own files; its directory name can never be a variant directory (two hex characters).
+  docker compose exec -T api sh -c 'rm -f "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"; rmdir "$MEDIA_ROOT/_smoke-test" 2>/dev/null || true'
 fi
 
 if [ "$failures" -gt 0 ]; then

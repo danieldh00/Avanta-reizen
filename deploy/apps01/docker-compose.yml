@@ -53,6 +53,21 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Back-up of the new stack (database avanta_api + media volume), daily; restore: see ops/README.md.
+  backup:
+    extends: { <<: *ops, service: backup }
+    build: *build-label
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backup-restore:
+    extends: { <<: *ops, service: backup-restore }
+    profiles: [restore]
+    depends_on:
+      db:
+        condition: service_healthy
+
   # The existing Node app: visitors only reach it through nginx. Its own port stays open on the host (loopback) for
   # the scripts (install.sh, update.sh, restore-backup.sh): a direct request there may see the version on /api/health.
   app:
@@ -96,6 +111,8 @@ volumes:
   db-data:
   app-data:
   api-storage:
+  api-media:
+  api-backups:
 
 networks:
   internal:
@@ -118,3 +135,5 @@ secrets:
     file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/api_db_password
   app_key:
     file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/app_key
+  backup_key:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/backup_key
