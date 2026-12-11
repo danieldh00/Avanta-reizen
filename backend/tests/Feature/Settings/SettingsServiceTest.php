@@ -88,6 +88,13 @@ class SettingsServiceTest extends TestCase
             AuditEntry::query()->where('action', 'settings.updated')->latest('occurred_at')->firstOrFail()->metadata,
         );
 
+        // Setting and clearing the same secret at once is refused.
+        $this->actingAs(User::factory()->role(Role::Administrator)->create())->withHeaders(self::SPA_ORIGIN)
+            ->patchJson('/api/instellingen/proef/alles', ['values' => ['test_secret' => 'nieuw-geheim'], 'clear' => ['test_secret']])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', ['clear.0' => ['Vul een nieuwe waarde in of wis het geheim, niet allebei.']]);
+        $this->assertFalse(Setting::query()->where('key', 'test_secret')->exists());
+
         // Only secrets can be cleared.
         $this->actingAs(User::factory()->role(Role::Administrator)->create())->withHeaders(self::SPA_ORIGIN)
             ->patchJson('/api/instellingen/proef/alles', ['clear' => ['test_count']])

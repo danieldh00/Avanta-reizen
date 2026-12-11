@@ -4,6 +4,7 @@ namespace App\Domains\Settings;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Input of PATCH /api/instellingen/{group}/{section}: `values` with only keys of that section, each checked against
@@ -53,6 +54,27 @@ class UpdateSettingSectionRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * A secret cannot be set and cleared in one request: that input contradicts itself.
+     *
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $values = $this->input('values');
+            $clear = $this->input('clear');
+            if (! is_array($values) || ! is_array($clear)) {
+                return;
+            }
+            foreach ($clear as $index => $key) {
+                if (is_string($key) && isset($values[$key]) && $values[$key] !== '') {
+                    $validator->errors()->add('clear.'.$index, 'Vul een nieuwe waarde in of wis het geheim, niet allebei.');
+                }
+            }
+        }];
     }
 
     /**
