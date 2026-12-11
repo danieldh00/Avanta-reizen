@@ -1,10 +1,11 @@
 #!/bin/sh
-# Creates the secret files for ops/docker-compose.yml once (existing files are never overwritten).
+# Creates the secret files for ops/docker-compose.yml once (existing files are never overwritten), in SECRETS_DIR
+# (default ops/secrets/).
 # The directory is only accessible to its owner; the files are world-readable inside it, because the containers run as
 # their own unprivileged users and Docker mounts the files as they are.
 set -eu
 
-dir="$(cd "$(dirname "$0")" && pwd)/secrets"
+dir="${SECRETS_DIR:-$(cd "$(dirname "$0")" && pwd)/secrets}"
 mkdir -p "$dir"
 chmod 700 "$dir"
 
@@ -12,17 +13,17 @@ create() {
   name=$1
   shift
   if [ -s "$dir/$name" ]; then
-    echo "exists:  secrets/$name"
+    echo "exists:  $name"
     return
   fi
   ( umask 022 && "$@" > "$dir/$name" )
-  echo "created: secrets/$name"
+  echo "created: $name"
 }
 
 hex_secret() { openssl rand -hex 32 | tr -d '\n'; }
 laravel_key() { printf 'base64:%s' "$(openssl rand -base64 32 | tr -d '\n')"; }
 
 create postgres_password hex_secret
-create legacy_db_password hex_secret
+create app_db_password hex_secret
 create api_db_password hex_secret
 create app_key laravel_key

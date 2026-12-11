@@ -5,14 +5,17 @@ Laravel-API met de Vue-SPA en de bestaande Node-app in `app/`. Alles draait op �
 
 | Service | Image | Wat |
 |---|---|---|
-| `web` | `ops/web/Dockerfile` (nginx, niet-root) | SPA-build, beveiligingskoppen, proxy naar `app` en `legacy` |
-| `app` | `ops/app/Dockerfile` (PHP-FPM 8.5, www-data) | Laravel-API; healthcheck op `/up` via FastCGI |
-| `worker` | zelfde als `app` | `php artisan queue:work` |
-| `scheduler` | zelfde als `app` | `php artisan schedule:work` |
-| `migrate` | zelfde als `app` | eenmalig: `php artisan migrate --force` vóór `app`, `worker` en `scheduler` |
+| `web` | `ops/web/Dockerfile` (nginx, niet-root) | SPA-build, beveiligingskoppen, proxy naar `api` en `app` |
+| `api` | `ops/app/Dockerfile` (PHP-FPM 8.5, www-data) | Laravel-API; healthcheck op `/up` via FastCGI |
+| `worker` | zelfde als `api` | `php artisan queue:work` |
+| `scheduler` | zelfde als `api` | `php artisan schedule:work` |
+| `migrate` | zelfde als `api` | eenmalig: `php artisan migrate --force` vóór `api`, `worker` en `scheduler` |
 | `db-init` | postgres 17 | eenmalig: rollen `avanta_app` (oude app) en `avanta_api` (nieuwe stack), geen superuser |
-| `legacy` | `app/Dockerfile` | de bestaande Node-app, vertrouwt alleen `web` als proxy |
+| `app` | `app/Dockerfile` | de bestaande Node-app, vertrouwt alleen `web` als proxy |
 | `db` | postgres 17 | databases `avanta` (oude app) en `avanta_api` (nieuwe stack) |
+
+De bestaande app houdt tot de overstap (fase 4) de servicenaam `app` en haar volume, zodat de scripts van de
+testomgeving en een terugrol naar een oudere commit haar ongewijzigd terugvinden. Daarna kan Laravel die naam krijgen.
 
 Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonder Linux-capabilities en met
 `no-new-privileges`. Elk basisimage staat vast op een digest.
@@ -21,7 +24,7 @@ Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonde
 
 | Pad | Naar |
 |---|---|
-| `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`app`, FastCGI) |
+| `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`api`, FastCGI) |
 | `/api/health` | bestaande app (healthcheck van bewaking en scripts) |
 | `/spa-assets/…` (en tijdelijk `/assets/…`) | SPA-build, onveranderlijk gecachet |
 | paden in `web/spa-paths.conf` (nu `/nieuw/`) | SPA (`index.html`, niet gecachet) |
@@ -39,7 +42,7 @@ het vaste adres van `web` op het interne netwerk (`WEB_PROXY_IP`). Laravel krijg
 ## Geheimen
 
 Alleen als bestanden in `ops/secrets/` (staat in `.gitignore`), nooit in compose of `.env`:
-`postgres_password`, `legacy_db_password`, `api_db_password`, `app_key`. `./init-secrets.sh` maakt ze één keer aan en
+`postgres_password`, `app_db_password`, `api_db_password`, `app_key`. `./init-secrets.sh` maakt ze één keer aan en
 overschrijft nooit iets. De app-image zet elke `NAAM_FILE` bij het starten om in `NAAM` (`app/entrypoint.sh`), zodat
 Laravel gewoon zijn omgevingsvariabelen leest.
 

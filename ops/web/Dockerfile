@@ -27,8 +27,8 @@ ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp/conf.d \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     WEB_PORT=8080 \
     TRUSTED_PROXY=127.0.0.1/32 \
-    APP_UPSTREAM=app:9000 \
-    LEGACY_UPSTREAM=legacy:3400
+    API_UPSTREAM=api:9000 \
+    LEGACY_UPSTREAM=app:3400
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO /dev/null "http://127.0.0.1:${WEB_PORT}/nginx-health" || exit 1

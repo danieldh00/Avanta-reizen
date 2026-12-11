@@ -1,8 +1,8 @@
 # Strangler proxy (docs/adr/0003): one origin for both stacks.
-#   /api, /sanctum, /up            -> Laravel (php-fpm)
+#   /api, /sanctum, /up            -> Laravel (php-fpm, service api)
 #   /api/health                    -> existing Node app (its health check, used by monitoring and scripts)
 #   /spa-assets/ and new screens   -> Vue SPA build (spa-paths.conf)
-#   everything else                -> existing Node app
+#   everything else                -> existing Node app (service app)
 # ${VARS} are filled in by the image entrypoint (envsubst) from the container environment.
 
 # Scheme as seen by the visitor: the tunnel/proxy in front terminates TLS and says so in X-Forwarded-Proto.
@@ -22,13 +22,13 @@ map $forwarded_proto $hsts_header {
     default "";
 }
 
-# Docker's DNS (filled in by the entrypoint): upstream addresses are re-resolved, so a recreated app or legacy
+# Docker's DNS (filled in by the entrypoint): upstream addresses are re-resolved, so a recreated api or app
 # container is found again without restarting nginx.
 resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
 
 upstream laravel {
     zone laravel 64k;
-    server ${APP_UPSTREAM} resolve;
+    server ${API_UPSTREAM} resolve;
     keepalive 8;
 }
 

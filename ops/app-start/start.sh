@@ -3,10 +3,10 @@
 # is not in compose or .env, and trusts exactly the web container as proxy (its fixed address on the internal network).
 set -eu
 
-: "${LEGACY_DB_PASSWORD_FILE:?}" "${WEB_PROXY_IP:?}"
-password=$(cat "$LEGACY_DB_PASSWORD_FILE")
+: "${APP_DB_PASSWORD_FILE:?}" "${WEB_PROXY_IP:?}"
+password=$(cat "$APP_DB_PASSWORD_FILE")
 export DATABASE_URL="postgres://avanta_app:${password}@db:5432/avanta"
 export TRUST_PROXY="$WEB_PROXY_IP"
-unset LEGACY_DB_PASSWORD_FILE password
+unset APP_DB_PASSWORD_FILE password
 
 exec node src/server.js

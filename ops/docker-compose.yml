@@ -1,10 +1,13 @@
 # Both stacks behind one nginx (strangler, docs/adr/0003), for local use and the test environment.
 #   web       nginx: SPA build, /api /sanctum /up to Laravel, everything else to the existing app
-#   app       Laravel API (php-fpm)          worker / scheduler: same image, own command
+#   api       Laravel API (php-fpm)          worker / scheduler: same image, own command
 #   migrate   one-shot: Laravel migrations    db-init: one-shot: database roles (no superuser for the apps)
-#   legacy    the existing Node app (app/)    db: PostgreSQL 17
+#   app       the existing Node app (app/)    db: PostgreSQL 17
+# Until the cutover (phase 4) the existing app keeps the service name "app" and its volume, so the test environment's
+# scripts and a rollback to an older commit find it unchanged; afterwards the Laravel service can take over the name.
 # Start: ./init-secrets.sh && docker compose up -d --build   Check: ./smoke-test.sh   Details: README.md
-# Settings in .env next to this file (see .env.example); secrets only as files in secrets/ (see init-secrets.sh).
+# Settings in .env next to this file (see .env.example); secrets only as files in SECRETS_DIR (default secrets/,
+# see init-secrets.sh).
 name: ${COMPOSE_PROJECT_NAME:-avanta-ops}
 
 x-api: &api
@@ -64,9 +67,9 @@ services:
       PGHOST: db
       PGUSER: avanta
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      LEGACY_DB_PASSWORD_FILE: /run/secrets/legacy_db_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
       API_DB_PASSWORD_FILE: /run/secrets/api_db_password
-    secrets: [postgres_password, legacy_db_password, api_db_password]
+    secrets: [postgres_password, app_db_password, api_db_password]
     volumes:
       - ./db/init-roles.sh:/init/init-roles.sh:ro
       - ./db/api-role.sql:/init/api-role.sql:ro
@@ -86,7 +89,7 @@ services:
       db-init:
         condition: service_completed_successfully
 
-  app:
+  api:
     <<: *api
     depends_on:
       migrate:
@@ -112,8 +115,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  legacy:
-    image: ${AVANTA_LEGACY_IMAGE:-avanta-reizen:local}
+  app:
+    image: ${AVANTA_IMAGE:-avanta-reizen:local}
     build:
       context: ../app
     restart: unless-stopped
@@ -124,14 +127,14 @@ services:
     security_opt: [no-new-privileges:true]
     entrypoint: ["sh", "/ops/start.sh"]
     environment:
-      LEGACY_DB_PASSWORD_FILE: /run/secrets/legacy_db_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
       WEB_PROXY_IP: ${WEB_PROXY_IP:-172.30.80.10}
       SITE_URL: ${SITE_URL:-http://localhost:8080}
       SITE_INDEXABLE: "false"
-    secrets: [legacy_db_password]
+    secrets: [app_db_password]
     volumes:
-      - ./legacy/start.sh:/ops/start.sh:ro
-      - legacy-data:/data
+      - ./app-start/start.sh:/ops/start.sh:ro
+      - app-data:/data
     networks: [internal]
     depends_on:
       db-init:
@@ -160,9 +163,9 @@ services:
         # Fixed, so the existing app can trust exactly this proxy (TRUST_PROXY accepts one exact address).
         ipv4_address: ${WEB_PROXY_IP:-172.30.80.10}
     depends_on:
-      app:
+      api:
         condition: service_healthy
-      legacy:
+      app:
         condition: service_healthy
 
 networks:
@@ -174,14 +177,14 @@ networks:
 volumes:
   db-data:
   api-storage:
-  legacy-data:
+  app-data:
 
 secrets:
   postgres_password:
-    file: ./secrets/postgres_password
-  legacy_db_password:
-    file: ./secrets/legacy_db_password
+    file: ${SECRETS_DIR:-./secrets}/postgres_password
+  app_db_password:
+    file: ${SECRETS_DIR:-./secrets}/app_db_password
   api_db_password:
-    file: ./secrets/api_db_password
+    file: ${SECRETS_DIR:-./secrets}/api_db_password
   app_key:
-    file: ./secrets/app_key
+    file: ${SECRETS_DIR:-./secrets}/app_key

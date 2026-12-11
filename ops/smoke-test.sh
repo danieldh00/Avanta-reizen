@@ -82,7 +82,7 @@ expect "/spa-assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
 
 if $containers; then
   cd "$(dirname "$0")"
-  for service in app worker scheduler web legacy; do
+  for service in api worker scheduler web app; do
     uid=$(docker compose exec -T "$service" id -u 2>/dev/null | tr -d '\r')
     expect "$service runs as non-root (uid ${uid:-?})" [ -n "$uid" ] && [ "$uid" != 0 ]
     expect "$service has a read-only root filesystem" \
