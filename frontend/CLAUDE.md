@@ -13,6 +13,9 @@ het **Nederlands**.
 | `src/components/`              | componentenbibliotheek (`docs/adr/0009`), import alleen via `@/components`; voorbeelden op `/componenten`                                                           |
 | `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier                                                                                                                |
 | `src/router/`                  | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `safe-redirect.ts`, `dev-routes.ts`                                                               |
+| `src/router/domains.ts`        | laadt `src/views/<domein>/routes.ts` (children van `/app`) en `nav.ts` (menu) vanzelf |
+| `src/views/CrmLayout.vue`      | CRM-schil op `/app`: AppShell, menu per recht (`buildNav` + `visibleNav`), kruimelpad uit `meta.title`, uitloggen |
+| `src/permissions.ts`           | rechten (`PERMISSIONS`, `can`), menu-onderdelen per domein (`DomainNav`, `buildNav`, `visibleNav`) |
 | `src/session.ts`               | huidige gebruiker (`ensureSession`, `clearSession`, `useSession`)                                                                                                   |
 | `src/views/`                   | schermen, alleen opgebouwd uit componenten en een API-client                                                                                                        |
 | `e2e/`                         | Playwright op 1440 en 375 px met axe (`a11y.ts`) tegen Laravel en de gebouwde SPA                                                                                   |

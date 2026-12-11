@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, PERMISSIONS, visibleNav, type GuardedNavGroup } from '@/permissions';
+import { buildNav, can, PERMISSIONS, visibleNav, type GuardedNavGroup } from '@/permissions';
 
 const OFFICE = { permissions: ['reizen', 'berichten'] };
 
@@ -36,5 +36,33 @@ describe('permissions', () => {
     expect(visible.map((group) => group.title)).toEqual([undefined, 'Reizen']);
     expect(visible[1]?.items.map((item) => item.label)).toEqual(['Reizen']);
     expect(visibleNav(groups, null).map((group) => group.items.length)).toEqual([1]);
+  });
+});
+
+describe('buildNav', () => {
+  it('merges the parts of the domains per group, top group first, then by order', () => {
+    const groups = buildNav([
+      {
+        group: 'Beheer',
+        order: 90,
+        items: [{ label: 'Instellingen', to: '/app/beheer/instellingen', icon: 'settings' }],
+      },
+      { group: 'Reisaanbod', order: 10, items: [{ label: 'Reizen', to: '/app/reizen', icon: 'location' }] },
+      { order: 0, items: [{ label: 'Overzicht', to: '/app', icon: 'home' }] },
+      { group: 'Reisaanbod', order: 20, items: [{ label: 'Reisleiders', to: '/app/reisleiders', icon: 'user' }] },
+      { group: 'Beheer', order: 95, items: [{ label: 'Logboek', to: '/app/beheer/logboek', icon: 'list' }] },
+    ]);
+
+    expect(groups.map((group) => group.title)).toEqual([undefined, 'Reisaanbod', 'Beheer']);
+    expect(groups[1]?.items.map((item) => item.label)).toEqual(['Reizen', 'Reisleiders']);
+    expect(groups[2]?.items.map((item) => item.label)).toEqual(['Instellingen', 'Logboek']);
+  });
+
+  it('sorts groups with the same order by name', () => {
+    const groups = buildNav([
+      { group: 'Mensen', order: 10, items: [{ label: 'B', to: '/b', icon: 'users' }] },
+      { group: 'Inhoud', order: 10, items: [{ label: 'A', to: '/a', icon: 'list' }] },
+    ]);
+    expect(groups.map((group) => group.title)).toEqual(['Inhoud', 'Mensen']);
   });
 });
