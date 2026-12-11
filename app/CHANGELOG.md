@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — 2026-12-11 — E2E-tests wachten op het juiste adres
+
+- `frontend/playwright.config.ts`: `vite preview` luistert expliciet op 127.0.0.1 (op de CI-runner wees `localhost`
+  naar ::1, waardoor de job `e2e` bleef wachten tot de time-out), ruimere time-out en de uitvoer van de server in het log.
+
 ## 1.0.2 — 2026-12-11 — End-to-end tests voor de nieuwe stack
 
 - Nieuwe stack: Playwright-tests (`frontend/e2e/`) tegen Laravel en de gebouwde Vue-SPA op 1440 en 375 px, met
