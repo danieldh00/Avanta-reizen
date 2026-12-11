@@ -24,9 +24,12 @@ export default defineConfig({
   ...(process.env.AVANTA_E2E_BASE_URL === undefined
     ? {
         webServer: {
-          command: 'npm run build && npx vite preview --port 4173 --strictPort',
+          // Bind to 127.0.0.1 explicitly: "localhost" may resolve to ::1 on the CI runner, and the URL check then waits forever.
+          command: 'npm run build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
           url: baseURL,
           reuseExistingServer: true,
+          timeout: 180_000,
+          stdout: 'pipe',
         },
       }
     : {}),
