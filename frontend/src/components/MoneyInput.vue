@@ -4,8 +4,10 @@ import { formatAmount, parseEuroToCents } from './format';
 import FormField from './FormField.vue';
 
 // Amount in euros on screen, cents (integer) in the model (ADR 0005). The text is parsed when the field loses focus;
-// input that is not an amount keeps the previous value and shows a message.
+// input that is not an amount shows a message and sets `invalid` (v-model:invalid), so the form can block saving:
+// the model then still holds the previous amount, which must not be saved silently.
 const model = defineModel<number | null>({ default: null });
+const invalid = defineModel<boolean>('invalid', { default: false });
 
 const { error } = defineProps<{
   label: string;
@@ -19,16 +21,21 @@ const localError = ref<string | undefined>(undefined);
 const shownError = computed(() => localError.value ?? error);
 
 watch(model, (cents) => {
-  if (cents !== parseEuroToCents(text.value)) text.value = cents === null ? '' : formatAmount(cents);
+  if (cents === parseEuroToCents(text.value)) return;
+  text.value = cents === null ? '' : formatAmount(cents);
+  localError.value = undefined;
+  invalid.value = false;
 });
 
 function commit(): void {
   const cents = parseEuroToCents(text.value);
   if (Number.isNaN(cents)) {
     localError.value = 'Vul een bedrag in, bijvoorbeeld 1.245,00';
+    invalid.value = true;
     return;
   }
   localError.value = undefined;
+  invalid.value = false;
   model.value = cents;
   text.value = cents === null ? '' : formatAmount(cents);
 }

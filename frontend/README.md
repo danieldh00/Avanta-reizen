@@ -22,7 +22,7 @@ toont `DataList` kaarten.
 - Bekijk alle componenten met voorbeeldgegevens op `http://localhost:5173/componenten` (alleen `npm run dev`).
 - Views gebruiken geen kale `<table>`, `<input>`, `<select>`, `<textarea>`, `<dialog>` of `<button>`: ESLint en
   `src/components/__tests__/conventions.test.ts` bewaken dat.
-- Bedragen in centen (`MoneyInput`, `formatEuro`), tijden in Europe/Amsterdam (`formatDate`), exports alleen als
+- Bedragen in centen (`MoneyInput`, `formatEuro`; bind `v-model:invalid` en blokkeer Opslaan zolang het bedrag ongeldig is), tijden in Europe/Amsterdam (`formatDate`), exports alleen als
   .xlsx (`ExportButton`).
 - Nieuw component: eigen bestand (onder 200 regels) in `src/components/`, export in `index.ts`, test met
   `expectNoAxeViolations` in `src/components/__tests__/`.

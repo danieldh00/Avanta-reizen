@@ -51,8 +51,23 @@ describe('MoneyInput', () => {
     await input.setValue('veel');
     await input.trigger('keydown', { key: 'Enter' });
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    expect(wrapper.emitted('update:invalid')?.at(-1)).toEqual([true]);
     expect(wrapper.text()).toContain('Vul een bedrag in');
     expect(input.attributes('aria-invalid')).toBe('true');
+    await input.setValue('2,50');
+    await input.trigger('blur');
+    expect(wrapper.emitted('update:invalid')?.at(-1)).toEqual([false]);
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([250]);
+  });
+
+  it('clears the message when the parent sets a new amount', async () => {
+    const wrapper = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100 } });
+    await wrapper.find('input').setValue('veel');
+    await wrapper.find('input').trigger('blur');
+    await wrapper.setProps({ modelValue: 700 });
+    expect(wrapper.text()).not.toContain('Vul een bedrag in');
+    expect(wrapper.find('input').element.value).toBe('7,00');
+    expect(wrapper.emitted('update:invalid')?.at(-1)).toEqual([false]);
   });
 
   it('clears to null and follows a new model value', async () => {
