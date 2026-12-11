@@ -1,6 +1,5 @@
 <?php
 
-use App\Domains\Identity\Role;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +17,10 @@ return new class extends Migration
             $table->text('role')->nullable()->index();
         });
 
-        $roles = implode(', ', array_map(fn (Role $role): string => "'{$role->value}'", Role::cases()));
-        DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_known CHECK (role IS NULL OR role IN ({$roles}))");
+        // A fixed list, not Role::cases(): a migration never changes, the enum may. A new role needs a new migration
+        // that replaces this constraint (RolesTest saves every role and fails until it exists).
+        DB::statement('ALTER TABLE users ADD CONSTRAINT users_role_known CHECK (role IS NULL OR role IN '
+            ."('beheerder', 'kantoor', 'reisleider', 'boekhouding', 'redacteur'))");
     }
 
     public function down(): void

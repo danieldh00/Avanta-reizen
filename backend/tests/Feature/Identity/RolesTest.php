@@ -97,6 +97,14 @@ class RolesTest extends TestCase
             ->assertJsonPath('may_stay_logged_in', true);
     }
 
+    public function test_the_database_accepts_every_role(): void
+    {
+        // Fails when a role is added to the enum without a migration that widens the CHECK constraint.
+        foreach (Role::cases() as $role) {
+            $this->assertSame($role, User::factory()->role($role)->create()->refresh()->role);
+        }
+    }
+
     public function test_the_database_refuses_an_unknown_role(): void
     {
         $user = User::factory()->create();
