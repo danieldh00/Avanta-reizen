@@ -41,7 +41,8 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 
 ## Fotobibliotheek (`app/Domains/Media`)
 - `GET /api/media?zoek=&pagina=`, `POST /api/media` (multipart `file`, optioneel `title`, `alt_text`; antwoord 202 met
-  status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`) en `DELETE /api/media/{id}`.
+  status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`, `country_ids`: de landen op de
+  foto, alleen soort `bestemming`, vervangt de huidige lijst) en `DELETE /api/media/{id}`.
   Alleen met het recht `media`; uploads 20 per minuut en 200 per uur per gebruiker.
 - Foto's staan alleen op schijf: disk `media` (`MEDIA_ROOT`, publiek onder `MEDIA_URL`), pad
   `<eerste 2 tekens van de id>/<id>-<breedte>.webp`. Een upload wacht op de privé-disk `media-incoming` tot
@@ -49,3 +50,15 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - `ImageProcessor` (GD): alleen JPEG, PNG en WebP op inhoud, maximaal 40 megapixel, kortste zijde minstens 200 px,
   rechtzetten volgens EXIF, WebP 400/800/1600/2400 (nooit vergroot). Opnieuw coderen verwijdert EXIF en GPS. Het
   image heeft daarvoor de PHP-extensies `gd` (jpeg, png, webp) en `exif` nodig.
+
+## Reistypes en landen (`app/Domains/Trips`)
+- Tabel `trip_categories` (migratie 0008): soort `type`, `bestemming` of `overig`, naam, slug, icoon uit
+  `CategoryIcon::CHOICES`, inleiding, foto uit de fotobibliotheek (`image_media_id`, leeg als de foto verdwijnt),
+  volgorde en "tonen op de homepage". Alle 250 landen van de wereld staan er bij de migratie al in met hun ISO-code
+  (`database/reference/countries-0008.php`). Koppeltabel `media_countries`: welke landen op een foto staan.
+- `GET /api/reistypes-en-landen?soort=&zoek=`, `POST`, `GET`/`PATCH`/`DELETE /api/reistypes-en-landen/{id}`,
+  `PUT .../{id}/foto` (`media_id` of `null`) en `POST .../{id}/samenvoegen` (`target_id`, zelfde soort; de foto's gaan
+  mee). Alleen met het recht `reizen`, 120 verzoeken per minuut.
+- Een lege slug wordt uit de naam gemaakt. Een land met foto's houdt zijn soort, en een categorie met foto's
+  verwijder je niet (eerst samenvoegen). Reizen en de 301 bij een andere slug volgen met de pakketten reizen en
+  doorverwijzingen; de tekst (`body_html`) volgt zodra de HTML-schoonmaker er is (CMS).
