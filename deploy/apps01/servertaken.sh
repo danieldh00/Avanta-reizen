@@ -76,7 +76,7 @@ remote_status() {
 
   section "Via nginx en de tunnel"
   local web_port path aliased
-  web_port="$(sed -n 's/^WEB_PORT=//p' "$STACK_DIR/.env" 2>/dev/null | tail -n1)"
+  web_port="$(sed -n 's/^WEB_PORT=//p' "$STACK_DIR/.env" 2>/dev/null | tail -n1)" || web_port=""
   for path in /api/health /up /; do
     if docker exec avanta-web-1 wget -q -O /dev/null "http://127.0.0.1:${web_port:-3400}$path" 2>/dev/null; then
       ok "nginx -> $path antwoordt"
@@ -166,7 +166,7 @@ remote_logs() {
     docker compose logs --no-color --since "${hours}h" app 2>&1
     docker compose logs --no-color --since "${hours}h" web 2>&1 | grep -E '\[(error|crit|alert|emerg)\]' \
       | sed -E -e 's/client: [^,]*/client: -/' -e 's/request: "[^"]*"/request: -/' -e 's/referrer: "[^"]*"/referrer: -/' \
-        -e 's#upstream: "([a-z]+://[^/"]*)[^"]*"#upstream: "\1"#'
+        -e 's#upstream: "([a-z]+://[^/"]*)[^"]*"#upstream: "\1"#' || true
   }) | grep -iE 'fout|error|mislukt|waarschuwing|warn|\[traag\]' | tail -n 200 | cut -c1-400 \
     || echo "Geen foutregels in de laatste ${hours} uur."
 }
