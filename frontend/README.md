@@ -40,3 +40,11 @@ Website > Fotobibliotheek (`/app/fotobibliotheek/:id?`, recht `media`) toont de 
 `FilterBar` en uploadt met `FileInput` naar `POST /api/media`. Een nieuwe foto heeft status "Wordt verwerkt" tot de
 queue de WebP-varianten heeft gemaakt; lijst en zijpaneel vragen dan elke 3 seconden opnieuw (hooguit 40 keer).
 Afbeeldingen komen van `/api-media/` (in productie door nginx geserveerd, niet door Laravel).
+
+## Reistypes en landen
+
+Reizen > Reistypes en landen (`/app/reistypes-en-landen/:id?`, recht `reizen`) laadt alle categorieën in één keer
+(ongeveer 300) en filtert in de browser op soort (`FilterChips`) en tekst. Het zijpaneel (`CategoryPanel`) wijzigt
+naam, slug, soort, icoon, inleiding, volgorde en "tonen op de homepage" en stuurt alleen gewijzigde velden.
+`CategoryPhoto` kiest een foto uit de fotobibliotheek (alleen foto's die klaar zijn) en `CategoryMerge` voegt een
+dubbeling samen met een categorie van dezelfde soort. `/app/reistypes-en-landen/nieuw` maakt een nieuwe categorie.
