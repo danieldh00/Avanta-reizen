@@ -47,6 +47,26 @@ return [
             'report' => false,
         ],
 
+        // Photo library: processed images (WebP sizes) only on disk and in the backup, never in the database.
+        // Served by nginx under MEDIA_URL; the old app keeps /media until the cutover.
+        'media' => [
+            'driver' => 'local',
+            'root' => env('MEDIA_ROOT', storage_path('app/media')),
+            'url' => env('MEDIA_URL', '/api-media'),
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Uploads waiting for the processing job (api writes, worker reads); never served.
+        'media-incoming' => [
+            'driver' => 'local',
+            'root' => env('MEDIA_INCOMING_ROOT', storage_path('app/media-incoming')),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

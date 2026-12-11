@@ -7,6 +7,8 @@ declare module 'vue-router' {
     public?: boolean;
     /** Right needed to open the route; without it the user lands on the no-access screen. */
     permission?: Permission;
+    /** Name of the screen in the breadcrumb trail of the CRM shell. */
+    title?: string;
   }
 }
 

@@ -14,10 +14,16 @@ het Engels.
 1. **API eerst**: bestaat het endpoint nog niet, bouw het met `/nieuwe-route`. Schrijf dan
    `frontend/src/api/<onderwerp>.ts`: per aanroep een functie die `api.request(pad, { schema })` gebruikt, met het
    Zod-schema van het antwoord en het type via `z.infer`. Nooit `fetch` of `axios` elders.
-2. **Route** in `src/router/index.ts` met een lazy import van de view. Privé is de standaard; `meta.public: true`
-   alleen voor een bewust openbaar scherm. De URL volgt de oude schermen (`/app/...`, `/account/...`).
-3. **View** in `src/views/<Naam>View.vue`, alleen uit componenten van `@/components`:
-   - lijst + detail: `AppShell` > `SplitView` met `PageHeader`, `FilterBar`, `DataList` en bij een open record
+2. **Route en menu per domein** (nooit `src/router/index.ts` of de schil aanpassen):
+   - `src/views/<domein>/routes.ts` exporteert `routes: RouteRecordRaw[]`: children van de CRM-schil `/app`, met een
+     relatief pad (`'beheer/instellingen'`), lazy import van de view en `meta: { permission: '<recht>', title: '<Naam>' }`
+     (`title` vormt het kruimelpad; alleen een route met `name` wordt daar een link). De URL volgt de oude schermen (`/app/...`);
+   - `src/views/<domein>/nav.ts` exporteert `nav: DomainNav` (`group`, `order`, `items` met `permission`);
+   - `src/router/domains.ts` laadt beide vanzelf. Schermen buiten het CRM (`/account/...`, openbaar met
+     `meta.public: true`) gaan via de kernthread in `index.ts`.
+3. **View** in `src/views/<domein>/<Naam>View.vue`, alleen uit componenten van `@/components`; de CRM-schil
+   (`CrmLayout.vue`, met `AppShell`) staat er al omheen:
+   - lijst + detail: `SplitView` met `PageHeader`, `FilterBar`, `DataList` en bij een open record
      `SidePanel` met `PanelTabs` en `ActionBar` (Verwijderen links, Opslaan rechts); detail in de URL (`/reizen/:id`);
    - laden, leeg en fout: `LoadingState`, `EmptyState`, `ErrorState`;
    - formulieren: invoervelden met `:error="fieldError('<veld>')"`, versturen via `useSubmit`, melding met

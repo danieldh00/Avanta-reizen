@@ -6,12 +6,12 @@ hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een e
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Fase 1 (kern), pakket 1.1 (rollen en rechten). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Fase 1 (kern): CRM-schil en routes per domein (na 1.1 rollen en rechten). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
 ## Klaar
-Tot en met 1.1 in deze tabel (bevroren); daarna één bestand per PR in `docs/stand/`.
+Tot en met 1.1 in deze tabel (bevroren; kern-PR's blijven hier); daarna één bestand per PR in `docs/stand/`.
 
 | Pakket | Wat | PR |
 |---|---|---|
@@ -27,13 +27,16 @@ Tot en met 1.1 in deze tabel (bevroren); daarna één bestand per PR in `docs/st
 | 0.7 (deel 2) | Inlogscherm in de SPA (`/inloggen`, terug naar `?terug=`), uitloggen, Nederlandse meldingen van Laravel (`lang/nl`), CORS uit, limiet op `/sanctum/csrf-cookie`, e2e-test van inloggen | #189 |
 | 0.8 (deel 1) | Claude-inrichting voor de nieuwe stack: `backend/CLAUDE.md`, `frontend/CLAUDE.md`, hooks (sandbox met `app_test` en `DB_*`, Pint/ESLint/Prettier na elke bewerking, migraties en `routes/web.php` bewaakt), skills `/nieuwe-route` en `/nieuw-scherm`, `/nieuwe-migratie` en `/pr-afronden` voor beide stacks; `.md` in een productmap vraagt geen releasenotes | #190 |
 | 0.8 (deel 2) | Structuurcheck M0 (`audit/structuurcheck-m0-nieuwe-stack-2026-12-11.xlsx` in de projectbestanden): 14 punten; back-up, 2FA en kluis-cast krijgen een eigen fase, kleine punten gaan mee in passende PR's | geen code |
-| 1.1 | Rollen en rechten: dezelfde 5 rollen en 18 rechten als het huidige CRM (`Role`, `Permission`), kolom `users.role` (migratie 0004), één Gate per recht (`can:<recht>` op een route), `/api/user` geeft rol en rechten; SPA: `meta.permission` op een route, scherm "Geen toegang", menu via `visibleNav`; serviceproviders van domeinen worden vanzelf geladen | (deze PR) |
+| 1.1 | Rollen en rechten: dezelfde 5 rollen en 18 rechten als het huidige CRM (`Role`, `Permission`), kolom `users.role` (migratie 0004), één Gate per recht (`can:<recht>` op een route), `/api/user` geeft rol en rechten; SPA: `meta.permission` op een route, scherm "Geen toegang", menu via `visibleNav`; serviceproviders van domeinen worden vanzelf geladen | #191 |
+| 1.1b | CRM-schil op `/app` (`CrmLayout`: menu per recht, kruimelpad, uitloggen) met overzichtsscherm; routes en menu per domein vanzelf geladen (`src/views/<domein>/routes.ts`, `nav.ts`); backend: disks `media` en `media-incoming` voor de fotobibliotheek | (deze PR) |
 
 ## Volgende
 1.2–1.4 kern volgens het omzetplan. 0.5 Docker en proxy loopt in #182 (stand: `docs/stand/0.5-docker-en-proxy.md`).
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
+- 1.1b CRM-schil: hoofdbundel 187 kB (63 kB gzip), schil 1,3 kB en overzicht 0,3 kB los geladen (plus de gedeelde
+  AppShell-onderdelen).
 - 0.7 inlogscherm: eerste keer laden 185 kB JS (63 kB gzip) in de hoofdbundel plus 9 kB (4 kB gzip) voor het
   scherm, de formulieronderdelen en `useSubmit`, 6 kB CSS en de lettertypen (55 kB, alleen bij het eerste bezoek).
   Inloggen zelf: twee verzoeken (CSRF-cookie, login) plus `/api/user`. Vergelijking met het huidige inlogscherm op
