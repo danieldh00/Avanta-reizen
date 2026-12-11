@@ -1,0 +1,104 @@
+/* Styles of DataList (kept apart so the component file stays short). */
+.data-list {
+  overflow: hidden;
+  border: 1px solid var(--av-line);
+  border-radius: var(--av-radius-large);
+  background: var(--av-surface);
+}
+.data-list__summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--av-line);
+  font-size: 14px;
+}
+.data-list__scroll {
+  overflow-x: auto;
+}
+.data-list__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.data-list__table th,
+.data-list__table td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--av-line);
+  text-align: left;
+  white-space: nowrap;
+}
+.data-list__table th {
+  background: var(--av-surface-alt);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--av-muted);
+}
+.data-list__table th[aria-sort] {
+  color: var(--av-ink);
+}
+.data-list__table tbody tr {
+  cursor: pointer;
+}
+.data-list__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-list__table tbody tr:hover {
+  background: var(--av-surface-alt);
+}
+.data-list__table tr[aria-current] td {
+  background: var(--av-accent-soft);
+}
+.data-list__table tr[aria-current] td:first-child {
+  box-shadow: inset 3px 0 0 var(--av-accent);
+}
+.data-list__end {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.data-list__sort,
+.data-list__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.data-list__cards {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.data-list__cards li {
+  border-bottom: 1px solid var(--av-line);
+}
+.data-list__cards li:last-child {
+  border-bottom: 0;
+}
+.data-list__cards li[aria-current] {
+  background: var(--av-accent-soft);
+  box-shadow: inset 3px 0 0 var(--av-accent);
+}
+.data-list__card {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (max-width: 719px) {
+  .data-list__scroll,
+  .data-list__summary {
+    display: none;
+  }
+  .data-list__cards {
+    display: block;
+  }
+}

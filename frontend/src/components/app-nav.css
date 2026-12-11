@@ -1,0 +1,190 @@
+/* Styles of AppNav (kept apart so the component file stays short). */
+.app-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: var(--av-nav-width);
+  padding: 0 10px 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--av-nav);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.app-nav__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--av-header-height);
+  margin: 0 -10px 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.app-nav__head img {
+  height: 34px;
+  width: auto;
+}
+.app-nav__app {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #c9c8ce;
+}
+.app-nav__close {
+  display: none;
+}
+.app-nav__group {
+  margin: 14px 0 0;
+  padding: 0 10px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b9b8be;
+}
+.app-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--av-radius);
+  background: none;
+  color: #e6e5e9;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app-nav__item .app-icon {
+  color: #c9c8ce;
+}
+.app-nav__item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.app-nav__item:focus-visible,
+.app-nav__close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.app-nav__item.router-link-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 700;
+}
+.app-nav__item.router-link-active .app-icon {
+  color: #f0b3a6;
+}
+.app-nav__count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--av-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.app-nav__spacer {
+  flex: 1 1 12px;
+}
+.app-nav__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.app-nav--compact {
+  width: var(--av-nav-width-compact);
+}
+.app-nav--compact .app-nav__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.app-nav--compact .app-nav__head {
+  justify-content: center;
+  padding: 0;
+}
+.app-nav--compact .app-nav__head img {
+  height: 24px;
+}
+.app-nav--compact .app-nav__group {
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.app-nav--compact .app-nav__item {
+  justify-content: center;
+  padding: 8px 0;
+}
+.app-nav--compact .app-nav__collapse .app-icon {
+  transform: rotate(180deg);
+}
+.app-nav--compact .app-nav__count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 16px;
+}
+@media (max-width: 719px) {
+  .app-nav,
+  .app-nav--compact {
+    width: 280px;
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.3);
+    visibility: hidden;
+  }
+  .app-nav--open {
+    transform: none;
+    visibility: visible;
+  }
+  .app-nav__close {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #fff;
+    cursor: pointer;
+  }
+  .app-nav__collapse {
+    display: none;
+  }
+  .app-nav--compact .app-nav__label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+  .app-nav--compact .app-nav__item {
+    justify-content: flex-start;
+    padding: 6px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-nav {
+    transition: none;
+  }
+}

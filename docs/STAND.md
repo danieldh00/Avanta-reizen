@@ -16,11 +16,13 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 | 0.2 | Kwaliteitspoorten backend: PHPStan/Larastan level max, Pint (preset laravel), dekking minimaal 80%, conventietest (PostgreSQL, uuid, timestamptz, centen), migratienummering met `database/laatste-migratie.txt` | #180 |
 | 0.3 | Kwaliteitspoorten frontend: ESLint strictTypeChecked + Vue, Prettier, Vitest met dekking minimaal 80%; één API-client (`api.request` met Zod-schema, CSRF/419, 401 naar inloggen, 422 naar veldfouten, `ApiContractError`), routes standaard privé (`meta.public`), veilige terugkeer na inloggen, `useSubmit`, haakje `router/dev-routes.ts` voor voorbeeldschermen | #181 |
 | 0.4 | CI en vangrails: CodeQL (`frontend/`), Semgrep, `guards` (`tools/stack-guards.js`), `ops-images` (build, rooktest, Trivy), wekelijkse composer/npm audit, tags + GitHub Releases, fragment in `changes/` ook voor `backend/`/`frontend/`, `.githooks/pre-push`, afvinklijst `docs/GITHUB-INSTELLINGEN.md`; SPA-bestanden onder `/spa-assets/` | #183 |
-| 0.4b | E2E: Playwright op 1440 en 375 px met axe (WCAG 2.2 AA) tegen Laravel en de gebouwde SPA, job `e2e` | (deze PR) |
+| 0.4b | E2E: Playwright op 1440 en 375 px met axe (WCAG 2.2 AA) tegen Laravel en de gebouwde SPA, job `e2e` | #184 |
+| 0.6 | Schermopbouw: drie mockups, Daniël koos optie B (gedeeld scherm: lijst links, zijpaneel van 520 px rechts; onder 1024 px schermvullend, onder 720 px ingeklapt menu) | geen code |
+| 0.7a | Componentenbibliotheek in `frontend/src/components/` (AppShell, PageHeader, FilterBar, DataList, SplitView, SidePanel, PanelTabs, invoervelden met MoneyInput in centen, ActionBar, ConfirmDialog, StatusBadge, meldingen, staten, ExportButton), elk met Vitest + axe; lintregel en conventietest tegen kale tabellen, invoer, knoppen en dialogen in views; voorbeeldpagina `/componenten` alleen in ontwikkeling | (deze PR) |
 
 ## Volgende
 0.5 Docker en proxy ·
-0.6 mockup schermopbouw (3 opties) · 0.7a componentenbibliotheek · 0.7 inloggen + auditlog · 0.8 Claude-inrichting.
+0.7 inloggen + auditlog · 0.8 Claude-inrichting.
 
 ## Snelheid (gemeten per fase)
 Nog geen schermen om te meten; de eerste meting volgt bij 0.7 (loginscherm tegen het huidige inlogscherm, 60 ms RTT).
@@ -30,4 +32,3 @@ Nog geen schermen om te meten; de eerste meting volgt bij 0.7 (loginscherm tegen
 ## Open voor Daniël
 - Afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`): verplichte controles `backend`, `frontend`,
   `codeql`, `semgrep`, `guards`, `ops-images` in de ruleset van main, nadat ze één keer op main gedraaid hebben.
-- Na 0.6: keuze uit drie mockups voor de schermopbouw.

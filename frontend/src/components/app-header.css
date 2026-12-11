@@ -1,0 +1,140 @@
+/* Styles of AppHeader (kept apart so the component file stays short). */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: var(--av-header-height);
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--av-line);
+  background: var(--av-surface);
+}
+.app-header__menu {
+  display: none;
+}
+.app-header__crumbs {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--av-muted);
+}
+.app-header__crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-header__crumbs li + li::before {
+  content: '/';
+  margin-right: 0.5rem;
+  color: var(--av-line-strong);
+}
+.app-header__crumbs a {
+  color: var(--av-muted);
+  text-decoration: none;
+}
+.app-header__crumbs [aria-current] {
+  color: var(--av-ink);
+  font-weight: 600;
+}
+.app-header__site {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.app-header__user {
+  position: relative;
+}
+.app-header__user summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--av-line-strong);
+  border-radius: var(--av-radius);
+  color: var(--av-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.app-header__user summary::-webkit-details-marker {
+  display: none;
+}
+.app-header__avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f3e4e0;
+  color: var(--av-accent-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+.app-header__role {
+  font-weight: 400;
+  color: var(--av-muted);
+}
+.app-header__user-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 35;
+  display: grid;
+  gap: 2px;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--av-line-strong);
+  border-radius: var(--av-radius-large);
+  background: var(--av-surface);
+  box-shadow: var(--av-shadow);
+}
+@media (max-width: 719px) {
+  .app-header {
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+  }
+  .app-header__menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--av-line);
+    border-radius: var(--av-radius-large);
+    background: var(--av-surface);
+    color: var(--av-ink);
+    cursor: pointer;
+  }
+  .app-header__crumbs li:not(:last-child) {
+    display: none;
+  }
+  .app-header__crumbs li + li::before {
+    content: none;
+  }
+  .app-header__site {
+    display: none;
+  }
+  /* Name and role stay readable for screen readers: they are the name of the user menu. */
+  .app-header__name,
+  .app-header__role {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .app-header__user summary {
+    padding: 4px;
+    border: 0;
+  }
+}
