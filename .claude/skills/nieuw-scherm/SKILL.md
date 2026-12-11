@@ -17,7 +17,7 @@ het Engels.
 2. **Route en menu per domein** (nooit `src/router/index.ts` of de schil aanpassen):
    - `src/views/<domein>/routes.ts` exporteert `routes: RouteRecordRaw[]`: children van de CRM-schil `/app`, met een
      relatief pad (`'beheer/instellingen'`), lazy import van de view en `meta: { permission: '<recht>', title: '<Naam>' }`
-     (`title` vormt het kruimelpad). De URL volgt de oude schermen (`/app/...`);
+     (`title` vormt het kruimelpad; alleen een route met `name` wordt daar een link). De URL volgt de oude schermen (`/app/...`);
    - `src/views/<domein>/nav.ts` exporteert `nav: DomainNav` (`group`, `order`, `items` met `permission`);
    - `src/router/domains.ts` laadt beide vanzelf. Schermen buiten het CRM (`/account/...`, openbaar met
      `meta.public: true`) gaan via de kernthread in `index.ts`.

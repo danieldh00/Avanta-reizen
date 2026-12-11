@@ -49,6 +49,20 @@ async function mountLayout(path: string): Promise<{ wrapper: ReturnType<typeof m
         children: [
           { path: '', component: screen },
           { path: 'reizen', component: screen, meta: { title: 'Reizen' } },
+          {
+            path: 'reisleiders',
+            component: { template: '<RouterView />' },
+            meta: { title: 'Reisleiders' },
+            children: [
+              {
+                path: ':id',
+                name: 'tour-leader',
+                component: { template: '<RouterView />' },
+                meta: { title: 'Reisleider' },
+                children: [{ path: 'reizen', component: screen, meta: { title: 'Reizen van reisleider' } }],
+              },
+            ],
+          },
         ],
       },
     ],
@@ -87,6 +101,17 @@ describe('CrmLayout', () => {
     expect(trail.find('a[href="/app"]').text()).toBe('Overzicht');
     expect(trail.text()).toContain('Reizen');
     expect(trail.find('a[href="/app/reizen"]').exists()).toBe(false);
+  });
+
+  it('links breadcrumbs to the filled-in URL, not to the route pattern', async () => {
+    session.user = ref(OFFICE);
+    const { wrapper } = await mountLayout('/app/reisleiders/42/reizen');
+
+    const trail = wrapper.get('nav[aria-label="Kruimelpad"]');
+    expect(trail.find('a[href="/app/reisleiders/42"]').text()).toBe('Reisleider');
+    expect(trail.html()).not.toContain(':id');
+    expect(trail.text()).toContain('Reisleiders');
+    expect(trail.text()).toContain('Reizen van reisleider');
   });
 
   it('names a user without role and renders nothing without a session', async () => {

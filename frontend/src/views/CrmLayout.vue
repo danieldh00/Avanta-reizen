@@ -24,7 +24,11 @@ const groups = computed(() => visibleNav(buildNav([OVERVIEW, ...navParts]), user
 const crumbs = computed<Crumb[]>(() => {
   const titled = route.matched.filter((record) => record.meta.title !== undefined && record.path !== '/app');
   const trail: Crumb[] = [{ label: 'Overzicht', to: '/app' }];
-  for (const record of titled) trail.push({ label: record.meta.title ?? '', to: record.path });
+  for (const record of titled) {
+    // A link needs the filled-in URL (record.path is the pattern, e.g. /app/reizen/:id); records without a name get none.
+    const to = record.name === undefined ? undefined : router.resolve({ name: record.name, params: route.params }).href;
+    trail.push(to === undefined ? { label: record.meta.title ?? '' } : { label: record.meta.title ?? '', to });
+  }
   const last = trail.at(-1);
   if (last) delete last.to;
   return trail;
