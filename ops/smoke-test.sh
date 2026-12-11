@@ -48,7 +48,8 @@ expect "/api/... -> JSON, not HTML" header_has Content-Type application/json
 expect "/api/... -> API content security policy" header_has Content-Security-Policy "default-src 'none'"
 
 fetch /sanctum/csrf-cookie
-expect "/sanctum/... -> handled by Laravel (JSON)" header_has Content-Type application/json
+expect "/sanctum/csrf-cookie -> Laravel answers 204" [ "$status" = 204 ]
+expect "/sanctum/csrf-cookie -> sets XSRF-TOKEN" header_has Set-Cookie XSRF-TOKEN
 
 fetch /api/health
 expect "/api/health -> existing app answers 200" [ "$status" = 200 ]

@@ -32,8 +32,8 @@ x-api: &api
     DB_DATABASE: avanta_api
     DB_USERNAME: avanta_api
     DB_PASSWORD_FILE: /run/secrets/api_db_password
-    # Sessions, cache and queue move to the database in phase 0.7 (migrations of the core thread).
-    SESSION_DRIVER: ${API_SESSION_DRIVER:-file}
+    # Sessions live in the database (migration 0002); cache and queue follow later in phase 0.7.
+    SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
     CACHE_STORE: ${API_CACHE_STORE:-file}
     QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-sync}
   secrets: [app_key, api_db_password]

@@ -67,4 +67,4 @@ servertaak volgt in een aparte PR.
 ## Nog niet in dit pakket
 
 - Image-build en smoke-test in CI: pakket 0.4 (kernthread).
-- Sessies, cache en queue in de database: pakket 0.7. Tot dan staan ze op `file`/`sync` (`.env.example`).
+- Cache en queue in de database: pakket 0.7. Tot dan staan ze op `file`/`sync` (`.env.example`); sessies staan al in de database.
