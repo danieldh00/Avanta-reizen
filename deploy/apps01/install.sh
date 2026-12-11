@@ -144,7 +144,18 @@ for service in app api web; do
   [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "avanta-$service-1" 2>/dev/null)" = healthy ] \
     || stack_failed "$service is niet gezond geworden"
 done
-echo "Stack gezond: bestaande app, Laravel-API en nginx."
+# Ook de weg door nginx: /api/health naar de bestaande app en /up naar Laravel, zoals de tunnel ze ziet. Faalt dit,
+# dan faalt de installatie en zet update.sh de vorige versie terug.
+web_port="$(sed -n 's/^WEB_PORT=//p' .env | tail -n 1)"
+for path in /api/health /up; do
+  for _ in $(seq 1 30); do
+    docker exec avanta-web-1 wget -q -O /dev/null "http://127.0.0.1:${web_port:-3400}$path" && break
+    sleep 2
+  done
+  docker exec avanta-web-1 wget -q -O /dev/null "http://127.0.0.1:${web_port:-3400}$path" \
+    || stack_failed "nginx krijgt geen antwoord op $path"
+done
+echo "Stack gezond: bestaande app, Laravel-API en nginx (ook via nginx)."
 
 # Automatisch bijwerken: update.sh via een systemd-timer (elke 15 minuten de branch AVANTA_TRACK volgen).
 if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
