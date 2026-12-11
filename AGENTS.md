@@ -49,7 +49,9 @@ node tools/release-notes.js --check                              # fragmenten co
 - Geen modelnamen/-ID's in commits, PR's, code of docs. Geen secrets in repo of chat.
 
 ## Zuinig werken (vaste werkwijze)
-1. **Gerichte opdracht**: lees alleen de genoemde bestanden en hun directe afhankelijkheden; geen brede greps.
+1. **Gerichte opdracht**: lees alleen de genoemde bestanden en hun directe afhankelijkheden; geen brede greps. Zoek
+   definities, aanroepen en samenhang eerst met **Graphify** (`graphify def|callers|importers|outline|query`, zie
+   `CLAUDE.md`, *Graphify*); pas bij een leeg antwoord met `rg`.
 2. **Reviews alleen waar het telt**: `claude-review.yml` slaat docs/tests-only over; concept-PR's worden niet
    gereviewd. Werk in een **draft-PR** tot het werk klaar is. Een nieuwe push annuleert een lopende review.
 3. **Lokaal eerst alleen de geraakte tests**, pas daarna pushen.

@@ -20,6 +20,7 @@ Volledige regels: `docs/ARCHITECTUUR.md` §3. Er loopt hoogstens één migratie-
    Kijk naar de vorige migratie voor de vorm.
 3. **`laatste-migratie.txt`**: zet er alleen de nieuwe bestandsnaam in. `migrations.js` zelf verandert niet.
 4. **Achterwaarts compatibel (expand)**: de vorige versie van de code moet op het nieuwe schema blijven werken.
+   Welke code de tabel of kolom gebruikt: `graphify query "<tabel>"` of de subagent `callers`, aangevuld met `rg`.
    - Mag: nieuwe tabel, kolom die leeg mag zijn of een `DEFAULT` heeft, index, CHECK of FK waaraan de vorige versie al
      voldoet (`NOT VALID` waar het kan).
    - Niet nu: `DROP`, `RENAME`, `ALTER … TYPE`, `SET NOT NULL`, `DROP DEFAULT`, een `NOT NULL`-kolom zonder `DEFAULT`.
