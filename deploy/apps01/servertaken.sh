@@ -161,7 +161,12 @@ remote_status() {
 remote_logs() {
   local hours="${1:-24}"
   [[ "$hours" =~ ^[0-9]{1,4}$ ]] || { echo "FOUT: geef het aantal uren als getal (bijv. logs 48)." >&2; return 2; }
-  (cd "$STACK_DIR" && docker compose logs --no-color --since "${hours}h" app web api worker 2>&1) | grep -iE 'fout|error|mislukt|waarschuwing|warn|\[traag\]' | tail -n 200 | cut -c1-400 \
+  # nginx (web): alleen zijn eigen foutregels (geen toegangslog), zonder adres en verzoek van de bezoeker.
+  (cd "$STACK_DIR" && {
+    docker compose logs --no-color --since "${hours}h" app api worker 2>&1
+    docker compose logs --no-color --since "${hours}h" web 2>&1 | grep -E '\[(error|crit|alert|emerg)\]' \
+      | sed -E -e 's/client: [^,]*/client: -/' -e 's/request: "[^"]*"/request: -/' -e 's/referrer: "[^"]*"/referrer: -/'
+  }) | grep -iE 'fout|error|mislukt|waarschuwing|warn|\[traag\]' | tail -n 200 | cut -c1-400 \
     || echo "Geen foutregels in de laatste ${hours} uur."
 }
 
