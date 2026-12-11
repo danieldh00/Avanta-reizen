@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { ApiContractError, ApiError, ApiValidationError } from './errors';
+
+/**
+ * The only place that calls fetch. Every request goes same-origin with the session cookie; mutating requests send
+ * the XSRF-TOKEN cookie back as X-XSRF-TOKEN (Sanctum SPA mode). A 419 (expired CSRF token) refreshes the cookie
+ * and retries once; a 401 calls the unauthorized handler (the router sends the user to the login screen).
+ */
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface RequestOptions<Schema extends z.ZodType> {
+  method?: Method;
+  body?: unknown;
+  schema: Schema;
+  signal?: AbortSignal;
+}
+
+const SAFE_METHODS: ReadonlySet<Method> = new Set(['GET']);
+const CSRF_COOKIE = 'XSRF-TOKEN';
+
+let unauthorizedHandler: (() => void) | undefined;
+
+/** Register what happens on a 401 (set once by the router). */
+export function onUnauthorized(handler: (() => void) | undefined): void {
+  unauthorizedHandler = handler;
+}
+
+/** Read a cookie value from document.cookie. */
+export function readCookie(name: string): string | undefined {
+  for (const part of document.cookie.split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return decodeURIComponent(rest.join('='));
+  }
+  return undefined;
+}
+
+async function refreshCsrfCookie(): Promise<void> {
+  await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+}
+
+async function send(path: string, method: Method, body: unknown, signal: AbortSignal | undefined): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (!SAFE_METHODS.has(method)) {
+    if (readCookie(CSRF_COOKIE) === undefined) await refreshCsrfCookie();
+    const token = readCookie(CSRF_COOKIE);
+    if (token !== undefined) headers['X-XSRF-TOKEN'] = token;
+  }
+  const init: RequestInit = { method, headers, credentials: 'same-origin' };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  if (signal !== undefined) init.signal = signal;
+  return fetch(path, init);
+}
+
+const laravelErrorSchema = z.object({
+  message: z.string().optional(),
+  errors: z.record(z.string(), z.array(z.string())).optional(),
+});
+
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text === '') return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+async function failure(response: Response): Promise<ApiError> {
+  const parsed = laravelErrorSchema.safeParse(await readJson(response));
+  const message =
+    parsed.success && parsed.data.message !== undefined ? parsed.data.message : `Fout ${String(response.status)}`;
+  if (response.status === 422) {
+    return new ApiValidationError(message, parsed.success ? (parsed.data.errors ?? {}) : {});
+  }
+  return new ApiError(response.status, message);
+}
+
+/** Send a request and return the answer validated by its Zod schema. */
+export async function request<Schema extends z.ZodType>(
+  path: string,
+  options: RequestOptions<Schema>,
+): Promise<z.infer<Schema>> {
+  const method = options.method ?? 'GET';
+  let response = await send(path, method, options.body, options.signal);
+  if (response.status === 419) {
+    await refreshCsrfCookie();
+    response = await send(path, method, options.body, options.signal);
+  }
+  if (response.status === 401) unauthorizedHandler?.();
+  if (!response.ok) throw await failure(response);
+
+  const parsed = options.schema.safeParse(response.status === 204 ? undefined : await readJson(response));
+  if (!parsed.success) throw new ApiContractError(path, parsed.error.issues);
+  return parsed.data;
+}
+
+export const api = { request };

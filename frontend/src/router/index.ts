@@ -1,14 +1,36 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { clearSession } from '@/session';
+import { onUnauthorized } from '@/api/http';
+import { devRoutes } from './dev-routes';
+import { authGuard, LOGIN_ROUTE } from './guard';
 
-// Routes are private by default; a public route sets meta.public. The guard follows in phase 0.3.
+// Routes are private by default; a public route sets meta.public (see guard.ts).
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    name: 'start',
+    component: () => import('@/views/StartView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/inloggen',
+    name: LOGIN_ROUTE,
+    component: () => import('@/views/LoginView.vue'),
+    meta: { public: true },
+  },
+  ...(import.meta.env.DEV ? devRoutes : []),
+];
+
 export const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    {
-      path: '/',
-      name: 'start',
-      component: () => import('@/views/StartView.vue'),
-      meta: { public: true },
-    },
-  ],
+  routes,
+});
+
+router.beforeEach(authGuard);
+
+// A 401 on any request: forget the session and go to the login screen, then back to where the user was.
+onUnauthorized(() => {
+  clearSession();
+  const current = router.currentRoute.value;
+  if (current.name !== LOGIN_ROUTE) void router.push({ name: LOGIN_ROUTE, query: { terug: current.fullPath } });
 });
