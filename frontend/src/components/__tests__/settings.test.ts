@@ -73,6 +73,27 @@ describe('SettingsForm', () => {
     ]);
   });
 
+  it('sends an empty or invalid number as typed so the server can refuse it', async () => {
+    const number = field({ key: 'capacity', type: 'int', label: 'Plaatsen', value: 15, min: 1, max: 50 });
+    const wrapper = mount(SettingsForm, { props: { fields: [number] } });
+    const input = wrapper.find('input');
+
+    for (const typed of ['', 'abc', '1,5', '1e3']) {
+      await input.setValue(typed);
+      await wrapper.find('form').trigger('submit');
+    }
+    await input.setValue(' 15 ');
+    await wrapper.find('form').trigger('submit');
+
+    expect(wrapper.emitted('save')?.map(([values]) => values)).toEqual([
+      { capacity: '' },
+      { capacity: 'abc' },
+      { capacity: '1,5' },
+      { capacity: '1e3' },
+      {},
+    ]);
+  });
+
   it('sends a new secret and resets the form when new fields arrive', async () => {
     const wrapper = mount(SettingsForm, {
       props: { fields: [field({ key: 'api_key', type: 'secret', label: 'Sleutel', value: null, is_set: false })] },

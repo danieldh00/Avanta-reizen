@@ -63,7 +63,10 @@ function submit(): void {
     if (type === 'bool') {
       if (entry.flag !== value) values[key] = entry.flag;
     } else if (type === 'int') {
-      if (entry.text !== String(value)) values[key] = Number(entry.text);
+      // A whole number goes as a number; anything else (empty, "1,5", "abc") goes as typed so the server answers
+      // with a field error instead of storing 0 or null.
+      const text = entry.text.trim();
+      if (text !== String(value ?? '')) values[key] = /^-?\d+$/.test(text) ? Number(text) : text;
     } else if (type === 'secret' ? entry.text !== '' : entry.text !== String(value ?? '')) {
       values[key] = entry.text;
     }
