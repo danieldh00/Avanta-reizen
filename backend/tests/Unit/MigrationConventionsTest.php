@@ -27,8 +27,10 @@ class MigrationConventionsTest extends TestCase
         '/->id\(/' => 'use $table->uuid(\'id\')->primary() instead of ->id()',
         '/->(big|medium|small|tiny)?[iI]ncrements\(/' => 'auto-increment keys are not allowed; use uuid',
         '/->(foreignId|unsignedBigInteger)\(/' => 'use ->foreignUuid() for references',
+        '/->autoIncrement\(/' => 'auto-increment keys are not allowed; use uuid',
+        '/->(nullable)?[mM]orphs\(/' => 'use ->uuidMorphs() / ->nullableUuidMorphs()',
         '/->timestamps\(/' => 'use ->timestampsTz()',
-        '/->(timestamp|dateTime)\(/' => 'use ->timestampTz() / ->dateTimeTz()',
+        '/->(timestamp|dateTime|time)\(/' => 'use ->timestampTz() / ->dateTimeTz() / ->timeTz()',
         '/->softDeletes\(/' => 'use ->softDeletesTz()',
         '/->(float|double|decimal)\(/' => 'money and amounts are integer cents',
         '/sqlite/i' => 'PostgreSQL only',
@@ -64,10 +66,10 @@ class MigrationConventionsTest extends TestCase
 
     public function test_the_rules_catch_a_forbidden_migration(): void
     {
-        $bad = "Schema::create('x', function (Blueprint \$table) { \$table->id(); \$table->timestamps(); \$table->decimal('price'); });";
+        $bad = "Schema::create('x', function (Blueprint \$table) { \$table->id(); \$table->timestamps(); \$table->decimal('price'); \$table->integer('seq')->autoIncrement(); \$table->nullableMorphs('owner'); \$table->uuidMorphs('subject'); \$table->time('starts'); });";
         $broken = array_filter(self::FORBIDDEN, fn (string $rule, string $pattern): bool => preg_match($pattern, $bad) === 1, ARRAY_FILTER_USE_BOTH);
 
-        $this->assertCount(3, $broken);
+        $this->assertCount(6, $broken);
     }
 
     public function test_the_default_connection_is_postgresql(): void
