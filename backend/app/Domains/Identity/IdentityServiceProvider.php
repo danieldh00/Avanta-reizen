@@ -79,7 +79,8 @@ class IdentityServiceProvider extends ServiceProvider
 
             return null;
         }
-        if (! Hash::check($password, $user->password)) {
+        // A blocked user gets the same answer as a wrong password; the check comes after the hash, so the time is equal.
+        if (! Hash::check($password, $user->password) || $user->isBlocked()) {
             return null;
         }
 

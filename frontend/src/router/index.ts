@@ -20,6 +20,12 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/wachtwoord-instellen',
+    name: 'set-password',
+    component: () => import('@/views/SetPasswordView.vue'),
+    meta: { public: true },
+  },
+  {
     // CRM shell: every CRM and Beheer screen is a child, found in src/views/<domain>/routes.ts (see domains.ts).
     path: '/app',
     component: () => import('@/views/CrmLayout.vue'),

@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../http';
+import { acceptInvite, inviteUser, listUsers, resendInvite, setBlocked, updateUser } from '../users';
+
+const USER = {
+  id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
+  name: 'Kim',
+  email: 'kim@example.com',
+  role: 'kantoor',
+  role_label: 'Kantoor',
+  blocked: false,
+  invite_pending: true,
+  last_login_at: null,
+  created_at: '2026-12-11T09:00:00+01:00',
+};
+
+describe('users api', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('lists the users', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: [USER] });
+    await expect(listUsers()).resolves.toEqual([USER]);
+    expect(request).toHaveBeenCalledWith('/api/gebruikers', expect.anything());
+  });
+
+  it('invites with a trimmed name and address, and an empty role as null', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: USER });
+    await inviteUser({ name: ' Kim ', email: ' kim@example.com ', role: '' });
+    expect(request).toHaveBeenCalledWith(
+      '/api/gebruikers',
+      expect.objectContaining({ method: 'POST', body: { name: 'Kim', email: 'kim@example.com', role: null } }),
+    );
+  });
+
+  it('changes name and role without the address', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: USER });
+    await updateUser(USER.id, { name: 'Kim', email: 'genegeerd@example.com', role: 'kantoor' });
+    expect(request).toHaveBeenCalledWith(
+      `/api/gebruikers/${USER.id}`,
+      expect.objectContaining({ method: 'PATCH', body: { name: 'Kim', role: 'kantoor' } }),
+    );
+  });
+
+  it('blocks, unblocks and sends a new invitation', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValue({ data: USER });
+    await setBlocked(USER.id, true);
+    await setBlocked(USER.id, false);
+    await resendInvite(USER.id);
+    expect(request.mock.calls.map((call) => call[0])).toEqual([
+      `/api/gebruikers/${USER.id}/blokkeren`,
+      `/api/gebruikers/${USER.id}/deblokkeren`,
+      `/api/gebruikers/${USER.id}/uitnodiging`,
+    ]);
+  });
+
+  it('accepts an invitation and returns the message', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ message: 'Klaar' });
+    await expect(
+      acceptInvite({ email: 'kim@example.com', token: 't', password: 'p', confirmation: 'p' }),
+    ).resolves.toBe('Klaar');
+    expect(request).toHaveBeenCalledWith(
+      '/api/auth/uitnodiging',
+      expect.objectContaining({
+        body: { email: 'kim@example.com', token: 't', password: 'p', password_confirmation: 'p' },
+        handleUnauthorized: false,
+      }),
+    );
+  });
+});

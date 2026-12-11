@@ -18,6 +18,9 @@ use Illuminate\Notifications\Notifiable;
  * @property string $password
  * @property CarbonImmutable|null $email_verified_at
  * @property Role|null $role
+ * @property CarbonImmutable|null $blocked_at
+ * @property CarbonImmutable|null $last_login_at
+ * @property CarbonImmutable $created_at
  */
 class User extends Authenticatable
 {
@@ -57,6 +60,21 @@ class User extends Authenticatable
         return $this->hasPermission($permission) && ! ($this->role?->isTripScoped() ?? false);
     }
 
+    /** A blocked user cannot log in; blocking also ends the user's sessions (UserManager::block). */
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    /**
+     * The account is not in use yet: the invitation was never accepted (that sets email_verified_at) and the user
+     * never logged in. Only then may a new invitation be sent.
+     */
+    public function hasPendingInvite(): bool
+    {
+        return $this->email_verified_at === null && $this->last_login_at === null;
+    }
+
     /**
      * Whether "Ingelogd blijven" is allowed: only for users without rights on special personal data (gegevens.*),
      * see docs/adr/0007.
@@ -81,6 +99,8 @@ class User extends Authenticatable
             'email_verified_at' => 'immutable_datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'blocked_at' => 'immutable_datetime',
+            'last_login_at' => 'immutable_datetime',
         ];
     }
 

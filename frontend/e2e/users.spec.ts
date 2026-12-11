@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test';
+import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
+
+// Gebruikers as an administrator (second e2e user, role beheerder): the list, inviting a user and the panel.
+// One login per viewport (login limit); the invited address differs per viewport.
+const email = process.env.AVANTA_E2E_ADMIN_EMAIL;
+const password = process.env.AVANTA_E2E_ADMIN_PASSWORD;
+
+test.skip(
+  email === undefined || password === undefined,
+  'AVANTA_E2E_ADMIN_EMAIL and AVANTA_E2E_ADMIN_PASSWORD are not set',
+);
+
+test('an administrator invites a user from Gebruikers', async ({ page }, testInfo) => {
+  await page.goto('/app/gebruikers');
+  await page.getByLabel('E-mailadres').fill(email ?? '');
+  await page.getByLabel('Wachtwoord').fill(password ?? '');
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Gebruikers', level: 1 })).toBeVisible();
+  // The list is a table from 720px and cards below; only one of them is visible.
+  await expect(page.getByText('E2E Kantoor').locator('visible=true').first()).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.getByRole('button', { name: 'Gebruiker uitnodigen' }).click();
+  await expect(page).toHaveURL(/\/app\/gebruikers\/nieuw$/);
+  await page.getByRole('textbox', { name: 'Naam', exact: true }).fill('Nieuwe Collega');
+  await page
+    .getByRole('textbox', { name: 'E-mailadres', exact: true })
+    .fill(`collega-${testInfo.project.name}@example.com`);
+  await page.getByRole('combobox', { name: 'Rol', exact: true }).selectOption('redacteur');
+  await page.getByRole('button', { name: 'Uitnodigen', exact: true }).click();
+
+  await expect(page.getByText(`Uitnodiging verstuurd naar collega-${testInfo.project.name}@example.com`)).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/gebruikers\/[0-9a-f-]{36}$/);
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+});

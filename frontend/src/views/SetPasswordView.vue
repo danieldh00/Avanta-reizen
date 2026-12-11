@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { acceptInvite } from '@/api/users';
+import { AppButton, NoticeMessage, TextInput } from '@/components';
+import { useSubmit } from '@/composables/useSubmit';
+import { LOGIN_ROUTE } from '@/router/guard';
+
+// /wachtwoord-instellen?token=…&email=…: the first password of an invited user. Public route; the token from the
+// mail is the proof. Afterwards the user logs in on the normal login screen.
+const route = useRoute();
+const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''));
+const email = computed(() => (typeof route.query.email === 'string' ? route.query.email : ''));
+const password = ref('');
+const confirmation = ref('');
+const done = ref<string | null>(null);
+
+const submit = useSubmit(async () => {
+  try {
+    done.value = await acceptInvite({
+      email: email.value,
+      token: token.value,
+      password: password.value,
+      confirmation: confirmation.value,
+    });
+  } finally {
+    password.value = '';
+    confirmation.value = '';
+  }
+});
+
+const linkError = computed(() => submit.fieldError('email') ?? submit.fieldError('token'));
+const generalError = computed(() =>
+  linkError.value === undefined && submit.fieldError('password') === undefined ? submit.error.value : null,
+);
+</script>
+
+<template>
+  <main class="set-password">
+    <p class="set-password__brand">Avanta Reizen</p>
+    <h1>Wachtwoord instellen</h1>
+    <template v-if="done">
+      <NoticeMessage tone="success">{{ done }}</NoticeMessage>
+      <p><RouterLink :to="{ name: LOGIN_ROUTE }">Naar inloggen</RouterLink></p>
+    </template>
+    <NoticeMessage v-else-if="token === '' || email === ''" tone="error">
+      Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe uitnodiging.
+    </NoticeMessage>
+    <form v-else class="set-password__form" novalidate @submit.prevent="submit.submit">
+      <p>Kies een wachtwoord voor {{ email }}. Minimaal 12 tekens; een lange zin is sterk en goed te onthouden.</p>
+      <NoticeMessage v-if="linkError" tone="error">{{ linkError }}</NoticeMessage>
+      <NoticeMessage v-if="generalError" tone="error">{{ generalError }}</NoticeMessage>
+      <TextInput
+        v-model="password"
+        label="Nieuw wachtwoord"
+        type="password"
+        autocomplete="new-password"
+        required
+        :error="submit.fieldError('password')"
+      />
+      <TextInput
+        v-model="confirmation"
+        label="Herhaal het wachtwoord"
+        type="password"
+        autocomplete="new-password"
+        required
+      />
+      <AppButton type="submit" :busy="submit.busy.value">Wachtwoord instellen</AppButton>
+    </form>
+  </main>
+</template>
+
+<style scoped>
+.set-password {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+.set-password__brand {
+  color: var(--av-muted);
+}
+.set-password__form {
+  display: grid;
+  gap: 1rem;
+}
+</style>

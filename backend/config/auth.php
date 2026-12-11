@@ -94,6 +94,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        // Invitations of new users (user management): same token table, a longer validity.
+        'invites' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60 * 72,
+            'throttle' => 60,
+        ],
     ],
 
     /*

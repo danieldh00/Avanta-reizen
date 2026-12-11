@@ -1,0 +1,138 @@
+import type * as UsersApi from '@/api/users';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiValidationError } from '@/api/errors';
+import { expectNoAxeViolations } from '@/components/__tests__/axe';
+import UserPanel from '../UserPanel.vue';
+
+const api = vi.hoisted(() => ({
+  inviteUser: vi.fn(),
+  updateUser: vi.fn(),
+  setBlocked: vi.fn(),
+  resendInvite: vi.fn(),
+}));
+vi.mock('@/api/users', async (original) => ({ ...(await original<typeof UsersApi>()), ...api }));
+
+const KIM = {
+  id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
+  name: 'Kim Kantoor',
+  email: 'kim@example.com',
+  role: 'kantoor',
+  role_label: 'Kantoor',
+  blocked: false,
+  invite_pending: true,
+  last_login_at: null,
+  created_at: '2026-12-01T09:00:00+01:00',
+};
+
+const button = (wrapper: ReturnType<typeof mount>, text: string) => {
+  // Buttons of the panel itself, not those of the confirmation dialog.
+  const found = wrapper
+    .findAll('button')
+    .find((candidate) => candidate.text() === text && candidate.element.closest('dialog') === null);
+  if (!found) throw new Error(`no button ${text}`);
+  return found;
+};
+
+describe('UserPanel', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('shows the invite form without block actions and passes axe', async () => {
+    const wrapper = mount(UserPanel, { props: { user: null }, attachTo: document.body });
+    expect(wrapper.text()).toContain('Gebruiker uitnodigen');
+    expect(wrapper.find('input[type="email"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('Blokkeren');
+    await expectNoAxeViolations(wrapper);
+  });
+
+  it('saves name and role of an existing user', async () => {
+    api.updateUser.mockResolvedValueOnce({ ...KIM, role: 'redacteur' });
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+
+    await wrapper.get('select').setValue('redacteur');
+    await button(wrapper, 'Opslaan').trigger('click');
+    await flushPromises();
+
+    expect(api.updateUser).toHaveBeenCalledWith(KIM.id, {
+      name: 'Kim Kantoor',
+      email: 'kim@example.com',
+      role: 'redacteur',
+    });
+    expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...KIM, role: 'redacteur' }]);
+  });
+
+  it('shows the refusal of the server under the role field', async () => {
+    api.updateUser.mockRejectedValueOnce(
+      new ApiValidationError('Je kunt je eigen rol niet wijzigen.', { role: ['Je kunt je eigen rol niet wijzigen.'] }),
+    );
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+
+    await button(wrapper, 'Opslaan').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Je kunt je eigen rol niet wijzigen.');
+    expect(wrapper.emitted('saved')).toBeUndefined();
+  });
+
+  it('asks before blocking and then blocks', async () => {
+    api.setBlocked.mockResolvedValueOnce({ ...KIM, blocked: true });
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+
+    await button(wrapper, 'Blokkeren').trigger('click');
+    expect(api.setBlocked).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('wordt direct uitgelogd');
+    await wrapper
+      .findAll('dialog button')
+      .find((candidate) => candidate.text() === 'Blokkeren')
+      ?.trigger('click');
+    await flushPromises();
+
+    expect(api.setBlocked).toHaveBeenCalledWith(KIM.id, true);
+    expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...KIM, blocked: true }]);
+  });
+
+  it('unblocks without asking and shows a refusal', async () => {
+    api.setBlocked.mockRejectedValueOnce(
+      new ApiValidationError('Er moet minstens één actieve beheerder blijven.', {
+        user: ['Er moet minstens één actieve beheerder blijven.'],
+      }),
+    );
+    const wrapper = mount(UserPanel, { props: { user: { ...KIM, blocked: true } }, attachTo: document.body });
+
+    await button(wrapper, 'Deblokkeren').trigger('click');
+    await flushPromises();
+
+    expect(api.setBlocked).toHaveBeenCalledWith(KIM.id, false);
+    expect(wrapper.text()).toContain('Er moet minstens één actieve beheerder blijven.');
+  });
+
+  it('sends a new invitation and shows a general error', async () => {
+    api.resendInvite.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+
+    await button(wrapper, 'Nieuwe uitnodiging').trigger('click');
+    await flushPromises();
+    expect(api.resendInvite).toHaveBeenCalledWith(KIM.id);
+
+    await button(wrapper, 'Nieuwe uitnodiging').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Er ging iets mis');
+  });
+
+  it('offers a new invitation only for an account that is not in use and not blocked', () => {
+    const inUse = mount(UserPanel, { props: { user: { ...KIM, invite_pending: false } } });
+    const blocked = mount(UserPanel, { props: { user: { ...KIM, blocked: true } } });
+
+    expect(inUse.text()).not.toContain('Nieuwe uitnodiging');
+    expect(blocked.text()).not.toContain('Nieuwe uitnodiging');
+  });
+
+  it('closes on Annuleren', async () => {
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+    await button(wrapper, 'Annuleren').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+});
