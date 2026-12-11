@@ -15,6 +15,7 @@ export const managedUserSchema = z.object({
   role_label: z.string().nullable(),
   blocked: z.boolean(),
   invite_pending: z.boolean(),
+  two_factor_enabled: z.boolean(),
   last_login_at: z.string().nullable(),
   created_at: z.string(),
 });
@@ -64,6 +65,13 @@ export async function setBlocked(id: string, blocked: boolean): Promise<ManagedU
 
 export async function resendInvite(id: string): Promise<void> {
   await api.request(`/api/gebruikers/${id}/uitnodiging`, { method: 'POST', schema: oneSchema });
+}
+
+/** Switches off two-factor authentication of another user (lost phone); they set it up again under Mijn account. */
+export async function resetTwoFactor(id: string): Promise<ManagedUser> {
+  return (
+    await api.request(`/api/gebruikers/${id}/tweestapsverificatie-uitzetten`, { method: 'POST', schema: oneSchema })
+  ).data;
 }
 
 /** The first password, with the token and address from the invitation link. */

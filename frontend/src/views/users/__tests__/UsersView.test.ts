@@ -21,6 +21,7 @@ const KIM = {
   role_label: 'Kantoor',
   blocked: false,
   invite_pending: false,
+  two_factor_enabled: false,
   last_login_at: '2026-12-11T09:00:00+01:00',
   created_at: '2026-12-01T09:00:00+01:00',
 };
@@ -33,6 +34,7 @@ const BERT = {
   role_label: null,
   blocked: true,
   invite_pending: true,
+  two_factor_enabled: false,
   last_login_at: null,
 };
 

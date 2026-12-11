@@ -15,6 +15,9 @@ export const sessionUserSchema = z.object({
   role_label: z.string().nullable(),
   permissions: z.array(z.string()),
   trip_scoped: z.boolean(),
+  two_factor_enabled: z.boolean(),
+  /** The setting makes 2FA mandatory for this user; without it the server only answers the setup routes. */
+  two_factor_required: z.boolean(),
 });
 
 export type SessionUser = z.infer<typeof sessionUserSchema>;
@@ -39,6 +42,11 @@ export async function ensureSession(): Promise<SessionUser | null> {
 export function clearSession(): void {
   user.value = null;
   loaded = false;
+}
+
+/** Show a change of the two-factor state at once (Mijn account), without reloading the session. */
+export function setSessionTwoFactor(enabled: boolean): void {
+  if (user.value) user.value = { ...user.value, two_factor_enabled: enabled };
 }
 
 /** Show a changed name at once (Mijn account), without reloading the session. */

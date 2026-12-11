@@ -1,5 +1,7 @@
 <?php
 
+use Laravel\Fortify\Features;
+
 /*
  * Fortify headless (docs/adr/0007): JSON endpoints only, under /api/auth, behind the stateful api middleware of
  * Sanctum (session cookie + XSRF-TOKEN for requests from the SPA's own origin). No registration: users are invited.
@@ -17,7 +19,8 @@ return [
     'home' => '/',
     'prefix' => 'api/auth',
     'domain' => null,
-    'middleware' => ['api'],
+    // Every Fortify route also has the general identity limit (per IP); login and the 2FA challenge have their own on top.
+    'middleware' => ['api', 'throttle:identity'],
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
@@ -29,5 +32,9 @@ return [
         'allowed_origins' => [$appUrl],
         'timeout' => 60000,
     ],
-    'features' => [],
+    // Two-factor authentication (TOTP and recovery codes, phase 3.6): set up only after confirming the password, and
+    // only active once confirmed with a first code. Fortify encrypts the secret and the codes with APP_KEY.
+    'features' => [
+        Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]),
+    ],
 ];

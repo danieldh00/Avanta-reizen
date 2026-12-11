@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import {
   inviteUser,
   resendInvite,
+  resetTwoFactor,
   ROLE_OPTIONS,
   setBlocked,
   updateUser,
@@ -30,6 +31,7 @@ const emit = defineEmits<{ saved: [user: ManagedUser]; close: [] }>();
 
 const form = ref<UserInput>({ name: user?.name ?? '', email: user?.email ?? '', role: user?.role ?? '' });
 const confirmBlock = ref(false);
+const confirmReset = ref(false);
 
 const save = useSubmit(async () => {
   const result = user === null ? await inviteUser(form.value) : await updateUser(user.id, form.value);
@@ -51,7 +53,15 @@ const invite = useSubmit(async () => {
   showToast(`Nieuwe uitnodiging verstuurd naar ${user.email}`);
 });
 
-const error = computed(() => save.error.value ?? block.error.value ?? invite.error.value);
+const reset = useSubmit(async () => {
+  if (user === null) return;
+  confirmReset.value = false;
+  const result = await resetTwoFactor(user.id);
+  showToast('Tweestapsverificatie uitgezet');
+  emit('saved', result);
+});
+
+const error = computed(() => save.error.value ?? block.error.value ?? invite.error.value ?? reset.error.value);
 const roleError = computed(() => save.fieldError('role'));
 const blockError = computed(() => block.fieldError('user'));
 </script>
@@ -88,6 +98,15 @@ const blockError = computed(() => block.fieldError('user'));
         </p>
         <AppButton variant="outline" :busy="invite.busy.value" @click="invite.submit">Nieuwe uitnodiging</AppButton>
       </div>
+      <div v-if="user?.two_factor_enabled" class="user-form__invite">
+        <p>
+          Tweestapsverificatie staat aan. Kan deze gebruiker niet meer bij de authenticator-app (toestel kwijt), zet het
+          dan uit; daarna stelt de gebruiker het opnieuw in onder Mijn account.
+        </p>
+        <AppButton variant="outline" :busy="reset.busy.value" @click="confirmReset = true"
+          >Tweestapsverificatie uitzetten</AppButton
+        >
+      </div>
     </div>
     <template #actions>
       <ActionBar>
@@ -115,6 +134,17 @@ const blockError = computed(() => block.fieldError('user'));
       @cancel="confirmBlock = false"
     >
       {{ user.name }} wordt direct uitgelogd en kan niet meer inloggen tot je de blokkade opheft.
+    </ConfirmDialog>
+    <ConfirmDialog
+      v-if="user"
+      :open="confirmReset"
+      title="Tweestapsverificatie uitzetten?"
+      confirm-label="Uitzetten"
+      danger
+      @confirm="reset.submit"
+      @cancel="confirmReset = false"
+    >
+      {{ user.name }} logt daarna in met alleen het wachtwoord en krijgt hierover een e-mail.
     </ConfirmDialog>
   </SidePanel>
 </template>

@@ -7,7 +7,9 @@ import LoginView from '../LoginView.vue';
 const login = vi.hoisted(() => vi.fn());
 const ensureSession = vi.hoisted(() => vi.fn());
 const clearSession = vi.hoisted(() => vi.fn());
+const completeLogin = vi.hoisted(() => vi.fn());
 vi.mock('@/api/auth', () => ({ login }));
+vi.mock('@/api/two-factor', () => ({ completeLogin }));
 vi.mock('@/session', () => ({ ensureSession, clearSession }));
 
 async function mountAt(path: string): Promise<{ wrapper: ReturnType<typeof mount>; router: Router }> {
@@ -87,5 +89,53 @@ describe('LoginView', () => {
     await fillAndSubmit(wrapper);
 
     expect(wrapper.find('[role="alert"]').text()).toContain('Te veel pogingen');
+  });
+
+  it('asks the code from the app after the password when 2FA is on', async () => {
+    login.mockResolvedValueOnce(true);
+    completeLogin
+      .mockRejectedValueOnce(new ApiValidationError('De code klopt niet.', { code: ['De code klopt niet.'] }))
+      .mockResolvedValueOnce(undefined);
+    ensureSession.mockResolvedValueOnce({ id: 'x' });
+    const { wrapper, router } = await mountAt('/inloggen?terug=/reizen');
+
+    await fillAndSubmit(wrapper);
+    expect(ensureSession).not.toHaveBeenCalled();
+    expect(wrapper.find('h1').text()).toBe('Tweestapsverificatie');
+
+    await wrapper.find('input').setValue('123 456');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(completeLogin).toHaveBeenLastCalledWith({ code: '123 456' });
+    expect(wrapper.text()).toContain('De code klopt niet.');
+
+    await wrapper.find('input').setValue('654321');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/reizen');
+  });
+
+  it('accepts a recovery code instead', async () => {
+    login.mockResolvedValueOnce(true);
+    completeLogin.mockResolvedValueOnce(undefined);
+    ensureSession.mockResolvedValueOnce({ id: 'x' });
+    const { wrapper } = await mountAt('/inloggen');
+
+    await fillAndSubmit(wrapper);
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Herstelcode gebruiken')
+      ?.trigger('click');
+    expect(wrapper.text()).toContain('Vul een van je herstelcodes in.');
+    await wrapper.find('input').setValue('abcde-fghij');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(completeLogin).toHaveBeenCalledWith({ recoveryCode: 'abcde-fghij' });
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Code uit de app gebruiken')
+      ?.trigger('click');
+    expect(wrapper.text()).toContain('Vul de code van zes cijfers');
   });
 });

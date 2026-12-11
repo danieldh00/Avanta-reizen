@@ -40,6 +40,8 @@ class LoginTest extends TestCase
                 'permissions' => [],
                 'trip_scoped' => false,
                 'may_stay_logged_in' => true,
+                'two_factor_enabled' => false,
+                'two_factor_required' => false,
             ]);
 
         $entry = AuditEntry::query()->where('action', 'auth.login')->sole();

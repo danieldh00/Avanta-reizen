@@ -14,6 +14,8 @@ const { type = 'text' } = defineProps<{
   autocomplete?: string;
   placeholder?: string;
   maxlength?: number;
+  /** Keyboard on phones, e.g. `numeric` for a code of digits. */
+  inputmode?: 'text' | 'numeric';
 }>();
 </script>
 
@@ -30,6 +32,7 @@ const { type = 'text' } = defineProps<{
         :autocomplete="autocomplete"
         :placeholder="placeholder"
         :maxlength="maxlength"
+        :inputmode="inputmode"
         :aria-invalid="field.invalid || undefined"
         :aria-describedby="field.describedBy"
       />

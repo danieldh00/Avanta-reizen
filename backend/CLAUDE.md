@@ -8,7 +8,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | Pad | Inhoud |
 |---|---|
 | `app/Domains/<Onderwerp>/` | alles van één domein: model, controller, service provider, commando's, `<onderwerp>-routes.php` |
-| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`, `UserSessions` (alle sessies en het remember-token van een gebruiker beëindigen); rollen (`Role`) en rechten (`Permission`, één Gate per recht) |
+| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`, `UserSessions` (alle sessies en het remember-token van een gebruiker beëindigen); rollen (`Role`) en rechten (`Permission`, één Gate per recht); tweestapsverificatie (Fortify TOTP, `SecuritySettings`, `TwoFactorRequirement`, middleware `RequireTwoFactor`) |
 | `app/Domains/Settings/` | instellingen: velddefinities per groep in `SettingsRegistry` (registreren in de provider van het domein), waarden via `SettingsService::get`, API `/api/instellingen` (recht `systeem`) |
 | `config/filesystems.php` | disks `media` (fotobibliotheek, alleen schijf + back-up, URL `MEDIA_URL`) en `media-incoming` (uploads voor de verwerkingsjob, niet publiek) |
 | `app/Domains/Account/` | eigen account: wachtwoord vergeten/herstellen `/api/auth/wachtwoord-vergeten` en `/api/auth/wachtwoord-herstellen` (broker `users`, 60 minuten, zelfde antwoord voor elk adres), Mijn account `/api/account` (naam, wachtwoord met het huidige, overal uitloggen); elk nieuw wachtwoord stuurt `PasswordChangedNotification` |

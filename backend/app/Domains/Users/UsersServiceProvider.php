@@ -23,6 +23,7 @@ class UsersServiceProvider extends ServiceProvider
             'user.updated' => 'Gebruiker gewijzigd',
             'user.blocked' => 'Gebruiker geblokkeerd',
             'user.unblocked' => 'Gebruiker gedeblokkeerd',
+            'user.two_factor_reset' => 'Tweestapsverificatie van gebruiker uitgezet',
         ]));
         // At least 12 characters and not in a known leak; the leak check fails open when the service is unreachable.
         Password::defaults(fn (): Password => Password::min(12)->max(200)->uncompromised());

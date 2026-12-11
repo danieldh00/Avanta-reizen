@@ -15,14 +15,18 @@ export interface Credentials {
 
 const loginResponseSchema = z.object({ two_factor: z.boolean() });
 
-/** Log in. Throws ApiValidationError (422) with a message on the email field when the credentials are wrong. */
-export async function login(credentials: Credentials): Promise<void> {
-  await api.request('/api/auth/login', {
+/**
+ * Log in. Throws ApiValidationError (422) with a message on the email field when the credentials are wrong. Resolves
+ * to true when the user has two-factor authentication: then the code comes next (completeLogin in two-factor.ts).
+ */
+export async function login(credentials: Credentials): Promise<boolean> {
+  const response = await api.request('/api/auth/login', {
     method: 'POST',
     body: { email: credentials.email.trim(), password: credentials.password, remember: credentials.remember },
     schema: loginResponseSchema,
     handleUnauthorized: false,
   });
+  return response.two_factor;
 }
 
 /** Log out and end the session on the server (204). */

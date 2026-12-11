@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Audit\PurgeAuditLogCommand;
+use App\Domains\Identity\RequireTwoFactor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.
         $middleware->appendToGroup('web', 'throttle:csrf-cookie');
+        // Mandatory two-factor authentication (setting): until it is set up, only the setup routes answer.
+        $middleware->appendToGroup('api', RequireTwoFactor::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => true);

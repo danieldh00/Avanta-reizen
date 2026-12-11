@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RouteLocationNormalized } from 'vue-router';
-import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from '../guard';
+import { ACCOUNT_ROUTE, authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from '../guard';
 
 const ensureSession = vi.hoisted(() => vi.fn());
 vi.mock('@/session', () => ({ ensureSession }));
 
-function route(fullPath: string, meta: Record<string, unknown> = {}): RouteLocationNormalized {
-  return { fullPath, meta } as unknown as RouteLocationNormalized;
+function route(fullPath: string, meta: Record<string, unknown> = {}, name?: string): RouteLocationNormalized {
+  return { fullPath, meta, name } as unknown as RouteLocationNormalized;
 }
 
 describe('authGuard', () => {
@@ -49,5 +49,18 @@ describe('authGuard', () => {
     await expect(authGuard(route('/app/reizen', { permission: 'reizen' }))).resolves.toMatchObject({
       name: LOGIN_ROUTE,
     });
+  });
+
+  it('sends a user who must use 2FA but has not set it up to Mijn account', async () => {
+    const pending = { permissions: ['reizen'], two_factor_required: true, two_factor_enabled: false };
+    ensureSession.mockResolvedValueOnce(pending);
+    await expect(authGuard(route('/app/reizen'))).resolves.toEqual({
+      name: ACCOUNT_ROUTE,
+      query: { tweestap: 'verplicht' },
+    });
+    ensureSession.mockResolvedValueOnce(pending);
+    await expect(authGuard(route('/app/account', {}, ACCOUNT_ROUTE))).resolves.toBe(true);
+    ensureSession.mockResolvedValueOnce({ ...pending, two_factor_enabled: true });
+    await expect(authGuard(route('/app/reizen'))).resolves.toBe(true);
   });
 });

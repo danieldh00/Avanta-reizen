@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Settings\SettingsRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,11 @@ class IdentityServiceProvider extends ServiceProvider
                 'auth.logout' => 'Uitgelogd',
                 'auth.failed' => 'Inloggen mislukt',
                 'auth.lockout' => 'Tijdelijk geblokkeerd na te veel pogingen',
+                'auth.two_factor_failed' => 'Verkeerde code bij tweestapsverificatie',
+                'auth.recovery_code_used' => 'Ingelogd met een herstelcode',
+                'user.two_factor_enabled' => 'Tweestapsverificatie aangezet',
+                'user.two_factor_disabled' => 'Tweestapsverificatie uitgezet',
+                'user.recovery_codes_generated' => 'Nieuwe herstelcodes gemaakt',
             ])
             ->subject(User::class, 'Gebruiker'));
         if ($this->app->runningInConsole()) {
@@ -48,9 +54,16 @@ class IdentityServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('ip:'.$request->ip()),
             ];
         });
+        // The 2FA code after the password: five attempts per minute per pending login (and per IP as a fallback).
+        RateLimiter::for('two-factor', function (Request $request): Limit {
+            $pending = $request->session()->get('login.id');
+
+            return Limit::perMinute(5)->by(is_string($pending) ? 'login:'.$pending : 'ip:'.$request->ip());
+        });
         RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
 
         Event::subscribe(AuthAuditSubscriber::class);
+        $this->app->make(SettingsRegistry::class)->add(SecuritySettings::group());
 
         $this->defineGates();
     }

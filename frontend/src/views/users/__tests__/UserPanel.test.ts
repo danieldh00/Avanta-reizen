@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   updateUser: vi.fn(),
   setBlocked: vi.fn(),
   resendInvite: vi.fn(),
+  resetTwoFactor: vi.fn(),
 }));
 vi.mock('@/api/users', async (original) => ({ ...(await original<typeof UsersApi>()), ...api }));
 
@@ -21,6 +22,7 @@ const KIM = {
   role_label: 'Kantoor',
   blocked: false,
   invite_pending: true,
+  two_factor_enabled: false,
   last_login_at: null,
   created_at: '2026-12-01T09:00:00+01:00',
 };
@@ -134,5 +136,27 @@ describe('UserPanel', () => {
     const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
     await button(wrapper, 'Annuleren').trigger('click');
     expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('switches off 2FA of a user after confirming', async () => {
+    const withTwoFactor = { ...KIM, invite_pending: false, two_factor_enabled: true };
+    api.resetTwoFactor.mockResolvedValueOnce({ ...withTwoFactor, two_factor_enabled: false });
+    const wrapper = mount(UserPanel, { props: { user: withTwoFactor }, attachTo: document.body });
+
+    await button(wrapper, 'Tweestapsverificatie uitzetten').trigger('click');
+    expect(api.resetTwoFactor).not.toHaveBeenCalled();
+    await wrapper
+      .findAll('dialog button')
+      .find((candidate) => candidate.text() === 'Uitzetten')
+      ?.trigger('click');
+    await flushPromises();
+
+    expect(api.resetTwoFactor).toHaveBeenCalledWith(KIM.id);
+    expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...withTwoFactor, two_factor_enabled: false }]);
+  });
+
+  it('hides the 2FA reset when it is off', () => {
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+    expect(wrapper.text()).not.toContain('Tweestapsverificatie staat aan');
   });
 });
