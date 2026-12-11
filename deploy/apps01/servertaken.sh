@@ -163,7 +163,7 @@ remote_logs() {
   [[ "$hours" =~ ^[0-9]{1,4}$ ]] || { echo "FOUT: geef het aantal uren als getal (bijv. logs 48)." >&2; return 2; }
   # nginx (web): alleen zijn eigen foutregels (geen toegangslog), zonder adres en verzoek van de bezoeker.
   (cd "$STACK_DIR" && {
-    docker compose logs --no-color --since "${hours}h" app api worker 2>&1
+    docker compose logs --no-color --since "${hours}h" app 2>&1
     docker compose logs --no-color --since "${hours}h" web 2>&1 | grep -E '\[(error|crit|alert|emerg)\]' \
       | sed -E -e 's/client: [^,]*/client: -/' -e 's/request: "[^"]*"/request: -/' -e 's/referrer: "[^"]*"/referrer: -/' \
         -e 's#upstream: "([a-z]+://[^/"]*)[^"]*"#upstream: "\1"#'
