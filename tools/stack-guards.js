@@ -58,7 +58,7 @@ const RULES = [
   {
     id: 'model-name',
     message: 'geen namen of ID\'s van taalmodellen in code of docs',
-    appliesTo: (file) => /^(backend|frontend|ops)\//.test(file) || /^docs\/(adr\/|STAND\.md|GITHUB-INSTELLINGEN\.md)/.test(file),
+    appliesTo: (file) => /^(backend|frontend|ops)\//.test(file) || /^docs\/(adr\/|stand\/|STAND\.md|GITHUB-INSTELLINGEN\.md)/.test(file),
     check: (line) => MODEL_NAME.test(line),
   },
 ];
