@@ -51,7 +51,15 @@ class UploadMediaController
             rescue(fn () => Storage::disk(Media::INCOMING_DISK)->delete($mediaId), report: false);
             throw $failure;
         }
-        ProcessUploadJob::dispatch($media->id, $path);
+        try {
+            ProcessUploadJob::dispatch($media->id, $path);
+        } catch (Throwable $failure) {
+            // Without a job the row would stay "processing" for ever: mark it failed and drop the upload.
+            $media->status = MediaStatus::Failed;
+            $media->save();
+            rescue(fn () => Storage::disk(Media::INCOMING_DISK)->delete($path), report: false);
+            throw $failure;
+        }
 
         return response()->json(MediaPresenter::detail($media->refresh()), 202);
     }

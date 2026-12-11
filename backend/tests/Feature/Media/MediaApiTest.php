@@ -216,6 +216,18 @@ class MediaApiTest extends TestCase
         Storage::disk(Media::DISK)->assertMissing('ab/foto-800.webp');
     }
 
+    public function test_an_upload_whose_job_cannot_be_queued_ends_as_failed(): void
+    {
+        Queue::shouldReceive('connection')->andThrow(new \RuntimeException('queue down'));
+
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)
+            ->post('/api/media', ['file' => UploadedFile::fake()->createWithContent('a.jpg', $this->jpeg())], ['Accept' => 'application/json'])
+            ->assertServerError();
+
+        $this->assertSame(MediaStatus::Failed, Media::query()->sole()->status);
+        $this->assertSame([], Storage::disk(Media::INCOMING_DISK)->allFiles());
+    }
+
     public function test_an_upload_that_cannot_be_stored_leaves_no_row_and_no_job(): void
     {
         Queue::fake();
