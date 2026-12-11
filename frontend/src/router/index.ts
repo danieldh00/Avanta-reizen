@@ -26,10 +26,33 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/wachtwoord-vergeten',
+    name: 'forgot-password',
+    component: () => import('@/views/ForgotPasswordView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/wachtwoord-herstellen',
+    name: 'reset-password',
+    component: () => import('@/views/SetPasswordView.vue'),
+    props: { purpose: 'reset' },
+    meta: { public: true },
+  },
+  {
     // CRM shell: every CRM and Beheer screen is a child, found in src/views/<domain>/routes.ts (see domains.ts).
     path: '/app',
     component: () => import('@/views/CrmLayout.vue'),
-    children: [{ path: '', name: 'overview', component: () => import('@/views/CrmOverviewView.vue') }, ...domainRoutes],
+    children: [
+      { path: '', name: 'overview', component: () => import('@/views/CrmOverviewView.vue') },
+      // Every user's own account; no right needed.
+      {
+        path: 'account',
+        name: 'account',
+        component: () => import('@/views/MyAccountView.vue'),
+        meta: { title: 'Mijn account' },
+      },
+      ...domainRoutes,
+    ],
   },
   {
     path: '/geen-toegang',

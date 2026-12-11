@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { login } from '@/api/auth';
 import { AppButton, CheckboxInput, EmailInput, NoticeMessage, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
@@ -54,11 +54,16 @@ const generalError = computed(() => (Object.keys(fieldErrors.value).length === 0
       />
 
       <AppButton type="submit" :busy="busy">Inloggen</AppButton>
+      <p class="login__forgot"><RouterLink to="/wachtwoord-vergeten">Wachtwoord vergeten?</RouterLink></p>
     </form>
   </main>
 </template>
 
 <style scoped>
+.login__forgot {
+  margin: 0;
+  text-align: center;
+}
 .login {
   display: grid;
   place-items: center;

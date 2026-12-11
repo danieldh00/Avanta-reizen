@@ -8,10 +8,12 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | Pad | Inhoud |
 |---|---|
 | `app/Domains/<Onderwerp>/` | alles van één domein: model, controller, service provider, commando's, `<onderwerp>-routes.php` |
-| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`; rollen (`Role`) en rechten (`Permission`, één Gate per recht) |
+| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`, `UserSessions` (alle sessies en het remember-token van een gebruiker beëindigen); rollen (`Role`) en rechten (`Permission`, één Gate per recht) |
 | `app/Domains/Settings/` | instellingen: velddefinities per groep in `SettingsRegistry` (registreren in de provider van het domein), waarden via `SettingsService::get`, API `/api/instellingen` (recht `systeem`) |
 | `config/filesystems.php` | disks `media` (fotobibliotheek, alleen schijf + back-up, URL `MEDIA_URL`) en `media-incoming` (uploads voor de verwerkingsjob, niet publiek) |
+| `app/Domains/Account/` | eigen account: wachtwoord vergeten/herstellen `/api/auth/wachtwoord-vergeten` en `/api/auth/wachtwoord-herstellen` (broker `users`, 60 minuten, zelfde antwoord voor elk adres), Mijn account `/api/account` (naam, wachtwoord met het huidige, overal uitloggen); elk nieuw wachtwoord stuurt `PasswordChangedNotification` |
 | `app/Domains/Users/` | gebruikersbeheer `/api/gebruikers` (recht `gebruikers`, `UserManager`: uitnodigen, rol, blokkeren, met audit; niemand wijzigt de eigen rol of blokkeert zichzelf, de laatste actieve beheerder blijft), uitnodiging accepteren `/api/auth/uitnodiging` (broker `invites`, 72 uur), wachtwoordregels `Password::defaults()` (12 tekens, lekcontrole die open faalt) |
+| `app/Domains/Media/` | fotobibliotheek (recht `media`): tabel `media`, upload naar disk `media-incoming`, `ProcessUploadJob` maakt WebP-varianten op disk `media` |
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`) |
 | `app/Domains/System/` | `/api/status` |
