@@ -30,8 +30,7 @@ Tot en met 1.1 in deze tabel (bevroren); daarna één bestand per PR in `docs/st
 | 1.1 | Rollen en rechten: dezelfde 5 rollen en 18 rechten als het huidige CRM (`Role`, `Permission`), kolom `users.role` (migratie 0004), één Gate per recht (`can:<recht>` op een route), `/api/user` geeft rol en rechten; SPA: `meta.permission` op een route, scherm "Geen toegang", menu via `visibleNav`; serviceproviders van domeinen worden vanzelf geladen | (deze PR) |
 
 ## Volgende
-0.5 Docker en proxy (eigen PR) ·
-1.2–1.4 kern volgens het omzetplan.
+1.2–1.4 kern volgens het omzetplan. 0.5 Docker en proxy loopt in #182 (stand: `docs/stand/0.5-docker-en-proxy.md`).
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
@@ -49,4 +48,5 @@ Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stan
   die is te vervalsen.
 
 ## Open voor Daniël
-- Niets uit de ombouw (ruleset met alle verplichte controles staat sinds 11-12).
+- Na de merge van #182 (Docker en proxy) schakelt de testomgeving binnen 15 minuten zelf om naar één stack.
+  Controleer daarna dat de site en `/inloggen` (nieuw inlogscherm) werken; het oude CRM blijft op `/app/inloggen/`.
