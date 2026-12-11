@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Identity\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -31,20 +32,27 @@ class UpdatePersonBlockController
         $input = $request->validate($rules);
         $fields = $input['fields'];
 
-        $filled = array_filter($fields, fn (?string $value): bool => trim((string) $value) !== '');
-        $consent = $sealed->consent();
-        if ($filled !== [] && $consent !== null && ! $person->hasActiveConsent($consent)) {
-            throw ValidationException::withMessages([
-                'fields' => 'Zonder toestemming van de deelnemer mag dit blok niet worden ingevuld.',
-            ]);
-        }
+        // Check the consent and write in one transaction with the person locked, the same lock the withdrawal takes:
+        // a withdrawal in between can never leave a filled art. 9 block behind.
+        $person = DB::transaction(function () use ($person, $sealed, $fields, $viewer, $audit): Person {
+            $locked = Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail();
+            $filled = array_filter($fields, fn (?string $value): bool => trim((string) $value) !== '');
+            $consent = $sealed->consent();
+            if ($filled !== [] && $consent !== null && ! $locked->hasActiveConsent($consent)) {
+                throw ValidationException::withMessages([
+                    'fields' => 'Zonder toestemming van de deelnemer mag dit blok niet worden ingevuld.',
+                ]);
+            }
 
-        $person->setBlock($sealed, $fields);
-        if ($person->isDirty($sealed->value)) {
-            $person->last_activity_at = now()->toImmutable();
-            $person->save();
-            $audit->record('person.block_updated', $viewer->id, $person, ['block' => $sealed->slug()]);
-        }
+            $locked->setBlock($sealed, $fields);
+            if ($locked->isDirty($sealed->value)) {
+                $locked->last_activity_at = now()->toImmutable();
+                $locked->save();
+                $audit->record('person.block_updated', $viewer->id, $locked, ['block' => $sealed->slug()]);
+            }
+
+            return $locked;
+        });
 
         return response()->json(['data' => PersonPresenter::detail($person, $viewer)]);
     }

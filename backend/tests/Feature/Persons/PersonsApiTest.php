@@ -198,6 +198,18 @@ class PersonsApiTest extends PersonsTestCase
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/deelnemers/'.$person->id.'/toestemmingen/'.$health->id.'/intrekken')->assertNotFound();
     }
 
+    public function test_after_a_withdrawal_the_block_cannot_be_filled_again(): void
+    {
+        $person = $this->person(blocks: ['health_data' => ['particulars' => 'Astma']], consents: [ConsentKind::Health]);
+        $consent = $person->consents()->firstOrFail();
+        $office = $this->office();
+
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/deelnemers/'.$person->id.'/toestemmingen/'.$consent->id.'/intrekken')->assertOk();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->putJson('/api/deelnemers/'.$person->id.'/blokken/gezondheid', ['fields' => ['particulars' => 'Astma']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['fields']);
+        $this->assertNull(DB::table('persons')->where('id', $person->id)->value('health_data'));
+    }
+
     public function test_an_anonymized_person_cannot_be_changed(): void
     {
         $person = $this->person();
