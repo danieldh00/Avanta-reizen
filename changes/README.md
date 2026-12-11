@@ -1,9 +1,10 @@
 # Releasenotes per wijziging
 
 Een PR verhoogt het versienummer niet en past `app/CHANGELOG.md` niet aan.
-Voeg in plaats daarvan één bestand toe: `changes/<korte-naam>.md`. Na het mergen geeft `release.yml`
+Raakt een PR `app/`, `backend/` of `frontend/`, voeg dan één bestand toe: `changes/<korte-naam>.md`. Na het mergen geeft `release.yml`
 de wijziging het volgende versienummer (patch + 1; na x.y.9 komt x.(y+1).0), zet de notes in
-`app/CHANGELOG.md`, verwijdert het bestand en commit dat naar `main`.
+`app/CHANGELOG.md`, verwijdert het bestand en commit dat naar `main`. Daarna maakt `release.yml` de git-tag
+`v<versie>` met een GitHub Release (de nummering geldt voor oude en nieuwe stack samen, `docs/adr/0008`).
 
 ```
 ---

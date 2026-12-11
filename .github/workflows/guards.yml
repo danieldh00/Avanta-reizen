@@ -1,0 +1,30 @@
+name: Vangrails
+
+# Regels voor de nieuwe stack die geen linter dekt (tools/stack-guards.js): één API-client in de SPA, geen web-routes
+# en env() alleen in config/ in de backend, geen IP-adressen en geen modelnamen. Licht genoeg om bij elke PR te
+# draaien; de job `guards` is bedoeld als verplichte controle op main (docs/GITHUB-INSTELLINGEN.md).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: guards-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Vangrails nieuwe stack
+        run: node tools/stack-guards.js
+      - name: Tests van de vangrails
+        run: node --test tests/stack-guards.test.js

@@ -7,6 +7,8 @@ name: Release
 # versienummer, werkt app/package.json en app/CHANGELOG.md bij, verwijdert de fragmenten en commit naar main met
 # [skip ci], zodat er geen tweede run ontstaat (zie changes/README.md). De volgende jobs werken op die commit
 # (`needs.prepare.outputs.ref`). Faalt een stap, dan komt er geen nieuw image en houdt :latest de vorige versie.
+# Daarna maakt job `github-release` de git-tag v<versie> met een GitHub Release (docs/adr/0008); alleen deze workflow
+# maakt tags.
 
 on:
   push:
@@ -41,6 +43,7 @@ jobs:
     outputs:
       ref: ${{ steps.bump.outputs.ref }}
       version: ${{ steps.bump.outputs.version }}
+      bumped: ${{ steps.bump.outputs.bumped }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -67,6 +70,7 @@ jobs:
             git add -A changes app/package.json app/CHANGELOG.md
             git commit -m "Release $version [skip ci]"
             if git push origin HEAD:main; then
+              echo "bumped=true" >> "$GITHUB_OUTPUT"
               break
             fi
             echo "Push mislukt (poging $attempt); opnieuw op de nieuwste main."
@@ -205,3 +209,38 @@ jobs:
             org.opencontainers.image.revision=${{ env.REVISION }}
             org.opencontainers.image.version=${{ env.VERSION }}
           cache-from: type=gha
+
+  # Git-tag v<versie> op de releasecommit met een GitHub Release; de tekst is het hoofdstuk van die versie uit
+  # app/CHANGELOG.md. Alleen als prepare een nieuwe versie maakte; bestaat de release al, dan gebeurt er niets.
+  github-release:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.bumped == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      REVISION: ${{ needs.prepare.outputs.ref }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Tag en GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag="v$VERSION"
+          if gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "Release $tag bestaat al; niets te doen."
+            exit 0
+          fi
+          awk -v version="$VERSION" '
+            index($0, "## " version " ") == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' app/CHANGELOG.md > release-notes.md
+          title=$(grep -m1 "^## $VERSION " app/CHANGELOG.md | sed 's/^## //')
+          gh api "repos/$REPO/releases" -f tag_name="$tag" -f target_commitish="$REVISION" \
+            -f name="${title:-$tag}" -F body=@release-notes.md --jq .html_url
