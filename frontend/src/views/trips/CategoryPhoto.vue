@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { setCategoryImage, type CategoryDetail } from '@/api/categories';
 import { listMedia, type MediaSummary } from '@/api/media';
 import { AppButton, ConfirmDialog, EmptyState, ErrorState, FilterBar, LoadingState, PhotoGrid } from '@/components';
@@ -49,6 +49,11 @@ function startPicking(): void {
 watch(search, () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => void loadPhotos(), 300);
+});
+// The panel is keyed on the category: a pending search or answer must not run on a component that is gone.
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer);
+  ticket += 1;
 });
 
 const save = useSubmit(async () => {
