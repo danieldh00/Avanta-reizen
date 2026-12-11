@@ -46,7 +46,8 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   `app/` is op 25-11-2026 teruggedraaid (`docs/VUE-OMBOUW.md`) en komt daar niet terug. Sinds 11-12-2026 bouwt Daniëls
   ombouw de nieuwe stack in `backend/` (Laravel-API) en `frontend/` (Vue-SPA) voor CRM, Beheer en reizigersaccount;
   de publieke site blijft voorlopig server-gerenderd (`docs/adr/0004`). Regels per stack: `backend/CLAUDE.md` en
-  `frontend/CLAUDE.md`; stand: `docs/STAND.md`.
+  `frontend/CLAUDE.md`; stand: `docs/STAND.md` (alleen de kernthread werkt hem bij) plus één bestand per PR in
+  `docs/stand/` (geen merge-conflicten tussen parallelle PR's).
 
 ## Stack en mappen
 Node 22 + Express 5 (routes met een patroon per parameter via `routePath`, `app/src/route-path.js`), server-gerenderde HTML, PostgreSQL 17 (enige database), geen CDN's. Eén bouwstap, alleen in het image: `app/tools/minify-public.js`

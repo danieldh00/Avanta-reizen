@@ -1,6 +1,8 @@
 # Stand van de ombouw naar Laravel + Vue
 
-Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in de projectbestanden
+Alleen de kernthread werkt dit bestand bij (secties *Nu*, *Volgende*, *Open voor Daniël*), zodat parallelle PR's
+hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een eigen bestand in `docs/stand/`
+(werkwijze: `docs/stand/README.md`); dat bestand conflicteert nooit. Plan: omzetplan in de projectbestanden
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
@@ -9,6 +11,8 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
 ## Klaar
+Tot en met 1.1 in deze tabel (bevroren); daarna één bestand per PR in `docs/stand/`.
+
 | Pakket | Wat | PR |
 |---|---|---|
 | 0.1 | Monorepo-skelet en ADR's | #178 |
@@ -30,6 +34,7 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 1.2–1.4 kern volgens het omzetplan.
 
 ## Snelheid (gemeten per fase)
+Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
 - 0.7 inlogscherm: eerste keer laden 185 kB JS (63 kB gzip) in de hoofdbundel plus 9 kB (4 kB gzip) voor het
   scherm, de formulieronderdelen en `useSubmit`, 6 kB CSS en de lettertypen (55 kB, alleen bij het eerste bezoek).
   Inloggen zelf: twee verzoeken (CSRF-cookie, login) plus `/api/user`. Vergelijking met het huidige inlogscherm op
@@ -37,12 +42,11 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 - Bundel na 0.3: 176 kB (59 kB gzip) voor Vue, router en Zod samen; na 0.1 was dat 90 kB (35 kB gzip). Zod is het
   grootste deel. Na 0.7 is de hoofdbundel 3 kB gzip groter; `zod/mini` is voorlopig niet nodig.
 
-## Nog te doen binnen fase 0
-- Maximaal één dag ingelogd voor rollen met `gegevens.*`-rechten zodra er rollen zijn (fase 1).
+## Vaste afspraken
+- "Ingelogd blijven" alleen voor rollen zonder `gegevens.*`-rechten (redacteur, boekhouding; sinds 1.1).
 - Geen `trustProxies` in Laravel: nginx verwerkt `X-Forwarded-For` zelf (`real_ip`, alleen van de vertrouwde proxy) en
   geeft het echte adres als `REMOTE_ADDR` door. Met `trustProxies` zou Laravel de ruwe kop van de bezoeker lezen, en
   die is te vervalsen.
 
 ## Open voor Daniël
-- Afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`): verplichte controles `backend`, `frontend`,
-  `codeql`, `semgrep`, `guards`, `ops-images` in de ruleset van main, nadat ze één keer op main gedraaid hebben.
+- Niets uit de ombouw (ruleset met alle verplichte controles staat sinds 11-12).

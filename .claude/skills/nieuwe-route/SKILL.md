@@ -37,4 +37,4 @@ Regels: `backend/CLAUDE.md`. Code en commentaar in het Engels, meldingen in `lan
    cd backend && php artisan test && vendor/bin/pint --test && php -d memory_limit=1G vendor/phpstan/phpstan/phpstan analyse --no-progress
    node tools/stack-guards.js
    ```
-   Daarna `changes/<naam>.md`, `docs/avg/` bij persoonsgegevens, `docs/STAND.md`, en skill `/pr-afronden`.
+   Daarna `changes/<naam>.md`, `docs/avg/` bij persoonsgegevens, een stand-bestand in `docs/stand/` (alleen de kernthread werkt `docs/STAND.md` bij), en skill `/pr-afronden`.
