@@ -8,6 +8,7 @@
 #   schedule        (default) one back-up at start when the newest is older than a day, then daily at BACKUP_AT
 #   now             one back-up, then stop
 #   list            the back-ups on the volume
+#   verify STAMP    decrypt back-up STAMP and check both archives without writing anything (prints the media files)
 #   restore STAMP   put back-up STAMP (JJJJMMDD-UUMMSS) back: database (--clean) and media; service backup-restore
 set -euo pipefail
 
@@ -99,12 +100,24 @@ restore() {
   log "terugzetten $stamp klaar"
 }
 
+verify() {
+  local stamp=$1 dump media
+  [[ "$stamp" =~ ^[0-9]{8}-[0-9]{6}$ ]] || die "verwacht JJJJMMDD-UUMMSS, kreeg: $stamp"
+  dump="$backup_dir/api-$stamp.dump.gpg"
+  media="$backup_dir/api-$stamp-media.tar.gpg"
+  [ -f "$dump" ] && [ -f "$media" ] || die "back-up $stamp is niet compleet op het volume (zie: list)"
+  decrypt "$dump" | pg_restore --list > /dev/null || die "database-archief $stamp onleesbaar"
+  decrypt "$media" | tar --list --file=- || die "media-archief $stamp onleesbaar"
+  log "back-up $stamp leesbaar"
+}
+
 trap 'exit 0' TERM INT
 command="${1:-schedule}"
 case "$command" in
   schedule) load_secrets; schedule ;;
   now) load_secrets; create_backup ;;
   list) ls -l "$backup_dir" ;;
+  verify) [ $# -eq 2 ] || die "gebruik: verify JJJJMMDD-UUMMSS"; load_secrets; verify "$2" ;;
   restore) [ $# -eq 2 ] || die "gebruik: restore JJJJMMDD-UUMMSS"; load_secrets; restore "$2" ;;
-  *) die "onbekend commando: $command (schedule, now, list, restore STAMP)" ;;
+  *) die "onbekend commando: $command (schedule, now, list, verify STAMP, restore STAMP)" ;;
 esac

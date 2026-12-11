@@ -73,7 +73,9 @@ De site staat dan op http://127.0.0.1:8080/. Stoppen: `docker compose down` (met
   onversleuteld op schijf. Bewaard: `BACKUP_KEEP_DAYS` dagen (standaard 14).
   - Nu een back-up: `docker compose exec backup avanta-backup now`; overzicht: `… avanta-backup list`.
   - Terugzetten: `docker compose --profile restore run --rm backup-restore restore JJJJMMDD-UUMMSS` (database met
-    `--clean`, media met de oorspronkelijke eigenaar). De rooktest doet dit elke run.
+    `--clean`, media met de oorspronkelijke eigenaar). Dat overschrijft alles van na de back-up.
+  - Controleren zonder iets terug te zetten: `… avanta-backup verify JJJJMMDD-UUMMSS` (de rooktest doet dit elke
+    run). `./smoke-test.sh --containers --restore-test` zet ook terug, alleen voor een wegwerpstack.
   - Zonder `backup_key` is een back-up onleesbaar: bewaar een kopie in de wachtwoordkluis.
   - Nog niet: een kopie buiten de server en een automatische hersteltest zoals bij de bestaande app.
 

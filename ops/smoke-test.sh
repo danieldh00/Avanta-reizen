@@ -1,13 +1,20 @@
 #!/bin/sh
 # Smoke test of the strangler proxy: checks per path that the right stack answers, with the expected headers, and
 # (with --containers) that the containers run unprivileged on a read-only root filesystem, that nginx serves the
-# media volume under /api-media/ and that a back-up can be made and put back.
-# Usage: ./smoke-test.sh [--containers] [base-url]     default base-url: http://127.0.0.1:8080
+# media volume under /api-media/ and that a back-up can be made and read back.
+# --restore-test (after --containers) also puts that back-up back into the RUNNING database and media volume: only on
+# a throwaway stack, everything written after the back-up is lost.
+# Usage: ./smoke-test.sh [--containers [--restore-test]] [base-url]     default base-url: http://127.0.0.1:8080
 set -u
 
 containers=false
 if [ "${1:-}" = "--containers" ]; then
   containers=true
+  shift
+fi
+restore_test=false
+if [ "${1:-}" = "--restore-test" ]; then
+  restore_test=true
   shift
 fi
 base=${1:-http://127.0.0.1:${WEB_HOST_PORT:-8080}}
@@ -120,19 +127,26 @@ if $containers; then
   expect "web cannot write the media volume" \
     sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
 
-  # Back-up: make one now, remove the test file, put the back-up back and expect the file again.
+  # Back-up: make one now and check that both archives decrypt and contain the test file (writes nothing back).
   backup_output=$(docker compose exec -T backup avanta-backup now 2>&1)
   stamp=$(printf '%s\n' "$backup_output" | sed -n 's/.*back-up \([0-9]\{8\}-[0-9]\{6\}\) klaar.*/\1/p' | tail -n 1)
   expect "backup -> encrypted back-up made (${stamp:-none})" [ -n "$stamp" ]
   expect "backup -> no readable dump on the volume" \
     sh -c "! docker compose exec -T backup sh -c 'head -c 5 /backups/api-$stamp.dump.gpg' | grep -q PGDMP"
-  docker compose exec -T api rm -f "/var/www/html/storage/app/media/sm/smoke-320.webp"
-  expect "backup-restore -> database and media put back" \
-    docker compose --profile restore run --rm -T backup-restore restore "$stamp"
-  owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/sm/smoke-320.webp 2>/dev/null | tr -d '\r')
-  expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
-  fetch /up
-  expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
+  expect "backup -> archives decrypt and contain the media file" \
+    sh -c "docker compose exec -T backup avanta-backup verify '$stamp' | grep -q 'sm/smoke-320.webp'"
+
+  # Optional, destructive: put the back-up back into the running stack (see the header).
+  if $restore_test; then
+    docker compose exec -T api rm -f "/var/www/html/storage/app/media/sm/smoke-320.webp"
+    expect "backup-restore -> database and media put back" \
+      docker compose --profile restore run --rm -T backup-restore restore "$stamp"
+    owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/sm/smoke-320.webp 2>/dev/null | tr -d '\r')
+    expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
+    fetch /up
+    expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
+  fi
+  docker compose exec -T api sh -c 'rm -rf "$MEDIA_ROOT/sm"'
 fi
 
 if [ "$failures" -gt 0 ]; then
