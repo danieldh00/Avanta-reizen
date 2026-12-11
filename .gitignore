@@ -10,3 +10,6 @@ data/
 
 # Kopie van .env die servertaken.sh sleutel-roteren maakt (bevat sleutels).
 .env.voor-sleutelrotatie-*
+
+# Graphify (code-graph, lokaal gebouwd door .claude/hooks/graphify-start.sh)
+graphify-out/
