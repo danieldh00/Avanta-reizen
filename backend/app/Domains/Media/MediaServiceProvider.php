@@ -2,6 +2,7 @@
 
 namespace App\Domains\Media;
 
+use App\Domains\Audit\AuditLabels;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,6 +15,13 @@ class MediaServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
+            ->actions([
+                'media.uploaded' => 'Foto geüpload',
+                'media.updated' => 'Foto gewijzigd',
+                'media.deleted' => 'Foto verwijderd',
+            ])
+            ->subject(Media::class, 'Foto'));
         RateLimiter::for('media', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));
         RateLimiter::for('media-upload', fn (Request $request): array => [
             Limit::perMinute(20)->by('minute:'.$this->key($request)),

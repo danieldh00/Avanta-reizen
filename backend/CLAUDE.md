@@ -15,7 +15,8 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `app/Domains/Users/` | gebruikersbeheer `/api/gebruikers` (recht `gebruikers`, `UserManager`: uitnodigen, rol, blokkeren, met audit; niemand wijzigt de eigen rol of blokkeert zichzelf, de laatste actieve beheerder blijft), uitnodiging accepteren `/api/auth/uitnodiging` (broker `invites`, 72 uur), wachtwoordregels `Password::defaults()` (12 tekens, lekcontrole die open faalt) |
 | `app/Domains/Media/` | fotobibliotheek (recht `media`): tabel `media`, upload naar disk `media-incoming`, `ProcessUploadJob` maakt WebP-varianten op disk `media` |
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
-| `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`) |
+| `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`); scherm-API `/api/auditlog`, `/keuzes` en `/api/auditlog.xlsx` (recht `gebruikers`); `AuditLabels`: omschrijving per actie en soort record, elk domein registreert de zijne met `callAfterResolving(AuditLabels::class, …)` in zijn provider; Excel via OpenSpout (`AuditWorkbook`) |
+| `app/Domains/Identity/UserDirectory.php` | id en naam van gebruikers voor andere domeinen (nooit het `User`-model buiten Identity gebruiken) |
 | `app/Domains/System/` | `/api/status` |
 | `app/Support/DomainRoutes.php` | laadt elk `*-routes.php` onder `app/Domains/` (geen `routes/web.php`) |
 | `app/Providers/AppServiceProvider.php` | strikte modellen buiten productie, limieten per routegroep |
@@ -54,7 +55,10 @@ Weigert de sandbox de downloads van `composer install`, haal dan de pakketten ui
   recht `gebruikers` controleerde. Een nieuwe rol vraagt een migratie die de CHECK `users_role_known` vervangt.
   In tests: `User::factory()->role(Role::Office)`.
 - **Auditlog**: elke beheeractie en elke inzage van bijzondere gegevens via `AuditLog::record`; nooit wachtwoorden,
-  tokens of de inhoud van persoonsgegevens in metadata.
+  tokens of de inhoud van persoonsgegevens in metadata. Een nieuwe actie krijgt een Nederlandse omschrijving in
+  `AuditLabels` (in de provider van het domein).
+- **Excel-export**: altijd .xlsx met OpenSpout, nooit CSV; pad eindigt op `.xlsx` (de SPA-`ExportButton` linkt alleen
+  daarheen), maximum aantal regels met 422 erboven, export zelf in het auditlog, eigen limiet per gebruiker.
 - **Gevoelige velden** (`docs/adr/0006`, `docs/beveiliging/SLEUTELBELEID.md`): eigen cast in het kluisformaat van de
   oude app (AES-256-GCM, sleutel-id, AAD per blok); losse geheimen mogen Laravel `encrypted`.
 - **Geen `trustProxies`**: nginx geeft het echte IP als `REMOTE_ADDR` door (`docs/STAND.md`).
