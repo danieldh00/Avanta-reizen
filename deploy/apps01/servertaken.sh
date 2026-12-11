@@ -74,6 +74,22 @@ remote_status() {
     else ok "$name draait${health:+ ($health)}"; fi
   done
 
+  section "Via nginx en de tunnel"
+  local web_port path aliased
+  web_port="$(sed -n 's/^WEB_PORT=//p' "$STACK_DIR/.env" 2>/dev/null | tail -n1)" || web_port=""
+  for path in /api/health /up /; do
+    if docker exec avanta-web-1 wget -q -O /dev/null "http://127.0.0.1:${web_port:-3400}$path" 2>/dev/null; then
+      ok "nginx -> $path antwoordt"
+    else
+      fail "nginx -> $path antwoordt niet (zie: logs)"
+    fi
+  done
+  # De tunnel stuurt naar de alias avanta-app; die hoort alleen bij nginx (avanta-web-1).
+  aliased="$(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.Aliases}}{{end}}' 2>/dev/null \
+    | grep -E '[[ ]avanta-app[] ]' | cut -d' ' -f1 | tr -d / | tr '\n' ' ')" || aliased=""
+  if [[ "$aliased" == "avanta-web-1 " ]]; then ok "tunnelalias avanta-app hoort bij avanta-web-1"
+  else fail "tunnelalias avanta-app hoort bij: ${aliased:-geen enkele container} (verwacht: avanta-web-1)"; fi
+
   section "App en updates"
   local version
   version="$(health_version)"
@@ -145,7 +161,13 @@ remote_status() {
 remote_logs() {
   local hours="${1:-24}"
   [[ "$hours" =~ ^[0-9]{1,4}$ ]] || { echo "FOUT: geef het aantal uren als getal (bijv. logs 48)." >&2; return 2; }
-  (cd "$STACK_DIR" && docker compose logs --no-color --since "${hours}h" app 2>&1) | grep -iE 'fout|error|mislukt|waarschuwing|warn|\[traag\]' | tail -n 200 | cut -c1-400 \
+  # nginx (web): alleen zijn eigen foutregels (geen toegangslog), zonder adres en verzoek van de bezoeker.
+  (cd "$STACK_DIR" && {
+    docker compose logs --no-color --since "${hours}h" app 2>&1
+    docker compose logs --no-color --since "${hours}h" web 2>&1 | grep -E '\[(error|crit|alert|emerg)\]' \
+      | sed -E -e 's/client: [^,]*/client: -/' -e 's/request: "[^"]*"/request: -/' -e 's/referrer: "[^"]*"/referrer: -/' \
+        -e 's#upstream: "([a-z]+://[^/"]*)[^"]*"#upstream: "\1"#' || true
+  }) | grep -iE 'fout|error|mislukt|waarschuwing|warn|\[traag\]' | tail -n 200 | cut -c1-400 \
     || echo "Geen foutregels in de laatste ${hours} uur."
 }
 
