@@ -2,18 +2,19 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
 
-// Fotobibliotheek against the real API, as an administrator (the e2e user without a role lacks the right "media").
+// Fotobibliotheek against the real API, as an editor (role redacteur, right "media"). A user of its own: the login
+// limit allows five attempts per minute per address, and the administrator already logs in for other specs.
 // The upload goes through the queue; in CI the queue runs synchronously, so the photo is ready when the upload answers.
-const email = process.env.AVANTA_E2E_ADMIN_EMAIL;
-const password = process.env.AVANTA_E2E_ADMIN_PASSWORD;
+const email = process.env.AVANTA_E2E_EDITOR_EMAIL;
+const password = process.env.AVANTA_E2E_EDITOR_PASSWORD;
 const PHOTO = fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url));
 
 test.skip(
   email === undefined || password === undefined,
-  'AVANTA_E2E_ADMIN_EMAIL and AVANTA_E2E_ADMIN_PASSWORD are not set',
+  'AVANTA_E2E_EDITOR_EMAIL and AVANTA_E2E_EDITOR_PASSWORD are not set',
 );
 
-test('an administrator uploads a photo, describes it and deletes it', async ({ page }, testInfo) => {
+test('an editor uploads a photo, describes it and deletes it', async ({ page }, testInfo) => {
   // One login per viewport: the login limit allows five attempts per minute per address.
   await page.goto('/app/fotobibliotheek');
   await page.getByLabel('E-mailadres').fill(email ?? '');
