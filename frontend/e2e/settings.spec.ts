@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
+
+// Beheer > Instellingen against the real API, with a user that has the right "systeem". CI creates that user and
+// passes its address and password (.github/workflows/e2e.yml); without them the test is skipped.
+const email = process.env.AVANTA_E2E_ADMIN_EMAIL;
+const password = process.env.AVANTA_E2E_ADMIN_PASSWORD;
+
+test.skip(
+  email === undefined || password === undefined,
+  'AVANTA_E2E_ADMIN_EMAIL and AVANTA_E2E_ADMIN_PASSWORD are not set',
+);
+
+test('an administrator changes a setting and sees it saved', async ({ page }, testInfo) => {
+  // One login per viewport: the login limit allows five attempts per minute per address.
+  await page.goto('/app/beheer/instellingen');
+  await page.getByLabel('E-mailadres').fill(email ?? '');
+  await page.getByLabel('Wachtwoord').fill(password ?? '');
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+
+  await expect(page).toHaveURL(/\/app\/beheer\/instellingen\/organisatie\/contact$/);
+  await expect(page.getByRole('heading', { name: 'Organisatie: Contact en organisatie' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  // Both viewports run at the same time against one database: each changes its own field.
+  const label = testInfo.project.name.startsWith('mobile') ? 'Straat en huisnummer' : 'Plaats';
+  const value = `Proef ${String(Date.now() % 100000)}`;
+  await page.getByLabel(label).fill(value);
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.getByText('Instellingen opgeslagen.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Weblog' }).click();
+  await expect(page.getByRole('heading', { name: 'Organisatie: Weblog' })).toBeVisible();
+  await page.getByRole('link', { name: 'Contact en organisatie' }).click();
+  await expect(page.getByLabel(label)).toHaveValue(value);
+
+  await page.getByLabel('Postcode').fill('geen postcode');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.getByText('Controleer de gemarkeerde velden.')).toBeVisible();
+  await expect(page.getByLabel('Postcode')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('Vul een Nederlandse postcode in, bijvoorbeeld 4331 AB.')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+});

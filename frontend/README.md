@@ -26,3 +26,10 @@ toont `DataList` kaarten.
   .xlsx (`ExportButton`).
 - Nieuw component: eigen bestand (onder 200 regels) in `src/components/`, export in `index.ts`, test met
   `expectNoAxeViolations` in `src/components/__tests__/`.
+
+## Instellingen
+
+Beheer > Instellingen (`/app/beheer/instellingen/:groep/:sectie`, recht `systeem`) leest de groepen en velden uit
+`GET /api/instellingen` en bouwt per sectie het formulier met `SettingsForm`. Opslaan stuurt alleen de gewijzigde
+velden (`PATCH`); geheimen worden nooit getoond en zijn te wissen met het vinkje "wissen". Een nieuwe instelling komt
+alleen in de backend (`backend/app/Domains/Settings`); het scherm toont hem vanzelf.
