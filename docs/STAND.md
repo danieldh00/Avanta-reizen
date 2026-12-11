@@ -36,8 +36,9 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 
 ## Nog te doen binnen fase 0
 - Maximaal één dag ingelogd voor rollen met `gegevens.*`-rechten zodra er rollen zijn (fase 1).
-- Vóór de uitrol achter nginx: vertrouwde proxy's instellen (`trustProxies`), anders delen alle bezoekers één IP en
-  raakt de inloglimiet per IP iedereen tegelijk.
+- Geen `trustProxies` in Laravel: nginx verwerkt `X-Forwarded-For` zelf (`real_ip`, alleen van de vertrouwde proxy) en
+  geeft het echte adres als `REMOTE_ADDR` door. Met `trustProxies` zou Laravel de ruwe kop van de bezoeker lezen, en
+  die is te vervalsen.
 
 ## Open voor Daniël
 - Afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`): verplichte controles `backend`, `frontend`,
