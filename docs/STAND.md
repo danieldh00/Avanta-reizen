@@ -4,7 +4,7 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Fase 0 (fundament), pakket 0.4 (CI en vangrails). Klaar: 0.1, 0.2, 0.3. 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Fase 0 (fundament), pakket 0.4b (e2e). Klaar: 0.1–0.4. 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
