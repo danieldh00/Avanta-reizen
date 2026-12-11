@@ -1,14 +1,18 @@
 # Stand van de ombouw naar Laravel + Vue
 
-Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in de projectbestanden
+Alleen de kernthread werkt dit bestand bij (secties *Nu*, *Volgende*, *Open voor Daniël*), zodat parallelle PR's
+hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een eigen bestand in `docs/stand/`
+(werkwijze: `docs/stand/README.md`); dat bestand conflicteert nooit. Plan: omzetplan in de projectbestanden
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Fase 0 (fundament), pakket 0.8 (Claude-inrichting en structuurcheck M0). Klaar: 0.1–0.7. 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Fase 1 (kern), pakket 1.1 (rollen en rechten). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
 ## Klaar
+Tot en met 1.1 in deze tabel (bevroren); daarna één bestand per PR in `docs/stand/`.
+
 | Pakket | Wat | PR |
 |---|---|---|
 | 0.1 | Monorepo-skelet en ADR's | #178 |
@@ -21,13 +25,15 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 | 0.7 (deel 1) | Backend inloggen: gebruikers (uuid), Fortify headless + Sanctum SPA onder `/api/auth`, `/api/user`, ingelogd blijven per rol, append-only auditlog met bewaartermijn (`audit:purge`), `user:create`; migraties 0001–0003 | #186 |
 | 0.7a | Componentenbibliotheek in `frontend/src/components/` (AppShell, PageHeader, FilterBar, DataList, SplitView, SidePanel, PanelTabs, invoervelden met MoneyInput in centen, ActionBar, ConfirmDialog, StatusBadge, meldingen, staten, ExportButton), elk met Vitest + axe; lintregel en conventietest tegen kale tabellen, invoer, knoppen en dialogen in views; voorbeeldpagina `/componenten` alleen in ontwikkeling | #187 |
 | 0.7 (deel 2) | Inlogscherm in de SPA (`/inloggen`, terug naar `?terug=`), uitloggen, Nederlandse meldingen van Laravel (`lang/nl`), CORS uit, limiet op `/sanctum/csrf-cookie`, e2e-test van inloggen | #189 |
-| 0.8 (deel 1) | Claude-inrichting voor de nieuwe stack: `backend/CLAUDE.md`, `frontend/CLAUDE.md`, hooks (sandbox met `app_test` en `DB_*`, Pint/ESLint/Prettier na elke bewerking, migraties en `routes/web.php` bewaakt), skills `/nieuwe-route` en `/nieuw-scherm`, `/nieuwe-migratie` en `/pr-afronden` voor beide stacks; `.md` in een productmap vraagt geen releasenotes | (deze PR) |
+| 0.8 (deel 1) | Claude-inrichting voor de nieuwe stack: `backend/CLAUDE.md`, `frontend/CLAUDE.md`, hooks (sandbox met `app_test` en `DB_*`, Pint/ESLint/Prettier na elke bewerking, migraties en `routes/web.php` bewaakt), skills `/nieuwe-route` en `/nieuw-scherm`, `/nieuwe-migratie` en `/pr-afronden` voor beide stacks; `.md` in een productmap vraagt geen releasenotes | #190 |
+| 0.8 (deel 2) | Structuurcheck M0 (`audit/structuurcheck-m0-nieuwe-stack-2026-12-11.xlsx` in de projectbestanden): 14 punten; back-up, 2FA en kluis-cast krijgen een eigen fase, kleine punten gaan mee in passende PR's | geen code |
+| 1.1 | Rollen en rechten: dezelfde 5 rollen en 18 rechten als het huidige CRM (`Role`, `Permission`), kolom `users.role` (migratie 0004), één Gate per recht (`can:<recht>` op een route), `/api/user` geeft rol en rechten; SPA: `meta.permission` op een route, scherm "Geen toegang", menu via `visibleNav`; serviceproviders van domeinen worden vanzelf geladen | (deze PR) |
 
 ## Volgende
-0.5 Docker en proxy ·
-0.8 deel 2: structuurcheck M0 (.xlsx in de projectbestanden).
+1.2–1.4 kern volgens het omzetplan. 0.5 Docker en proxy loopt in #182 (stand: `docs/stand/0.5-docker-en-proxy.md`).
 
 ## Snelheid (gemeten per fase)
+Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
 - 0.7 inlogscherm: eerste keer laden 185 kB JS (63 kB gzip) in de hoofdbundel plus 9 kB (4 kB gzip) voor het
   scherm, de formulieronderdelen en `useSubmit`, 6 kB CSS en de lettertypen (55 kB, alleen bij het eerste bezoek).
   Inloggen zelf: twee verzoeken (CSRF-cookie, login) plus `/api/user`. Vergelijking met het huidige inlogscherm op
@@ -35,12 +41,12 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 - Bundel na 0.3: 176 kB (59 kB gzip) voor Vue, router en Zod samen; na 0.1 was dat 90 kB (35 kB gzip). Zod is het
   grootste deel. Na 0.7 is de hoofdbundel 3 kB gzip groter; `zod/mini` is voorlopig niet nodig.
 
-## Nog te doen binnen fase 0
-- Maximaal één dag ingelogd voor rollen met `gegevens.*`-rechten zodra er rollen zijn (fase 1).
+## Vaste afspraken
+- "Ingelogd blijven" alleen voor rollen zonder `gegevens.*`-rechten (redacteur, boekhouding; sinds 1.1).
 - Geen `trustProxies` in Laravel: nginx verwerkt `X-Forwarded-For` zelf (`real_ip`, alleen van de vertrouwde proxy) en
   geeft het echte adres als `REMOTE_ADDR` door. Met `trustProxies` zou Laravel de ruwe kop van de bezoeker lezen, en
   die is te vervalsen.
 
 ## Open voor Daniël
-- Afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`): verplichte controles `backend`, `frontend`,
-  `codeql`, `semgrep`, `guards`, `ops-images` in de ruleset van main, nadat ze één keer op main gedraaid hebben.
+- Na de merge van #182 (Docker en proxy) schakelt de testomgeving binnen 15 minuten zelf om naar één stack.
+  Controleer daarna dat de site en `/inloggen` (nieuw inlogscherm) werken; het oude CRM blijft op `/app/inloggen/`.

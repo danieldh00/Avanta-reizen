@@ -8,7 +8,8 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | Pad | Inhoud |
 |---|---|
 | `app/Domains/<Onderwerp>/` | alles van één domein: model, controller, service provider, commando's, `<onderwerp>-routes.php` |
-| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create` |
+| `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`; rollen (`Role`) en rechten (`Permission`, één Gate per recht) |
+| `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`) |
 | `app/Domains/System/` | `/api/status` |
 | `app/Support/DomainRoutes.php` | laadt elk `*-routes.php` onder `app/Domains/` (geen `routes/web.php`) |
@@ -41,7 +42,12 @@ Weigert de sandbox de downloads van `composer install`, haal dan de pakketten ui
   (`RateLimiter::for` in de service provider van het domein of `AppServiceProvider`) en `auth:sanctum` tenzij hij
   bewust openbaar is. Antwoorden als JSON; invoer via een Form Request of `Validator`. Skill `/nieuwe-route`.
 - **Rechten op de server**: een id uit de URL altijd samen met eigenaar of recht opzoeken. Tests per route: zonder
-  sessie 401, ontbrekend recht 403, record van een ander 404.
+  sessie 401, ontbrekend recht 403, record van een ander 404. Recht op een route met middleware `can:<recht>`
+  (Gate-namen = waarden van `Permission`, dezelfde sleutels als het oude CRM). Rol `reisleider` heeft rechten alleen
+  voor de eigen reizen (`Role::isTripScoped`): een lijst zonder filter op reis vraagt `hasGlobalPermission`, de query
+  filtert op de reizen van de reisleider. `role` is bewust niet fillable: alleen expliciet zetten in code die het
+  recht `gebruikers` controleerde. Een nieuwe rol vraagt een migratie die de CHECK `users_role_known` vervangt.
+  In tests: `User::factory()->role(Role::Office)`.
 - **Auditlog**: elke beheeractie en elke inzage van bijzondere gegevens via `AuditLog::record`; nooit wachtwoorden,
   tokens of de inhoud van persoonsgegevens in metadata.
 - **Gevoelige velden** (`docs/adr/0006`, `docs/beveiliging/SLEUTELBELEID.md`): eigen cast in het kluisformaat van de
