@@ -64,8 +64,10 @@ describe('MoneyInput', () => {
     const wrapper = mount(MoneyInput, { props: { label: 'Reissom', modelValue: 100 } });
     await wrapper.find('input').setValue('veel');
     await wrapper.find('input').trigger('blur');
+    const emitted = wrapper.emitted('update:invalid') ?? [];
+    expect(emitted.at(-1)).toEqual([true]);
     wrapper.unmount();
-    expect(wrapper.emitted('update:invalid')?.at(-1)).toEqual([false]);
+    expect(emitted.at(-1)).toEqual([false]);
   });
 
   it('clears the message when the parent sets a new amount', async () => {
