@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Domains\Audit\AuditEntry;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Settings\Setting;
@@ -71,12 +72,36 @@ class SettingsServiceTest extends TestCase
         $this->save(['test_secret' => 'kort'])->assertUnprocessable()->assertJsonValidationErrors(['values.test_secret']);
     }
 
+    public function test_a_secret_can_be_cleared_explicitly_and_that_is_audited(): void
+    {
+        $this->save(['test_secret' => 'geheim-1234'])->assertOk();
+
+        $this->actingAs(User::factory()->role(Role::Administrator)->create())->withHeaders(self::SPA_ORIGIN)
+            ->patchJson('/api/instellingen/proef/alles', ['clear' => ['test_secret']])
+            ->assertOk()
+            ->assertJsonPath('fields.0.is_set', false);
+
+        $this->assertFalse(Setting::query()->where('key', 'test_secret')->exists());
+        $this->assertSame('', app(SettingsService::class)->get('test_secret'));
+        $this->assertEquals(
+            ['group' => 'proef', 'section' => 'alles', 'keys' => 'test_secret'],
+            AuditEntry::query()->where('action', 'settings.updated')->latest('occurred_at')->firstOrFail()->metadata,
+        );
+
+        // Only secrets can be cleared.
+        $this->actingAs(User::factory()->role(Role::Administrator)->create())->withHeaders(self::SPA_ORIGIN)
+            ->patchJson('/api/instellingen/proef/alles', ['clear' => ['test_count']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['clear.0']);
+    }
+
     public function test_an_unset_secret_reports_not_set_and_an_unreadable_one_reads_as_empty(): void
     {
         $this->save(['test_count' => 20])->assertOk()->assertJsonPath('fields.0.is_set', false);
 
         Setting::query()->create(['key' => 'test_secret', 'value' => 'niet-versleuteld']);
         $this->assertSame('', app(SettingsService::class)->get('test_secret'));
+        // A secret that cannot be decrypted (other APP_KEY) does not count as set.
+        $this->save(['test_count' => 21])->assertOk()->assertJsonPath('fields.0.is_set', false);
     }
 
     public function test_integers_and_choices_are_validated_and_stored_in_their_type(): void

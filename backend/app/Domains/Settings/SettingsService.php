@@ -7,6 +7,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -42,26 +43,28 @@ final class SettingsService
         return $field->type === SettingType::Secret ? $this->decrypt($stored[$key]) : $field->coerce($stored[$key]);
     }
 
-    /** Whether a secret (or any setting) has a stored value. */
-    public function isStored(string $key): bool
-    {
-        return array_key_exists($key, $this->stored());
-    }
-
     /**
      * Saves the validated values of one section in a single transaction, with one audit entry naming the changed
-     * keys (never the values). An empty secret keeps the current one. A value equal to the default removes the row.
+     * keys (never the values). An empty secret keeps the current one; a secret in $clear is removed. A value equal to
+     * the default removes the row.
      *
      * @param  array<string, mixed>  $values  validated input, key => value, only keys of this section
+     * @param  list<string>  $clear  secrets of this section to remove
      * @return list<string> the keys that changed
      */
-    public function update(SettingGroup $group, SettingSection $section, array $values, ?string $actorId): array
+    public function update(SettingGroup $group, SettingSection $section, array $values, ?string $actorId, array $clear = []): array
     {
         $changed = [];
-        DB::transaction(function () use ($group, $section, $values, $actorId, &$changed): void {
+        DB::transaction(function () use ($group, $section, $values, $actorId, $clear, &$changed): void {
             foreach ($values as $key => $input) {
-                $field = $section->field($key) ?? throw new InvalidArgumentException("Setting {$key} is not in section {$section->id}.");
+                $field = $this->fieldOf($section, $key);
                 if ($this->store($field, $input, $actorId)) {
+                    $changed[] = $key;
+                }
+            }
+            foreach ($clear as $key) {
+                if ($this->fieldOf($section, $key)->type === SettingType::Secret
+                    && Setting::query()->where('key', $key)->delete() > 0 && ! in_array($key, $changed, true)) {
                     $changed[] = $key;
                 }
             }
@@ -76,6 +79,11 @@ final class SettingsService
         $this->forget();
 
         return $changed;
+    }
+
+    private function fieldOf(SettingSection $section, string $key): SettingField
+    {
+        return $section->field($key) ?? throw new InvalidArgumentException("Setting {$key} is not in section {$section->id}.");
     }
 
     /**
@@ -105,9 +113,18 @@ final class SettingsService
         return $this->write($field->key, $value, $actorId);
     }
 
+    /**
+     * Inserts or overwrites atomically, so two administrators saving the same new key at once both succeed (the last
+     * one wins) instead of one hitting the unique index.
+     */
     private function write(string $key, string|bool|int $value, ?string $actorId): bool
     {
-        Setting::query()->updateOrCreate(['key' => $key], ['value' => $value, 'updated_by' => $actorId]);
+        $now = now();
+        Setting::query()->upsert(
+            [['id' => (string) Str::uuid7(), 'key' => $key, 'value' => json_encode($value, JSON_THROW_ON_ERROR), 'updated_by' => $actorId, 'created_at' => $now, 'updated_at' => $now]],
+            ['key'],
+            ['value', 'updated_by', 'updated_at'],
+        );
 
         return true;
     }

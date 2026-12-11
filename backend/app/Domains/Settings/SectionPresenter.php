@@ -59,7 +59,7 @@ final class SectionPresenter
                 array_values($field->choices),
             ),
             'value' => $secret ? null : $this->settings->get($field->key),
-            'is_set' => $secret ? $this->settings->isStored($field->key) : null,
+            'is_set' => $secret ? $this->settings->get($field->key) !== '' : null,
         ];
     }
 }

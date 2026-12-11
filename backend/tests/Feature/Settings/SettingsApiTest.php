@@ -146,7 +146,12 @@ class SettingsApiTest extends TestCase
 
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)
             ->patchJson('/api/instellingen/organisatie/weblog', ['values' => ['blog_archive_url' => 'http://example.com']])
-            ->assertUnprocessable()->assertJsonPath('errors', ['values.blog_archive_url' => ['Gebruik een adres dat begint met https://.']]);
+            ->assertUnprocessable()->assertJsonPath('errors', ['values.blog_archive_url' => ['Adres van het oude blogarchief is geen geldig webadres; begin met https://.']]);
+
+        // A section without secrets has nothing to clear.
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)
+            ->patchJson('/api/instellingen/organisatie/weblog', ['clear' => ['blog_archive_url']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['clear.0']);
 
         $this->assertSame(0, Setting::query()->count());
     }

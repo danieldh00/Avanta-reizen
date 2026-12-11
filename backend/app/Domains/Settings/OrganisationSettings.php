@@ -23,7 +23,7 @@ final class OrganisationSettings
                 'De link naar het oude blogarchief naast de tags boven het weblog.',
                 [
                     new SettingField('blog_archive_label', SettingType::Text, 'Tekst van de link naar het oude blogarchief', 'Bekijk blog archief', 'Staat naast de tags boven het weblog op /blog/.', required: true, max: 60),
-                    new SettingField('blog_archive_url', SettingType::Url, 'Adres van het oude blogarchief', 'https://avantareizen.blogspot.com', 'Volledig https-adres; leeg = geen link naast de tags.', max: 300, pattern: '#^(https://.*)?$#', patternMessage: 'Gebruik een adres dat begint met https://.'),
+                    new SettingField('blog_archive_url', SettingType::Url, 'Adres van het oude blogarchief', 'https://avantareizen.blogspot.com', 'Volledig https-adres; leeg = geen link naast de tags.', max: 300),
                 ],
             ),
             new SettingSection(

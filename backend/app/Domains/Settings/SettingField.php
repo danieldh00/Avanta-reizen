@@ -66,7 +66,8 @@ final readonly class SettingField
             $rules[] = 'email:rfc,strict';
         }
         if ($this->type === SettingType::Url) {
-            $rules[] = 'url:https,http';
+            // Only https: these addresses end up as links and in the JSON-LD of the public site.
+            $rules[] = 'url:https';
         }
         if ($this->pattern !== null) {
             $rules[] = 'regex:'.$this->pattern;

@@ -16,7 +16,7 @@ class UpdateSettingSectionController
         /** @var array<string, mixed> $values */
         $values = $request->validated('values', []);
         $user = $request->user();
-        $settings->update($group, $section, $values, is_string($user?->getAuthIdentifier()) ? $user->getAuthIdentifier() : null);
+        $settings->update($group, $section, $values, is_string($user?->getAuthIdentifier()) ? $user->getAuthIdentifier() : null, $request->secretsToClear());
 
         return response()->json($presenter->section($group, $section));
     }

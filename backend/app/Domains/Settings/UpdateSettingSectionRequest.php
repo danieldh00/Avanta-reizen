@@ -3,10 +3,11 @@
 namespace App\Domains\Settings;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Input of PATCH /api/instellingen/{group}/{section}: `values` with only keys of that section, each checked against
- * its field definition. The right "systeem" is checked by the route middleware.
+ * its field definition, and optionally `clear` with secrets of that section to remove. The right "systeem" is checked by the route middleware.
  */
 class UpdateSettingSectionRequest extends FormRequest
 {
@@ -37,12 +38,33 @@ class UpdateSettingSectionRequest extends FormRequest
     {
         [, $section] = $this->target();
         $keys = array_map(fn (SettingField $field): string => $field->key, $section->fields);
-        $rules = ['values' => ['required', 'array:'.implode(',', $keys)]];
+        $secrets = array_values(array_map(
+            fn (SettingField $field): string => $field->key,
+            array_filter($section->fields, fn (SettingField $field): bool => $field->type === SettingType::Secret),
+        ));
+        $rules = [
+            'values' => ['required_without:clear', 'array:'.implode(',', $keys)],
+            // Secrets to remove; an empty secret in `values` keeps the current one.
+            'clear' => ['sometimes', 'array', 'max:'.max(1, count($secrets))],
+            'clear.*' => ['string', Rule::in($secrets)],
+        ];
         foreach ($section->fields as $field) {
             $rules['values.'.$field->key] = $field->rules();
         }
 
         return $rules;
+    }
+
+    /**
+     * The validated secrets to remove.
+     *
+     * @return list<string>
+     */
+    public function secretsToClear(): array
+    {
+        $clear = $this->validated('clear', []);
+
+        return is_array($clear) ? array_values(array_filter($clear, is_string(...))) : [];
     }
 
     /**
@@ -57,6 +79,8 @@ class UpdateSettingSectionRequest extends FormRequest
         foreach ($section->fields as $field) {
             $names['values.'.$field->key] = $field->label;
         }
+
+        $names['clear'] = 'te wissen geheimen';
 
         return $names;
     }

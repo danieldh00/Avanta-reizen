@@ -36,4 +36,5 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   standaardwaarde. Alleen afwijkende waarden staan in de tabel `settings`.
 - Opslaan gebeurt per sectie in één transactie met één auditregel (`settings.updated`, alleen de gewijzigde sleutels).
   Geheimen (`SettingType::Secret`) staan versleuteld met `APP_KEY` in de database, gaan nooit naar de SPA (alleen
-  `is_set`) en blijven ongewijzigd bij een leeg veld.
+  `is_set`) en blijven ongewijzigd bij een leeg veld; wissen kan alleen expliciet met `{"clear": ["<sleutel>"]}`.
+- Webadressen in instellingen moeten met `https://` beginnen.
