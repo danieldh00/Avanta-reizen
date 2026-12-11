@@ -2,9 +2,11 @@
 
 namespace App\Domains\Media;
 
+use App\Domains\Trips\TripCategory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -65,6 +67,16 @@ class Media extends Model
             'height' => 'integer',
             'bytes' => 'integer',
         ];
+    }
+
+    /**
+     * The countries shown on this photo (table media_countries, migration 0008).
+     *
+     * @return BelongsToMany<TripCategory, $this>
+     */
+    public function countries(): BelongsToMany
+    {
+        return $this->belongsToMany(TripCategory::class, 'media_countries', 'media_id', 'category_id');
     }
 
     /**

@@ -41,6 +41,8 @@ final class MediaPresenter
                 array_keys($media->variantUrls()),
                 array_values($media->variantUrls()),
             ),
+            'countries' => $media->countries()->orderBy('name')->get(['trip_categories.id', 'trip_categories.name'])
+                ->map(fn ($country): array => ['id' => $country->id, 'name' => $country->name])->all(),
             'updated_at' => $media->updated_at->toIso8601String(),
         ];
     }
