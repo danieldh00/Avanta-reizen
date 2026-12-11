@@ -13,6 +13,7 @@ use App\Domains\Media\ProcessUploadJob;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -276,5 +277,25 @@ class MediaApiTest extends TestCase
         $job->handle(app(ImageProcessor::class));
 
         $this->assertSame(MediaStatus::Failed, $processing->refresh()->status);
+    }
+
+    public function test_the_countries_for_a_photo_are_listed_for_the_right_media_only(): void
+    {
+        $this->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')->assertUnauthorized();
+        $accounting = User::factory()->role(Role::Accounting)->create();
+        $this->actingAs($accounting)->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')->assertForbidden();
+
+        // An editor has "media" but not "reizen", and still gets the countries: only id and name, sorted by name.
+        $items = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->getJson('/api/media/landen')
+            ->assertOk()->collect('items');
+        $this->assertCount(250, $items);
+        $first = $items->first();
+        $this->assertIsArray($first);
+        $this->assertSame(['id', 'name'], array_keys($first));
+        // Sorted by the database collation, as the other lists are.
+        $names = $items->pluck('name')->all();
+        $expected = DB::table('trip_categories')->where('kind', 'bestemming')->orderBy('name')->pluck('name')->all();
+        $this->assertSame($expected, $names);
+        $this->assertContains('Nederland', $names);
     }
 }
