@@ -13,6 +13,7 @@ Wordt in elke PR van de ombouw bijgewerkt, vóór de merge. Plan: omzetplan in d
 |---|---|---|
 | 0.1 | Monorepo-skelet en ADR's | #178 |
 | 0.1b | CI-jobs `backend` (Pint, PHPUnit op PostgreSQL, composer audit) en `frontend` (vue-tsc, build, npm audit); Claude-reviews ook voor `backend/`, `frontend/`, `ops/` | (deze PR) |
+| 0.5 | Docker en strangler-proxy: app-image (PHP-FPM 8.5), web-image (nginx + SPA), `ops/docker-compose.yml` met oude app erachter, smoke-test | (deze PR) |
 
 ## Volgende
 CI-jobs `backend` en `frontend` + reviews ook voor de nieuwe mappen · 0.2 kwaliteitspoorten backend · 0.3 kwaliteitspoorten frontend · 0.4 CI en vangrails · 0.5 Docker en proxy ·

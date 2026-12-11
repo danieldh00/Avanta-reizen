@@ -1,0 +1,97 @@
+#!/bin/sh
+# Smoke test of the strangler proxy: checks per path that the right stack answers, with the expected headers, and
+# (with --containers) that the containers run unprivileged on a read-only root filesystem.
+# Usage: ./smoke-test.sh [--containers] [base-url]     default base-url: http://127.0.0.1:8080
+set -u
+
+containers=false
+if [ "${1:-}" = "--containers" ]; then
+  containers=true
+  shift
+fi
+base=${1:-http://127.0.0.1:${WEB_HOST_PORT:-8080}}
+failures=0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+pass() { echo "ok    $1"; }
+fail() { echo "FOUT  $1"; failures=$((failures + 1)); }
+
+# fetch <path>: stores status in $status, headers in $tmp/headers, body in $tmp/body.
+fetch() {
+  status=$(curl -sS -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' "$base$1" 2>/dev/null) || status=000
+}
+header() { grep -i "^$1:" "$tmp/headers" | head -n 1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//'; }
+expect() { # expect <description> <condition...>
+  description=$1
+  shift
+  if "$@"; then pass "$description"; else fail "$description"; fi
+}
+body_has() { grep -q "$1" "$tmp/body"; }
+header_has() { header "$1" | grep -qi "$2"; }
+header_absent() { [ -z "$(header "$1")" ]; }
+
+echo "Smoke test against $base"
+
+fetch /up
+expect "/up -> Laravel answers 200" [ "$status" = 200 ]
+expect "/up -> nginx security headers" header_has X-Frame-Options DENY
+expect "/up -> no X-Powered-By" header_absent X-Powered-By
+
+fetch /api/status
+expect "/api/status -> Laravel route answers 200" [ "$status" = 200 ]
+expect "/api/status -> JSON body" body_has '"name"'
+
+fetch /api/smoke-test-unknown
+expect "/api/... -> Laravel answers 404" [ "$status" = 404 ]
+expect "/api/... -> JSON, not HTML" header_has Content-Type application/json
+expect "/api/... -> API content security policy" header_has Content-Security-Policy "default-src 'none'"
+
+fetch /sanctum/csrf-cookie
+expect "/sanctum/... -> handled by Laravel (JSON)" header_has Content-Type application/json
+
+fetch /api/health
+expect "/api/health -> existing app answers 200" [ "$status" = 200 ]
+expect "/api/health -> existing app is healthy" body_has '"ok":true'
+
+fetch /
+expect "/ -> existing app answers 200" [ "$status" = 200 ]
+expect "/ -> HTML" header_has Content-Type text/html
+expect "/ -> existing app's own security policy" header_has Content-Security-Policy "default-src"
+expect "/ -> nginx version hidden" sh -c "! grep -qi '^server: nginx/' '$tmp/headers'"
+
+fetch /app/inloggen/
+expect "/app/inloggen/ -> existing CRM" [ "$status" = 200 ]
+
+fetch /nieuw/
+expect "/nieuw/ -> SPA shell" body_has 'id="app"'
+expect "/nieuw/ -> SPA content security policy" header_has Content-Security-Policy "script-src 'self'"
+expect "/nieuw/ -> not cached" header_has Cache-Control no-store
+
+asset=$(sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
+if [ -n "$asset" ]; then
+  fetch "$asset"
+  expect "$asset -> 200" [ "$status" = 200 ]
+  expect "$asset -> cached immutable" header_has Cache-Control immutable
+else
+  fail "/nieuw/ -> no /assets/*.js in the SPA shell"
+fi
+
+fetch /assets/does-not-exist.js
+expect "/assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
+
+if $containers; then
+  cd "$(dirname "$0")"
+  for service in app worker scheduler web legacy; do
+    uid=$(docker compose exec -T "$service" id -u 2>/dev/null | tr -d '\r')
+    expect "$service runs as non-root (uid ${uid:-?})" [ -n "$uid" ] && [ "$uid" != 0 ]
+    expect "$service has a read-only root filesystem" \
+      sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
+  done
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures check(s) failed"
+  exit 1
+fi
+echo "All checks passed"
