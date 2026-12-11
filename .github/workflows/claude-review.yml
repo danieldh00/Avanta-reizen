@@ -12,7 +12,7 @@ name: Claude-review
 # Kosten zo laag mogelijk (elke run is betaald):
 # - De stap "Wat is gewijzigd" kijkt welke bestanden de PR (bij een push: alleen die push) raakt. Raakt dat geen
 #   code (alleen docs, tests, afbeeldingen) dan slaagt de job zonder review; de securityreview draait alleen bij
-#   wijzigingen in app/, deploy/ of de Docker-bestanden.
+#   wijzigingen in app/, backend/, frontend/, ops/, deploy/ of de Docker-bestanden.
 # - Model per soort run via repository-variabelen (staan bewust niet in de code): CLAUDE_REVIEW_MODEL voor de
 #   eerste, volledige review (PR geopend of klaar voor review) en CLAUDE_REVIEW_MODEL_PUSH voor de lichtere review
 #   van een volgende push. Leeg = standaardmodel van de action (duurder).
@@ -74,7 +74,7 @@ jobs:
           # Review nodig = er is code gewijzigd, behalve als dat alleen het veld "version" in package.json/package-lock.json is
           # (een versie-bump). Een ontbrekende diff of een andere regel in die bestanden telt als code. De job slaagt dan
           # zonder review, zodat de verplichte check niet ontbreekt.
-          needs_review=$(echo "$objects" | jq -s --arg re '^(app/|tools/|deploy/|scripts/|docker-compose\.yml|Dockerfile)' '
+          needs_review=$(echo "$objects" | jq -s --arg re '^(app/|backend/|frontend/|ops/|tools/|deploy/|scripts/|docker-compose\.yml|Dockerfile)' '
             [ .[] | select(.filename | test($re)) ] as $code
             | ($code | length) > 0
               and ($code | all(
@@ -175,7 +175,7 @@ jobs:
             model="$MODEL_FULL"
           fi
           echo "$files"
-          relevant=$(echo "$files" | grep -Ev '(^|/)vendor/|\.(png|jpe?g|webp|svg|woff2?)$' | grep -E '^(app/|deploy/|docker-compose\.yml|Dockerfile)' || true)
+          relevant=$(echo "$files" | grep -Ev '(^|/)vendor/|\.(png|jpe?g|webp|svg|woff2?)$' | grep -E '^(app/|backend/|frontend/|ops/|deploy/|docker-compose\.yml|Dockerfile)' || true)
           if [ -n "$relevant" ]; then
             echo "review=true" >> "$GITHUB_OUTPUT"
           else
