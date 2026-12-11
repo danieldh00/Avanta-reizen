@@ -86,7 +86,7 @@ remote_status() {
   done
   # De tunnel stuurt naar de alias avanta-app; die hoort alleen bij nginx (avanta-web-1).
   aliased="$(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.Aliases}}{{end}}' 2>/dev/null \
-    | grep -E '[[ ]avanta-app[] ]' | cut -d' ' -f1 | tr -d / | tr '\n' ' ')"
+    | grep -E '[[ ]avanta-app[] ]' | cut -d' ' -f1 | tr -d / | tr '\n' ' ')" || aliased=""
   if [[ "$aliased" == "avanta-web-1 " ]]; then ok "tunnelalias avanta-app hoort bij avanta-web-1"
   else fail "tunnelalias avanta-app hoort bij: ${aliased:-geen enkele container} (verwacht: avanta-web-1)"; fi
 
