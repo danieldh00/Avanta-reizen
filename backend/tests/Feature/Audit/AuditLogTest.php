@@ -9,6 +9,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
 /**
@@ -64,5 +66,62 @@ class AuditLogTest extends TestCase
     {
         $this->expectException(QueryException::class);
         DB::statement('TRUNCATE audit_log');
+    }
+
+    public function test_purge_removes_only_entries_past_the_retention_period(): void
+    {
+        $old = $this->entryAt(now()->subMonths(AuditLog::RETENTION_MONTHS)->subDay());
+        $recent = $this->entryAt(now()->subMonths(AuditLog::RETENTION_MONTHS)->addDay());
+
+        $this->assertSame(1, app(AuditLog::class)->purgeExpired());
+
+        $this->assertFalse(DB::table('audit_log')->where('id', $old)->exists());
+        $this->assertTrue(DB::table('audit_log')->where('id', $recent)->exists());
+    }
+
+    public function test_the_purge_setting_does_not_allow_deleting_recent_entries(): void
+    {
+        $entry = app(AuditLog::class)->record('test.action');
+
+        $this->expectException(QueryException::class);
+        DB::transaction(function () use ($entry): void {
+            DB::statement("SELECT set_config('avanta.audit_purge', 'on', true)");
+            DB::table('audit_log')->where('id', $entry->id)->delete();
+        });
+    }
+
+    public function test_old_entries_cannot_be_deleted_without_the_purge_setting(): void
+    {
+        $old = $this->entryAt(now()->subMonths(AuditLog::RETENTION_MONTHS + 1));
+
+        $this->expectException(QueryException::class);
+        DB::table('audit_log')->where('id', $old)->delete();
+    }
+
+    public function test_the_purge_command_reports_the_number_removed(): void
+    {
+        $this->entryAt(now()->subMonths(AuditLog::RETENTION_MONTHS + 2));
+
+        $command = $this->artisan('audit:purge');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutput('Verwijderd: 1')->assertSuccessful();
+    }
+
+    public function test_a_user_with_audit_entries_can_still_be_deleted(): void
+    {
+        $user = User::factory()->create();
+        $entry = app(AuditLog::class)->record('test.action', $user->id, $user);
+
+        $user->delete();
+
+        $this->assertSame($user->id, AuditEntry::query()->findOrFail($entry->id)->actor_id);
+    }
+
+    private function entryAt(\DateTimeInterface $moment): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('audit_log')->insert(['id' => $id, 'occurred_at' => $moment, 'action' => 'test.old']);
+
+        return $id;
     }
 }

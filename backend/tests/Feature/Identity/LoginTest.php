@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditEntry;
 use App\Domains\Identity\User;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
@@ -63,6 +64,19 @@ class LoginTest extends TestCase
         $entry = AuditEntry::query()->where('action', 'auth.failed')->sole();
         $this->assertNull($entry->subject_id);
         $this->assertSame(['reason' => 'invalid_credentials'], $entry->metadata);
+    }
+
+    public function test_an_unknown_address_still_checks_a_password_hash(): void
+    {
+        // Equal work for unknown and known addresses: the response time must not reveal which addresses exist.
+        $hasher = Hash::spy();
+        $hasher->shouldReceive('make')->andReturn('dummy-hash');
+
+        $this->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/auth/login', ['email' => 'niemand@example.com', 'password' => 'whatever-password'])
+            ->assertUnprocessable();
+
+        $hasher->shouldHaveReceived('check')->once()->with('whatever-password', 'dummy-hash');
     }
 
     public function test_login_is_limited_to_five_attempts_per_minute(): void

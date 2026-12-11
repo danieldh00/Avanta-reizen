@@ -16,6 +16,8 @@ use Laravel\Fortify\Fortify;
  */
 class IdentityServiceProvider extends ServiceProvider
 {
+    private ?string $dummyHash = null;
+
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
@@ -41,13 +43,28 @@ class IdentityServiceProvider extends ServiceProvider
     }
 
     /**
+     * A hash with the current cost settings, made once per process, to compare against for unknown addresses.
+     */
+    private function dummyHash(): string
+    {
+        return $this->dummyHash ??= Hash::make('timing-equaliser');
+    }
+
+    /**
      * Checks the credentials. The remember flag is only honoured for users that may stay logged in; the request is
      * adjusted before Fortify passes the flag on to the guard.
      */
     private function authenticate(Request $request): ?User
     {
+        $password = $request->string('password')->value();
         $user = User::query()->where('email', $request->string('email')->lower()->value())->first();
-        if ($user === null || ! Hash::check($request->string('password')->value(), $user->password)) {
+        if ($user === null) {
+            // Same work as for a wrong password, so the response time does not reveal which addresses exist.
+            Hash::check($password, $this->dummyHash());
+
+            return null;
+        }
+        if (! Hash::check($password, $user->password)) {
             return null;
         }
 

@@ -30,8 +30,8 @@ Nog geen schermen om te meten; de eerste meting volgt bij 0.7 (loginscherm tegen
 
 ## Nog te doen binnen fase 0
 - 0.7 deel 2: inlogscherm in de SPA en e2e-test van inloggen.
-- Vóór livegang: bewaartermijn auditlog (24 maanden) als eigen opruimtaak; maximaal één dag ingelogd voor rollen met
-  `gegevens.*`-rechten zodra er rollen zijn (fase 1).
+- Planner (`php artisan schedule:work` of cron) in de containers van `ops/`, zodat `audit:purge` dagelijks draait.
+- Maximaal één dag ingelogd voor rollen met `gegevens.*`-rechten zodra er rollen zijn (fase 1).
 
 ## Open voor Daniël
 - Afvinklijst GitHub-instellingen (`docs/GITHUB-INSTELLINGEN.md`): verplichte controles `backend`, `frontend`,

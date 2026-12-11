@@ -6,9 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Append-only audit log: who did what, when and from where. A trigger refuses UPDATE and DELETE, and TRUNCATE is
- * refused as well, so a row can never be changed or removed through the application or by accident. Never store
- * passwords, tokens or the content of personal data here; metadata holds ids and reasons only.
+ * Append-only audit log: who did what, when and from where. A trigger refuses UPDATE and TRUNCATE always, and DELETE
+ * unless it is the retention purge (AuditLog::purgeExpired): that sets the transaction setting avanta.audit_purge and
+ * may only remove rows older than 24 months. Never store passwords, tokens or the content of personal data here;
+ * metadata holds ids and reasons only.
+ *
+ * actor_id is deliberately not a foreign key: a user must stay erasable (GDPR art. 17) while their audit rows stay.
+ * After erasure the id no longer resolves to a person.
  */
 return new class extends Migration
 {
@@ -17,7 +21,7 @@ return new class extends Migration
         Schema::create('audit_log', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestampTz('occurred_at')->useCurrent()->index();
-            $table->foreignUuid('actor_id')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->uuid('actor_id')->nullable()->index();
             $table->text('action')->index();
             $table->text('subject_type')->nullable();
             $table->uuid('subject_id')->nullable();
@@ -29,6 +33,11 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             CREATE OR REPLACE FUNCTION audit_log_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
+                IF TG_OP = 'DELETE'
+                    AND current_setting('avanta.audit_purge', true) = 'on'
+                    AND OLD.occurred_at < now() - interval '24 months' THEN
+                    RETURN OLD;
+                END IF;
                 RAISE EXCEPTION 'audit_log is append-only (% not allowed)', TG_OP;
             END;
             $$;

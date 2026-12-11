@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Audit\PurgeAuditLogCommand;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([PurgeAuditLogCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA mode: requests from the SPA's own origin get the session cookie and CSRF protection.
         $middleware->statefulApi();
