@@ -30,6 +30,7 @@ expect() { # expect <description> <condition...>
 body_has() { grep -q "$1" "$tmp/body"; }
 header_has() { header "$1" | grep -qi "$2"; }
 header_absent() { [ -z "$(header "$1")" ]; }
+is_non_root_uid() { [ -n "$1" ] && [ "$1" != 0 ]; }
 
 echo "Smoke test against $base"
 
@@ -81,15 +82,16 @@ fi
 fetch /spa-assets/does-not-exist.js
 expect "/spa-assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
 
-# Burst of 80 parallel requests: nginx must start answering 429 (limit 20/s, burst 40).
-limited=$(seq 1 80 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$base/api/status" | grep -c '^429$' || true)
+# Burst of 80 parallel requests: nginx must start answering 429 (limit 20/s, burst 40). An unknown path, so Laravel's
+# own per-route throttle (e.g. on /api/status) is not used up for the next run.
+limited=$(seq 1 80 | xargs -P 40 -I{} curl -s -o /dev/null -w '%{http_code}\n' "$base/api/smoke-test-burst" | grep -c '^429$' || true)
 expect "/api/... -> rate limited under a burst ($limited x 429)" [ "$limited" -gt 0 ]
 
 if $containers; then
   cd "$(dirname "$0")"
   for service in api worker scheduler web app; do
     uid=$(docker compose exec -T "$service" id -u 2>/dev/null | tr -d '\r')
-    expect "$service runs as non-root (uid ${uid:-?})" [ -n "$uid" ] && [ "$uid" != 0 ]
+    expect "$service runs as non-root (uid ${uid:-?})" is_non_root_uid "$uid"
     expect "$service has a read-only root filesystem" \
       sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
   done

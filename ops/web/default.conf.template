@@ -31,10 +31,10 @@ map $forwarded_proto $hsts_header {
 # container is found again without restarting nginx.
 resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
 
+# No keepalive to php-fpm: a kept FastCGI connection occupies a php-fpm child, which starves the pool under load.
 upstream laravel {
     zone laravel 64k;
     server ${API_UPSTREAM} resolve;
-    keepalive 8;
 }
 
 upstream legacy {
