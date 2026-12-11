@@ -22,6 +22,10 @@ class AuthAuditSubscriber
         $user = $event->user;
         $id = $user instanceof User ? $user->id : null;
         $this->audit->record('auth.login', $id, $user instanceof User ? $user : null, ['remember' => $event->remember]);
+        if ($user instanceof User) {
+            // Shown in user management; saveQuietly so updated_at keeps meaning "changed by someone".
+            $user->forceFill(['last_login_at' => now()])->saveQuietly();
+        }
     }
 
     public function handleFailed(Failed $event): void

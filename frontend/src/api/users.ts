@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { api } from './http';
+
+/**
+ * User management (/api/gebruikers, right `gebruikers`) and accepting an invitation (/api/auth/uitnodiging).
+ * The server checks every right and refuses changing one's own role, blocking oneself and removing the last
+ * administrator; those refusals come back as field errors.
+ */
+
+export const managedUserSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.email(),
+  role: z.string().nullable(),
+  role_label: z.string().nullable(),
+  blocked: z.boolean(),
+  invite_pending: z.boolean(),
+  last_login_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export type ManagedUser = z.infer<typeof managedUserSchema>;
+
+const listSchema = z.object({ data: z.array(managedUserSchema) });
+const oneSchema = z.object({ data: managedUserSchema });
+
+/** The values of the user form; an empty role means no rights. */
+export interface UserInput {
+  name: string;
+  email: string;
+  role: string;
+}
+
+/** The roles of the CRM, in the order of the role list in the old CRM. */
+export const ROLE_OPTIONS = [
+  { value: 'beheerder', label: 'Beheerder' },
+  { value: 'kantoor', label: 'Kantoor' },
+  { value: 'reisleider', label: 'Reisleider' },
+  { value: 'boekhouding', label: 'Boekhouding' },
+  { value: 'redacteur', label: 'Redacteur' },
+] as const;
+
+const roleOrNull = (role: string): string | null => (role === '' ? null : role);
+
+export async function listUsers(): Promise<ManagedUser[]> {
+  return (await api.request('/api/gebruikers', { schema: listSchema })).data;
+}
+
+/** Creates the user and sends the invitation mail. */
+export async function inviteUser(input: UserInput): Promise<ManagedUser> {
+  const body = { name: input.name.trim(), email: input.email.trim(), role: roleOrNull(input.role) };
+  return (await api.request('/api/gebruikers', { method: 'POST', body, schema: oneSchema })).data;
+}
+
+export async function updateUser(id: string, input: UserInput): Promise<ManagedUser> {
+  const body = { name: input.name.trim(), role: roleOrNull(input.role) };
+  return (await api.request(`/api/gebruikers/${id}`, { method: 'PATCH', body, schema: oneSchema })).data;
+}
+
+export async function setBlocked(id: string, blocked: boolean): Promise<ManagedUser> {
+  const action = blocked ? 'blokkeren' : 'deblokkeren';
+  return (await api.request(`/api/gebruikers/${id}/${action}`, { method: 'POST', schema: oneSchema })).data;
+}
+
+export async function resendInvite(id: string): Promise<void> {
+  await api.request(`/api/gebruikers/${id}/uitnodiging`, { method: 'POST', schema: oneSchema });
+}
+
+/** The first password, with the token and address from the invitation link. */
+export async function acceptInvite(input: {
+  email: string;
+  token: string;
+  password: string;
+  confirmation: string;
+}): Promise<string> {
+  const body = {
+    email: input.email,
+    token: input.token,
+    password: input.password,
+    password_confirmation: input.confirmation,
+  };
+  const response = await api.request('/api/auth/uitnodiging', {
+    method: 'POST',
+    body,
+    schema: z.object({ message: z.string() }),
+    handleUnauthorized: false,
+  });
+  return response.message;
+}

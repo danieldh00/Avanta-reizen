@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Domains\Users;
+
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * /api/gebruikers: list, invite, change name and role, block and unblock (right `gebruikers`, see users-routes.php).
+ * The answer never holds a password, token or 2FA data.
+ */
+class UserController
+{
+    public function __construct(private readonly UserManager $users) {}
+
+    public function index(): JsonResponse
+    {
+        $users = User::query()
+            ->select(['id', 'name', 'email', 'role', 'email_verified_at', 'blocked_at', 'last_login_at', 'created_at'])
+            ->orderBy('name')
+            ->get();
+
+        return response()->json(['data' => $users->map(fn (User $user): array => $this->present($user))->all()]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        // Addresses are stored in lower case (CHECK users_email_lower); compare them that way as well.
+        $request->merge(['email' => mb_strtolower($request->string('email')->value())]);
+        $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'email' => ['required', 'string', 'email:rfc', 'max:254', Rule::unique('users', 'email')],
+            'role' => ['nullable', Rule::enum(Role::class)],
+        ]);
+
+        $user = $this->users->invite(
+            $this->actor($request),
+            $request->string('name')->trim()->value(),
+            $request->string('email')->value(),
+            $this->role($request->input('role')),
+        );
+
+        return response()->json(['data' => $this->present($user)], 201);
+    }
+
+    public function update(Request $request, User $user): JsonResponse
+    {
+        $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'role' => ['present', 'nullable', Rule::enum(Role::class)],
+        ]);
+        $user = $this->users->update(
+            $this->actor($request),
+            $user,
+            $request->string('name')->trim()->value(),
+            $this->role($request->input('role')),
+        );
+
+        return response()->json(['data' => $this->present($user)]);
+    }
+
+    public function block(Request $request, User $user): JsonResponse
+    {
+        return response()->json(['data' => $this->present($this->users->block($this->actor($request), $user))]);
+    }
+
+    public function unblock(Request $request, User $user): JsonResponse
+    {
+        return response()->json(['data' => $this->present($this->users->unblock($this->actor($request), $user))]);
+    }
+
+    public function resendInvite(Request $request, User $user): JsonResponse
+    {
+        $this->users->resendInvite($this->actor($request), $user);
+
+        return response()->json(['data' => $this->present($user)]);
+    }
+
+    /** @return array<string, string|bool|null> */
+    private function present(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role?->value,
+            'role_label' => $user->role?->label(),
+            'blocked' => $user->isBlocked(),
+            'invite_pending' => $user->hasPendingInvite(),
+            'last_login_at' => $user->last_login_at?->toIso8601String(),
+            'created_at' => $user->created_at->toIso8601String(),
+        ];
+    }
+
+    private function role(mixed $value): ?Role
+    {
+        return is_string($value) && $value !== '' ? Role::from($value) : null;
+    }
+
+    private function actor(Request $request): User
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return $actor;
+    }
+}

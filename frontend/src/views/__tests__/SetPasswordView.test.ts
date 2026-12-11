@@ -1,0 +1,87 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { ApiValidationError } from '@/api/errors';
+import { expectNoAxeViolations } from '@/components/__tests__/axe';
+import SetPasswordView from '../SetPasswordView.vue';
+
+const acceptInvite = vi.hoisted(() => vi.fn());
+// A made-up passphrase, no real secret.
+const phrase = 'zomer-tent-kompas-42';
+vi.mock('@/api/users', () => ({ acceptInvite }));
+
+async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/wachtwoord-instellen', component: SetPasswordView },
+      { path: '/inloggen', name: 'login', component: { template: '<p />' } },
+    ],
+  });
+  await router.push(path);
+  await router.isReady();
+  return mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body });
+}
+
+const LINK = '/wachtwoord-instellen?token=abc&email=kim%40example.com';
+
+describe('SetPasswordView', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('says so when the link is incomplete', async () => {
+    const wrapper = await mountAt('/wachtwoord-instellen?token=abc');
+    expect(wrapper.text()).toContain('Deze link is onvolledig');
+    expect(wrapper.find('form').exists()).toBe(false);
+  });
+
+  it('sets the password and links to the login screen', async () => {
+    acceptInvite.mockResolvedValueOnce('Je wachtwoord is ingesteld. Je kunt nu inloggen.');
+    const wrapper = await mountAt(LINK);
+    await expectNoAxeViolations(wrapper);
+
+    const [password, confirmation] = wrapper.findAll('input[type="password"]');
+    await password?.setValue(phrase);
+    await confirmation?.setValue(phrase);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(acceptInvite).toHaveBeenCalledWith({
+      email: 'kim@example.com',
+      token: 'abc',
+      password: phrase,
+      confirmation: phrase,
+    });
+    expect(wrapper.text()).toContain('Je wachtwoord is ingesteld.');
+    expect(wrapper.get('a').attributes('href')).toBe('/inloggen');
+  });
+
+  it('shows an expired link and password errors, and clears the fields', async () => {
+    const wrapper = await mountAt(LINK);
+    acceptInvite.mockRejectedValueOnce(
+      new ApiValidationError('Deze link is ongeldig of verlopen.', { email: ['Deze link is ongeldig of verlopen.'] }),
+    );
+    await wrapper.findAll('input[type="password"]')[0]?.setValue('iets');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Deze link is ongeldig of verlopen.');
+    expect((wrapper.findAll('input[type="password"]')[0]?.element as HTMLInputElement).value).toBe('');
+
+    acceptInvite.mockRejectedValueOnce(
+      new ApiValidationError('Te kort.', { password: ['Het wachtwoord moet minimaal 12 tekens zijn.'] }),
+    );
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('minimaal 12 tekens');
+  });
+
+  it('shows a general error', async () => {
+    const wrapper = await mountAt(LINK);
+    acceptInvite.mockRejectedValueOnce(new Error('offline'));
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Er ging iets mis');
+  });
+});

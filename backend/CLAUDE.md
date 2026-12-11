@@ -11,6 +11,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `app/Domains/Identity/` | gebruikers, inloggen (Fortify headless, Sanctum SPA), "ingelogd blijven" per rol, `user:create`; rollen (`Role`) en rechten (`Permission`, één Gate per recht) |
 | `app/Domains/Settings/` | instellingen: velddefinities per groep in `SettingsRegistry` (registreren in de provider van het domein), waarden via `SettingsService::get`, API `/api/instellingen` (recht `systeem`) |
 | `config/filesystems.php` | disks `media` (fotobibliotheek, alleen schijf + back-up, URL `MEDIA_URL`) en `media-incoming` (uploads voor de verwerkingsjob, niet publiek) |
+| `app/Domains/Users/` | gebruikersbeheer `/api/gebruikers` (recht `gebruikers`, `UserManager`: uitnodigen, rol, blokkeren, met audit; niemand wijzigt de eigen rol of blokkeert zichzelf, de laatste actieve beheerder blijft), uitnodiging accepteren `/api/auth/uitnodiging` (broker `invites`, 72 uur), wachtwoordregels `Password::defaults()` (12 tekens, lekcontrole die open faalt) |
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`) |
 | `app/Domains/System/` | `/api/status` |
