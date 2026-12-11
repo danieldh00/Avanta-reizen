@@ -82,6 +82,7 @@ niet deze tabel (alleen een nieuwe map krijgt hier een regel).
 | `app/tools/layout-compare.js` | DOM-meting nieuw tegen live op 1440/375 (referentie `test/fixtures/layout-live.json`, test met `LAYOUT_BASE_URL`) |
 | `app/test/` | `node --test`, één `<onderwerp>.test.js` per module of scherm (bijv. `payments.test.js`, `cms-faq.test.js`); `units.test.js` zonder database, de rest met PostgreSQL via `TEST_DATABASE_URL`; `helpers/`, `fixtures/` |
 | `changes/`, `tools/`, `tests/` | releasenotes-fragmenten en het releasescript (root) |
+| `backend/`, `frontend/` | nieuwe stack in opbouw (Laravel-API en Vue-SPA, strangler naast `app/`); besluiten in `docs/adr/`, stand in `docs/STAND.md`. Code, identifiers en codecommentaar daar in het Engels; docs en UI-teksten in het Nederlands |
 
 Regels:
 - **HTML altijd via `html\`…\``** (escapet alles); `raw()` alleen voor HTML die bij de import door `sanitizeHtml` is gegaan.
