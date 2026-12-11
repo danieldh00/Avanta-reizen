@@ -5,12 +5,15 @@
 return [
     'accepted' => ':Attribute moet worden geaccepteerd.',
     'array' => ':Attribute moet een lijst zijn.',
+    'between' => [
+        'numeric' => ':Attribute moet tussen :min en :max liggen.',
+    ],
     'boolean' => ':Attribute moet ja of nee zijn.',
     'confirmed' => ':Attribute komt niet overeen met de bevestiging.',
     'date' => ':Attribute is geen geldige datum.',
     'email' => ':Attribute is geen geldig e-mailadres.',
     'exists' => 'De gekozen :attribute bestaat niet.',
-    'in' => 'De gekozen :attribute is ongeldig.',
+    'in' => ':Attribute: kies een van de mogelijkheden.',
     'integer' => ':Attribute moet een geheel getal zijn.',
     'max' => [
         'numeric' => ':Attribute mag niet groter zijn dan :max.',
@@ -25,9 +28,12 @@ return [
     'password' => [
         'uncompromised' => 'Dit wachtwoord komt voor in een bekend datalek. Kies een ander wachtwoord.',
     ],
+    'not_regex' => ':Attribute bevat ongeldige tekens.',
+    'regex' => ':Attribute heeft niet de juiste vorm.',
     'required' => ':Attribute is verplicht.',
     'string' => ':Attribute moet tekst zijn.',
     'unique' => ':Attribute is al in gebruik.',
+    'url' => ':Attribute is geen geldig webadres; begin met https://.',
     'uuid' => ':Attribute is geen geldige verwijzing.',
 
     'attributes' => [
