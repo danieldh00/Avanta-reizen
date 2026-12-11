@@ -45,7 +45,8 @@ Weigert de sandbox de downloads van `composer install`, haal dan de pakketten ui
   sessie 401, ontbrekend recht 403, record van een ander 404. Recht op een route met middleware `can:<recht>`
   (Gate-namen = waarden van `Permission`, dezelfde sleutels als het oude CRM). Rol `reisleider` heeft rechten alleen
   voor de eigen reizen (`Role::isTripScoped`): een lijst zonder filter op reis vraagt `hasGlobalPermission`, de query
-  filtert op de reizen van de reisleider. In tests: `User::factory()->role(Role::Office)`.
+  filtert op de reizen van de reisleider. `role` is bewust niet fillable: alleen expliciet zetten in code die het
+  recht `gebruikers` controleerde. In tests: `User::factory()->role(Role::Office)`.
 - **Auditlog**: elke beheeractie en elke inzage van bijzondere gegevens via `AuditLog::record`; nooit wachtwoorden,
   tokens of de inhoud van persoonsgegevens in metadata.
 - **Gevoelige velden** (`docs/adr/0006`, `docs/beveiliging/SLEUTELBELEID.md`): eigen cast in het kluisformaat van de

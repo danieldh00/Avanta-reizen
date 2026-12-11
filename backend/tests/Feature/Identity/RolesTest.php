@@ -5,6 +5,7 @@ namespace Tests\Feature\Identity;
 use App\Domains\Identity\Permission;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -102,5 +103,13 @@ class RolesTest extends TestCase
 
         $this->expectException(QueryException::class);
         DB::table('users')->where('id', $user->id)->update(['role' => 'superuser']);
+    }
+
+    public function test_a_role_cannot_be_mass_assigned_from_input(): void
+    {
+        // Request input passed to create() or fill() must never grant a role (privilege escalation).
+        $this->expectException(MassAssignmentException::class);
+
+        new User(['name' => 'X', 'email' => 'x@example.com', 'password' => 'secret-password', 'role' => 'beheerder']);
     }
 }

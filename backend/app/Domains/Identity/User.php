@@ -25,7 +25,9 @@ class User extends Authenticatable
     use HasFactory, HasUuids, Notifiable;
 
     /** @var list<string> */
-    protected $fillable = ['name', 'email', 'password', 'role'];
+    // `role` is not fillable on purpose: a role is only set explicitly by code that checked the right (user:create,
+    // later user management with the `gebruikers` right), never from request input.
+    protected $fillable = ['name', 'email', 'password'];
 
     /** @var list<string> */
     protected $hidden = ['password', 'remember_token'];

@@ -43,12 +43,9 @@ class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
-        $user = User::create([
-            'email' => $email,
-            'name' => $name,
-            'password' => $password,
-            'role' => is_string($role) && $role !== '' ? Role::from($role) : null,
-        ]);
+        $user = new User(['email' => $email, 'name' => $name, 'password' => $password]);
+        $user->role = is_string($role) && $role !== '' ? Role::from($role) : null;
+        $user->save();
         $this->info("Gebruiker aangemaakt: {$user->id}");
 
         return self::SUCCESS;

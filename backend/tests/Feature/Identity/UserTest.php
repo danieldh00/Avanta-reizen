@@ -38,10 +38,10 @@ class UserTest extends TestCase
     public function test_only_users_without_rights_on_special_data_may_stay_logged_in(): void
     {
         $this->assertTrue((new User)->mayStayLoggedIn());
-        $this->assertTrue((new User(['role' => Role::Editor]))->mayStayLoggedIn());
-        $this->assertTrue((new User(['role' => Role::Accounting]))->mayStayLoggedIn());
-        $this->assertFalse((new User(['role' => Role::Office]))->mayStayLoggedIn());
-        $this->assertFalse((new User(['role' => Role::TripLeader]))->mayStayLoggedIn());
-        $this->assertFalse((new User(['role' => Role::Administrator]))->mayStayLoggedIn());
+        $this->assertTrue((new User)->forceFill(['role' => Role::Editor])->mayStayLoggedIn());
+        $this->assertTrue((new User)->forceFill(['role' => Role::Accounting])->mayStayLoggedIn());
+        $this->assertFalse((new User)->forceFill(['role' => Role::Office])->mayStayLoggedIn());
+        $this->assertFalse((new User)->forceFill(['role' => Role::TripLeader])->mayStayLoggedIn());
+        $this->assertFalse((new User)->forceFill(['role' => Role::Administrator])->mayStayLoggedIn());
     }
 }
