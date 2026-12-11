@@ -94,6 +94,12 @@ jobs:
           echo "AVANTA_E2E_PASSWORD=$password" >> "$GITHUB_ENV"
           echo "AVANTA_E2E_EMAIL=e2e@example.com" >> "$GITHUB_ENV"
           printf '%s\n' "$password" | php artisan user:create e2e@example.com --name="E2E Kantoor" --password-stdin
+          # Second user with role beheerder (all rights) for screens that need a right; own password per run.
+          admin_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$admin_password"
+          echo "AVANTA_E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          echo "AVANTA_E2E_ADMIN_EMAIL=e2e-beheer@example.com" >> "$GITHUB_ENV"
+          printf '%s\n' "$admin_password" | php artisan user:create e2e-beheer@example.com --name="E2E Beheer" --role=beheerder --password-stdin
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/artisan.log"; exit 1
