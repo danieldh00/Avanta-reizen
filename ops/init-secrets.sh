@@ -27,3 +27,6 @@ create postgres_password hex_secret
 create app_db_password hex_secret
 create api_db_password hex_secret
 create app_key laravel_key
+# The existing app reads its whole connection URL from a file (DATABASE_URL_FILE), built from its role's password.
+app_database_url() { printf 'postgres://avanta_app:%s@db:5432/avanta' "$(cat "$dir/app_db_password")"; }
+create app_database_url app_database_url

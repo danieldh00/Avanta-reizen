@@ -125,15 +125,15 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    entrypoint: ["sh", "/ops/start.sh"]
     environment:
-      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
-      WEB_PROXY_IP: ${WEB_PROXY_IP:-172.30.80.10}
+      # The app (server and its CLIs) reads the full connection URL from this file; the password is not in compose.
+      DATABASE_URL_FILE: /run/secrets/app_database_url
+      # The only proxy the app trusts: the fixed address of nginx on the internal network.
+      TRUST_PROXY: ${WEB_PROXY_IP:-172.30.80.10}
       SITE_URL: ${SITE_URL:-http://localhost:8080}
       SITE_INDEXABLE: "false"
-    secrets: [app_db_password]
+    secrets: [app_database_url]
     volumes:
-      - ./app-start/start.sh:/ops/start.sh:ro
       - app-data:/data
     networks: [internal]
     depends_on:
@@ -152,12 +152,14 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      WEB_PORT: "8080"
+      # Port nginx listens on inside the container.
+      WEB_PORT: "${WEB_PORT:-8080}"
       # Address (or CIDR) of the proxy/tunnel in front whose X-Forwarded-For is trusted.
       TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
     ports:
-      # Only on this machine; the tunnel or reverse proxy in front takes it outside.
-      - "${WEB_BIND:-127.0.0.1}:${WEB_HOST_PORT:-8080}:8080"
+      # Only on this machine; the tunnel or reverse proxy in front takes it outside. WEB_HOST_PORT set but empty =
+      # any free port (the test environment reaches nginx through the tunnel network instead).
+      - "${WEB_BIND:-127.0.0.1}:${WEB_HOST_PORT-8080}:${WEB_PORT:-8080}"
     networks:
       internal:
         # Fixed, so the existing app can trust exactly this proxy (TRUST_PROXY accepts one exact address).
@@ -184,6 +186,8 @@ secrets:
     file: ${SECRETS_DIR:-./secrets}/postgres_password
   app_db_password:
     file: ${SECRETS_DIR:-./secrets}/app_db_password
+  app_database_url:
+    file: ${SECRETS_DIR:-./secrets}/app_database_url
   api_db_password:
     file: ${SECRETS_DIR:-./secrets}/api_db_password
   app_key:
