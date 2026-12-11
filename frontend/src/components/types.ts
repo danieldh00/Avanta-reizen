@@ -43,3 +43,9 @@ export interface SelectOption {
 
 /** Colour of a StatusBadge; each domain maps its own statuses to one of these. */
 export type BadgeTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger' | 'outline' | 'cancelled';
+
+/** A titled group of links in a SubNav (second-level menu inside a screen). */
+export interface SubNavGroup {
+  title: string;
+  items: readonly { label: string; to: string }[];
+}
