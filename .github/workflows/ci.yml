@@ -118,7 +118,7 @@ jobs:
         working-directory: app
         run: npm audit --omit=dev --audit-level=high
 
-  # Nieuwe stack, backend: codestijl (Pint) en PHPUnit op PostgreSQL (nooit SQLite), op PHP 8.5 zoals het image.
+  # Nieuwe stack, backend: codestijl (Pint), PHPStan level max en PHPUnit met dekking op PostgreSQL (nooit SQLite), op PHP 8.5 zoals het image.
   backend:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
@@ -143,19 +143,21 @@ jobs:
         with:
           php-version: "8.5"
           extensions: pdo_pgsql, intl, sodium
-          coverage: none
+          coverage: pcov
           tools: composer:v2
       - name: Afhankelijkheden backend
         run: composer install --no-interaction --no-progress --prefer-dist
       - name: Codestijl (Pint)
-        run: vendor/bin/pint --test
-      - name: Tests backend (PostgreSQL)
+        run: composer lint
+      - name: Statische analyse (PHPStan/Larastan, level max)
+        run: composer analyse
+      - name: Tests backend (PostgreSQL) met dekking minimaal 80%
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           DB_HOST: 127.0.0.1
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
-        run: php artisan test
+        run: php artisan test --coverage --min=80
       - name: Kwetsbaarheden in afhankelijkheden
         run: composer audit --no-dev --locked
 
