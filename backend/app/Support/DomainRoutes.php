@@ -20,6 +20,18 @@ final class DomainRoutes
     }
 
     /**
+     * The domain directories directly below the given path.
+     *
+     * @return list<string>
+     */
+    private static function directories(string $domainsPath): array
+    {
+        $directories = glob($domainsPath.'/*', GLOB_ONLYDIR);
+
+        return $directories === false ? [] : $directories;
+    }
+
+    /**
      * The route files of all domains, sorted by path.
      *
      * @return list<string>
@@ -31,8 +43,9 @@ final class DomainRoutes
         }
 
         $files = [];
-        foreach (File::directories($domainsPath) as $directory) {
-            foreach (File::glob($directory.'/*-routes.php') as $file) {
+        foreach (self::directories($domainsPath) as $directory) {
+            $matches = glob($directory.'/*-routes.php');
+            foreach ($matches === false ? [] : $matches as $file) {
                 $files[] = $file;
             }
         }
