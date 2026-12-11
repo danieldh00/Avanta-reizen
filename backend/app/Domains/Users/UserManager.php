@@ -5,6 +5,7 @@ namespace App\Domains\Users;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Domains\Identity\UserSessions;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  */
 class UserManager
 {
-    public function __construct(private readonly AuditLog $audit) {}
+    public function __construct(private readonly AuditLog $audit, private readonly UserSessions $sessions) {}
 
     /** Creates a user without a usable password and sends the invitation (queued mail). */
     public function invite(User $actor, string $name, string $email, ?Role $role): User
@@ -81,9 +82,7 @@ class UserManager
         return DB::transaction(function () use ($actor, $user): User {
             $this->guardLastAdministrator($user, 'user');
             $user->blocked_at = now()->toImmutable();
-            $user->setRememberToken(Str::random(60));
-            $user->save();
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+            $this->sessions->end($user);
             $this->audit->record('user.blocked', $actor->id, $user);
 
             return $user;

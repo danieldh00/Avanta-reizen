@@ -39,10 +39,30 @@ test('logging in returns to the CRM shell, logging out ends the session', async 
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
 
+  // Mijn account in the same session: details, password and logging out everywhere.
+  await page.goto('/app/account');
+  await expect(page.getByRole('heading', { name: 'Mijn account', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wachtwoord wijzigen' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
   await page.goto('/');
   await expect(page.getByText('Ingelogd als E2E Kantoor.')).toBeVisible();
   await page.getByRole('button', { name: 'Uitloggen' }).click();
   await expect(page).toHaveURL(/\/inloggen$/);
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Inloggen' })).toBeVisible();
+});
+
+test('forgotten password gives the same answer for every address', async ({ page }, testInfo) => {
+  await page.goto('/inloggen');
+  await page.getByRole('link', { name: 'Wachtwoord vergeten?' }).click();
+  await expect(page).toHaveURL(/\/wachtwoord-vergeten$/);
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.getByLabel('E-mailadres').fill(`onbekend-${testInfo.project.name}@example.com`);
+  await page.getByRole('button', { name: 'Link versturen' }).click();
+  await expect(page.getByText('Als dit adres bij ons bekend is')).toBeVisible();
+  await expectNoAxeViolations(page);
 });
