@@ -2,6 +2,8 @@
 
 namespace App\Domains\Mail;
 
+use App\Support\Net\PublicAddress;
+
 /**
  * Lets the app connect only to a mail server on a public address, like the current app: a setting can never make the
  * server talk to something inside its own network (SSRF). The host name is looked up once and the connection goes to
@@ -24,7 +26,7 @@ class MailHostGuard
             throw new MailHostRejected("De mailserver {$host} is niet te vinden. Controleer de servernaam.");
         }
         foreach ($addresses as $address) {
-            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (! PublicAddress::isPublic($address)) {
                 throw new MailHostRejected("De mailserver {$host} wijst naar een intern netwerkadres. De app verstuurt alleen via een mailserver op internet.");
             }
         }

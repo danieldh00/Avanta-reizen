@@ -109,7 +109,7 @@ class SettingsTransportTest extends TestCase
     public function test_the_guard_refuses_private_and_reserved_addresses(): void
     {
         $guard = new MailHostGuard;
-        foreach (['127.0.0.1', '10.1.2.3', '192.168.1.10', '172.16.0.1', '::1', '169.254.1.1'] as $address) {
+        foreach (['127.0.0.1', '10.1.2.3', '192.168.1.10', '172.16.0.1', '::1', '169.254.1.1', '100.64.0.1', '198.18.0.1'] as $address) {
             try {
                 $guard->publicAddress($address);
                 $this->fail("{$address} should be refused");

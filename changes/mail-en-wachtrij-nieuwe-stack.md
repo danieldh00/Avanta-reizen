@@ -12,7 +12,7 @@ titel: E-mail en wachtrij in de nieuwe stack (fase 3.1)
 - `backend/app/Domains/Mail`: instellingengroep `e-mail` (velden en standaarden als in de huidige app), standaardmailer
   `avanta` (`SettingsTransport`) die de mailserver per bericht uit de instellingen leest, afzender en antwoordadres zet
   en het logo inbedt; altijd TLS 1.2+ met gecontroleerd certificaat (STARTTLS verplicht), alleen naar een openbaar
-  adres en verbonden op het gecontroleerde adres (`MailHostGuard`, `MAIL_ALLOW_PRIVATE_HOSTS` voor lokaal). Testmail
+  adres en verbonden op het gecontroleerde adres (`MailHostGuard` met `Support/Net/PublicAddress`, ook CGNAT en IPv6 met een IPv4-adres erin geweigerd; `MAIL_ALLOW_PRIVATE_HOSTS` voor lokaal). Testmail
   `POST /api/e-mail/testmail`, alleen naar het eigen adres (recht
   `systeem`, 5/min en 30/dag, audit) met Nederlands advies op basis van de SMTP-code. Mail-opmaak in
   `resources/views/mail` (kleur met contrastcontrole, voettekst).
