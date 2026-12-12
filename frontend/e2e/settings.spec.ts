@@ -92,4 +92,13 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expect(page.getByText(/wachtend · \d+ mislukt/)).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Bewaartermijnen: the preview and the last rounds under the form (a round by hand is not run here: it would also
+  // clean up for the other viewport).
+  await page.goto('/app/beheer/instellingen/bewaartermijnen/avg');
+  await expect(page.getByRole('heading', { name: 'Bewaartermijnen: AVG en bewaartermijnen' })).toBeVisible();
+  await expect(page.getByText('Een ronde ruimt nu op:')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nu opschonen' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });

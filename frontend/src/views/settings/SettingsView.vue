@@ -10,6 +10,7 @@ import {
   type SettingValue,
 } from '@/api/settings';
 import { ApiValidationError } from '@/api/errors';
+import RetentionPanel from './RetentionPanel.vue';
 import TestMailForm from './TestMailForm.vue';
 import CaptchaPanel from './CaptchaPanel.vue';
 import {
@@ -176,6 +177,7 @@ async function save(values: Record<string, SettingValue>, clear: string[], confi
         <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
         <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
         <CaptchaPanel v-if="isCaptcha" />
+        <RetentionPanel v-if="section.group.id === 'bewaartermijnen'" :key="section.section.id" />
       </template>
     </section>
   </div>
