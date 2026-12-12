@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\ApiContract;
 use Tests\TestCase;
 
 /**
@@ -51,6 +52,7 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('data.1.invite_pending', false);
         $this->assertStringNotContainsString('password', $response->getContent() ?: '');
         $this->assertStringNotContainsString('remember_token', $response->getContent() ?: '');
+        ApiContract::assertMatches($response, 'users.index');
     }
 
     public function test_inviting_creates_the_user_and_sends_a_link(): void

@@ -18,6 +18,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `app/Domains/Trips/` | reistypes en landen (`trip_categories`, `media_countries`) en reizen (`trips` = één vertrek, `trip_category_links`, `trip_gallery`; recht `reizen`); `TripWriter` (velden + categorieën), `TripDirectory` voor andere domeinen, instellingengroep Reizen |
 | `app/Support/Vault/` | kluis voor gevoelige velden (`docs/beveiliging/SLEUTELBELEID.md`): `Vault` (seal/open met verplichte context, sleutel-id, afgeleide sleutels), cast `SealedJson` (context `<tabel>:<kolom>:<uuid>`), `SealedColumns` + `VaultRotator` (rotatie); sleutels via `config/vault.php` |
 | `app/Domains/Persons/` | deelnemers `/api/deelnemers` (recht `deelnemers` voor álle personen, `EnsureGlobalPermission`; wijzigen `deelnemers.wijzigen`): `Person` met blokken (`PersonBlock`, cast `SealedJson`, recht per blok), `Consent` (`ConsentKind`), inzien per blok als POST met audit, `PersonMatchKey` (HMAC e-mail + geboortedatum), `PersonRegistry` (ontdubbelen voor openbare formulieren: nooit overschrijven, `duplicate_of`), `PersonMerger` (samenvoegen, event `PersonsMerged`), inzage-export `.xlsx` (recht `avg`, extra bladen via `InspectionSheets`), wissen `PersonErasure` (recht `avg`, event `PersonErased`, lopende aanmeldingen via `OngoingBookings`); registreert `vault:rotate` |
+| `app/Support/Html/HtmlSanitizer.php` | opgemaakte tekst (HTML uit de teksteditor) schoonmaken met symfony/html-sanitizer; gebruiken bij elke opslag van HTML |
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`); scherm-API `/api/auditlog`, `/keuzes` en `/api/auditlog.xlsx` (recht `gebruikers`); `AuditLabels`: omschrijving per actie en soort record, elk domein registreert de zijne met `callAfterResolving(AuditLabels::class, …)` in zijn provider; Excel via OpenSpout (`AuditWorkbook`) |
 | `app/Domains/Identity/UserDirectory.php` | id en naam van gebruikers voor andere domeinen (nooit het `User`-model buiten Identity gebruiken) |
@@ -29,6 +30,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `database/migrations/` | `NNNN_naam.php`, laatste in `database/laatste-migratie.txt` |
 | `lang/nl/` | meldingen van Fortify en de invoercontrole |
 | `tests/Feature/<Onderwerp>/`, `tests/Unit/` | PHPUnit op PostgreSQL (`app_test`), nooit SQLite |
+| `tests/Support/ApiContract.php` | `assertMatches($response, '<naam>')`: vorm van het antwoord gelijk aan `contracts/<naam>.json` (gedeeld met de Zod-test van de SPA) |
 
 ## Commando's
 ```sh

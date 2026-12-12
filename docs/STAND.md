@@ -6,7 +6,7 @@ hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een e
 (`plan/omzetplan-laravel-vue-2026-12-11.xlsx`); besluiten: `docs/adr/`.
 
 ## Nu
-- Kern: rest van structuurcheck M0 (kleine punten, automatische hersteltest van de back-up). Klaar: 1.1 rollen en rechten, 1.1b CRM-schil, 1.2 gebruikersbeheer, 1.3 wachtwoord en Mijn account, 1.4 auditlog, 3.6 tweestapsverificatie. De kluis voor gevoelige velden (cast `SealedJson`, sleutelrotatie) kwam met de mensen-thread in #203 (`docs/stand/2.B1-kluis.md`). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
+- Kern: structuurcheck M0 afgerond (op de punten na die met hun fase meekomen). Klaar: 1.1 rollen en rechten, 1.1b CRM-schil, 1.2 gebruikersbeheer, 1.3 wachtwoord en Mijn account, 1.4 auditlog, 3.6 tweestapsverificatie. De kluis voor gevoelige velden (cast `SealedJson`, sleutelrotatie) kwam met de mensen-thread in #203 (`docs/stand/2.B1-kluis.md`). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
 
@@ -36,10 +36,14 @@ Tot en met 1.1 in deze tabel (bevroren; kern-PR's blijven hier); daarna één be
 
 ## Volgende
 Structuurcheck M0: klaar zijn M0-01 hersteltest (#213; de kopie buiten de server wacht op de hostingkeuze, besluit
-Daniël 12-12), M0-02 (1.1), M0-03 (3.6), M0-04 (#203), M0-07 foutregistratie in de SPA, M0-10, M0-11, M0-12 en M0-14
-(#211). Nog: M0-05 API-contract (`ApiContractError` komt nu wel in het log); M0-06, M0-08 (bewaking, fase 3.3) en
-M0-09 (wachtrijtabellen, migratie 0015 in fase 3.1) gaan mee met de pakketten die ze brengen. Migraties: 0009 (deelnemers) en 0010 (tweestapsverificatie) staan op
-main; 0011 is voor de reisleiders (inhoud-thread); één migratie-PR tegelijk, nummer altijd via de kernthread.
+Daniël 12-12), M0-02 (1.1), M0-03 (3.6), M0-04 (#203), M0-05 API-contract (voorbeeldantwoorden in `contracts/`,
+gecontroleerd door backend en SPA; verplicht voor nieuwe routes via `/nieuwe-route`), M0-07 foutregistratie in de SPA
+(#215), M0-10, M0-11, M0-12 en M0-14 (#211). Nog: M0-06 (e2e per scherm), M0-08 (bewaking, fase 3.3) en M0-09
+(wachtrijtabellen, migratie 0013 in fase 3.1) gaan mee met de pakketten die ze brengen.
+
+Migraties: 0001–0011 staan op main. Uitgegeven: 0012 reizen (inhoud-thread), 0013 wachtrijtabellen (achtergrondtaken-thread),
+0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en lijstpagina's (CMS-thread). Eén
+migratie-PR tegelijk, in die volgorde; een nummer altijd via de kernthread.
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).

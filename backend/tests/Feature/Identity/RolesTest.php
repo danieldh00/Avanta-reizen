@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\ApiContract;
 use Tests\TestCase;
 
 /**
@@ -87,7 +88,7 @@ class RolesTest extends TestCase
 
     public function test_the_current_user_lists_role_and_rights(): void
     {
-        $this->actingAs(User::factory()->role(Role::Accounting)->create())
+        $response = $this->actingAs(User::factory()->role(Role::Accounting)->create())
             ->withHeaders(self::SPA_ORIGIN)->getJson('/api/user')
             ->assertOk()
             ->assertJsonPath('role', 'boekhouding')
@@ -95,6 +96,7 @@ class RolesTest extends TestCase
             ->assertJsonPath('permissions', ['deelnemers', 'betalingen', 'facturen', 'kpis'])
             ->assertJsonPath('trip_scoped', false)
             ->assertJsonPath('may_stay_logged_in', true);
+        ApiContract::assertMatches($response, 'identity.user');
     }
 
     public function test_the_database_accepts_every_role(): void

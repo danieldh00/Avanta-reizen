@@ -13,7 +13,8 @@ het Engels.
 
 1. **API eerst**: bestaat het endpoint nog niet, bouw het met `/nieuwe-route`. Schrijf dan
    `frontend/src/api/<onderwerp>.ts`: per aanroep een functie die `api.request(pad, { schema })` gebruikt, met het
-   Zod-schema van het antwoord en het type via `z.infer`. Nooit `fetch` of `axios` elders.
+   Zod-schema van het antwoord en het type via `z.infer`. Nooit `fetch` of `axios` elders. Exporteer het schema en
+   zet het met het voorbeeldantwoord uit `contracts/` in `src/api/__tests__/contracts.test.ts` (`contracts/README.md`).
 2. **Route en menu per domein** (nooit `src/router/index.ts` of de schil aanpassen):
    - `src/views/<domein>/routes.ts` exporteert `routes: RouteRecordRaw[]`: children van de CRM-schil `/app`, met een
      relatief pad (`'beheer/instellingen'`), lazy import van de view en `meta: { permission: '<recht>', title: '<Naam>' }`
