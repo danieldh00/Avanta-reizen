@@ -6,7 +6,7 @@ use InvalidArgumentException;
 use JsonException;
 
 /**
- * What the export tool of the previous CRM (app/tools/export-crm-accounts.js) sends: users and stored settings as
+ * What the export tool of the previous CRM (app/src/crm/export-accounts.js) sends: users and stored settings as
  * one JSON document on standard input. The document holds secrets (password hashes, two-factor secrets, secret
  * settings), so it only ever travels through a pipe, never through a file or the log.
  *

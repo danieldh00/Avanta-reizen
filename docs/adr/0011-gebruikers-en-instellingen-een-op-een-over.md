@@ -33,7 +33,12 @@ en andere gegevens blijven buiten dit besluit (de import van de oude site heeft 
   hash per code; gebruikers maken nieuwe onder Mijn account), alle sessies (iedereen logt één keer opnieuw in),
   instellingen zonder tegenhanger in het nieuwe CRM (zoals die van de back-ups, de onderhoudsmodus en Google Drive, die
   er nog niet zijn) en instellingen waarvan de waarde niet door de regels van het nieuwe CRM komt.
-- De trage controle maakt het inloggen van een nog niet vernieuwde hash merkbaar langzamer; dat verraadt alleen dat dit
-  account nog een oud wachtwoord heeft en geldt voor een handvol medewerkers.
+- De trage controle maakt het inloggen van een nog niet vernieuwde hash merkbaar langzamer. Dat verraadt van een
+  bestaand adres dat het account nog een oud wachtwoord heeft (tot het eerste inloggen) en geldt voor een handvol
+  medewerkers; het rekent niet door voor onbekende adressen, dus dat verschil blijft zichtbaar. De schade is begrensd:
+  alle trage controles samen hebben een plafond van 12 per minuut voor de hele server
+  (`LegacyScryptHasher::SLOW_CHECKS_PER_MINUTE`); daarboven mislukt een controle als een fout wachtwoord en lukt het een
+  minuut later weer. Een dummy-controle van 3 seconden voor onbekende adressen is bewust niet gekozen: dat zou elke
+  inlogpoging met een onbekend adres een belasting van 3 seconden geven.
 - Een reisleider koppelt aan zijn profiel via de slug, dus de WordPress-import moet vóór deze overzetting draaien (het
   commando meldt het als een profiel ontbreekt; opnieuw draaien met `--overwrite` herstelt dat).

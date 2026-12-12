@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use Illuminate\Hashing\BcryptHasher;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * The hasher of the application: bcrypt as always, plus the ability to check a password against a hash taken over
@@ -12,13 +13,24 @@ use Illuminate\Hashing\BcryptHasher;
 final class LegacyScryptHasher extends BcryptHasher
 {
     /**
+     * Slow checks per minute for the whole server. One takes about 3 seconds of processor time, so without a ceiling
+     * someone who knows the address of a user that was taken over could keep the workers busy (the login limits are per
+     * address and per visitor). Past the ceiling a check fails like a wrong password; the user tries again a minute
+     * later, and only users that did not log in yet since the move are affected.
+     */
+    public const SLOW_CHECKS_PER_MINUTE = 12;
+
+    public const LIMIT_KEY = 'legacy-scrypt';
+
+    /**
      * @param  string|null  $hashedValue
      * @param  array<string, mixed>  $options
      */
     public function check(#[\SensitiveParameter] $value, $hashedValue, array $options = []): bool
     {
         if (is_string($hashedValue) && LegacyScrypt::isLegacy($hashedValue)) {
-            return LegacyScrypt::verify($value, $hashedValue);
+            return RateLimiter::attempt(self::LIMIT_KEY, self::SLOW_CHECKS_PER_MINUTE, fn (): bool => true, 60)
+                && LegacyScrypt::verify($value, $hashedValue);
         }
 
         return parent::check($value, $hashedValue, $options);

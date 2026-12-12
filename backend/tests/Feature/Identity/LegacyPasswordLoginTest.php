@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Identity;
 
+use App\Domains\Identity\LegacyScryptHasher;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 /**
@@ -62,6 +64,19 @@ class LegacyPasswordLoginTest extends TestCase
     {
         $this->assertTrue(Hash::needsRehash(self::OLD_HASH));
         $this->assertFalse(Hash::needsRehash(Hash::make('iets')));
+        $this->assertTrue(Hash::check('Wachtwoord-1', self::OLD_HASH));
+    }
+
+    public function test_slow_checks_are_limited_for_the_whole_server(): void
+    {
+        RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY);
+        for ($attempt = 0; $attempt < LegacyScryptHasher::SLOW_CHECKS_PER_MINUTE; $attempt++) {
+            $this->assertFalse(Hash::check('verkeerd-'.$attempt, self::OLD_HASH));
+        }
+
+        // Past the ceiling even the right password fails, and the next minute it works again.
+        $this->assertFalse(Hash::check('Wachtwoord-1', self::OLD_HASH));
+        RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY);
         $this->assertTrue(Hash::check('Wachtwoord-1', self::OLD_HASH));
     }
 }
