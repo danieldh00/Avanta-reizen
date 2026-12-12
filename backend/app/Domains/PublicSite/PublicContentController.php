@@ -3,6 +3,7 @@
 namespace App\Domains\PublicSite;
 
 use App\Domains\Redirects\Redirect;
+use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -154,10 +155,14 @@ class PublicContentController
     }
 
     /**
-     * POST /api/public/doorverwijzing/treffer {pad}: counts one use of a redirect (for the list in Beheer).
+     * POST /api/public/doorverwijzing/treffer {pad}: counts one use of a redirect (for the list in Beheer). Only the
+     * public site itself (shared site token) may count; anyone else gets 403, so the numbers cannot be polluted.
      */
     public function redirectHit(Request $request): JsonResponse
     {
+        if (! VisitorAddress::isSite($request)) {
+            return response()->json(['message' => 'Alleen de website zelf mag treffers tellen.'], 403);
+        }
         $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/']]);
         Redirect::query()->where('from_path', $request->string('pad')->value())
             ->update(['hits' => DB::raw('hits + 1'), 'last_hit_at' => now()]);

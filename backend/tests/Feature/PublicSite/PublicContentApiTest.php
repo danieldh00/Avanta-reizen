@@ -171,9 +171,16 @@ class PublicContentApiTest extends TestCase
         $this->getJson(self::URL.'/doorverwijzing?pad='.urlencode('/onbekend/'))->assertNotFound();
         $this->getJson(self::URL.'/doorverwijzing?pad='.urlencode('oud'))->assertUnprocessable();
 
-        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'])->assertNoContent();
-        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'])->assertNoContent();
-        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/onbekend/'])->assertNoContent();
+        // Without the site token nobody may count.
+        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'])->assertForbidden();
+        $this->withHeader('X-Avanta-Site-Token', 'verkeerd')->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'])->assertForbidden();
+        $this->assertSame(0, Redirect::query()->findOrFail($redirect->id)->hits);
+
+        config(['services.public_site.token' => 'site-token-voor-test']);
+        $site = ['X-Avanta-Site-Token' => 'site-token-voor-test'];
+        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'], $site)->assertNoContent();
+        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/oud/'], $site)->assertNoContent();
+        $this->postJson(self::URL.'/doorverwijzing/treffer', ['pad' => '/onbekend/'], $site)->assertNoContent();
 
         $fresh = Redirect::query()->findOrFail($redirect->id);
         $this->assertSame(2, $fresh->hits);
