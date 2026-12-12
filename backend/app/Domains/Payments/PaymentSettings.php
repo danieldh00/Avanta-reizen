@@ -5,8 +5,8 @@ namespace App\Domains\Payments;
 use App\Domains\Settings\SettingField;
 use App\Domains\Settings\SettingGroup;
 use App\Domains\Settings\SettingSection;
-use App\Domains\Settings\SettingType;
 use App\Domains\Settings\SettingsService;
+use App\Domains\Settings\SettingType;
 
 /**
  * Instellingen > Betalingen: the terms for the deposit and the balance, as in the current app (paymentDepositDays,

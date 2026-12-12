@@ -19,6 +19,7 @@ import {
 import { pageListSchema } from '../pages';
 import { postListSchema } from '../posts';
 import { messagePageSchema, messageResponseSchema } from '../messages';
+import { bookingPaymentsResponseSchema, paymentPageSchema } from '../payments';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -46,6 +47,8 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'posts.index': postListSchema,
   'messages.index': messagePageSchema,
   'messages.show': messageResponseSchema,
+  'payments.index': paymentPageSchema,
+  'payments.show': bookingPaymentsResponseSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };

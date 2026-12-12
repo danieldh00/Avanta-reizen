@@ -6,6 +6,8 @@ use App\Domains\Bookings\BookingStatus;
 use Carbon\CarbonImmutable;
 
 /**
+ * @phpstan-type SummaryArray array{total_cents: int, paid_cents: int, balance_cents: int, deposit_required_cents: int, deposit_open_cents: int, deposit_due_on: string, balance_due_on: string|null, state: string, state_label: string, overdue: string}
+ *
  * The calculated payment position of one booking, the same rules as the current app (payments/payments.js):
  * - total = the active charges, paid = all payments;
  * - deposit required = the whole total for "totaal", otherwise the trip's deposit plus booking fee and SGR, at most the
@@ -118,7 +120,7 @@ final readonly class PaymentSummary
     }
 
     /**
-     * @return array<string, mixed>
+     * @return SummaryArray
      */
     public function toArray(): array
     {

@@ -5,6 +5,7 @@ namespace App\Domains\Payments;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingCharge;
+use App\Domains\Bookings\BookingStatus;
 use App\Domains\Bookings\ChargeKind;
 use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\TripDirectory;
@@ -52,9 +53,9 @@ final class PaymentLedger
             $booking->deposit_cents,
             $booking->created_at,
             $trip['departure_date'] ?? null,
-            (int) $lines['charges']->sum('amount_cents'),
-            (int) $fees->sum('amount_cents'),
-            (int) $lines['payments']->sum('amount_cents'),
+            $lines['charges']->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
+            $fees->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
+            $lines['payments']->reduce(fn (int $sum, Payment $payment): int => $sum + $payment->amount_cents, 0),
             PaymentSettings::terms($this->settings),
             self::today(),
         );
@@ -67,7 +68,11 @@ final class PaymentLedger
      */
     public static function version(array $lines): string
     {
-        $ids = [...$lines['charges']->pluck('id')->all(), '|', ...$lines['payments']->pluck('id')->all()];
+        $ids = [
+            ...$lines['charges']->map(fn (BookingCharge $charge): string => $charge->id)->all(),
+            '|',
+            ...$lines['payments']->map(fn (Payment $payment): string => $payment->id)->all(),
+        ];
 
         return substr(hash('sha256', implode(',', $ids)), 0, 16);
     }
@@ -77,7 +82,7 @@ final class PaymentLedger
      * screen loaded them (the controller gives 409), else 'done' with the status the booking moved to (null = stayed).
      *
      * @param  callable(Booking): void  $change
-     * @return array{status: 'stale'}|array{status: 'done', moved_to: \App\Domains\Bookings\BookingStatus|null}
+     * @return array{status: 'stale'}|array{status: 'done', moved_to: BookingStatus|null}
      */
     public function change(Booking $booking, string $version, string $actorId, string $note, callable $change): array
     {

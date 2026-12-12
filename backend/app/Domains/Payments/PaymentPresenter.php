@@ -30,7 +30,9 @@ final class PaymentPresenter
         $summary = $this->ledger->summary($booking, $lines);
         $all = $lines['charges']->concat($lines['removed']);
         $names = $this->users->namesFor([
-            ...$all->pluck('created_by')->all(), ...$lines['removed']->pluck('removed_by')->all(), ...$lines['payments']->pluck('created_by')->all(),
+            ...$all->map(fn (BookingCharge $charge): ?string => $charge->created_by)->all(),
+            ...$lines['removed']->map(fn (BookingCharge $charge): ?string => $charge->removed_by)->all(),
+            ...$lines['payments']->map(fn (Payment $payment): ?string => $payment->created_by)->all(),
         ]);
         $name = fn (?string $id): ?string => $id === null ? null : ($names[$id] ?? 'Verwijderde gebruiker');
 
