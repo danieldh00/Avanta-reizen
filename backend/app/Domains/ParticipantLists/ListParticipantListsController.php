@@ -25,9 +25,8 @@ class ListParticipantListsController
 
         $today = CarbonImmutable::now('Europe/Amsterdam')->format('Y-m-d');
         // The list shows departures from a month ago on; the filter sits in the query, so old trips cannot push out coming ones.
-        $recent = $trips->idsDepartingFrom(CarbonImmutable::now('Europe/Amsterdam')->subDays(self::LOOKBACK_DAYS)->format('Y-m-d'));
-        $allowed = $access->tripIds($viewer);
-        $counts = $bookings->activeCounts($allowed === null ? $recent : array_values(array_intersect($recent, $allowed)));
+        $recent = $trips->idsDepartingFrom(CarbonImmutable::now('Europe/Amsterdam')->subDays(self::LOOKBACK_DAYS)->format('Y-m-d'), $access->tripIds($viewer));
+        $counts = $bookings->activeCounts($recent);
         $window = $access->window();
         $items = [];
         foreach ($trips->summariesFor(array_map('strval', array_keys($counts))) as $trip) {
