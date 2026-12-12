@@ -191,6 +191,8 @@ class TwoFactorTest extends TestCase
         $this->patchJson('/api/account', ['name' => 'Kim de Vries'])->assertOk();
         $this->getJson('/api/auth/user/confirmed-password-status')->assertOk();
         $this->getJson('/api/gebruikers')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+        // The password route is let through, so it answers with its own validation instead of the 2FA block.
+        $this->putJson('/api/account/wachtwoord', [])->assertUnprocessable();
         $this->postJson('/api/account/overal-uitloggen', ['password' => UserFactory::PASSWORD])->assertSuccessful();
     }
 

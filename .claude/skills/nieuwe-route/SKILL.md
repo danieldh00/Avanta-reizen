@@ -17,7 +17,7 @@ Regels: `backend/CLAUDE.md`. Code en commentaar in het Engels, meldingen in `lan
    - een eigen limiet `throttle:<naam>` met `RateLimiter::for('<naam>', …)` (per gebruiker, of per IP als openbaar);
    - een naam (`->name('<onderwerp>.<actie>')`).
 3. **Controller** (één actie per klasse met `__invoke` of een resourcecontroller) in de domeinmap. Invoer via een
-   Form Request of `Validator::make` met regels; ontbrekende Nederlandse meldingen in `lang/nl/validation.php`.
+   Form Request of `Validator::make` met regels; eigen veldnamen in `attributes` van `lang/nl/validation.php` (alle regels hebben al een Nederlandse melding, `DutchTranslationsTest`).
 4. **Rechten op de server**: een id uit de URL altijd samen met eigenaar of recht opzoeken (`firstOrFail` binnen die
    scope, zodat een record van een ander 404 geeft). Ontbrekend recht: 403 via `can:<recht>` op de route
    (Gate per `Permission`) of een Policy; reisleider alleen eigen reizen (`hasGlobalPermission` voor ongefilterde lijsten).

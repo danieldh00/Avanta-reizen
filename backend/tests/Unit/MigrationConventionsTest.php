@@ -28,7 +28,7 @@ class MigrationConventionsTest extends TestCase
         '/->id\(/' => 'use $table->uuid(\'id\')->primary() instead of ->id()',
         '/->(big|medium|small|tiny)?[iI]ncrements\(/' => 'auto-increment keys are not allowed; use uuid',
         '/->(foreignId|foreignIdFor)\(/' => 'use ->foreignUuid() for references',
-        '/->(unsigned)?([bB]ig)?[iI]nteger\(\s*[\'"]\w*_id[\'"]/' => 'a reference (..._id) must use ->foreignUuid()',
+        '/->(unsigned)?([bB]ig)?[iI]nteger\(\s*(column:\s*)?[\'"]\w*_id[\'"]/' => 'a reference (..._id) must use ->foreignUuid()',
         '/->autoIncrement\(/' => 'auto-increment keys are not allowed; use uuid',
         '/->(nullable)?[mM]orphs\(/' => 'use ->uuidMorphs() / ->nullableUuidMorphs()',
         '/->timestamps\(/' => 'use ->timestampsTz()',
@@ -72,6 +72,15 @@ class MigrationConventionsTest extends TestCase
         $broken = array_filter(self::FORBIDDEN, fn (string $rule, string $pattern): bool => preg_match($pattern, $bad) === 1, ARRAY_FILTER_USE_BOTH);
 
         $this->assertCount(8, $broken);
+    }
+
+    public function test_a_reference_with_a_named_argument_is_caught(): void
+    {
+        $rule = '/->(unsigned)?([bB]ig)?[iI]nteger\(\s*(column:\s*)?[\'"]\w*_id[\'"]/';
+
+        $this->assertArrayHasKey($rule, self::FORBIDDEN);
+        $this->assertMatchesRegularExpression($rule, "\$table->unsignedBigInteger(column: 'guide_id');");
+        $this->assertMatchesRegularExpression($rule, "\$table->integer( column: 'trip_id', unsigned: true);");
     }
 
     public function test_the_rules_allow_plain_integer_columns_and_uuid_references(): void
