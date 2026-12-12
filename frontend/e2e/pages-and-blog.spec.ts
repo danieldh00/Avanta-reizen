@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
 
-// Pagina's and Blog against the real API, as an editor (role redacteur, right "content"). Same user as the photo
-// library: one login per viewport per spec, so both screens share one test to stay within the login limit of five per
-// minute.
-const email = process.env.AVANTA_E2E_EDITOR_EMAIL;
-const password = process.env.AVANTA_E2E_EDITOR_PASSWORD;
-
-test.skip(
-  email === undefined || password === undefined,
-  'AVANTA_E2E_EDITOR_EMAIL and AVANTA_E2E_EDITOR_PASSWORD are not set',
-);
+// Pagina's and Blog against the real API, with the right "content". The login limit is five per minute per address and
+// the editor (role redacteur) already logs in twice per viewport for the photo library and the CMS screens, so desktop
+// logs in as the editor and mobile as office staff (role kantoor, also right "content"; there two logins per viewport
+// for trips and travel types): each address stays at five logins. Both screens share one test for the same reason.
+const accounts = {
+  editor: { email: process.env.AVANTA_E2E_EDITOR_EMAIL, password: process.env.AVANTA_E2E_EDITOR_PASSWORD },
+  office: { email: process.env.AVANTA_E2E_OFFICE_EMAIL, password: process.env.AVANTA_E2E_OFFICE_PASSWORD },
+};
 
 test('an editor publishes a page and a blog post with blocks and deletes them', async ({ page }, testInfo) => {
+  const { email, password } = testInfo.project.name.startsWith('mobile') ? accounts.office : accounts.editor;
+  test.skip(email === undefined || password === undefined, 'e2e account for this viewport is not set');
   await page.goto('/app/paginas');
   await page.getByLabel('E-mailadres').fill(email ?? '');
   await page.getByLabel('Wachtwoord').fill(password ?? '');
