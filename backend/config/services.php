@@ -2,6 +2,12 @@
 
 return [
 
+    // Webhook and heartbeat of the monitoring (App\Support\Net\PublicHttp): only public https addresses; true only
+    // for local development.
+    'public_http' => [
+        'allow_private' => (bool) env('PUBLIC_HTTP_ALLOW_PRIVATE', false),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

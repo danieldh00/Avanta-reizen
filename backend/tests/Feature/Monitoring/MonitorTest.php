@@ -1,0 +1,228 @@
+<?php
+
+namespace Tests\Feature\Monitoring;
+
+use App\Domains\Audit\AuditEntry;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use App\Domains\Monitoring\CheckResult;
+use App\Domains\Monitoring\MonitorAlertNotification;
+use App\Domains\Monitoring\MonitorCheck;
+use App\Domains\Monitoring\MonitorChecks;
+use App\Domains\Monitoring\MonitorIncident;
+use App\Domains\Monitoring\MonitorRunner;
+use App\Domains\Settings\SettingsRegistry;
+use App\Domains\Settings\SettingsService;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Rounds of the monitoring: incidents open, worsen, remind and close; one alert per round by mail and webhook; the
+ * heartbeat only without an open error; the screen and its rights.
+ */
+class MonitorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SPA_ORIGIN = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'];
+
+    private const WEBHOOK = 'https://93.184.216.34/hook';
+
+    private const HEARTBEAT = 'https://93.184.216.34/ping';
+
+    private CheckResult $result;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->result = CheckResult::ok('Alles goed.');
+        $test = $this;
+        $this->app->instance(MonitorChecks::class, (new MonitorChecks)->add(new class($test) implements MonitorCheck
+        {
+            public function __construct(private readonly MonitorTest $test) {}
+
+            public function key(): string
+            {
+                return 'proef';
+            }
+
+            public function label(): string
+            {
+                return 'Proefcontrole';
+            }
+
+            public function run(): CheckResult
+            {
+                return $this->test->currentResult();
+            }
+        }));
+        Notification::fake();
+        Http::fake();
+    }
+
+    public function currentResult(): CheckResult
+    {
+        return $this->result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function settings(string $section, array $values, string $group = 'systeem'): void
+    {
+        $registry = $this->app->make(SettingsRegistry::class);
+        $target = $registry->group($group)?->section($section);
+        $this->assertNotNull($target);
+        $groupObject = $registry->group($group);
+        $this->assertNotNull($groupObject);
+        $this->app->make(SettingsService::class)->update($groupObject, $target, $values, null);
+    }
+
+    private function round(): void
+    {
+        $this->app->make(MonitorRunner::class)->run();
+    }
+
+    public function test_a_problem_opens_one_incident_alerts_once_and_closing_alerts_again(): void
+    {
+        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org', 'monitor_webhook_url' => self::WEBHOOK, 'monitor_heartbeat_url' => self::HEARTBEAT]);
+
+        $this->result = CheckResult::warn('Iets klopt niet.');
+        $this->round();
+        $this->round();
+        $this->assertSame(1, MonitorIncident::query()->count());
+        Notification::assertSentTimes(MonitorAlertNotification::class, 1);
+        Notification::assertSentTo(new AnonymousNotifiable, MonitorAlertNotification::class, function (MonitorAlertNotification $alert, array $channels, AnonymousNotifiable $notifiable): bool {
+            return $notifiable->routes['mail'] === 'beheer@example.org' && $alert->lines === ['Waarschuwing: Proefcontrole. Iets klopt niet.'];
+        });
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === self::WEBHOOK && $request['text'] === 'Bewaking Avanta: 1 melding');
+        // A warning is no reason to stop the heartbeat.
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === self::HEARTBEAT);
+
+        $this->result = CheckResult::ok('Weer goed.');
+        $this->round();
+        $this->assertNotNull(MonitorIncident::query()->sole()->closed_at);
+        Notification::assertSentTimes(MonitorAlertNotification::class, 2);
+    }
+
+    public function test_an_error_stops_the_heartbeat_and_a_worse_state_alerts(): void
+    {
+        $this->settings('bewaking', ['monitor_heartbeat_url' => self::HEARTBEAT]);
+        $this->settings('meldingen', ['notify_email' => 'kantoor@example.org'], 'e-mail');
+
+        $this->result = CheckResult::warn('Een beetje.');
+        $this->round();
+        $this->result = CheckResult::error('Nu echt.');
+        $this->round();
+
+        $incident = MonitorIncident::query()->sole();
+        $this->assertSame('error', $incident->severity);
+        $this->assertSame('Nu echt.', $incident->message);
+        Notification::assertSentTimes(MonitorAlertNotification::class, 2);
+        Notification::assertSentTo(new AnonymousNotifiable, MonitorAlertNotification::class, fn ($alert, $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'kantoor@example.org');
+        Http::assertSentCount(1);
+    }
+
+    public function test_an_open_incident_is_reminded_after_the_set_hours(): void
+    {
+        $this->result = CheckResult::warn('Blijft.');
+        $this->settings('meldingen', ['notify_email' => 'kantoor@example.org'], 'e-mail');
+        $this->round();
+        $this->travel(25)->hours();
+        $this->round();
+        Notification::assertSentTimes(MonitorAlertNotification::class, 2);
+        $this->travel(1)->hours();
+        $this->round();
+        Notification::assertSentTimes(MonitorAlertNotification::class, 2);
+    }
+
+    public function test_switched_off_the_round_only_records_the_results(): void
+    {
+        $this->settings('bewaking', ['monitor_enabled' => false, 'monitor_heartbeat_url' => self::HEARTBEAT]);
+        $this->result = CheckResult::error('Kapot.');
+        $this->round();
+        $this->assertSame(0, MonitorIncident::query()->count());
+        Http::assertNothingSent();
+        $this->assertSame('error', $this->app->make(MonitorRunner::class)->lastRound()['checks'][0]['state'] ?? null);
+    }
+
+    public function test_a_webhook_to_a_private_address_or_without_https_is_never_called(): void
+    {
+        foreach (['https://10.0.0.8/hook', 'http://93.184.216.34/hook', 'https://gebruiker:geheim@93.184.216.34/hook'] as $url) {
+            $this->settings('bewaking', ['monitor_webhook_url' => $url, 'monitor_heartbeat_url' => $url]);
+            $this->result = CheckResult::warn("Probleem {$url}");
+            $this->round();
+            $this->result = CheckResult::ok('Goed.');
+            $this->round();
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_a_check_that_throws_counts_as_an_error(): void
+    {
+        $this->app->instance(MonitorChecks::class, (new MonitorChecks)->add(new class implements MonitorCheck
+        {
+            public function key(): string
+            {
+                return 'stuk';
+            }
+
+            public function label(): string
+            {
+                return 'Stuk';
+            }
+
+            public function run(): CheckResult
+            {
+                throw new RuntimeException('kapot');
+            }
+        }));
+        $this->round();
+        $this->assertSame('error', MonitorIncident::query()->sole()->severity);
+    }
+
+    public function test_the_rounds_and_heartbeat_are_scheduled(): void
+    {
+        $events = collect($this->app->make(Schedule::class)->events());
+        $monitor = $events->first(fn (Event $event): bool => str_contains((string) $event->command, 'monitor:run'));
+        $this->assertNotNull($monitor);
+        $this->assertSame('*/5 * * * *', $monitor->expression);
+        $this->assertNotNull($events->first(fn (Event $event): bool => $event->description === 'monitoring:scheduler-heartbeat'));
+    }
+
+    public function test_the_system_screen_needs_the_right_systeem(): void
+    {
+        $this->withHeaders(self::SPA_ORIGIN)->getJson('/api/systeem')->assertUnauthorized();
+        $office = User::factory()->role(Role::Office)->create();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/systeem')->assertForbidden();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/systeem/bewaking')->assertForbidden();
+    }
+
+    public function test_the_system_screen_shows_versions_the_last_round_and_incidents(): void
+    {
+        $admin = User::factory()->role(Role::Administrator)->create();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/systeem')
+            ->assertOk()
+            ->assertJsonPath('monitoring', null)
+            ->assertJsonPath('php', PHP_VERSION)
+            ->assertJsonPath('incidents.open', []);
+
+        $this->result = CheckResult::warn('Let op.');
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->postJson('/api/systeem/bewaking')
+            ->assertOk()
+            ->assertJsonPath('monitoring.checks.0', ['key' => 'proef', 'label' => 'Proefcontrole', 'state' => 'warn', 'message' => 'Let op.'])
+            ->assertJsonPath('incidents.open.0.check', 'Proefcontrole');
+        $this->assertSame(1, AuditEntry::query()->where('action', 'monitor.checked')->count());
+
+        $response = $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/systeem')->assertOk();
+        $this->assertIsString($response->json('last_migration'));
+        $this->assertIsString($response->json('database'));
+    }
+}

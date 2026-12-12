@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Domains\Monitoring;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Monolog\Handler\AbstractProcessingHandler;
+use Monolog\Level;
+use Monolog\LogRecord;
+use Throwable;
+
+/**
+ * Log channel "app_log": warnings and errors in the table app_logs for Beheer > Logboek. Stores only the message
+ * (e-mail addresses and long tokens masked, at most 500 characters), the class of an exception and the place in the
+ * code; never the context values, which can hold personal data. Never fails: a log book that cannot be written (no
+ * database, no table yet) must not break the request, and a database error while logging is not logged again.
+ */
+class DatabaseLogHandler extends AbstractProcessingHandler
+{
+    private const MAX_MESSAGE = 500;
+
+    private static bool $writing = false;
+
+    public function __construct()
+    {
+        parent::__construct(Level::Warning);
+    }
+
+    protected function write(LogRecord $record): void
+    {
+        if (self::$writing) {
+            return;
+        }
+        self::$writing = true;
+        try {
+            $exception = $record->context['exception'] ?? null;
+            // In a savepoint: a failed insert must not abort a transaction the app is in.
+            DB::transaction(fn () => DB::table('app_logs')->insert([
+                'id' => (string) Str::uuid7(),
+                'logged_at' => $record->datetime,
+                'level' => strtolower($record->level->getName()),
+                'message' => self::scrub($record->message),
+                'exception' => $exception instanceof Throwable ? $exception::class : null,
+                'location' => $exception instanceof Throwable ? self::location($exception) : null,
+            ]));
+        } catch (Throwable) {
+            // The file log (channel single) still has the message.
+        } finally {
+            self::$writing = false;
+        }
+    }
+
+    /** Masks e-mail addresses and long tokens and shortens the message. */
+    public static function scrub(string $message): string
+    {
+        $message = preg_replace('/[^\s<>"\'(),;:]+@[^\s<>"\'(),;:]+/', '[adres]', $message) ?? '';
+        $message = preg_replace('/\b[A-Za-z0-9_\-]{40,}\b/', '[token]', $message) ?? '';
+
+        return mb_strimwidth($message, 0, self::MAX_MESSAGE, '…');
+    }
+
+    /** File (relative to the application) and line of an exception. */
+    private static function location(Throwable $exception): string
+    {
+        return Str::after($exception->getFile(), base_path().DIRECTORY_SEPARATOR).':'.$exception->getLine();
+    }
+}

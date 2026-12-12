@@ -46,9 +46,11 @@ RUN mkdir -p storage/app/private storage/app/public storage/app/media storage/ap
   && chown -R www-data:www-data storage \
   && chmod -R u+rwX,go-rwx storage \
   && chmod go+rx storage/app/media
+# Logs: stderr for the container log, plus warnings and errors in the log book (app_log, Beheer > Logboek).
 ENV APP_ENV=production \
     APP_DEBUG=false \
-    LOG_CHANNEL=stderr \
+    LOG_CHANNEL=stack \
+    LOG_STACK=stderr,app_log \
     LOG_STDERR_FORMATTER=Monolog\\Formatter\\JsonFormatter
 USER www-data
 EXPOSE 9000

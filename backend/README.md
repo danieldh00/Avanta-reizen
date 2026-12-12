@@ -91,6 +91,24 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - De AVG-termijnen (bijzondere gegevens, personen, geannuleerde aanmeldingen, boekhouding, contactberichten) staan al
   als instelling klaar voor de regels van die domeinen.
 
+## Logboek en bewaking (`app/Domains/Monitoring`, `app/Support/Net`)
+- Waarschuwingen en fouten gaan naast het bestandslog naar de tabel `app_logs` (kanaal `app_log` in de `stack`,
+  `LOG_STACK=single,app_log`). `DatabaseLogHandler` haalt e-mailadressen en lange tokens uit de melding, bewaart van een
+  uitzondering alleen de soort en de plaats en schrijft binnen een savepoint, zodat een mislukte transactie de regel
+  niet meeneemt. Beheer > Logboek (`GET /api/logboek`, filter op niveau, zoeken, 50 per pagina).
+- `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Zes controles (`MonitorCheck`,
+  registreren via `MonitorChecks`): wachtrij, planner, mail, schijfruimte, fouten per uur, opschonen. Een probleem
+  opent een incident (`monitor_incidents`, hoogstens één open per controle), stuurt één mail per ronde naar
+  `monitor_email` (anders `notify_email`) en een POST naar de webhook; opgelost geeft ook een melding; een open
+  probleem wordt herinnerd na `monitor_repeat_hours`. De heartbeat-URL krijgt alleen een GET als er geen fout open
+  staat. Instellingen > Systeem; zonder `monitor_enabled` draait de ronde wel maar meldt niets.
+- Webhook en heartbeat gaan via `Support/Net/PublicHttp`: alleen https zonder gebruikersnaam in de URL, het adres moet
+  publiek zijn en wordt vastgezet voor de aanvraag (geen DNS-rebinding), geen redirects, 5 seconden. Lokaal kan
+  `PUBLIC_HTTP_ALLOW_PRIVATE=true`.
+- Beheer > Systeem (`GET /api/systeem`, `POST /api/systeem/bewaking`, audit `monitor.checked`): laatste ronde,
+  incidenten, versies. Logregels worden na `log_retention_days` (standaard 30) en gesloten incidenten na 12 maanden
+  opgeruimd door de bewaarregel `app_logs`. Migratie 0017.
+
 ## Fotobibliotheek (`app/Domains/Media`)
 - `GET /api/media?zoek=&pagina=`, `POST /api/media` (multipart `file`, optioneel `title`, `alt_text`; antwoord 202 met
   status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`, `country_ids`: de landen op de

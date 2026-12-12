@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Monitoring\DatabaseLogHandler;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -52,9 +53,16 @@ return [
 
     'channels' => [
 
+        'app_log' => [
+            'driver' => 'monolog',
+            'handler' => DatabaseLogHandler::class,
+            'level' => 'warning',
+        ],
+
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            // app_log: warnings and errors also in the log book (Beheer > Logboek, Domains/Monitoring).
+            'channels' => explode(',', (string) env('LOG_STACK', 'single,app_log')),
             'ignore_exceptions' => false,
         ],
 
