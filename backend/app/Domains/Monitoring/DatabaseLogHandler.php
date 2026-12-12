@@ -11,8 +11,9 @@ use Throwable;
 
 /**
  * Log channel "app_log": warnings and errors in the table app_logs for Beheer > Logboek. Stores only the message
- * (e-mail addresses and long tokens masked, at most 500 characters), the class of an exception and the place in the
- * code; never the context values, which can hold personal data. Never fails: a log book that cannot be written (no
+ * (e-mail addresses, phone numbers, dates, long numbers and tokens masked; a database error only as its SQLSTATE code,
+ * because the driver message carries the bound values; at most 500 characters), the class of an exception and the
+ * place in the code; never the context values, which can hold personal data. Never fails: a log book that cannot be written (no
  * database, no table yet) must not break the request, and a database error while logging is not logged again.
  */
 class DatabaseLogHandler extends AbstractProcessingHandler
@@ -50,11 +51,21 @@ class DatabaseLogHandler extends AbstractProcessingHandler
         }
     }
 
-    /** Masks e-mail addresses and long tokens and shortens the message. */
+    /**
+     * Masks personal data and shortens the message: a database error becomes only its SQLSTATE code (the driver
+     * message and the SQL carry the bound values, such as a name in "Key (name)=(...)"), then e-mail addresses,
+     * long tokens, dates, phone numbers and long numbers are masked.
+     */
     public static function scrub(string $message): string
     {
+        if (preg_match('/SQLSTATE\[([0-9A-Z]{5})\]/', $message, $match) === 1) {
+            return "Databasefout SQLSTATE[{$match[1]}]";
+        }
         $message = preg_replace('/[^\s<>"\'(),;:]+@[^\s<>"\'(),;:]+/', '[adres]', $message) ?? '';
         $message = preg_replace('/\b[A-Za-z0-9_\-]{40,}\b/', '[token]', $message) ?? '';
+        $message = preg_replace('/\b\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}\b/', '[datum]', $message) ?? '';
+        $message = preg_replace('/(?:\+|\b)\d[\d \-]{7,}\d\b/', '[telefoon]', $message) ?? '';
+        $message = preg_replace('/\b\d{6,}\b/', '[getal]', $message) ?? '';
 
         return mb_strimwidth($message, 0, self::MAX_MESSAGE, '…');
     }

@@ -93,7 +93,8 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 
 ## Logboek en bewaking (`app/Domains/Monitoring`, `app/Support/Net`)
 - Waarschuwingen en fouten gaan naast het bestandslog naar de tabel `app_logs` (kanaal `app_log` in de `stack`,
-  `LOG_STACK=single,app_log`). `DatabaseLogHandler` haalt e-mailadressen en lange tokens uit de melding, bewaart van een
+  `LOG_STACK=single,app_log`). `DatabaseLogHandler` maskeert e-mailadressen, telefoonnummers, datums, lange getallen en tokens in de melding
+  (een databasefout alleen als SQLSTATE-code, want de melding bevat de gebonden waarden), bewaart van een
   uitzondering alleen de soort en de plaats en schrijft binnen een savepoint, zodat een mislukte transactie de regel
   niet meeneemt. Beheer > Logboek (`GET /api/logboek`, filter op niveau, zoeken, 50 per pagina).
 - `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Zes controles (`MonitorCheck`,

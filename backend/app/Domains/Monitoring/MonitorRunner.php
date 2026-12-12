@@ -81,7 +81,10 @@ class MonitorRunner
         $repeatHours = (int) $this->settings->get(MonitoringSettings::REPEAT_HOURS);
         $lines = [];
         DB::transaction(function () use ($results, $now, $repeatHours, &$lines): void {
-            $open = MonitorIncident::query()->whereNull('closed_at')->lockForUpdate()->get()->keyBy('check_key');
+            // One round at a time (planner and a manual round can overlap): a row lock does not cover an incident
+            // that does not exist yet, so two rounds could both open one and hit the unique index.
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['monitoring:round']);
+            $open = MonitorIncident::query()->whereNull('closed_at')->get()->keyBy('check_key');
             foreach ($results as $result) {
                 $incident = $open->get($result['key']);
                 $problem = in_array($result['state'], [CheckState::Warn->value, CheckState::Error->value], true);

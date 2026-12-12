@@ -15,9 +15,11 @@ use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
@@ -110,6 +112,25 @@ class MonitorTest extends TestCase
         $this->round();
         $this->assertNotNull(MonitorIncident::query()->sole()->closed_at);
         Notification::assertSentTimes(MonitorAlertNotification::class, 2);
+    }
+
+    public function test_a_round_takes_the_round_lock_before_reading_open_incidents(): void
+    {
+        // A row lock does not cover an incident that does not exist yet; the advisory lock keeps a manual round and
+        // the planner from both opening one (unique index monitor_incidents_one_open_per_check).
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        $this->result = CheckResult::warn('Iets klopt niet.');
+        $this->round();
+
+        $lock = array_search('SELECT pg_advisory_xact_lock(hashtext(?))', $queries, true);
+        $read = array_key_first(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "monitor_incidents"')));
+        $this->assertIsInt($lock);
+        $this->assertIsInt($read);
+        $this->assertLessThan($read, $lock);
+        $this->assertSame(1, MonitorIncident::query()->count());
     }
 
     public function test_an_error_stops_the_heartbeat_and_a_worse_state_alerts(): void

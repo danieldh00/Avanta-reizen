@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -57,6 +58,37 @@ class LogBookTest extends TestCase
     public function test_long_messages_are_shortened(): void
     {
         $this->assertSame(500, mb_strlen(DatabaseLogHandler::scrub(str_repeat('woord ', 200))));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function personalData(): array
+    {
+        return [
+            'telefoonnummer' => ['Bellen naar 06-12345678 mislukt', 'Bellen naar [telefoon] mislukt'],
+            'internationaal nummer' => ['Nummer +31 6 1234 5678 ongeldig', 'Nummer [telefoon] ongeldig'],
+            'datum' => ['Geboren 12-03-2001 klopt niet', 'Geboren [datum] klopt niet'],
+            'iso-datum' => ['Datum 2001-03-12 ongeldig', 'Datum [datum] ongeldig'],
+            'lang getal' => ['Rekening 123456789 onbekend', 'Rekening [telefoon] onbekend'],
+            'getal van zes' => ['Code 123456 onbekend', 'Code [getal] onbekend'],
+            'e-mailadres' => ['Geen mail aan jan@example.org', 'Geen mail aan [adres]'],
+            'databasefout met waarden' => [
+                'SQLSTATE[23505]: Unique violation: 7 ERROR: duplicate key value violates unique constraint "persons_name" DETAIL: Key (name)=(Jan Jansen) already exists. (Connection: pgsql, SQL: insert into "persons" ("name") values (Jan Jansen))',
+                'Databasefout SQLSTATE[23505]',
+            ],
+        ];
+    }
+
+    #[DataProvider('personalData')]
+    public function test_personal_data_is_masked(string $message, string $expected): void
+    {
+        $this->assertSame($expected, DatabaseLogHandler::scrub($message));
+    }
+
+    public function test_short_numbers_stay_readable(): void
+    {
+        $this->assertSame('Poging 3 van 5 op regel 1234', DatabaseLogHandler::scrub('Poging 3 van 5 op regel 1234'));
     }
 
     public function test_the_log_book_needs_the_right_systeem(): void
