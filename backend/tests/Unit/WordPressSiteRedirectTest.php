@@ -44,4 +44,15 @@ class WordPressSiteRedirectTest extends TestCase
 
         $this->assertNull($site->photo('https://www.example.test/foto.jpg'));
     }
+
+    #[Test]
+    public function a_photo_over_the_size_limit_is_skipped(): void
+    {
+        Http::fake([
+            'https://www.example.test/groot.jpg' => Http::response(str_repeat('x', WordPressSite::MAX_PHOTO_BYTES + 1), 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->assertNull($site->photo('https://www.example.test/groot.jpg'));
+    }
 }

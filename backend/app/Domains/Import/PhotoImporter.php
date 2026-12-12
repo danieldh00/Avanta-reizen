@@ -108,8 +108,18 @@ class PhotoImporter
         $media->status = MediaStatus::Processing;
         $media->legacy_url = $url;
         $media->save();
-        Storage::disk(Media::INCOMING_DISK)->put($media->id, $bytes);
-        ProcessUploadJob::dispatchSync($media->id, $media->id);
+        try {
+            Storage::disk(Media::INCOMING_DISK)->put($media->id, $bytes);
+            ProcessUploadJob::dispatchSync($media->id, $media->id);
+        } catch (\Throwable $error) {
+            // No half-finished row: the next run tries this photo again.
+            $media->delete();
+            Storage::disk(Media::INCOMING_DISK)->delete($media->id);
+            $this->report->count('foto', 'mislukt');
+            $this->report->warn("Foto niet verwerkt ({$error->getMessage()}): {$url}");
+
+            return null;
+        }
 
         if ($media->refresh()->status !== MediaStatus::Ready) {
             $this->report->count('foto', 'mislukt');

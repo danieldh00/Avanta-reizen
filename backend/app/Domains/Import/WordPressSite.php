@@ -115,8 +115,17 @@ class WordPressSite
             return null;
         }
         $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
-        $body = $response->body();
-        if (! $response->successful() || ! in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) || strlen($body) > self::MAX_PHOTO_BYTES) {
+        $declared = (int) $response->header('Content-Length');
+        if (! $response->successful() || ! in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) || $declared > self::MAX_PHOTO_BYTES) {
+            return null;
+        }
+        // Read at most one byte over the limit, so a photo without a (true) Content-Length cannot fill the memory.
+        $stream = $response->toPsrResponse()->getBody();
+        $body = '';
+        while (! $stream->eof() && strlen($body) <= self::MAX_PHOTO_BYTES) {
+            $body .= $stream->read(65536);
+        }
+        if (strlen($body) > self::MAX_PHOTO_BYTES) {
             return null;
         }
 
@@ -132,6 +141,7 @@ class WordPressSite
         for ($hop = 0; $hop <= 3; $hop++) {
             $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])
                 ->withoutRedirecting()
+                ->withOptions(['stream' => true])
                 ->timeout($timeoutSeconds)
                 ->get($url);
             if ($response->status() < 300 || $response->status() >= 400) {
