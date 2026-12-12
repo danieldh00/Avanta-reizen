@@ -2,6 +2,7 @@
 
 namespace App\Domains\Bookings;
 
+use App\Domains\Mail\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -35,6 +36,6 @@ class BookingReceivedNotification extends Notification implements ShouldQueue
             ->greeting('Nieuwe aanmelding')
             ->line('Er is een nieuwe aanmelding binnengekomen via de website. De bijzondere gegevens (zoals geboortedatum, paspoort en bijzonderheden) staan alleen versleuteld in het CRM en niet in deze mail.');
 
-        return BookingMailText::rows($mail, $this->rows)->salutation('Avanta Reizen');
+        return MailText::rows($mail, $this->rows)->salutation('Avanta Reizen');
     }
 }

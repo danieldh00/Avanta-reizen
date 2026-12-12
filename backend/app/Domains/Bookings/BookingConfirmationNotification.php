@@ -2,6 +2,7 @@
 
 namespace App\Domains\Bookings;
 
+use App\Domains\Mail\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -36,9 +37,9 @@ class BookingConfirmationNotification extends Notification implements ShouldQueu
     {
         $mail = (new MailMessage)
             ->subject('Bevestiging van je aanmelding '.$this->reference.': '.$this->tripTitle)
-            ->greeting('Beste '.BookingMailText::plain($this->name).',')
+            ->greeting('Beste '.MailText::plain($this->name).',')
             ->line('Bedankt voor je aanmelding! We hebben hem goed ontvangen. Hieronder staan je reisgegevens en de bedragen. Klopt er iets niet, antwoord dan op deze mail.');
-        BookingMailText::rows($mail, $this->rows);
+        MailText::rows($mail, $this->rows);
         foreach (explode("\n", $this->paymentText) as $line) {
             if (trim($line) !== '') {
                 $mail->line(trim($line));
