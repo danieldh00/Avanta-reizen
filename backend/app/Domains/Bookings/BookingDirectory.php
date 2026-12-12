@@ -118,6 +118,28 @@ final class BookingDirectory
     }
 
     /**
+     * The bookings of these persons, newest first, for the traveller's own overview: what the traveller may see of a
+     * booking (reference, trip, status, payment choice and amount), nothing else.
+     *
+     * @param  list<string>  $personIds
+     * @return list<array{id: string, reference: string, trip_id: string, status: BookingStatus, payment_choice: string, price_cents: int|null, created_at: \DateTimeInterface}>
+     */
+    public function forPersons(array $personIds, int $limit): array
+    {
+        if ($personIds === []) {
+            return [];
+        }
+        $rows = [];
+        foreach (Booking::query()->whereIn('person_id', $personIds)->whereNull('anonymized_at')
+            ->orderByDesc('created_at')->orderBy('id')->limit($limit)->get(['id', 'reference', 'trip_id', 'status', 'payment_choice', 'price_cents', 'created_at']) as $booking) {
+            $rows[] = ['id' => $booking->id, 'reference' => $booking->reference, 'trip_id' => $booking->trip_id, 'status' => $booking->status,
+                'payment_choice' => $booking->payment_choice, 'price_cents' => $booking->price_cents, 'created_at' => $booking->created_at];
+        }
+
+        return $rows;
+    }
+
+    /**
      * One booking as far as the infobrief needs it.
      *
      * @return array{id: string, person_id: string, trip_id: string, anonymized: bool}|null

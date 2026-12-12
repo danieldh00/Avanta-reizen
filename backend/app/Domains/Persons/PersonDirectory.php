@@ -85,4 +85,19 @@ final class PersonDirectory
     {
         return Person::query()->whereNotNull('duplicate_of')->count();
     }
+
+    /**
+     * The persons with this e-mail address (any case), not erased: whose bookings a traveller account shows.
+     *
+     * @return list<string>
+     */
+    public function idsWithEmail(string $email): array
+    {
+        $ids = [];
+        foreach (Person::query()->whereRaw('lower(email) = ?', [mb_strtolower($email)])->whereNull('anonymized_at')->get(['id']) as $person) {
+            $ids[] = $person->id;
+        }
+
+        return $ids;
+    }
 }
