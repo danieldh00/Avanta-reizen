@@ -2,12 +2,20 @@
 import type { PhotoTile } from './types';
 
 // A grid of photo thumbnails (Fotobibliotheek, photo picker). Each tile is a button that selects the photo; the
-// chosen one is marked with aria-pressed. A photo without a thumbnail yet shows its status text instead.
-const { items, selectedId = null } = defineProps<{
+// chosen one (or, with `selectedIds`, the chosen ones) is marked with aria-pressed. A photo without a thumbnail yet
+// shows its status text instead.
+const {
+  items,
+  selectedId = null,
+  selectedIds = [],
+} = defineProps<{
   items: readonly PhotoTile[];
   selectedId?: string | null;
+  selectedIds?: readonly string[];
   label: string;
 }>();
+
+const isSelected = (id: string): boolean => id === selectedId || selectedIds.includes(id);
 
 const emit = defineEmits<{ select: [id: string] }>();
 </script>
@@ -17,9 +25,9 @@ const emit = defineEmits<{ select: [id: string] }>();
     <li v-for="item in items" :key="item.id">
       <button
         class="photo-grid__tile"
-        :class="{ 'photo-grid__tile--selected': item.id === selectedId }"
+        :class="{ 'photo-grid__tile--selected': isSelected(item.id) }"
         type="button"
-        :aria-pressed="item.id === selectedId"
+        :aria-pressed="isSelected(item.id)"
         @click="emit('select', item.id)"
       >
         <img

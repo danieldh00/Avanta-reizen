@@ -245,7 +245,7 @@ describe('CategoriesView', () => {
     await button(wrapper, 'Kiezen').trigger('click');
     await flushPromises();
     expect(setCategoryImage).toHaveBeenCalledWith(KAMP, 'm1');
-    expect(wrapper.find('.category-photo__image').attributes('src')).toBe('/api-media/m1-400.webp');
+    expect(wrapper.find('.photo-field__image').attributes('src')).toBe('/api-media/m1-400.webp');
 
     setCategoryImage.mockResolvedValueOnce(detail());
     await button(wrapper, 'Geen foto').trigger('click');
