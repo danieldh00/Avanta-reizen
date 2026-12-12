@@ -91,7 +91,7 @@ for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /a
 done
 
 fetch /app/paginas/12/
-expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "! grep -q 'id=\\"app\\"' '$tmp/body'"
+expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /app/blog/categorieen-en-tags/
 expect "/app/blog/categorieen-en-tags/ -> still the existing CRM (screen not moved)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
