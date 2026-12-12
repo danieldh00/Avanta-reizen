@@ -98,7 +98,7 @@ schedule() {
     sleep "$(seconds_until_next_run)" &
     wait $!
     create_backup || log "FOUT: back-up mislukt; volgende poging morgen om $backup_at"
-    restore_test_due && { restore_test || true; }
+    restore_test_due && { locked_restore_test || true; }
   done
 }
 
@@ -246,6 +246,21 @@ restore_test() {
   [ "$state" != mislukt ]
 }
 
+# One restore test at a time (the weekly one and a manual run share the scratch database).
+locked_restore_test() {
+  local lock_fd
+  exec {lock_fd}> "$backup_dir/restore-test.lock"
+  if ! flock -n "$lock_fd"; then
+    log "hersteltest loopt al; deze keer overgeslagen"
+    exec {lock_fd}>&-
+    return 1
+  fi
+  restore_test
+  local result=$?
+  exec {lock_fd}>&-
+  return "$result"
+}
+
 trap 'exit 0' TERM INT
 command="${1:-schedule}"
 case "$command" in
@@ -254,6 +269,6 @@ case "$command" in
   list) ls -l "$backup_dir" ;;
   verify) [ $# -eq 2 ] || die "gebruik: verify JJJJMMDD-UUMMSS"; load_secrets; verify "$2" ;;
   restore) [ $# -eq 2 ] || die "gebruik: restore JJJJMMDD-UUMMSS"; load_secrets; restore "$2" ;;
-  restore-test) load_secrets; restore_test ;;
+  restore-test) load_secrets; locked_restore_test ;;
   *) die "onbekend commando: $command (schedule, now, list, verify STAMP, restore STAMP, restore-test)" ;;
 esac
