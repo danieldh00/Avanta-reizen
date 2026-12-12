@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
 use Tests\Support\FakeWordPressSite;
@@ -218,5 +219,29 @@ class ImportWordPressCommandTest extends TestCase
 
         $lock->release();
         $this->import(['--dry-run' => true])->assertSuccessful();
+    }
+
+    public function test_a_real_run_releases_the_lock_when_it_is_done(): void
+    {
+        $this->import(['--without-photos' => true])->assertSuccessful();
+
+        $lock = Cache::lock('wordpress-import', 60);
+        $this->assertTrue($lock->get());
+        $lock->release();
+    }
+
+    public function test_a_failing_run_releases_the_lock(): void
+    {
+        Http::fake(['*' => Http::response('', 500)]);
+
+        try {
+            $this->import(['--without-photos' => true])->run();
+        } catch (\Throwable) {
+            // The failure itself is not the point here.
+        }
+
+        $lock = Cache::lock('wordpress-import', 60);
+        $this->assertTrue($lock->get());
+        $lock->release();
     }
 }

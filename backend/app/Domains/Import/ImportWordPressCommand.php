@@ -46,7 +46,7 @@ class ImportWordPressCommand extends Command
         // Two real runs at once would clean up each other's half-finished photos.
         $lock = $dryRun ? null : Cache::lock('wordpress-import', 6 * 3600);
         if ($lock !== null && ! $lock->get()) {
-            $this->error('Er loopt al een import. Wacht tot die klaar is.');
+            $this->error('Er loopt al een import. Wacht tot die klaar is; is een eerdere run afgebroken, controleer dat er niets meer draait en geef de lock vrij met: php artisan cache:forget wordpress-import');
 
             return self::FAILURE;
         }
