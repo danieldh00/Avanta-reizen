@@ -51,7 +51,8 @@ final class PaymentOverview
             ->leftJoinSub($charges, 'c', 'c.booking_id', '=', 'bookings.id')
             ->leftJoinSub($paid, 'p', 'p.booking_id', '=', 'bookings.id')
             ->whereNull('bookings.anonymized_at')
-            ->selectRaw('bookings.*, coalesce(c.total, 0) AS total, coalesce(c.fees, 0) AS fees, coalesce(p.paid, 0) AS paid');
+            ->select(['bookings.id', 'bookings.reference', 'bookings.trip_id', 'bookings.person_id', 'bookings.status', 'bookings.payment_choice', 'bookings.deposit_cents', 'bookings.created_at'])
+            ->selectRaw('coalesce(c.total, 0) AS total, coalesce(c.fees, 0) AS fees, coalesce(p.paid, 0) AS paid');
         if ($tripId !== null) {
             $query->where('bookings.trip_id', $tripId);
         }

@@ -5,6 +5,7 @@ use App\Domains\Payments\ListPaymentsController;
 use App\Domains\Payments\MollieWebhookController;
 use App\Domains\Payments\OnlinePaymentStatusController;
 use App\Domains\Payments\RemoveChargeController;
+use App\Domains\Payments\SendPaymentReminderController;
 use App\Domains\Payments\ShowPaymentsController;
 use App\Domains\Payments\ShowPayPageController;
 use App\Domains\Payments\StartOnlinePaymentController;
@@ -25,6 +26,7 @@ Route::middleware(['auth:sanctum', 'can:betalingen', EnsureGlobalPermission::cla
         Route::get('/{booking}', ShowPaymentsController::class)->whereUuid('booking')->name('show');
         Route::post('/{booking}/betalingen', StorePaymentController::class)->whereUuid('booking')->name('store');
         Route::post('/{booking}/bedragen', StoreChargeController::class)->whereUuid('booking')->name('charge.store');
+        Route::post('/{booking}/herinnering', SendPaymentReminderController::class)->whereUuid('booking')->middleware('throttle:payments-remind')->name('reminder.send');
         Route::delete('/{booking}/bedragen/{charge}', RemoveChargeController::class)->whereUuid(['booking', 'charge'])->name('charge.remove');
     });
 
