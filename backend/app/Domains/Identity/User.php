@@ -20,6 +20,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property CarbonImmutable|null $email_verified_at
  * @property Role|null $role
  * @property CarbonImmutable|null $blocked_at
+ * @property string|null $guide_id the guide profile of a trip leader (scope "own departures")
  * @property CarbonImmutable|null $last_login_at
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
