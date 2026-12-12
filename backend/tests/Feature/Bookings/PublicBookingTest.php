@@ -15,6 +15,7 @@ use App\Domains\Persons\PersonBlock;
 use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\Trip;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Http;
@@ -70,7 +71,7 @@ class PublicBookingTest extends BookingsTestCase
 
     private function linesOf(MailMessage $mail): string
     {
-        return implode("\n", array_map(fn ($line): string => is_string($line) ? $line : $line->toHtml(), $mail->introLines));
+        return implode("\n", array_map(fn (mixed $line): string => $line instanceof Htmlable ? $line->toHtml() : (is_string($line) ? $line : ''), $mail->introLines));
     }
 
     public function test_a_visitor_books_a_trip(): void
