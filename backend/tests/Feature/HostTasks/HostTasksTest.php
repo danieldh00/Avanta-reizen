@@ -75,6 +75,7 @@ class HostTasksTest extends TestCase
     public function test_the_list_shows_what_the_host_did_and_what_was_ticked_off_by_hand(): void
     {
         [$first, $second] = $this->configuredIds();
+        $total = count($this->configuredIds());
         file_put_contents($this->statusDir.'/host-tasks.json', json_encode([
             'done' => [$first => '2026-12-12T09:00:00+01:00'],
             'checkedAt' => '2026-12-12T09:05:00+01:00',
@@ -83,7 +84,7 @@ class HostTasksTest extends TestCase
 
         $response = $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
             ->assertOk()
-            ->assertJsonPath('pending', 1)
+            ->assertJsonPath('pending', $total - 1)
             ->assertJsonPath('checked_at', '2026-12-12T08:05:00Z')
             ->assertJsonPath('tasks.0.done_by', 'server')
             ->assertJsonPath('tasks.0.done_at', '2026-12-12T08:00:00Z')
@@ -93,7 +94,7 @@ class HostTasksTest extends TestCase
 
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$second}", ['done' => true])
             ->assertOk()
-            ->assertJsonPath('pending', 0)
+            ->assertJsonPath('pending', $total - 2)
             ->assertJsonPath('tasks.1.done_by', 'handmatig');
         $entry = AuditEntry::query()->where('action', 'host_task.done')->sole();
         $this->assertSame($admin->id, $entry->actor_id);
@@ -104,7 +105,7 @@ class HostTasksTest extends TestCase
         $this->assertSame(1, AuditEntry::query()->where('action', 'host_task.done')->count());
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$second}", ['done' => false])
             ->assertOk()
-            ->assertJsonPath('pending', 1);
+            ->assertJsonPath('pending', $total - 1);
         $this->assertSame(1, AuditEntry::query()->where('action', 'host_task.reopened')->count());
         $this->assertSame('', app(SettingsService::class)->get(HostTaskList::DONE_SETTING));
     }
@@ -113,23 +114,23 @@ class HostTasksTest extends TestCase
     {
         $admin = $this->administrator();
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
-            ->assertOk()->assertJsonPath('checked_at', null)->assertJsonPath('pending', 2);
+            ->assertOk()->assertJsonPath('checked_at', null)->assertJsonPath('pending', count($this->configuredIds()));
 
         file_put_contents($this->statusDir.'/host-tasks.json', '{kapot');
-        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', count($this->configuredIds()));
 
         file_put_contents($this->statusDir.'/host-tasks.json', json_encode(['done' => [$this->configuredIds()[0] => 'geen tijd'], 'checkedAt' => str_repeat('9', 50)]));
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
-            ->assertJsonPath('pending', 2)->assertJsonPath('checked_at', null);
+            ->assertJsonPath('pending', count($this->configuredIds()))->assertJsonPath('checked_at', null);
 
         $elsewhere = $this->statusDir.'/elders.json';
         file_put_contents($elsewhere, json_encode(['done' => [$this->configuredIds()[0] => '2026-12-12T08:00:00Z']]));
         unlink($this->statusDir.'/host-tasks.json');
         symlink($elsewhere, $this->statusDir.'/host-tasks.json');
-        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', count($this->configuredIds()));
 
         config(['host-tasks.status_dir' => '']);
-        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', count($this->configuredIds()));
     }
 
     public function test_two_admins_ticking_off_at_the_same_time_keep_both_ticks(): void
@@ -220,11 +221,13 @@ class HostTasksTest extends TestCase
         $admin = $this->administrator();
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertJsonPath('groups.0.title', 'Server')
-            ->assertJsonPath('groups.0.checks.0.detail', 'Er staan 2 servertaken open.');
-        app(HostTaskList::class)->mark($this->configuredIds()[0], true, null);
+            ->assertJsonPath('groups.0.checks.0.detail', 'Er staan '.count($this->configuredIds()).' servertaken open.');
+        foreach (array_slice($this->configuredIds(), 0, count($this->configuredIds()) - 1) as $id) {
+            app(HostTaskList::class)->mark($id, true, null);
+        }
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertJsonPath('groups.0.checks.0.detail', 'Er staat 1 servertaak open.');
-        app(HostTaskList::class)->mark($this->configuredIds()[1], true, null);
+        app(HostTaskList::class)->mark(array_slice($this->configuredIds(), -1)[0], true, null);
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertJsonPath('groups.0.checks.0.state', 'klaar');
     }
