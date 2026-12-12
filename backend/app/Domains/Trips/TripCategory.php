@@ -52,4 +52,12 @@ class TripCategory extends Model
     {
         return $this->belongsToMany(Media::class, 'media_countries', 'category_id', 'media_id');
     }
+
+    /**
+     * The address of a category on the public site (travel types, destinations and other categories alike).
+     */
+    public static function publicPath(string $slug): string
+    {
+        return '/reis-categorie/'.$slug.'/';
+    }
 }
