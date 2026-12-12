@@ -1,0 +1,93 @@
+{
+  "data": {
+    "booking": {
+      "id": "01a26938-0000-7000-8000-000000000020",
+      "reference": "AV-2027-ABCD1234",
+      "status": "bevestigd",
+      "status_label": "Bevestigd",
+      "created_at": "2026-12-12T08:00:00+01:00",
+      "person": {
+        "id": "01a26938-0000-7000-8000-000000000030",
+        "name": "Voorbeeld Deelnemer",
+        "email": "deelnemer@example.com",
+        "mobile": "0612345678",
+        "city": "Zwolle",
+        "anonymized": false
+      },
+      "trip": {
+        "id": "01a26938-0000-7000-8000-000000000002",
+        "title": "Voorbeeldreis",
+        "code": "VR27",
+        "departure_date": "2027-07-01"
+      },
+      "payment_choice": "aanbetaling",
+      "anonymized": false
+    },
+    "summary": {
+      "total_cents": 131500,
+      "paid_cents": 27000,
+      "balance_cents": 104500,
+      "deposit_required_cents": 27000,
+      "deposit_open_cents": 0,
+      "deposit_due_on": "2027-01-17",
+      "balance_due_on": "2027-05-20",
+      "state": "aanbetaald",
+      "state_label": "Aanbetaald",
+      "overdue": ""
+    },
+    "status_warning": "",
+    "version": "0123456789abcdef",
+    "charges": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000040",
+        "kind": "reissom",
+        "kind_label": "Reissom",
+        "description": "",
+        "amount_cents": 129500,
+        "created_at": "2026-12-12T08:00:00+01:00",
+        "created_by_name": "Voorbeeld Medewerker"
+      }
+    ],
+    "removed_charges": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000041",
+        "kind": "korting",
+        "kind_label": "Korting",
+        "description": "Vroegboekkorting",
+        "amount_cents": -5000,
+        "created_at": "2026-12-12T08:00:00+01:00",
+        "created_by_name": "Voorbeeld Medewerker",
+        "removed_at": "2026-12-12T09:00:00+01:00",
+        "removed_by_name": "Voorbeeld Medewerker"
+      }
+    ],
+    "online": {
+      "enabled": true,
+      "pay_link": "https://www.avantareizen.nl/betalen/0198f2f4-6a1b-7c3e-9d2a-5b8c1e4f7a90.AbCdEfGhIjKlMnOpQrStUv",
+      "payments": [
+        {
+          "id": "0198f2f4-6a1b-7c3e-9d2a-5b8c1e4f7a91",
+          "kind": "aanbetaling",
+          "amount_cents": 27000,
+          "status": "paid",
+          "status_label": "Betaald",
+          "created_at": "2027-01-05T09:58:00+00:00",
+          "paid_at": "2027-01-05T10:00:00+00:00"
+        }
+      ]
+    },
+    "payments": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000050",
+        "amount_cents": 27000,
+        "method": "bank",
+        "method_label": "Bankoverschrijving",
+        "received_on": "2026-12-12",
+        "note": "Eerste termijn",
+        "online": false,
+        "created_at": "2026-12-12T08:00:00+01:00",
+        "created_by_name": "Voorbeeld Medewerker"
+      }
+    ]
+  }
+}

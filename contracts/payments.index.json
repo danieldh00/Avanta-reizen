@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "id": "01a26938-0000-7000-8000-000000000020",
+      "reference": "AV-2027-ABCD1234",
+      "status": "bevestigd",
+      "status_label": "Bevestigd",
+      "person_name": "Voorbeeld Deelnemer",
+      "trip": {
+        "id": "01a26938-0000-7000-8000-000000000002",
+        "title": "Voorbeeldreis",
+        "code": "VR27",
+        "departure_date": "2027-07-01"
+      },
+      "summary": {
+        "total_cents": 131500,
+        "paid_cents": 27000,
+        "balance_cents": 104500,
+        "deposit_required_cents": 27000,
+        "deposit_open_cents": 0,
+        "deposit_due_on": "2027-01-17",
+        "balance_due_on": "2027-05-20",
+        "state": "aanbetaald",
+        "state_label": "Aanbetaald",
+        "overdue": ""
+      }
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "total": 1,
+  "outstanding_cents": 104500,
+  "truncated": false,
+  "views": [
+    { "value": "open", "label": "Nog te betalen" },
+    { "value": "te-laat", "label": "Te laat" },
+    { "value": "teveel", "label": "Te veel betaald" },
+    { "value": "alles", "label": "Alle aanmeldingen" }
+  ]
+}
