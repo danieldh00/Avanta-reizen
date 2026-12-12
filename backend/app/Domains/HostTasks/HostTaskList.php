@@ -67,14 +67,14 @@ final class HostTaskList
 
     /**
      * Ticks a task off by hand or opens it again; returns whether anything changed. Read and write run under one
-     * lock, so two admins ticking different tasks at the same time do not overwrite each other.
+     * lock, and the read goes straight to the database (no cache), so two admins ticking different tasks at the same
+     * time do not overwrite each other.
      */
     public function mark(string $id, bool $done, ?string $actorId): bool
     {
         $changed = false;
         CacheStore::lock(self::DONE_SETTING.'.lock', 5)->block(3, function () use ($id, $done, $actorId, &$changed): void {
-            $this->settings->refresh();
-            $ids = array_values(array_diff($this->manuallyDone(), [$id]));
+            $ids = array_values(array_diff($this->manuallyDone(fresh: true), [$id]));
             if ($done) {
                 $ids[] = $id;
             }
@@ -95,9 +95,10 @@ final class HostTaskList
     /**
      * @return list<string>
      */
-    private function manuallyDone(): array
+    private function manuallyDone(bool $fresh = false): array
     {
-        $ids = array_map(trim(...), explode(',', (string) $this->settings->get(self::DONE_SETTING)));
+        $stored = $fresh ? $this->settings->fresh(self::DONE_SETTING) : $this->settings->get(self::DONE_SETTING);
+        $ids = array_map(trim(...), explode(',', (string) $stored));
 
         return array_values(array_filter($ids, fn (string $id): bool => preg_match(self::TASK_ID, $id) === 1));
     }

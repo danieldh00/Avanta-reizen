@@ -35,12 +35,33 @@ final class SettingsService
     public function get(string $key): string|bool|int
     {
         $field = $this->registry->field($key) ?? throw new InvalidArgumentException("Unknown setting {$key}.");
-        $stored = $this->stored();
-        if (! array_key_exists($key, $stored)) {
+
+        return $this->valueOf($field, $this->stored());
+    }
+
+    /**
+     * The value of a setting straight from the database, past every cache: for a read-modify-write under a lock,
+     * where a stale cached value would undo another request's change.
+     */
+    public function fresh(string $key): string|bool|int
+    {
+        $field = $this->registry->field($key) ?? throw new InvalidArgumentException("Unknown setting {$key}.");
+        /** @var array<string, mixed> $stored */
+        $stored = Setting::query()->where('key', $key)->pluck('value', 'key')->all();
+
+        return $this->valueOf($field, $stored);
+    }
+
+    /**
+     * @param  array<string, mixed>  $stored
+     */
+    private function valueOf(SettingField $field, array $stored): string|bool|int
+    {
+        if (! array_key_exists($field->key, $stored)) {
             return $field->default;
         }
 
-        return $field->type === SettingType::Secret ? $this->decrypt($stored[$key]) : $field->coerce($stored[$key]);
+        return $field->type === SettingType::Secret ? $this->decrypt($stored[$field->key]) : $field->coerce($stored[$field->key]);
     }
 
     /**
@@ -179,14 +200,6 @@ final class SettingsService
 
             return $values;
         });
-    }
-
-    /**
-     * Drops the values this instance has read, so the next get() sees what another request saved meanwhile.
-     */
-    public function refresh(): void
-    {
-        $this->stored = null;
     }
 
     private function forget(): void

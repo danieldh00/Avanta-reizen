@@ -149,6 +149,19 @@ class HostTasksTest extends TestCase
         $this->assertSame("{$first},{$second}", app(SettingsService::class)->get(HostTaskList::DONE_SETTING));
     }
 
+    public function test_a_stale_cached_value_does_not_undo_an_earlier_tick(): void
+    {
+        [$first, $second] = $this->configuredIds();
+        app(HostTaskList::class)->mark($first, true, null);
+        // A reader that loaded the settings before that save puts the old values back in the shared cache.
+        Cache::forever('settings.values', []);
+        app()->forgetScopedInstances();
+
+        app(HostTaskList::class)->mark($second, true, null);
+
+        $this->assertSame("{$first},{$second}", app(SettingsService::class)->fresh(HostTaskList::DONE_SETTING));
+    }
+
     public function test_a_change_while_another_one_is_busy_is_refused_with_409(): void
     {
         $lock = Cache::lock(HostTaskList::DONE_SETTING.'.lock', 10);
