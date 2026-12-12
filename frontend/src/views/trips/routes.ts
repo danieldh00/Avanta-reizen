@@ -1,7 +1,13 @@
 import type { RouteRecordRaw } from 'vue-router';
 
-// Reistypes en landen: the list on the left, an open category (or "nieuw") in the side panel.
+// Reizen and Reistypes en landen: the list on the left, an open item (or "nieuw") in the side panel.
 export const routes: RouteRecordRaw[] = [
+  {
+    path: 'reizen/:id?',
+    name: 'trips',
+    component: () => import('./TripsView.vue'),
+    meta: { permission: 'reizen', title: 'Reizen' },
+  },
   {
     path: 'reistypes-en-landen/:id?',
     name: 'trip-categories',
