@@ -71,7 +71,8 @@ final class HostTaskList
      */
     public function mark(string $id, bool $done, ?string $actorId): bool
     {
-        return CacheStore::lock(self::DONE_SETTING.'.lock', 5)->block(3, function () use ($id, $done, $actorId): bool {
+        $changed = false;
+        CacheStore::lock(self::DONE_SETTING.'.lock', 5)->block(3, function () use ($id, $done, $actorId, &$changed): void {
             $this->settings->refresh();
             $ids = array_values(array_diff($this->manuallyDone(), [$id]));
             if ($done) {
@@ -79,7 +80,7 @@ final class HostTaskList
             }
             sort($ids);
 
-            return $this->settings->updateInternal(
+            $changed = $this->settings->updateInternal(
                 self::DONE_SETTING,
                 implode(',', $ids),
                 $actorId,
@@ -87,6 +88,8 @@ final class HostTaskList
                 ['task' => $id],
             );
         });
+
+        return $changed;
     }
 
     /**
