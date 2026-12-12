@@ -77,6 +77,19 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   tijdstip en eerste regel van de fout zonder e-mailadressen; nooit de payload), `POST /api/wachtrij/mislukt/{id}/opnieuw`
   en `DELETE /api/wachtrij/mislukt/{id}`, met audit (`queue.retried`, `queue.forgotten`). Recht `systeem`.
 
+## Bewaartermijnen (`app/Domains/Retention`)
+- Een bewaarregel (`RetentionRule`: `key`, `label`, `count`, `purge`) telt en ruimt op wat over zijn termijn is; een
+  domein registreert de zijne met `callAfterResolving(RetentionRules::class, …)`. Nu: verlopen sessies, verlopen
+  links voor wachtwoord en uitnodiging (pas na de langste geldigheid van alle brokers, 72 uur), auditlog na 24
+  maanden en mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`).
+- `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled` (Instellingen > Bewaartermijnen,
+  `retention_enabled`); één ronde tegelijk (cache-lock), een mislukte regel stopt de andere niet. Elke ronde staat
+  met alleen aantallen in `retention_runs` (migratie 0016, de laatste 100).
+- `GET /api/bewaartermijnen` (voorbeeld per regel, laatste 30 rondes) en `POST /api/bewaartermijnen/opschonen`
+  (409 als er al een ronde loopt; audit `retention.run` met totaal), recht `systeem`, 10 rondes per uur per gebruiker.
+- De AVG-termijnen (bijzondere gegevens, personen, geannuleerde aanmeldingen, boekhouding, contactberichten) staan al
+  als instelling klaar voor de regels van die domeinen.
+
 ## Fotobibliotheek (`app/Domains/Media`)
 - `GET /api/media?zoek=&pagina=`, `POST /api/media` (multipart `file`, optioneel `title`, `alt_text`; antwoord 202 met
   status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`, `country_ids`: de landen op de

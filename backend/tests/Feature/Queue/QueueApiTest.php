@@ -5,8 +5,6 @@ namespace Tests\Feature\Queue;
 use App\Domains\Audit\AuditEntry;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
-use Illuminate\Console\Scheduling\Event;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -100,13 +98,5 @@ class QueueApiTest extends TestCase
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->deleteJson("/api/wachtrij/mislukt/{$unknown}")->assertNotFound();
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->deleteJson('/api/wachtrij/mislukt/geen-uuid')->assertNotFound();
         $this->assertSame(0, AuditEntry::query()->where('action', 'like', 'queue.%')->count());
-    }
-
-    public function test_failed_jobs_are_pruned_daily_after_30_days(): void
-    {
-        $events = collect($this->app->make(Schedule::class)->events())
-            ->filter(fn (Event $event): bool => str_contains((string) $event->command, 'queue:prune-failed'));
-        $this->assertCount(1, $events);
-        $this->assertStringContainsString('--hours=720', (string) $events->first()?->command);
     }
 }
