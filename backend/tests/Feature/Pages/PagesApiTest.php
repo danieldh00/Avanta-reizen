@@ -331,6 +331,8 @@ class PagesApiTest extends TestCase
         $as->deleteJson(self::URL.'/'.$child)->assertNoContent();
         $as->deleteJson(self::URL.'/'.$top)->assertNoContent();
         $this->assertSame(['/'], Page::query()->pluck('path')->all());
+        // The deleted addresses lead to the page above (a chain is shortened), never to a 404.
+        $this->assertSame(['/avanta/' => '/', '/avanta/voorpret/' => '/'], self::redirects());
         $this->assertSame(2, AuditEntry::query()->where('action', 'page.deleted')->count());
     }
 

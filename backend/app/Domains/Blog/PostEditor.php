@@ -197,6 +197,8 @@ final class PostEditor
             $locked = Post::query()->lockForUpdate()->findOrFail($post->id);
             $this->audit->record('post.deleted', $actorId, $locked, ['slug' => $locked->slug]);
             $locked->delete();
+            // The old address (and every redirect that led to it) goes to the blog overview, never to a 404.
+            $this->redirects->recordMove(Post::publicPath($locked->slug), Post::OVERVIEW, 'Blogbericht verwijderd', $actorId);
         });
     }
 

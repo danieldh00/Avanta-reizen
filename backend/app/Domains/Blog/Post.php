@@ -52,6 +52,9 @@ class Post extends Model
             'published' => 'boolean', 'featured' => 'boolean', 'managed_in_crm' => 'boolean', 'draft_version' => 'integer'];
     }
 
+    /** The blog overview on the site; where the address of a deleted post leads. */
+    public const OVERVIEW = '/blog/';
+
     /**
      * The address of a post on the public site.
      */
