@@ -37,6 +37,10 @@ const categoryOptions = ref<SelectOption[]>([]);
 const confirmDelete = ref(false);
 const copyOpen = ref(false);
 const copyDate = ref('');
+// useSubmit keeps the error of the last try; the dialog shows it only after a try since it was opened.
+const copyTried = ref(false);
+const copyError = computed(() => (copyTried.value ? copy.error.value : null));
+const copyDateError = computed(() => (copyTried.value ? copy.fieldError('departure_date') : undefined));
 
 const title = computed(() => (id === null ? 'Nieuwe reis' : (trip.value?.title ?? 'Reis')));
 const subtitle = computed(() =>
@@ -107,7 +111,13 @@ const remove = useSubmit(async () => {
 
 function openCopy(): void {
   copyDate.value = '';
+  copyTried.value = false;
   copyOpen.value = true;
+}
+
+async function submitCopy(): Promise<void> {
+  copyTried.value = true;
+  await copy.submit();
 }
 
 const error = computed(() => save.error.value ?? remove.error.value);
@@ -174,17 +184,17 @@ const error = computed(() => save.error.value ?? remove.error.value);
     :open="copyOpen"
     title="Reis kopiëren"
     confirm-label="Kopiëren"
-    @confirm="copy.submit"
+    @confirm="submitCopy"
     @cancel="copyOpen = false"
   >
     <div class="trip-panel">
       <p class="trip-panel__note">
         De kopie krijgt dezelfde gegevens, reisleider, reistypes en foto's, en staat offline tot je hem online zet.
       </p>
-      <NoticeMessage v-if="copy.error.value && !copy.fieldError('departure_date')" tone="error">
-        {{ copy.error.value }}
+      <NoticeMessage v-if="copyError && !copyDateError" tone="error">
+        {{ copyError }}
       </NoticeMessage>
-      <DateInput v-model="copyDate" label="Nieuwe vertrekdatum" required :error="copy.fieldError('departure_date')" />
+      <DateInput v-model="copyDate" label="Nieuwe vertrekdatum" required :error="copyDateError" />
     </div>
   </ConfirmDialog>
 </template>

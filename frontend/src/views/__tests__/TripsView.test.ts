@@ -267,6 +267,11 @@ describe('TripsView', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Vul een geldige vertrekdatum in.');
 
+    await button(wrapper, 'Annuleren', 'dialog[open] button').trigger('click');
+    await button(wrapper, 'Kopiëren').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Vul een geldige vertrekdatum in.');
+
     await wrapper.find('dialog[open] input[type="date"]').setValue('2028-07-08');
     await confirm().trigger('click');
     await flushPromises();
