@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Domains\Bookings;
+
+use App\Domains\Captcha\CaptchaVerifier;
+use App\Domains\Persons\ConsentKind;
+use App\Domains\Trips\TripDirectory;
+use App\Support\PublicForms\IgnoreHoneypot;
+use App\Support\PublicForms\VisitorAddress;
+use Illuminate\Http\JsonResponse;
+
+/**
+ * POST /api/public/aanmelden: a booking from the public booking form, posted by the server-rendered site (or a
+ * browser). Order of checks: limit per visitor and overall (route), honeypot (route, same answer as success), the
+ * fields (422), the trip (404 unknown or not published, 409 departed or full), the captcha as the last check (422, or
+ * 503 when Google cannot be reached), then BookingWriter. Answers 202 without details, like the honeypot. The mails go
+ * through the queue after the transaction (BookingMails).
+ */
+class PublicBookingController
+{
+    public function __invoke(
+        PublicBookingRequest $request,
+        TripDirectory $trips,
+        CaptchaVerifier $captcha,
+        BookingWriter $writer,
+        BookingMails $mails,
+    ): JsonResponse {
+        $tripId = $request->text('trip_id');
+        $trip = $trips->summariesFor([$tripId])[$tripId] ?? null;
+        if ($trip === null || ! $trip['published']) {
+            return response()->json(['message' => 'Deze reis bestaat niet (meer).'], 404);
+        }
+        if ($trip['departure_date'] < now('Europe/Amsterdam')->format('Y-m-d')) {
+            return response()->json(['message' => 'Deze reis is al vertrokken.'], 409);
+        }
+        if ($trip['fully_booked']) {
+            return response()->json(['message' => 'Deze reis is volgeboekt.'], 409);
+        }
+
+        // The captcha last: only an otherwise valid booking costs a check at Google.
+        $verdict = $captcha->verify($request->input('captcha_token'), 'aanmelden', VisitorAddress::of($request));
+        if (! $verdict->passed) {
+            return response()->json(['message' => $verdict->message], $verdict->unavailable ? 503 : 422);
+        }
+
+        $input = $request->bookingInput();
+        $payment = $request->text('payment_choice');
+        $result = $writer->create($tripId, BookingSource::Form, $input['plain'], $input['blocks'], $input['answers'], $payment,
+            $input['consents'], $input['minor'], false, function (Booking $booking): void {
+                $booking->events()->create(['from_status' => null, 'to_status' => BookingStatus::New, 'actor_id' => null,
+                    'note' => 'Aangemeld via de website']);
+            });
+
+        return match ($result['status']) {
+            'unknown_trip' => response()->json(['message' => 'Deze reis bestaat niet (meer).'], 404),
+            'full', 'existing' => response()->json(['message' => 'Deze reis is volgeboekt.'], 409),
+            'created' => $this->created($result['booking'], $trip, $input, $payment, $mails),
+        };
+    }
+
+    /**
+     * @param  array{title: string, code: string|null, departure_date: string, price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null}  $trip
+     * @param  array{plain: array<string, string>, blocks: array<string, array<string, string>>, answers: array<string, mixed>, consents: list<ConsentKind>, minor: bool}  $input
+     */
+    private function created(Booking $booking, array $trip, array $input, string $payment, BookingMails $mails): JsonResponse
+    {
+        $mails->afterPublicBooking($booking, $trip, $input, $payment);
+
+        return response()->json(IgnoreHoneypot::received(), 202);
+    }
+}

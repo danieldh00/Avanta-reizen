@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Domains\Bookings;
+
+use Illuminate\Notifications\Messages\MailMessage;
+
+/**
+ * Small helpers for the booking mails: rows as "Label: value" lines, amounts in euros and dates in Dutch. Text from
+ * the visitor is escaped for Markdown (the mail layout renders lines as Markdown), so a name can never become a link
+ * or a heading in a mail.
+ */
+final class BookingMailText
+{
+    private const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september',
+        'oktober', 'november', 'december'];
+
+    /**
+     * Adds one line per row with a value; empty values are left out.
+     *
+     * @param  list<array{0: string, 1: string}>  $rows
+     */
+    public static function rows(MailMessage $mail, array $rows): MailMessage
+    {
+        foreach ($rows as [$label, $value]) {
+            if (trim($value) !== '') {
+                $mail->line($label.': '.self::plain($value));
+            }
+        }
+
+        return $mail;
+    }
+
+    /** Visitor text with every Markdown character escaped and line breaks flattened. */
+    public static function plain(string $text): string
+    {
+        $flat = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        return (string) preg_replace('/([\\\\`*_\[\]<>!|])/', '\\\\$1', $flat);
+    }
+
+    /** An amount in cents as "€ 1.295,00". */
+    public static function euro(int $cents): string
+    {
+        return '€ '.number_format($cents / 100, 2, ',', '.');
+    }
+
+    /** A date (yyyy-mm-dd) as "1 juli 2027". */
+    public static function date(string $date): string
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $parts) !== 1 || ! isset(self::MONTHS[(int) $parts[2] - 1])) {
+            return $date;
+        }
+
+        return (int) $parts[3].' '.self::MONTHS[(int) $parts[2] - 1].' '.$parts[1];
+    }
+
+    /** Dutch label of the payment choice. */
+    public static function payment(string $choice): string
+    {
+        return $choice === 'totaal' ? 'In één keer het totaal' : 'Eerst de aanbetaling';
+    }
+}

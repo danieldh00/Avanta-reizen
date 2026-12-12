@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature\Bookings;
+
+use App\Domains\Bookings\Booking;
+use App\Domains\Bookings\BookingConfirmationNotification;
+use App\Domains\Bookings\BookingMails;
+use App\Domains\Bookings\BookingReceivedNotification;
+use App\Domains\Bookings\BookingSource;
+use App\Domains\Bookings\GuardianConfirmationNotification;
+use App\Domains\Captcha\CaptchaSettings;
+use App\Domains\Persons\Consent;
+use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonBlock;
+use App\Domains\Settings\SettingsRegistry;
+use App\Domains\Settings\SettingsService;
+use App\Domains\Trips\Trip;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
+use Tests\Feature\Mail\ConfiguresMail;
+
+/**
+ * POST /api/public/aanmelden: the public booking form on the API. Limits, honeypot, field rules, trip checks, captcha
+ * as the last check, the booking itself and the mails through the queue.
+ */
+class PublicBookingTest extends BookingsTestCase
+{
+    use ConfiguresMail;
+
+    private const URL = '/api/public/aanmelden';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        RateLimiter::clear('visitor|127.0.0.1');
+        Notification::fake();
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function published(string $title, int $days, array $values = []): Trip
+    {
+        return $this->trip($title, now('Europe/Amsterdam')->addDays($days)->format('Y-m-d'),
+            $values + ['published' => true, 'guide_id' => $this->guide()->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function openTrip(array $values = []): Trip
+    {
+        return $this->published('Noorwegen', 60, $values + ['price_cents' => 129_500, 'deposit_cents' => 25_000, 'trip_code' => 'NO27']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function form(Trip $trip, array $overrides = []): array
+    {
+        $body = $this->body($trip, $overrides + ['email_confirm' => 'ANNE@example.com']);
+        unset($body['source'], $body['note']);
+
+        return $body;
+    }
+
+    private function linesOf(MailMessage $mail): string
+    {
+        return implode("\n", array_map(fn ($line): string => is_string($line) ? $line : $line->toHtml(), $mail->introLines));
+    }
+
+    public function test_a_visitor_books_a_trip(): void
+    {
+        $trip = $this->openTrip();
+        $this->postJson(self::URL, $this->form($trip, [
+            'church' => 'Hervormd', 'consent_religion' => true, 'particulars' => 'Notenallergie', 'consent_health' => true,
+        ]))->assertStatus(202)->assertExactJson(['message' => 'Ontvangen.']);
+
+        $booking = Booking::query()->sole();
+        $this->assertSame(BookingSource::Form, $booking->source);
+        $this->assertSame('Aangemeld via de website', $booking->events()->sole()->note);
+        $this->assertNull($booking->events()->sole()->actor_id);
+        $person = Person::query()->findOrFail($booking->person_id);
+        $this->assertSame(['church' => 'Hervormd'], $person->block(PersonBlock::Religion));
+        $this->assertEqualsCanonicalizing(['voorwaarden', 'art9_religie', 'art9_gezondheid'], Consent::query()->toBase()->pluck('kind')->all());
+        $this->assertSame(3, $booking->charges()->count());
+        // No mail server configured: no mails.
+        Notification::assertNothingSent();
+    }
+
+    public function test_the_fields_are_checked_like_the_old_form(): void
+    {
+        $trip = $this->openTrip();
+        $this->postJson(self::URL, $this->form($trip, ['email_confirm' => 'ander@example.com', 'postal_code' => '!!', 'consent' => false]))
+            ->assertStatus(422)->assertJsonValidationErrors(['postal_code', 'consent']);
+        $this->postJson(self::URL, $this->form($trip, ['email_confirm' => 'ander@example.com']))
+            ->assertStatus(422)->assertJsonValidationErrors(['email_confirm']);
+        $this->postJson(self::URL, $this->form($trip, ['church' => 'Hervormd']))
+            ->assertStatus(422)->assertJsonValidationErrors(['consent_religion']);
+        $this->assertSame(0, Booking::query()->count());
+    }
+
+    public function test_the_trip_must_be_published_upcoming_and_not_full(): void
+    {
+        $this->postJson(self::URL, $this->form($this->openTrip(['published' => false])))->assertNotFound();
+        $this->postJson(self::URL, $this->form($this->trip(), ['trip_id' => fake()->uuid()]))->assertNotFound();
+        $past = $this->published('Voorbij', -1);
+        $this->postJson(self::URL, $this->form($past))->assertStatus(409)->assertJsonPath('message', 'Deze reis is al vertrokken.');
+        $full = $this->published('Vol', 9, ['fully_booked' => true]);
+        $this->postJson(self::URL, $this->form($full))->assertStatus(409)->assertJsonPath('message', 'Deze reis is volgeboekt.');
+        $last = $this->published('Laatste plek', 9, ['capacity' => 1]);
+        $this->booking($last);
+        $this->postJson(self::URL, $this->form($last))->assertStatus(409);
+        $this->assertSame(1, Booking::query()->count());
+    }
+
+    public function test_a_filled_honeypot_gets_the_same_answer_and_stores_nothing(): void
+    {
+        $this->postJson(self::URL, $this->form($this->openTrip(), ['website' => 'https://spam.example']))
+            ->assertStatus(202)->assertExactJson(['message' => 'Ontvangen.']);
+        $this->postJson(self::URL, ['website' => 'x'])->assertStatus(202);
+        $this->assertSame(0, Booking::query()->count());
+        $this->assertSame(0, Person::query()->count());
+    }
+
+    public function test_five_bookings_per_visitor_per_ten_minutes(): void
+    {
+        $trip = $this->openTrip();
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
+        }
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(429)
+            ->assertJsonPath('message', 'Te veel aanmeldingen in korte tijd. Probeer het over tien minuten opnieuw.');
+    }
+
+    public function test_the_visitor_address_comes_from_the_site_only_with_the_shared_token(): void
+    {
+        config(['services.public_site.token' => 'gedeeld-test-token']);
+        $trip = $this->openTrip();
+        $site = ['X-Avanta-Site-Token' => 'gedeeld-test-token', 'X-Avanta-Visitor-Ip' => '203.0.113.7'];
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
+        }
+        $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(429);
+        // Another visitor through the site, and a wrong token (falls back to the own address), still pass.
+        $this->withHeaders(['X-Avanta-Visitor-Ip' => '203.0.113.8'] + $site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
+        $this->withHeaders(['X-Avanta-Site-Token' => 'fout'] + $site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
+        RateLimiter::clear('visitor|203.0.113.7');
+        RateLimiter::clear('visitor|203.0.113.8');
+    }
+
+    public function test_the_captcha_is_the_last_check(): void
+    {
+        $registry = app(SettingsRegistry::class);
+        $group = $registry->group('toegang');
+        $this->assertNotNull($group);
+        $section = $group->section('captcha');
+        $this->assertNotNull($section);
+        app(SettingsService::class)->update($group, $section, [
+            CaptchaSettings::ENABLED => true,
+            CaptchaSettings::SITE_KEY => '6LabcdefghijklmnopqrstuvwxyzABCDEFGHIJ12',
+            CaptchaSettings::SECRET => 'geheime-sleutel-van-google',
+        ], null);
+        Http::fake(['*' => Http::sequence()
+            ->push(['success' => true, 'score' => 0.1, 'action' => 'aanmelden'])
+            ->push(['success' => true, 'score' => 0.9, 'action' => 'aanmelden'])]);
+        $trip = $this->openTrip();
+
+        $this->postJson(self::URL, $this->form($trip, ['postal_code' => '!!']))->assertStatus(422);
+        Http::assertNothingSent();
+        $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(422)->assertJsonStructure(['message']);
+        $this->assertSame(0, Booking::query()->count());
+
+        $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(202);
+        $this->assertSame(1, Booking::query()->count());
+    }
+
+    public function test_the_mails_go_through_the_queue_with_only_ordinary_data(): void
+    {
+        $this->configureMailServer();
+        $this->saveMailSettings('meldingen', ['notify_email' => 'kantoor@example.com']);
+        $trip = $this->openTrip(['extra_costs_cents' => 5_000]);
+        $birth = now('Europe/Amsterdam')->subYears(12)->format('Y-m-d');
+        $this->postJson(self::URL, $this->form($trip, [
+            'birth_date' => $birth, 'particulars' => 'Notenallergie', 'consent_health' => true, 'last_name' => 'de Vries [klik](https://x.example)',
+            'guardian_name' => 'Moeder de Vries', 'guardian_relation' => 'ouder', 'guardian_email' => 'Moeder@example.com', 'consent_guardian' => true,
+        ]))->assertStatus(202);
+        $reference = Booking::query()->sole()->reference;
+
+        Notification::assertSentTo(new AnonymousNotifiable, BookingReceivedNotification::class, function (BookingReceivedNotification $mail, array $channels, AnonymousNotifiable $to) use ($reference): bool {
+            $text = $this->linesOf($mail->toMail($to));
+
+            return $to->routes['mail'] === 'kantoor@example.com' && $mail->reference === $reference
+                && ! str_contains($text, 'Notenallergie') && str_contains($text, 'Mobiel: 0612345678');
+        });
+        Notification::assertSentTo(new AnonymousNotifiable, BookingConfirmationNotification::class, function (BookingConfirmationNotification $mail, array $channels, AnonymousNotifiable $to): bool {
+            $text = $this->linesOf($mail->toMail($to));
+
+            return $to->routes['mail'] === 'anne@example.com' && str_contains($text, 'Totaal: € 1.315,00')
+                && str_contains($text, 'Nu te betalen (aanbetaling): € 250,00') && str_contains($text, 'Bijkomende kosten (ter plaatse): € 50,00')
+                && ! str_contains($text, 'Notenallergie');
+        });
+        Notification::assertSentTo(new AnonymousNotifiable, GuardianConfirmationNotification::class, function (GuardianConfirmationNotification $mail, array $channels, AnonymousNotifiable $to): bool {
+            $text = $this->linesOf($mail->toMail($to));
+
+            return $to->routes['mail'] === 'moeder@example.com' && str_contains($text, 'Anne de Vries \[klik\](https://x.example)');
+        });
+        Notification::assertCount(3);
+    }
+
+    public function test_settings_switch_mails_off_and_the_parent_mail_is_limited(): void
+    {
+        $this->configureMailServer();
+        $this->saveMailSettings('meldingen', ['notify_email' => 'kantoor@example.com', 'notify_booking' => false]);
+        $birth = now('Europe/Amsterdam')->subYears(12)->format('Y-m-d');
+        $guardian = ['birth_date' => $birth, 'guardian_name' => 'Moeder', 'guardian_relation' => 'ouder', 'guardian_email' => 'moeder@example.com', 'consent_guardian' => true];
+        $trip = $this->openTrip();
+        RateLimiter::clear('booking-guardian-mail:'.hash('sha256', 'moeder@example.com'));
+        for ($attempt = 0; $attempt < BookingMails::GUARDIAN_MAILS_PER_DAY + 1; $attempt++) {
+            $this->postJson(self::URL, $this->form($trip, $guardian))->assertStatus(202);
+        }
+        Notification::assertNotSentTo(new AnonymousNotifiable, BookingReceivedNotification::class);
+        Notification::assertSentTimes(GuardianConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY);
+        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY + 1);
+
+        $this->saveMailSettings('bevestiging', ['booking_confirm_enabled' => false]);
+        RateLimiter::clear('visitor|127.0.0.1');
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY + 1);
+    }
+}
