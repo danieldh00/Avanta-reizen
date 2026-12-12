@@ -27,6 +27,14 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   oplossen of met reden beantwoorden) → auto-merge. Na het mergen de branch verwijderen.
 - **Harde regel: nooit mergen zonder geslaagde Claude code review én security review** op de huidige head. Geen
   admin-merge, geen bypass van de ruleset. Wat de workflow zelf bewust overslaat (docs/tests-only, `.md`-bestanden) valt erbuiten.
+- **PR-grootte** (Daniël 12-12): redelijk grote PR's mogen, bijvoorbeeld een heel pakket met API en scherm in één PR, als dat
+  sneller gaat; tests, review en kwaliteit blijven gelijk.
+- **Nummering bij parallelle threads** (Daniël 12-12): migraties en ADR's krijgen vaste blokken per domein in
+  `docs/omzetting/migratienummers.md` (gaten mogen; nooit "het volgende vrije" nemen; blokken deelt de coördinator uit).
+  Conflict in `laatste-migratie.txt` of de ADR-index: hoogste waarde houden, eigen nummer nooit verschuiven. Gedeelde
+  lijsten (menu, routes, `spa-paths.conf`, inventaris): beide regels houden. Rebase op `main` vlak voor de merge; een
+  migratie met data of op gedeelde tabellen draait als enige. Eén domein per map; twee threads nooit in hetzelfde bestand.
+  Geldt voor de nieuwe stack (`backend/`); `app/` houdt zijn eigen nummering.
 - Loopt `main` voor op je branch: `git fetch origin main && git rebase origin/main` vlak voor de merge.
 - **Versie en releasenotes zijn automatisch**: een PR verandert `version` in `app/package.json` en `app/CHANGELOG.md`
   **niet**. Elke PR die `app/` wijzigt voegt één bestand `changes/<korte-naam>.md` toe (formaat: `changes/README.md`).
