@@ -26,10 +26,10 @@ describe('RichTextEditor', () => {
     const editor = (wrapper.vm as unknown as { $: { setupState: { editor: { commands: { selectAll: () => void } } } } })
       .$.setupState.editor;
     editor.commands.selectAll();
-    await wrapper.find('button[aria-label="Vet"]').trigger('click');
+    await wrapper.find('button.rich-text__tool--bold').trigger('click');
     const emitted = wrapper.emitted('update:modelValue') ?? [];
     expect(emitted.at(-1)?.[0]).toBe('<p><strong>tekst</strong></p>');
-    expect(wrapper.find('button[aria-label="Vet"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.find('button.rich-text__tool--bold').attributes('aria-pressed')).toBe('true');
     wrapper.unmount();
   });
 
@@ -103,7 +103,10 @@ describe('RichTextEditor', () => {
     await flushPromises();
     const titles = ['Kop', 'Tussenkop', 'Cursief', 'Onderstreept', 'Opsomming', 'Genummerde lijst', 'Citaat'];
     for (const title of titles) {
-      await wrapper.find(`button[aria-label="${title}"]`).trigger('click');
+      await wrapper
+        .findAll('button')
+        .find((candidate) => candidate.text() === title)
+        ?.trigger('click');
     }
     expect((wrapper.emitted('update:modelValue') ?? []).length).toBeGreaterThan(0);
     wrapper.unmount();

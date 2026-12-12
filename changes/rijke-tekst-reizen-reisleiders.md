@@ -16,3 +16,5 @@ titel: Opgemaakte tekst voor reizen, reisleiders en reistypes in de nieuwe stack
   opslaan stuurt de tekst alleen mee als hij veranderd is.
 - Test: de wachtrij van de fotovelden van een reis wordt nu rechtstreeks getest (wijziging van de galerij tijdens een
   lopende fotowijziging valt weg).
+- Teksteditor: de knoppen tonen hun naam voluit (Vet, Cursief, …), zodat zichtbare tekst en toegankelijke naam gelijk
+  zijn (axe `label-content-name-mismatch`); zelfde wijziging als in het werk aan de FAQ.
