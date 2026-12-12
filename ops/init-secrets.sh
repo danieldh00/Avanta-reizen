@@ -29,6 +29,8 @@ create api_db_password hex_secret
 create app_key laravel_key
 # Passphrase of the back-ups of the new stack; keep a copy in the password vault, without it a back-up is unreadable.
 create backup_key hex_secret
+# Shared secret between the public site (Node) and the API: the site proves who it is, the API trusts its visitor address.
+create site_token hex_secret
 # The existing app reads its whole connection URL from a file (DATABASE_URL_FILE), built from its role's password.
 app_database_url() { printf 'postgres://avanta_app:%s@db:5432/avanta' "$(cat "$dir/app_db_password")"; }
 create app_database_url app_database_url

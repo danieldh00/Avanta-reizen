@@ -51,7 +51,8 @@ function queryValue(value) {
 
 /**
  * Bouwt de router van de website.
- * @param {{db: AvantaDb, contactForm?: any, listHeaders?: {get: (key: string) => any}}} options Database, het contactformulier en
+ * @param {{db: AvantaDb, contactForm?: any, listHeaders?: {get: (key: string) => any}, content?: any}} options Database, het contactformulier,
+ *   de inhoud (standaard `createContent(db)`, met `PUBLIC_API_URL` die uit de API: `site/api/`) en
  *   de koppen van de lijstpagina's (`cms/list-headers.js`). Alle inhoud komt uit de database. Indexeren, basisadres, naam en
  *   de overige site-instellingen komen per verzoek uit `res.locals.site` (Beheer, zie `site/site-settings.js`).
  *   Zonder contactformulier (`contact/routes.js`) is `/contact/` een gewone pagina.
@@ -59,7 +60,7 @@ function queryValue(value) {
  */
 function createSiteRouter(options) {
   const router = express.Router({ strict: true });
-  const content = createContent(options.db);
+  const content = options.content || createContent(options.db);
   const listHeaders = options.listHeaders || createListHeaders({ db: options.db });
   /** @type {{key: string, builtAt: number, xml: string}|null} */
   let sitemapCache = null;
