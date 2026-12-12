@@ -2,11 +2,13 @@
 
 namespace App\Domains\Pages;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Builds and checks the path of a page from its slug and the page above it. A path is `/` (the homepage) or
- * `/<slug>/` under another page's path. The first part may not be one the site uses itself (trips, blog, CRM, files).
+ * `/<slug>/` under another page's path. The first part may not be one the site uses itself (trips, blog, CRM, files),
+ * nor the address of a blog post (posts live on `/<slug>/` too).
  */
 final class PagePath
 {
@@ -29,14 +31,25 @@ final class PagePath
             throw ValidationException::withMessages(['slug' => 'Gebruik alleen kleine letters, cijfers en streepjes.']);
         }
         $path = $parentPath.$slug.'/';
-        if ($parentPath === Page::HOME && in_array($slug, self::RESERVED, true)) {
+        if ($parentPath === Page::HOME && self::isReserved($slug)) {
             throw ValidationException::withMessages(['slug' => 'Dit adres gebruikt de site zelf. Kies een ander.']);
+        }
+        if ($parentPath === Page::HOME && DB::table('posts')->where('slug', $slug)->exists()) {
+            throw ValidationException::withMessages(['slug' => 'Op dit adres staat een blogbericht. Kies een ander.']);
         }
         if (strlen($path) > self::MAX) {
             throw ValidationException::withMessages(['slug' => 'Het adres wordt te lang.']);
         }
 
         return $path;
+    }
+
+    /**
+     * Whether a first part of a path is used by the site itself.
+     */
+    public static function isReserved(string $slug): bool
+    {
+        return in_array($slug, self::RESERVED, true);
     }
 
     /**
