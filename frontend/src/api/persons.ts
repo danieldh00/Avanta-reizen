@@ -87,6 +87,7 @@ export const personSchema = plainFieldsSchema.extend({
   last_activity_at: z.string(),
   created_at: z.string(),
   can_edit: z.boolean(),
+  can_privacy: z.boolean(),
   blocks: z.array(blockStateSchema),
   consents: z.array(consentSchema),
 });
@@ -129,6 +130,77 @@ export async function withdrawConsent(id: string, consentId: string): Promise<Pe
   const path = `/api/deelnemers/${id}/toestemmingen/${consentId}/intrekken`;
   return (await api.request(path, { method: 'POST', schema: oneSchema })).data;
 }
+
+const mergeSideSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  created_at: z.string(),
+  consents: z.number().int(),
+});
+
+const mergePreviewSchema = z.object({
+  data: z.object({
+    original: mergeSideSchema,
+    duplicate: mergeSideSchema,
+    fields: z.array(z.object({ name: z.string(), original: z.string(), duplicate: z.string() })),
+    blocks: z.array(
+      z.object({
+        slug: z.enum(blockSlugs),
+        label: z.string(),
+        original_filled: z.boolean(),
+        duplicate_filled: z.boolean(),
+        can_choose: z.boolean(),
+      }),
+    ),
+  }),
+});
+
+export type MergePreview = z.infer<typeof mergePreviewSchema>['data'];
+
+/** What merging this possible duplicate would do: both sides, and per block only whether it is filled. */
+export async function getMergePreview(id: string): Promise<MergePreview> {
+  return (await api.request(`/api/deelnemers/${id}/samenvoegen`, { schema: mergePreviewSchema })).data;
+}
+
+/**
+ * Merges the duplicate into the person shown as `with` and returns the person that stays. Choices per field keep or
+ * remove, per block fill, keep or remove; the server answers 409 when the marking changed meanwhile.
+ */
+export async function mergePersons(
+  id: string,
+  body: { with: string; fields: Record<string, string>; blocks: Record<string, string> },
+): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}/samenvoegen`, { method: 'POST', body, schema: oneSchema })).data;
+}
+
+export async function markNotDuplicate(id: string): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}/niet-dubbel`, { method: 'POST', schema: oneSchema })).data;
+}
+
+/** Address of the inspection export (.xlsx); the browser downloads it with the session cookie. */
+export function inspectionUrl(id: string): string {
+  return `/api/deelnemers/${id}/inzage.xlsx`;
+}
+
+/** Anonymises the person; cannot be undone. `ongoing` confirms erasing despite a booking that has not ended. */
+export async function erasePerson(id: string, body: { confirmation: string; ongoing: boolean }): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}/wissen`, { method: 'POST', body, schema: oneSchema })).data;
+}
+
+/** The labels of the readable fields, the same as on the booking form. */
+export const PLAIN_LABELS: Record<string, string> = {
+  gender: 'Geslacht',
+  first_names: 'Voornamen (volgens paspoort)',
+  call_name: 'Roepnaam',
+  last_name: 'Achternaam',
+  email: 'E-mailadres',
+  mobile: 'Mobiel',
+  phone: 'Telefoon',
+  street: 'Straat en huisnummer',
+  postal_code: 'Postcode',
+  city: 'Woonplaats',
+  occupation: 'Beroep',
+};
 
 /** The fields of each block in form order, with label and kind of input (the same as the booking form). */
 export interface BlockField {

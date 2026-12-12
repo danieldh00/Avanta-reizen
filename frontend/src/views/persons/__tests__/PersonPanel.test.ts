@@ -184,4 +184,19 @@ describe('PersonPanel', () => {
     const wrapper = await mountPanel();
     expect(wrapper.text()).toContain('Opnieuw proberen');
   });
+
+  it('shows the tabs Dubbel and AVG only when they apply', async () => {
+    api.getPerson.mockResolvedValueOnce(anne({ can_privacy: false }));
+    const plain = await mountPanel();
+    const labels = (wrapper: Wrapper) =>
+      wrapper.findAll('[role="tab"]').map((tab) => tab.text().replace(/ \(\d+\)$/, ''));
+    expect(labels(plain)).toEqual(['Gegevens', 'Bijzondere gegevens', 'Toestemmingen']);
+    plain.unmount();
+
+    api.getPerson.mockResolvedValueOnce(anne({ duplicate_of: '7f1e2d3c-4b5a-4968-8776-655443322110' }));
+    const duplicate = await mountPanel();
+    expect(labels(duplicate)).toEqual(['Gegevens', 'Bijzondere gegevens', 'Toestemmingen', 'Dubbel', 'AVG']);
+    await openTab(duplicate, 'AVG');
+    expect(duplicate.text()).toContain('Gegevens exporteren (.xlsx)');
+  });
 });

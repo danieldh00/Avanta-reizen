@@ -51,6 +51,8 @@ final class PersonPresenter
             'last_activity_at' => $person->last_activity_at->toIso8601String(),
             'created_at' => $person->created_at->toIso8601String(),
             'can_edit' => $canEdit,
+            // Inspection export and erasure (right avg); the export also works for an erased person.
+            'can_privacy' => $viewer->hasGlobalPermission(Permission::Privacy),
             'blocks' => array_map(fn (PersonBlock $block): array => [
                 'slug' => $block->slug(),
                 'label' => $block->label(),

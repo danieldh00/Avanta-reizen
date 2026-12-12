@@ -42,4 +42,14 @@ test('office searches a participant and opens a shielded block', async ({ page }
   );
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Tab AVG: the inspection export and the erase form (not submitted: read-only test).
+  await page.getByRole('tab', { name: 'AVG' }).click();
+  await expect(page.getByRole('link', { name: 'Gegevens exporteren (.xlsx)' })).toHaveAttribute(
+    'href',
+    /\/api\/deelnemers\/[0-9a-f-]{36}\/inzage\.xlsx$/,
+  );
+  await expect(page.getByRole('textbox', { name: 'Typ WISSEN ter bevestiging' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });
