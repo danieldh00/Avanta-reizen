@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApiContractError, ApiError, ApiValidationError } from './errors';
-import { API_HEADERS, takePrefetched } from './first-load-prefetch';
+import { API_HEADERS, forgetPrefetched, takePrefetched } from './first-load-prefetch';
 
 /**
  * The only place that calls fetch. Every request goes same-origin with the session cookie; mutating requests send
@@ -97,6 +97,9 @@ export async function request<Schema extends z.ZodType>(
 ): Promise<z.infer<Schema>> {
   const method = options.method ?? 'GET';
   // A GET of the first screen may already be on its way (api/first-load-prefetch.ts); every other step is the same.
+  // Any other method (logging in, saving) can change what a GET answers, so it drops every answer not yet taken: after
+  // logging in, the screen must not get the 401 that was started while the visitor was still logged out.
+  if (method !== 'GET') forgetPrefetched();
   const prefetched = method === 'GET' ? takePrefetched(path, performance.now()) : undefined;
   let response = await (prefetched ?? send(path, method, options.body, options.signal));
   if (response.status === 419) {

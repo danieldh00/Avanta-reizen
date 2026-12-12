@@ -5,7 +5,8 @@
  * so these requests run in parallel with the download of the code instead of after it.
  *
  * api.request takes a started answer when a GET asks for exactly that path (once, and only shortly after the page
- * load); every other request, and every later visit to a screen, goes over the network as before. A path that the
+ * load, and only until the first request that changes data, such as logging in); every other request, and every
+ * later visit to a screen, goes over the network as before. A path that the
  * screen does not ask for (for example after a change of its API client) costs one unused request, nothing more.
  *
  * Only on CRM paths (/app) without a query string: the public screens (login, password) do not need the session, and
@@ -83,7 +84,7 @@ export function takePrefetched(path: string, now: number): Promise<Response> | u
   return now - startedAt <= PREFETCH_MAX_AGE_MS ? request : undefined;
 }
 
-/** Drop every started answer that was not taken (tests; the next page load starts afresh). */
+/** Drop every started answer that was not taken; api.request calls it before every request that changes data. */
 export function forgetPrefetched(): void {
   pending.clear();
 }

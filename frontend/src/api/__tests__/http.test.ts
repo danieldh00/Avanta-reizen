@@ -176,7 +176,18 @@ describe('api.request', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('never takes a started answer for another method', async () => {
+  it('drops started answers after a request that changes data, such as logging in', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json(401, { message: 'Unauthenticated.' })));
+    startFirstLoadPrefetch({ pathname: '/app/reisleiders', search: '' }, performance.now());
+    document.cookie = 'XSRF-TOKEN=t';
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true })));
+
+    await api.request('/login', { method: 'POST', body: {}, schema: okSchema });
+    // The 401 started before logging in is gone: the screen asks again and gets the real answer.
+    await expect(api.request('/api/reisleiders', { schema: okSchema })).resolves.toEqual({ ok: true });
+  });
+
+  it('never serves another method from a started answer, and forgets the answer after it', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true })));
     startFirstLoadPrefetch({ pathname: '/app/reisleiders', search: '' }, performance.now());
     document.cookie = 'XSRF-TOKEN=t';
@@ -185,7 +196,7 @@ describe('api.request', () => {
     await expect(api.request('/api/reisleiders', { method: 'POST', schema: okSchema })).resolves.toEqual({
       ok: false,
     });
-    await expect(api.request('/api/reisleiders', { schema: okSchema })).resolves.toEqual({ ok: true });
+    await expect(api.request('/api/reisleiders', { schema: okSchema })).resolves.toEqual({ ok: false });
   });
 });
 
