@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -25,6 +26,10 @@ class OnlinePayments
 
     /** A payment at the bank (pending, authorized) blocks a new one for this long (minutes). */
     private const PENDING_BLOCK_MINUTES = 24 * 60;
+
+    private const UNKNOWN_LOOKUPS_KEY = 'mollie-unknown-lookups';
+
+    private const UNKNOWN_LOOKUPS_PER_MINUTE = 30;
 
     /** A line that stays 'starting' this long (minutes) is a crashed start and no longer blocks. */
     private const STARTING_BLOCK_MINUTES = 2;
@@ -182,8 +187,13 @@ class OnlinePayments
         // An id Mollie just said it does not know is not asked again for a minute: the webhook is public and must not be
         // a pass-through to Mollie's quota.
         $unknownKey = 'mollie-unknown:'.$providerRef;
-        if ($line === null && Cache::has($unknownKey)) {
-            return ['status' => 'onbekend'];
+        if ($line === null) {
+            // Also one ceiling for all unknown ids together: new ids never hit the cache. Real unknown ids (a payment lost in
+            // a time-out) are rare, so thirty lookups a minute is plenty.
+            if (Cache::has($unknownKey) || RateLimiter::tooManyAttempts(self::UNKNOWN_LOOKUPS_KEY, self::UNKNOWN_LOOKUPS_PER_MINUTE)) {
+                return ['status' => 'onbekend'];
+            }
+            RateLimiter::hit(self::UNKNOWN_LOOKUPS_KEY, 60);
         }
         try {
             $remote = $this->mollie->getPayment($providerRef);

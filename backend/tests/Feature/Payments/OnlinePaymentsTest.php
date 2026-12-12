@@ -36,6 +36,7 @@ class OnlinePaymentsTest extends BookingsTestCase
     {
         parent::setUp();
         RateLimiter::clear('pay-start');
+        RateLimiter::clear('mollie-unknown-lookups');
     }
 
     /**
@@ -226,6 +227,18 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid3'])->assertStatus(503);
         $this->fake(['api.mollie.com/*' => fn () => throw new ConnectionException('timeout')]);
         $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid4'])->assertStatus(503);
+    }
+
+    public function test_new_unknown_ids_stop_reaching_mollie_after_thirty_a_minute(): void
+    {
+        $this->enableMollie();
+        RateLimiter::clear('mollie-unknown-lookups');
+        $this->fake(['api.mollie.com/*' => Http::response([], 404)]);
+        foreach (range(1, 35) as $number) {
+            $this->post('/api/public/betalen/webhook', ['id' => 'tr_fresh'.$number.'abc'])->assertOk();
+        }
+        Http::assertSentCount(30);
+        RateLimiter::clear('mollie-unknown-lookups');
     }
 
     public function test_a_payment_with_another_amount_is_not_linked_to_the_line(): void
