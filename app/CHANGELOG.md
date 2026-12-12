@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.9 — 2026-12-12 — Aanmelding invoeren in het nieuwe CRM
+
+- Kantoor kan in het nieuwe CRM een aanmelding invoeren die per telefoon, op papier, per mail of persoonlijk binnenkwam, met dezelfde vragen en toestemmingen als het aanmeldformulier.
+
+- Nieuwe stack: zijpaneel *Aanmelding invoeren* (`/app/aanmeldingen/nieuw`) en `GET /api/aanmeldingen/reizen`
+  (vertrekken vanaf vandaag met vrije plaatsen); zoeken op kenmerk via de unieke index; testdata-commando's
+  `trips:demo` en `bookings:demo` (ook in de e2e-job).
+
 ## 1.3.8 — 2026-12-12 — FAQ, menu's, lijstpagina's en blogcategorieën in de nieuwe stack
 
 - In het nieuwe CRM staan nu Veelgestelde vragen (met categorieën), Menu's, Lijstpagina's en Blogcategorieën en tags, onder Website. Het antwoord op een vraag schrijf je met de nieuwe teksteditor.
