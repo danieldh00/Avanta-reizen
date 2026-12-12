@@ -3,6 +3,7 @@
 namespace App\Domains\Trips;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Redirects\RedirectRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,12 +12,12 @@ use Illuminate\Validation\ValidationException;
 /**
  * POST /api/reistypes-en-landen/{category}/samenvoegen ({"target_id": uuid}): merges a duplicate into another
  * category of the same kind. The photos and trips of the source move to the target and the source is deleted.
- * Another kind is refused, so photos of a country never end up on a travel type. The 301 from the old address
- * follows in 2.A7.
+ * Another kind is refused, so photos of a country never end up on a travel type. The old address gets a 301 to the
+ * target.
  */
 class MergeCategoryController
 {
-    public function __invoke(Request $request, TripCategory $category, AuditLog $audit): JsonResponse
+    public function __invoke(Request $request, TripCategory $category, AuditLog $audit, RedirectRegistry $redirects): JsonResponse
     {
         $request->validate(['target_id' => ['required', 'uuid']], [], ['target_id' => 'doel']);
         $targetId = $request->string('target_id')->value();
@@ -25,7 +26,7 @@ class MergeCategoryController
         }
         $userId = $request->user()?->getAuthIdentifier();
 
-        $target = DB::transaction(function () use ($category, $targetId, $audit, $userId): TripCategory {
+        $target = DB::transaction(function () use ($category, $targetId, $audit, $userId, $redirects): TripCategory {
             // Lock both rows in id order, so two merges at the same time cannot deadlock.
             $rows = TripCategory::query()->whereKey([$category->id, $targetId])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $source = $rows->get($category->id);
@@ -50,6 +51,8 @@ class MergeCategoryController
             DB::table('trip_category_links')->where('category_id', $source->id)->delete();
             $audit->record('trip_category.merged', is_string($userId) ? $userId : null, $target, ['source' => $source->slug]);
             $source->delete();
+            $redirects->recordMove(TripCategory::publicPath($source->slug), TripCategory::publicPath($target->slug),
+                'Samengevoegd met '.$target->name, is_string($userId) ? $userId : null);
 
             return $target;
         });
