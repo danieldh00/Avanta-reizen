@@ -24,13 +24,19 @@ const saveGallery = useSubmit(async () => {
   emit('changed', await setTripGallery(trip.id, galleryIds));
 });
 
+// One request at a time for all photo fields: every answer is the whole record, so a slower older answer must not
+// replace a newer one (for example the old gallery after a quick photo change).
+const busy = computed(() => savePhoto.busy.value || saveGallery.busy.value);
+
 async function changePhoto(kind: TripPhotoKind, id: string | null): Promise<void> {
+  if (busy.value) return;
   photoKind = kind;
   photoId = id;
   await savePhoto.submit();
 }
 
 async function changeGallery(ids: string[]): Promise<void> {
+  if (busy.value) return;
   galleryIds = ids;
   await saveGallery.submit();
 }
@@ -49,7 +55,7 @@ const galleryError = computed(() =>
       label="Kopfoto"
       :photo="hero"
       :load="loadLibraryTiles"
-      :busy="savePhoto.busy.value"
+      :busy="busy"
       :error="photoError('kop')"
       @change="changePhoto('kop', $event)"
     />
@@ -57,7 +63,7 @@ const galleryError = computed(() =>
       label="Foto in overzichten"
       :photo="card"
       :load="loadLibraryTiles"
-      :busy="savePhoto.busy.value"
+      :busy="busy"
       :error="photoError('kaart')"
       @change="changePhoto('kaart', $event)"
     />
@@ -66,7 +72,7 @@ const galleryError = computed(() =>
       :photos="gallery"
       :max="TRIP_GALLERY_MAX"
       :load="loadLibraryTiles"
-      :busy="saveGallery.busy.value"
+      :busy="busy"
       :error="galleryError"
       @change="changeGallery"
     />

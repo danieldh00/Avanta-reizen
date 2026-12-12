@@ -165,6 +165,26 @@ describe('TripsView', () => {
     expect(listTrips).toHaveBeenLastCalledWith({ search: '', status: 'voorbij', page: 1 });
   });
 
+  it('shows a full trip that is offline as offline', async () => {
+    listTrips.mockResolvedValueOnce(page([summary({ published: false, fully_booked: true })]));
+    const { wrapper } = await mountAt('/app/reizen');
+    expect(wrapper.find('.status-badge').text()).toBe('Offline');
+  });
+
+  it('ignores a gallery change while a photo change is still saving', async () => {
+    let finish: (trip: TripDetail) => void = () => undefined;
+    setTripPhoto.mockReturnValueOnce(new Promise<TripDetail>((resolve) => (finish = resolve)));
+    getTrip.mockResolvedValue(detail({ gallery: [PHOTO, { ...PHOTO, id: 'm2', title: 'Meer' }] }));
+    const { wrapper } = await mountAt(`/app/reizen/${IJSLAND}`);
+
+    await button(wrapper, 'Geen foto').trigger('click');
+    await button(wrapper, 'Gletsjer weghalen').trigger('click');
+    expect(setTripGallery).not.toHaveBeenCalled();
+    finish(detail({ hero: null }));
+    await flushPromises();
+    expect(setTripPhoto).toHaveBeenCalledTimes(1);
+  });
+
   it('shows an error with a retry when the list fails', async () => {
     listTrips.mockRejectedValueOnce(new ApiError(500, 'Kapot'));
     const { wrapper } = await mountAt('/app/reizen');

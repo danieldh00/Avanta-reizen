@@ -114,12 +114,13 @@ async function removed(): Promise<void> {
   await load();
 }
 
+/** Offline goes first: a full trip that is not on the site must still read as offline. */
 const badge = (trip: TripSummary) =>
-  trip.fully_booked
-    ? { tone: 'warning' as const, label: 'Vol' }
-    : trip.published
-      ? { tone: 'success' as const, label: 'Online' }
-      : { tone: 'neutral' as const, label: 'Offline' };
+  !trip.published
+    ? { tone: 'neutral' as const, label: 'Offline' }
+    : trip.fully_booked
+      ? { tone: 'warning' as const, label: 'Vol' }
+      : { tone: 'success' as const, label: 'Online' };
 </script>
 
 <template>
