@@ -5,11 +5,11 @@ namespace App\Domains\Payments;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingStatus;
 use App\Domains\Trips\TripDirectory;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Carbon\CarbonImmutable;
 
 /**
  * Online payment of the open term of a booking through Mollie. start() reserves a line and commits it before Mollie is

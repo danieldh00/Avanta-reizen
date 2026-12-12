@@ -2,7 +2,6 @@
 
 namespace App\Domains\Payments;
 
-use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;

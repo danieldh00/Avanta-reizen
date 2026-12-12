@@ -3,8 +3,8 @@
 namespace App\Domains\Payments;
 
 use App\Domains\Audit\AuditLabels;
-use App\Support\PublicForms\VisitorAddress;
 use App\Domains\Settings\SettingsRegistry;
+use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
