@@ -10,6 +10,7 @@ import {
   type SettingValue,
 } from '@/api/settings';
 import { ApiValidationError } from '@/api/errors';
+import TestMailForm from './TestMailForm.vue';
 import CaptchaPanel from './CaptchaPanel.vue';
 import {
   ConfirmDialog,
@@ -173,6 +174,7 @@ async function save(values: Record<string, SettingValue>, clear: string[], confi
         <p v-if="section.section.intro" class="settings__intro">{{ section.section.intro }}</p>
         <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
         <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
+        <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
         <CaptchaPanel v-if="isCaptcha" />
       </template>
     </section>

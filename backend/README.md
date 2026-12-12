@@ -56,6 +56,27 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   `is_set`) en blijven ongewijzigd bij een leeg veld; wissen kan alleen expliciet met `{"clear": ["<sleutel>"]}`.
 - Webadressen in instellingen moeten met `https://` beginnen.
 
+## E-mail en wachtrij (`app/Domains/Mail`, `app/Domains/Queue`)
+- Instellingen > E-mail (groep `e-mail`, dezelfde velden als de huidige app): mailserver (SMTP met inlog of Exchange
+  Online-connector op het WAN-IP, poort, SSL/TLS of STARTTLS, afzender, antwoordadres), meldingen aan kantoor,
+  bevestiging aan de reiziger, tempo van de infobrief en mail-opmaak (kleur titelbalk, voettekst).
+- Standaardmailer `avanta` (`SettingsTransport`): leest de mailserver bij elk bericht uit de instellingen, zet afzender
+  en antwoordadres, voegt het logo in (`cid:avanta-logo.png`) en verbindt altijd versleuteld (TLS 1.2+, geldig
+  certificaat; STARTTLS moet lukken). Alleen naar een mailserver op een openbaar adres (`MailHostGuard`;
+  `MAIL_ALLOW_PRIVATE_HOSTS=true` alleen voor een lokale mailvanger); de naam wordt één keer opgezocht en de
+  verbinding gaat naar dat gecontroleerde adres, het certificaat wordt tegen de servernaam gecontroleerd. Zonder server of afzender gaat er niets weg
+  (waarschuwing in het log, zonder adressen). Lokaal zonder mailserver: `MAIL_MAILER=log`.
+- Alle mail gaat via de wachtrij (`QUEUE_CONNECTION=database`, migratie 0013; elke notificatie `ShouldQueue`, bewaakt
+  door `tests/Unit/QueuedMailTest.php`). Enige uitzondering: de testmail `POST /api/e-mail/testmail` (alleen naar het
+  eigen adres, zodat de mailserver niet naar derden kan mailen) gaat meteen weg, zodat het scherm kan zeggen of de server werkt; een fout geeft een
+  Nederlands advies op basis van de SMTP-code, nooit de tekst van de server. Recht `systeem`, 5 per minuut en 30 per
+  dag per gebruiker, met audit (`mail.test_sent`, `mail.test_failed`).
+- Opmaak van alle mails: `resources/views/mail/{html,text}/message.blade.php` (logo, titelbalk in de ingestelde kleur
+  met terugval op `#a95c4c` als witte tekst onleesbaar wordt, voettekst van hoogstens 6 regels).
+- Beheer > Wachtrij: `GET /api/wachtrij` (aantal wachtende en mislukte taken, de laatste 200 mislukte met naam,
+  tijdstip en eerste regel van de fout zonder e-mailadressen; nooit de payload), `POST /api/wachtrij/mislukt/{id}/opnieuw`
+  en `DELETE /api/wachtrij/mislukt/{id}`, met audit (`queue.retried`, `queue.forgotten`). Recht `systeem`.
+
 ## Fotobibliotheek (`app/Domains/Media`)
 - `GET /api/media?zoek=&pagina=`, `POST /api/media` (multipart `file`, optioneel `title`, `alt_text`; antwoord 202 met
   status `processing`), `GET`, `PATCH` (`title`, `alt_text`, `caption`, `photographer`, `country_ids`: de landen op de

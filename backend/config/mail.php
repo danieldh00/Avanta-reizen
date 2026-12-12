@@ -14,7 +14,8 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    // Default: the transport "avanta" (Domains/Mail/SettingsTransport) reads the server from Instellingen > E-mail.
+    'default' => env('MAIL_MAILER', 'avanta'),
 
     /*
     |--------------------------------------------------------------------------
@@ -36,6 +37,10 @@ return [
     */
 
     'mailers' => [
+
+        'avanta' => [
+            'transport' => 'avanta',
+        ],
 
         'smtp' => [
             'transport' => 'smtp',
@@ -113,6 +118,17 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    ],
+
+    /*
+    | Only a mail server on a public address (Domains/Mail/MailHostGuard); true only for a local mail catcher.
+    */
+    'allow_private_hosts' => (bool) env('MAIL_ALLOW_PRIVATE_HOSTS', false),
+
+    // The mail layout of the app overrides Laravel's markdown mail components (resources/views/mail).
+    'markdown' => [
+        'theme' => 'default',
+        'paths' => [resource_path('views/mail')],
     ],
 
 ];
