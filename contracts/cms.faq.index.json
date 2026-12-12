@@ -1,0 +1,14 @@
+{
+  "categories": [
+    { "id": "0193a5b2-7c4d-7e8f-9a0b-1c2d3e4f5a01", "name": "Algemeen", "sort_order": 10, "question_count": 1 }
+  ],
+  "questions": [
+    {
+      "id": "0193a5b2-7c4d-7e8f-9a0b-1c2d3e4f5a02",
+      "slug": "hoe-meld-ik-me-aan",
+      "question": "Hoe meld ik me aan?",
+      "category_id": "0193a5b2-7c4d-7e8f-9a0b-1c2d3e4f5a01",
+      "sort_order": 0
+    }
+  ]
+}

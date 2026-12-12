@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": "0193a5b2-7c4d-7e8f-9a0b-1c2d3e4f5a06",
+      "kind": "categorie",
+      "slug": "reisverhalen",
+      "name": "Reisverhalen",
+      "sort_order": 0,
+      "path": "/category/reisverhalen/"
+    }
+  ],
+  "max_per_kind": 200
+}
