@@ -9,15 +9,18 @@ use Symfony\Component\Mailer\Transport\TransportInterface;
 /**
  * Builds the SMTP connection for one message from the current settings. Always encrypted: SSL/TLS from the start
  * (port 465) or STARTTLS that must succeed, with a verified certificate and at least TLS 1.2. Credentials only in SMTP
- * mode; a connector never logs in.
+ * mode; a connector never logs in. It connects to the address that MailHostGuard checked; the certificate is still
+ * verified against the configured host name.
  */
 class SmtpTransportFactory
 {
     private const TIMEOUT_SECONDS = 15;
 
-    public function create(MailServer $server): TransportInterface
+    public function create(MailServer $server, string $address): TransportInterface
     {
-        $transport = new EsmtpTransport($server->host, $server->port, $server->implicitTls);
+        // An IPv6 address needs brackets in the stream URL (tcp://[::1]:587).
+        $target = filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? "[{$address}]" : $address;
+        $transport = new EsmtpTransport($target, $server->port, $server->implicitTls);
         $transport->setRequireTls(! $server->implicitTls);
         $localDomain = config('mail.mailers.smtp.local_domain');
         if (is_string($localDomain) && $localDomain !== '') {

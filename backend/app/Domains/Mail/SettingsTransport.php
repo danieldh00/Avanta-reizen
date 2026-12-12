@@ -40,7 +40,7 @@ final class SettingsTransport implements TransportInterface
 
             return null;
         }
-        $this->guard->assertPublic($server->host);
+        $address = $this->guard->publicAddress($server->host);
 
         $sender = new Address($server->fromAddress, $server->fromName);
         if ($message instanceof Email) {
@@ -50,7 +50,7 @@ final class SettingsTransport implements TransportInterface
             $envelope = new Envelope($sender, $envelope->getRecipients());
         }
 
-        return $this->factory->create($server)->send($message, $envelope);
+        return $this->factory->create($server, $address)->send($message, $envelope);
     }
 
     public function server(): MailServer

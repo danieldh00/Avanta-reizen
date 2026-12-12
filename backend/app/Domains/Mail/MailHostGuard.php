@@ -4,15 +4,20 @@ namespace App\Domains\Mail;
 
 /**
  * Lets the app connect only to a mail server on a public address, like the current app: a setting can never make the
- * server talk to something inside its own network (SSRF). config('mail.allow_private_hosts') switches this off for a
- * local mail catcher during development.
+ * server talk to something inside its own network (SSRF). The host name is looked up once and the connection goes to
+ * the checked address, so a second DNS answer (rebinding) cannot point it elsewhere. config('mail.allow_private_hosts')
+ * switches the check off for a local mail catcher during development.
  */
 class MailHostGuard
 {
-    public function assertPublic(string $host): void
+    /**
+     * The checked address to connect to: every address of the host must be public; the first one is used. With the
+     * check switched off the host name itself.
+     */
+    public function publicAddress(string $host): string
     {
         if (config()->boolean('mail.allow_private_hosts')) {
-            return;
+            return $host;
         }
         $addresses = $this->resolve($host);
         if ($addresses === []) {
@@ -23,6 +28,8 @@ class MailHostGuard
                 throw new MailHostRejected("De mailserver {$host} wijst naar een intern netwerkadres. De app verstuurt alleen via een mailserver op internet.");
             }
         }
+
+        return $addresses[0];
     }
 
     /**

@@ -18,14 +18,18 @@ final class RecordingTransportFactory extends SmtpTransportFactory implements Tr
     /** @var list<MailServer> */
     public array $servers = [];
 
+    /** @var list<string> addresses the transport would connect to */
+    public array $addresses = [];
+
     /** @var list<array{message: RawMessage, envelope: Envelope|null}> */
     public array $sent = [];
 
     public function __construct(private readonly ?Throwable $error = null) {}
 
-    public function create(MailServer $server): TransportInterface
+    public function create(MailServer $server, string $address): TransportInterface
     {
         $this->servers[] = $server;
+        $this->addresses[] = $address;
 
         return $this;
     }

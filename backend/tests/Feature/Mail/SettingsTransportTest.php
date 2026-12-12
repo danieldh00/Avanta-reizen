@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
@@ -83,7 +84,7 @@ class SettingsTransportTest extends TestCase
         $server = new MailServer(MailMode::Connector, 'avanta.mail.protection.outlook.com', 25, false, 'iemand', 'geheim', 'Avanta', 'info@avantareizen.nl', '');
         $this->assertFalse($server->logsIn());
 
-        $transport = (new SmtpTransportFactory)->create($server);
+        $transport = (new SmtpTransportFactory)->create($server, '52.101.0.1');
         $this->assertInstanceOf(EsmtpTransport::class, $transport);
         $this->assertSame('', $transport->getUsername());
     }
@@ -91,11 +92,18 @@ class SettingsTransportTest extends TestCase
     public function test_smtp_requires_tls_and_logs_in_with_the_saved_credentials(): void
     {
         $server = new MailServer(MailMode::Smtp, 'smtp.office365.com', 587, false, 'kantoor@avantareizen.nl', 'geheim', 'Avanta', 'info@avantareizen.nl', '');
-        $transport = (new SmtpTransportFactory)->create($server);
+        $transport = (new SmtpTransportFactory)->create($server, '2603:1026::1');
         $this->assertInstanceOf(EsmtpTransport::class, $transport);
         $this->assertSame('kantoor@avantareizen.nl', $transport->getUsername());
         $this->assertSame('geheim', $transport->getPassword());
         $this->assertTrue((new \ReflectionProperty(EsmtpTransport::class, 'requireTls'))->getValue($transport));
+        // Connects to the checked address, verifies the certificate against the host name.
+        $stream = $transport->getStream();
+        $this->assertInstanceOf(SocketStream::class, $stream);
+        $this->assertSame('[2603:1026::1]', $stream->getHost());
+        $ssl = $stream->getStreamOptions()['ssl'] ?? null;
+        $this->assertIsArray($ssl);
+        $this->assertSame('smtp.office365.com', $ssl['peer_name']);
     }
 
     public function test_the_guard_refuses_private_and_reserved_addresses(): void
@@ -103,16 +111,16 @@ class SettingsTransportTest extends TestCase
         $guard = new MailHostGuard;
         foreach (['127.0.0.1', '10.1.2.3', '192.168.1.10', '172.16.0.1', '::1', '169.254.1.1'] as $address) {
             try {
-                $guard->assertPublic($address);
+                $guard->publicAddress($address);
                 $this->fail("{$address} should be refused");
             } catch (MailHostRejected $error) {
                 $this->assertStringContainsString('intern netwerkadres', $error->getMessage());
             }
         }
-        $guard->assertPublic('8.8.8.8');
+        $this->assertSame('8.8.8.8', $guard->publicAddress('8.8.8.8'));
 
         config(['mail.allow_private_hosts' => true]);
-        $guard->assertPublic('127.0.0.1');
+        $this->assertSame('127.0.0.1', $guard->publicAddress('127.0.0.1'));
     }
 
     public function test_a_host_that_does_not_resolve_is_refused(): void
@@ -126,7 +134,28 @@ class SettingsTransportTest extends TestCase
         };
 
         $this->expectException(MailHostRejected::class);
-        $guard->assertPublic('bestaat-niet.example');
+        $guard->publicAddress('bestaat-niet.example');
+    }
+
+    public function test_the_connection_goes_to_the_address_that_was_checked(): void
+    {
+        // A host whose DNS answer changes (rebinding): only the first, checked answer is ever used to connect.
+        $this->app->instance(MailHostGuard::class, new class extends MailHostGuard
+        {
+            private int $lookups = 0;
+
+            protected function resolve(string $host): array
+            {
+                return $this->lookups++ === 0 ? ['8.8.8.8'] : ['127.0.0.1'];
+            }
+        });
+        $factory = $this->fakeSmtp();
+        $this->configureMailServer(['mail_host' => 'wisselend.example']);
+
+        $this->app->make(SettingsTransport::class)->send($this->message());
+
+        $this->assertSame(['8.8.8.8'], $factory->addresses);
+        $this->assertSame('wisselend.example', $factory->servers[0]->host);
     }
 
     public function test_the_guard_runs_before_any_connection(): void

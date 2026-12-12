@@ -28,15 +28,9 @@ describe('queue and mail api', () => {
     expect(request).toHaveBeenCalledWith(`/api/wachtrij/mislukt/${ID}`, expect.objectContaining({ method: 'DELETE' }));
   });
 
-  it('sends a test mail to the given address, or without one to the own address', async () => {
+  it('sends a test mail without an address (always to the own address)', async () => {
     const request = vi.spyOn(api, 'request').mockResolvedValue({ message: 'Verstuurd.' });
-    await expect(sendTestMail(' kim@example.com ')).resolves.toBe('Verstuurd.');
-    await sendTestMail('  ');
-    expect(request).toHaveBeenNthCalledWith(
-      1,
-      '/api/e-mail/testmail',
-      expect.objectContaining({ method: 'POST', body: { to: 'kim@example.com' } }),
-    );
-    expect(request).toHaveBeenNthCalledWith(2, '/api/e-mail/testmail', expect.objectContaining({ body: {} }));
+    await expect(sendTestMail()).resolves.toBe('Verstuurd.');
+    expect(request).toHaveBeenCalledWith('/api/e-mail/testmail', expect.objectContaining({ method: 'POST', body: {} }));
   });
 });

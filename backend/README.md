@@ -63,11 +63,12 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - Standaardmailer `avanta` (`SettingsTransport`): leest de mailserver bij elk bericht uit de instellingen, zet afzender
   en antwoordadres, voegt het logo in (`cid:avanta-logo.png`) en verbindt altijd versleuteld (TLS 1.2+, geldig
   certificaat; STARTTLS moet lukken). Alleen naar een mailserver op een openbaar adres (`MailHostGuard`;
-  `MAIL_ALLOW_PRIVATE_HOSTS=true` alleen voor een lokale mailvanger). Zonder server of afzender gaat er niets weg
+  `MAIL_ALLOW_PRIVATE_HOSTS=true` alleen voor een lokale mailvanger); de naam wordt één keer opgezocht en de
+  verbinding gaat naar dat gecontroleerde adres, het certificaat wordt tegen de servernaam gecontroleerd. Zonder server of afzender gaat er niets weg
   (waarschuwing in het log, zonder adressen). Lokaal zonder mailserver: `MAIL_MAILER=log`.
 - Alle mail gaat via de wachtrij (`QUEUE_CONNECTION=database`, migratie 0013; elke notificatie `ShouldQueue`, bewaakt
-  door `tests/Unit/QueuedMailTest.php`). Enige uitzondering: de testmail `POST /api/e-mail/testmail` (optioneel `to`,
-  anders het eigen adres) gaat meteen weg, zodat het scherm kan zeggen of de server werkt; een fout geeft een
+  door `tests/Unit/QueuedMailTest.php`). Enige uitzondering: de testmail `POST /api/e-mail/testmail` (alleen naar het
+  eigen adres, zodat de mailserver niet naar derden kan mailen) gaat meteen weg, zodat het scherm kan zeggen of de server werkt; een fout geeft een
   Nederlands advies op basis van de SMTP-code, nooit de tekst van de server. Recht `systeem`, 5 per minuut en 30 per
   dag per gebruiker, met audit (`mail.test_sent`, `mail.test_failed`).
 - Opmaak van alle mails: `resources/views/mail/{html,text}/message.blade.php` (logo, titelbalk in de ingestelde kleur

@@ -13,14 +13,14 @@ describe('TestMailForm', () => {
     document.body.innerHTML = '';
   });
 
-  it('sends to the typed address and shows the answer', async () => {
+  it('sends to the own address and shows the answer', async () => {
     sendTestMail.mockResolvedValueOnce('Testmail verstuurd naar kim@example.com.');
     const wrapper = mount(TestMailForm, { attachTo: document.body });
-    await wrapper.find('input[type="email"]').setValue('kim@example.com');
+    expect(wrapper.find('input').exists()).toBe(false);
     await wrapper.find('button').trigger('click');
     await flushPromises();
 
-    expect(sendTestMail).toHaveBeenCalledWith('kim@example.com');
+    expect(sendTestMail).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain('Testmail verstuurd naar kim@example.com.');
     await expectNoAxeViolations(wrapper);
   });
@@ -31,17 +31,6 @@ describe('TestMailForm', () => {
     await wrapper.find('button').trigger('click');
     await flushPromises();
 
-    expect(sendTestMail).toHaveBeenCalledWith('');
     expect(wrapper.text()).toContain('De mailserver is niet bereikbaar.');
-  });
-
-  it('shows an invalid address next to the field', async () => {
-    sendTestMail.mockRejectedValueOnce(new ApiValidationError('Ongeldig adres.', { to: ['Ongeldig adres.'] }));
-    const wrapper = mount(TestMailForm, { attachTo: document.body });
-    await wrapper.find('button').trigger('click');
-    await flushPromises();
-
-    expect(wrapper.find('input[type="email"]').attributes('aria-invalid')).toBe('true');
-    expect(wrapper.text().split('Ongeldig adres.')).toHaveLength(2);
   });
 });

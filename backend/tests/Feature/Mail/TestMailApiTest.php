@@ -70,19 +70,17 @@ class TestMailApiTest extends TestCase
         $this->assertSame([], $entry->metadata);
     }
 
-    public function test_another_address_can_be_given_and_must_be_valid(): void
+    public function test_the_test_mail_never_goes_to_another_address(): void
     {
         $factory = $this->fakeSmtp();
         $this->configureMailServer();
-        $admin = $this->administrator();
 
-        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->postJson('/api/e-mail/testmail', ['to' => 'geen-adres'])
-            ->assertUnprocessable()->assertJsonValidationErrors('to');
-        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->postJson('/api/e-mail/testmail', ['to' => 'Collega@Example.org'])
+        $this->actingAs($this->administrator())->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/e-mail/testmail', ['to' => 'iemand-anders@example.net'])
             ->assertOk();
         $message = $factory->sent[0]['message'];
         $this->assertInstanceOf(Email::class, $message);
-        $this->assertSame('collega@example.org', $message->getTo()[0]->getAddress());
+        $this->assertSame('beheer@example.org', $message->getTo()[0]->getAddress());
     }
 
     public function test_a_refused_login_gives_advice_without_the_server_reply(): void

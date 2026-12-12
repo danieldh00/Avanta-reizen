@@ -10,18 +10,17 @@ use Illuminate\Support\Facades\Notification;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * POST /api/e-mail/testmail: sends a test mail at once with the saved mail server settings, to the given address or
- * the user's own. Answers 422 with Dutch advice when nothing is configured or the server refuses; the audit log keeps
+ * POST /api/e-mail/testmail: sends a test mail at once with the saved mail server settings, only to the user's own
+ * address (never to a free address, so the mail server cannot be used to mail third parties). Answers 422 with Dutch advice when nothing is configured or the server refuses; the audit log keeps
  * whether it worked (never the address or the server's reply).
  */
 class SendTestMailController
 {
     public function __invoke(Request $request, SettingsTransport $transport, AuditLog $audit): JsonResponse
     {
-        $input = $request->validate(['to' => ['nullable', 'string', 'max:200', 'email:rfc,strict']]);
         $user = $request->user();
         $own = $user?->getAttribute('email');
-        $to = is_string($input['to'] ?? null) && $input['to'] !== '' ? mb_strtolower($input['to']) : (is_string($own) ? $own : '');
+        $to = is_string($own) ? $own : '';
         $actorId = is_string($user?->getAuthIdentifier()) ? $user->getAuthIdentifier() : null;
 
         if (! $transport->server()->isConfigured()) {
