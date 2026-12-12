@@ -9,6 +9,8 @@ export { default as ActionBar } from './ActionBar.vue';
 export { default as AppButton } from './AppButton.vue';
 export { default as AppIcon } from './AppIcon.vue';
 export { default as AppShell } from './AppShell.vue';
+export { default as BlockEditor } from './BlockEditor.vue';
+export { default as BlockFieldInput } from './BlockFieldInput.vue';
 export { default as CheckboxInput } from './CheckboxInput.vue';
 export { default as ConfirmDialog } from './ConfirmDialog.vue';
 export { default as DataList } from './DataList.vue';
@@ -55,6 +57,8 @@ export type {
   SelectOption,
   SubNavGroup,
 } from './types';
+export type { Block, BlockCatalog, BlockChoice, BlockFieldDef, BlockStyleDef, BlockTypeDef } from './blocks';
+export { blockSummary, newBlock, newBlockId } from './blocks';
 export type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
 export type { IconName } from './icons';
 export { showToast, dismissToast } from './toast';

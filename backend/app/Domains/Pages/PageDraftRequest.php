@@ -21,7 +21,7 @@ class PageDraftRequest extends FormRequest
             'draft_version' => ['required', 'integer', 'min:0'],
             'title' => ['required', 'string', 'max:200', self::TEXT],
             'pretitle' => ['nullable', 'string', 'max:200', self::TEXT],
-            'intro' => ['nullable', 'string', 'max:2000', 'not_regex:/[\x{0000}-\x{0009}\x{000B}-\x{001F}\x{007F}]/u'],
+            'intro' => ['nullable', 'string', 'max:2000', 'not_regex:/[\x{0000}-\x{0009}\x{000B}\x{000C}\x{000E}-\x{001F}\x{007F}]/u'],
             'image_media_id' => ['nullable', 'uuid'],
             'seo_title' => ['nullable', 'string', 'max:70', self::TEXT],
             'seo_description' => ['nullable', 'string', 'max:300', self::TEXT],

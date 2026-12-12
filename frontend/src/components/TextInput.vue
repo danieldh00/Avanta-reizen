@@ -13,7 +13,7 @@ const { type = 'text' } = defineProps<{
   disabled?: boolean;
   autocomplete?: string;
   placeholder?: string;
-  maxlength?: number;
+  maxlength?: number | undefined;
   /** Keyboard on phones, e.g. `numeric` for a code of digits. */
   inputmode?: 'text' | 'numeric';
 }>();

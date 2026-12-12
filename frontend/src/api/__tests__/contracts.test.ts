@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { sessionUserSchema } from '../../session';
+import { blockCatalogSchema } from '../blocks';
 import { captchaStatusSchema } from '../captcha';
 import { goLiveSchema } from '../golive';
 import { hostTasksSchema } from '../host-tasks';
+import { pageListSchema } from '../pages';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -15,10 +17,12 @@ import { userListSchema } from '../users';
  * every new file in contracts/.
  */
 const CONTRACTS: Record<string, z.ZodType> = {
+  'blocks.catalog': blockCatalogSchema,
   'captcha.status': captchaStatusSchema,
   'golive.show': goLiveSchema,
   'host-tasks.index': hostTasksSchema,
   'identity.user': sessionUserSchema,
+  'pages.index': pageListSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };
