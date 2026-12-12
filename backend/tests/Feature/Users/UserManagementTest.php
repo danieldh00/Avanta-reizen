@@ -3,6 +3,7 @@
 namespace Tests\Feature\Users;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Users\InviteNotification;
@@ -230,5 +231,32 @@ class UserManagementTest extends TestCase
 
         Notification::assertSentTo($user, InviteNotification::class);
         $this->assertTrue(AuditEntry::query()->where('action', 'user.invite_resent')->exists());
+    }
+
+    public function test_a_trip_leader_is_linked_to_a_guide_profile(): void
+    {
+        $admin = $this->admin();
+        $leader = User::factory()->role(Role::TripLeader)->create();
+        $guide = Guide::query()->create(['name' => 'Jan', 'slug' => 'jan-koppeling']);
+        $as = $this->actingAs($admin)->withHeaders(self::SPA);
+        $url = "/api/gebruikers/{$leader->id}";
+
+        $as->patchJson($url, ['name' => 'Leider', 'role' => 'reisleider', 'guide_id' => '01a26938-0000-7000-8000-000000000009'])
+            ->assertUnprocessable()->assertJsonValidationErrors('guide_id');
+        $as->patchJson($url, ['name' => 'Leider', 'role' => 'reisleider', 'guide_id' => 'geen-uuid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('guide_id');
+        $as->patchJson($url, ['name' => 'Leider', 'role' => 'reisleider', 'guide_id' => $guide->id])
+            ->assertOk()->assertJsonPath('data.guide_id', $guide->id);
+        $entry = AuditEntry::query()->where('action', 'user.updated')->latest('id')->firstOrFail();
+        $this->assertEquals(['role_before' => 'reisleider', 'role' => 'reisleider', 'guide_id_before' => null, 'guide_id' => $guide->id], $entry->metadata);
+
+        // Without guide_id the link stays; another role drops it.
+        $as->patchJson($url, ['name' => 'Leider 2', 'role' => 'reisleider'])->assertOk()->assertJsonPath('data.guide_id', $guide->id);
+        $as->patchJson($url, ['name' => 'Leider 2', 'role' => 'kantoor', 'guide_id' => $guide->id])->assertOk()->assertJsonPath('data.guide_id', null);
+        $this->assertNull($leader->refresh()->guide_id);
+
+        // Only with the right gebruikers.
+        $this->actingAs($leader)->withHeaders(self::SPA)->patchJson($url, ['name' => 'X', 'role' => 'reisleider', 'guide_id' => $guide->id])
+            ->assertForbidden();
     }
 }

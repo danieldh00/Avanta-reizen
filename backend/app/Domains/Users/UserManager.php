@@ -74,21 +74,28 @@ class UserManager
     }
 
     /** Changes name and role. */
-    public function update(User $actor, User $user, string $name, ?Role $role): User
+    public function update(User $actor, User $user, string $name, ?Role $role, ?string $guideId = null): User
     {
         if ($role !== $user->role) {
             $this->guardOwnAccount($actor, $user, 'role', 'Je kunt je eigen rol niet wijzigen.');
         }
 
-        return DB::transaction(function () use ($actor, $user, $name, $role): User {
+        return DB::transaction(function () use ($actor, $user, $name, $role, $guideId): User {
             if ($role !== Role::Administrator) {
                 $this->guardLastAdministrator($user, 'role');
             }
             $before = $user->role?->value;
+            $guideBefore = $user->guide_id;
             $user->name = $name;
             $user->role = $role;
+            $user->guide_id = $guideId;
             $user->save();
-            $this->audit->record('user.updated', $actor->id, $user, ['role_before' => $before, 'role' => $role?->value]);
+            $changes = ['role_before' => $before, 'role' => $role?->value];
+            if ($guideBefore !== $guideId) {
+                // Ids only, never names (the audit log outlives the guide profile).
+                $changes += ['guide_id_before' => $guideBefore, 'guide_id' => $guideId];
+            }
+            $this->audit->record('user.updated', $actor->id, $user, $changes);
 
             return $user;
         });

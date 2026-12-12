@@ -19,7 +19,7 @@ class UserController
     public function index(): JsonResponse
     {
         $users = User::query()
-            ->select(['id', 'name', 'email', 'role', 'email_verified_at', 'blocked_at', 'last_login_at', 'created_at', 'two_factor_secret', 'two_factor_confirmed_at'])
+            ->select(['id', 'name', 'email', 'role', 'email_verified_at', 'blocked_at', 'last_login_at', 'created_at', 'two_factor_secret', 'two_factor_confirmed_at', 'guide_id'])
             ->orderBy('name')
             ->get();
 
@@ -51,12 +51,17 @@ class UserController
         $request->validate([
             'name' => ['required', 'string', 'max:200'],
             'role' => ['present', 'nullable', Rule::enum(Role::class)],
+            // The guide profile of a trip leader: they see the bookings of its departures. Only kept with that role.
+            'guide_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('guides', 'id')],
         ]);
+        $role = $this->role($request->input('role'));
+        $guideId = $request->exists('guide_id') ? $request->input('guide_id') : $user->guide_id;
         $user = $this->users->update(
             $this->actor($request),
             $user,
             $request->string('name')->trim()->value(),
-            $this->role($request->input('role')),
+            $role,
+            $role === Role::TripLeader && is_string($guideId) ? $guideId : null,
         );
 
         return response()->json(['data' => $this->present($user)]);
@@ -93,6 +98,7 @@ class UserController
             'email' => $user->email,
             'role' => $user->role?->value,
             'role_label' => $user->role?->label(),
+            'guide_id' => $user->guide_id,
             'blocked' => $user->isBlocked(),
             'invite_pending' => $user->hasPendingInvite(),
             'two_factor_enabled' => $user->hasTwoFactor(),
