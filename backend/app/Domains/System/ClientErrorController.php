@@ -34,10 +34,14 @@ final class ClientErrorController
         return response()->noContent();
     }
 
-    /** The message without e-mail addresses, runs of four or more digits and control characters. */
+    /**
+     * The message without e-mail addresses, numbers that could identify someone (four or more digits, or a phone number
+     * or date written with spaces, dots, dashes or slashes) and control characters. Names cannot be recognised; the SPA
+     * only sends messages of thrown errors, which the code writes itself, never form values.
+     */
     public static function mask(string $message): string
     {
-        $masked = preg_replace(['/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', '/\d{4,}/', '/[\x00-\x1F\x7F]+/'], ['[e-mail]', '[getal]', ' '], $message);
+        $masked = preg_replace(['/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', '/\+?\d[\d\s().\/-]{4,}\d|\d{4,}/', '/[\x00-\x1F\x7F]+/'], ['[e-mail]', '[getal]', ' '], $message);
 
         return trim($masked ?? '');
     }

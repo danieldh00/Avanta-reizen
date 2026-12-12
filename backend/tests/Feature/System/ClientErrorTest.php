@@ -59,6 +59,11 @@ class ClientErrorTest extends TestCase
         $this->postJson('/api/client-errors', self::REPORT)->assertTooManyRequests();
     }
 
+    public function test_the_mask_hides_phone_numbers_and_dates_with_separators(): void
+    {
+        $this->assertSame('Bel [getal] of [getal] (geboren [getal])', ClientErrorController::mask('Bel 06 12 34 56 78 of +31 6-1234 5678 (geboren 01-02-1990)'));
+    }
+
     public function test_the_mask_keeps_short_numbers_and_ordinary_text(): void
     {
         $this->assertSame('Fout 404 bij [getal] (zie [e-mail])', ClientErrorController::mask("Fout 404 bij 2026\t(zie a@b.nl)"));
