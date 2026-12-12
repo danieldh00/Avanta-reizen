@@ -1,15 +1,15 @@
 <?php
 
-namespace App\Domains\Bookings;
+namespace App\Domains\Mail;
 
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
- * Small helpers for the booking mails: rows as "Label: value" lines, amounts in euros and dates in Dutch. Text from
- * the visitor is escaped for Markdown (the mail layout renders lines as Markdown), so a name can never become a link
- * or a heading in a mail.
+ * Small helpers for mails with form data (bookings, contact): rows as "Label: value" lines, amounts in euros and dates
+ * in Dutch. Text from the visitor is escaped for Markdown (the mail layout renders lines as Markdown), so a name can
+ * never become a link or a heading in a mail.
  */
-final class BookingMailText
+final class MailText
 {
     private const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september',
         'oktober', 'november', 'december'];

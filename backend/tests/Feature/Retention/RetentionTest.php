@@ -62,7 +62,7 @@ class RetentionTest extends TestCase
 
         $run = $this->app->make(RetentionRunner::class)->run(RetentionRun::TRIGGER_SCHEDULE);
 
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0], $run->counts);
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $run->counts);
         $this->assertFalse($run->failed);
         $this->assertNotNull($run->finished_at);
         $this->assertSame(['sessie-1'], DB::table('sessions')->pluck('id')->all());
@@ -74,7 +74,7 @@ class RetentionTest extends TestCase
     {
         $this->seedExpiredAndCurrent();
         $preview = collect($this->app->make(RetentionRunner::class)->preview())->pluck('count', 'key')->all();
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0], $preview);
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $preview);
         $this->assertSame(72 * 60, ExpiredAccountLinksRule::longestValidityMinutes());
     }
 

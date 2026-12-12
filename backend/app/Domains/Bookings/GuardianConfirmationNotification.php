@@ -2,6 +2,7 @@
 
 namespace App\Domains\Bookings;
 
+use App\Domains\Mail\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -35,6 +36,6 @@ class GuardianConfirmationNotification extends Notification implements ShouldQue
             ->line('De deelnemer hieronder is aangemeld voor een reis van Avanta Reizen. Omdat de deelnemer jonger is dan 16 jaar, is bij de aanmelding aangegeven dat u als ouder of voogd toestemming geeft voor de aanmelding en voor het vastleggen van de gegevens.')
             ->line('Klopt dit niet, of wilt u de toestemming intrekken? Antwoord dan op deze mail of neem contact met ons op.');
 
-        return BookingMailText::rows($mail, $this->rows)->salutation('Avanta Reizen');
+        return MailText::rows($mail, $this->rows)->salutation('Avanta Reizen');
     }
 }
