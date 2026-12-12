@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -13,15 +13,15 @@ const subFieldSchema = z.object({
   label: z.string(),
   kind: z.string(),
   required: z.boolean(),
-  max: z.number().int().nullable(),
-  choices: z.array(choiceSchema).optional(),
+  max: z.nullable(z.int()),
+  choices: z.optional(z.array(choiceSchema)),
 });
 
-const fieldSchema = subFieldSchema.extend({
-  source: z.string().optional(),
-  empty: z.string().optional(),
-  count: z.number().int().optional(),
-  fields: z.array(subFieldSchema).optional(),
+const fieldSchema = z.extend(subFieldSchema, {
+  source: z.optional(z.string()),
+  empty: z.optional(z.string()),
+  count: z.optional(z.int()),
+  fields: z.optional(z.array(subFieldSchema)),
 });
 
 export const blockCatalogSchema = z.object({
@@ -36,7 +36,7 @@ export const blockCatalogSchema = z.object({
     }),
   ),
   styles: z.array(z.object({ name: z.string(), label: z.string(), choices: z.array(choiceSchema) })),
-  limits: z.object({ blocks: z.number().int(), trip_blocks: z.number().int() }),
+  limits: z.object({ blocks: z.int(), trip_blocks: z.int() }),
   sources: z.record(z.string(), z.array(choiceSchema)),
 });
 

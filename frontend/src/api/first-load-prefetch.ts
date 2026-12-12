@@ -39,6 +39,8 @@ const SCREEN_DATA: readonly { path: RegExp; requests: (match: RegExpMatchArray) 
   { path: /^\/app\/reistypes-en-landen\/?$/, requests: () => ['/api/reistypes-en-landen'] },
   { path: /^\/app\/auditlog\/?$/, requests: () => ['/api/auditlog', '/api/auditlog/keuzes'] },
   { path: /^\/app\/fotobibliotheek\/?$/, requests: () => ['/api/media?pagina=1'] },
+  { path: /^\/app\/paginas\/?$/, requests: () => ['/api/paginas'] },
+  { path: /^\/app\/blog\/?$/, requests: () => ['/api/blog?status=alle&pagina=1'] },
   { path: /^\/app\/beheer\/livegang\/?$/, requests: () => ['/api/beheer/livegang'] },
   { path: /^\/app\/beheer\/servertaken\/?$/, requests: () => ['/api/beheer/servertaken'] },
   {

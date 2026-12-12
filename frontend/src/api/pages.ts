@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { blockSchema } from './blocks';
 import { api } from './http';
 
@@ -12,7 +12,7 @@ const photoSchema = z.object({
   id: z.string(),
   title: z.string(),
   alt_text: z.string(),
-  thumbnail_url: z.string().nullable(),
+  thumbnail_url: z.nullable(z.string()),
 });
 
 const pageSummarySchema = z.object({
@@ -28,26 +28,26 @@ export const pageStateSchema = z.object({
   title: z.string(),
   pretitle: z.string(),
   intro: z.string(),
-  image_media_id: z.string().nullable(),
+  image_media_id: z.nullable(z.string()),
   seo_title: z.string(),
   seo_description: z.string(),
   blocks: z.array(blockSchema),
 });
 
-export const pageDetailSchema = pageSummarySchema.extend({
+export const pageDetailSchema = z.extend(pageSummarySchema, {
   homepage: z.boolean(),
   slug: z.string(),
-  parent_path: z.string().nullable(),
+  parent_path: z.nullable(z.string()),
   can_go_online: z.boolean(),
-  draft_version: z.number().int(),
+  draft_version: z.int(),
   state: pageStateSchema,
   photos: z.record(z.string(), photoSchema),
   revisions: z.array(
     z.object({
       id: z.string(),
-      version: z.number().int(),
+      version: z.int(),
       note: z.string(),
-      published_by: z.string().nullable(),
+      published_by: z.nullable(z.string()),
       published_at: z.string(),
     }),
   ),

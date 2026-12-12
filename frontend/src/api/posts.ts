@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { blockSchema } from './blocks';
 import { api } from './http';
 
@@ -12,7 +12,7 @@ const photoSchema = z.object({
   id: z.string(),
   title: z.string(),
   alt_text: z.string(),
-  thumbnail_url: z.string().nullable(),
+  thumbnail_url: z.nullable(z.string()),
 });
 
 const postSummarySchema = z.object({
@@ -23,7 +23,7 @@ const postSummarySchema = z.object({
   scheduled: z.boolean(),
   featured: z.boolean(),
   has_draft: z.boolean(),
-  post_date: z.string().nullable(),
+  post_date: z.nullable(z.string()),
   updated_at: z.string(),
 });
 
@@ -31,26 +31,26 @@ export const postStateSchema = z.object({
   title: z.string(),
   intro: z.string(),
   excerpt: z.string(),
-  image_media_id: z.string().nullable(),
+  image_media_id: z.nullable(z.string()),
   seo_title: z.string(),
   seo_description: z.string(),
   /** ISO moment, or null: the moment of publishing. */
-  post_date: z.string().nullable(),
+  post_date: z.nullable(z.string()),
   blocks: z.array(blockSchema),
 });
 
-export const postDetailSchema = postSummarySchema.extend({
+export const postDetailSchema = z.extend(postSummarySchema, {
   can_go_online: z.boolean(),
-  draft_version: z.number().int(),
+  draft_version: z.int(),
   term_ids: z.array(z.string()),
   state: postStateSchema,
   photos: z.record(z.string(), photoSchema),
   revisions: z.array(
     z.object({
       id: z.string(),
-      version: z.number().int(),
+      version: z.int(),
       note: z.string(),
-      published_by: z.string().nullable(),
+      published_by: z.nullable(z.string()),
       published_at: z.string(),
     }),
   ),
@@ -59,9 +59,9 @@ export const postDetailSchema = postSummarySchema.extend({
 
 export const postListSchema = z.object({
   items: z.array(postSummarySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  total: z.number().int(),
+  page: z.int(),
+  pages: z.int(),
+  total: z.int(),
 });
 
 export type PostSummary = z.infer<typeof postSummarySchema>;
