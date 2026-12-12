@@ -7,7 +7,8 @@ import type { DataColumn, DataSort } from './types';
 
 // Every list of the CRM: a table from 720px, cards below that. Handles loading, error and empty states, sorting,
 // the selected row and the column priority for the shared screen (layout B). Clicking a row emits `select`; the first
-// cell holds a real button so the keyboard can open a row too.
+// cell holds a real button so the keyboard can open a row too. A `readonly` list (an overview without details) has no
+// buttons and emits nothing; its cards show every column.
 const {
   columns,
   rows,
@@ -15,6 +16,7 @@ const {
   selectedKey,
   sort,
   compact,
+  readonly,
   error = null,
   emptyText = 'Niets gevonden',
 } = defineProps<{
@@ -27,6 +29,7 @@ const {
   loading?: boolean;
   error?: unknown;
   compact?: boolean;
+  readonly?: boolean;
   emptyText?: string;
 }>();
 
@@ -96,14 +99,20 @@ const text = (column: DataColumn<Row>, row: Row): string => String(column.value?
               v-for="row in rows"
               :key="rowKey(row)"
               :aria-current="rowKey(row) === selectedKey ? 'true' : undefined"
-              @click="emit('select', row)"
+              :class="{ 'data-list__row--static': readonly }"
+              @click="readonly || emit('select', row)"
             >
               <td
                 v-for="(column, index) in shownColumns"
                 :key="column.key"
                 :class="{ 'data-list__end': column.align === 'end' }"
               >
-                <button v-if="index === 0" class="data-list__open" type="button" @click.stop="emit('select', row)">
+                <button
+                  v-if="index === 0 && !readonly"
+                  class="data-list__open"
+                  type="button"
+                  @click.stop="emit('select', row)"
+                >
                   <slot :name="`cell-${column.key}`" :row="row">{{ text(column, row) }}</slot>
                 </button>
                 <slot v-else :name="`cell-${column.key}`" :row="row">{{ text(column, row) }}</slot>
@@ -114,7 +123,19 @@ const text = (column: DataColumn<Row>, row: Row): string => String(column.value?
       </div>
       <ul class="data-list__cards">
         <li v-for="row in rows" :key="rowKey(row)" :aria-current="rowKey(row) === selectedKey ? 'true' : undefined">
-          <button class="data-list__card" type="button" @click="emit('select', row)">
+          <div v-if="readonly" class="data-list__card data-list__card--static">
+            <slot name="card" :row="row">
+              <dl class="data-list__fields">
+                <template v-for="column in columns" :key="column.key">
+                  <dt>{{ column.label }}</dt>
+                  <dd>
+                    <slot :name="`cell-${column.key}`" :row="row">{{ text(column, row) }}</slot>
+                  </dd>
+                </template>
+              </dl>
+            </slot>
+          </div>
+          <button v-else class="data-list__card" type="button" @click="emit('select', row)">
             <slot name="card" :row="row">{{ text(columns[0] ?? { key: '', label: '' }, row) }}</slot>
           </button>
         </li>

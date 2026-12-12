@@ -2,17 +2,24 @@
 
 namespace App\Domains\Settings;
 
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
  * Input of PATCH /api/instellingen/{group}/{section}: `values` with only keys of that section, each checked against
- * its field definition, and optionally `clear` with secrets of that section to remove. The right "systeem" is checked by the route middleware.
+ * its field definition, and optionally `clear` with secrets of that section to remove, and `password` (the user's own)
+ * when a setting with `confirmOn` is switched on. The right "systeem" is checked by the route middleware.
  */
 class UpdateSettingSectionRequest extends FormRequest
 {
     use ResolvesSection;
+
+    /** Wrong passwords per user per ten minutes before confirming is refused. */
+    private const PASSWORD_ATTEMPTS = 5;
 
     /** @var array{SettingGroup, SettingSection}|null */
     private ?array $target = null;
@@ -52,8 +59,54 @@ class UpdateSettingSectionRequest extends FormRequest
         foreach ($section->fields as $field) {
             $rules['values.'.$field->key] = $field->rules();
         }
+        if ($this->turnsOnConfirmedField($section)) {
+            // Turning on a setting with big effect (indexing by search engines) asks for the user's own password; a
+            // stolen session may try it at most PASSWORD_ATTEMPTS times per ten minutes.
+            if (RateLimiter::tooManyAttempts($this->passwordLimitKey(), self::PASSWORD_ATTEMPTS)) {
+                throw new ThrottleRequestsException('Te vaak een verkeerd wachtwoord. Probeer het over tien minuten opnieuw.');
+            }
+            $rules['password'] = ['required', 'string', 'current_password:web'];
+        }
 
         return $rules;
+    }
+
+    /**
+     * A wrong password counts towards the limit; other field errors do not.
+     */
+    protected function failedValidation(ValidatorContract $validator): void
+    {
+        if ($validator->errors()->has('password') && $this->filled('password')) {
+            RateLimiter::hit($this->passwordLimitKey(), 600);
+        }
+        parent::failedValidation($validator);
+    }
+
+    private function passwordLimitKey(): string
+    {
+        $id = $this->user()?->getAuthIdentifier();
+
+        return 'settings-password:'.(is_string($id) ? $id : (string) $this->ip());
+    }
+
+    /**
+     * Whether this request switches a yes/no setting with `confirmOn` from off to on.
+     */
+    private function turnsOnConfirmedField(SettingSection $section): bool
+    {
+        $values = $this->input('values');
+        if (! is_array($values)) {
+            return false;
+        }
+        $settings = app(SettingsService::class);
+        foreach ($section->fields as $field) {
+            if ($field->confirmOn && array_key_exists($field->key, $values)
+                && filter_var($values[$field->key], FILTER_VALIDATE_BOOL) && $settings->get($field->key) !== true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -103,6 +156,7 @@ class UpdateSettingSectionRequest extends FormRequest
         }
 
         $names['clear'] = 'te wissen geheimen';
+        $names['password'] = 'wachtwoord';
 
         return $names;
     }

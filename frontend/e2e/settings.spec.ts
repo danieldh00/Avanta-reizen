@@ -42,4 +42,22 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expect(page.getByText('Vul een Nederlandse postcode in, bijvoorbeeld 4331 AB.')).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // The captcha section shows its status below the form (same login: the login limit is five per minute).
+  await page.getByRole('link', { name: 'Captcha op formulieren' }).click();
+  await expect(page.getByRole('heading', { name: 'Toegang en beveiliging: Captcha op formulieren' })).toBeVisible();
+  await expect(page.getByText('De captcha is niet actief')).toBeVisible();
+  await expect(page.getByText('Nog niets gecontroleerd')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  // Only the question is checked; cancelling keeps search engines out.
+  await page.getByRole('link', { name: 'Zoekmachines' }).click();
+  await page.getByLabel('Zoekmachines mogen de site opnemen (indexeren)').check();
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Bevestig met je wachtwoord' });
+  await expect(dialog).toBeVisible();
+  await expectNoAxeViolations(page);
+  await dialog.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(dialog).toBeHidden();
 });
