@@ -9,7 +9,7 @@ const guards = require('../tools/stack-guards.js');
 test('frontend: fetch alleen in src/api/http.ts, niet in tests meegeteld', () => {
   assert.equal(guards.checkFile('frontend/src/views/X.vue', 'const r = await fetch("/api/x");').length, 1);
   assert.deepEqual(guards.checkFile('frontend/src/api/http.ts', 'return fetch(path, init);'), []);
-  assert.deepEqual(guards.checkFile('frontend/src/api/session-prefetch.ts', 'pending = fetch(SESSION_PATH, init);'), []);
+  assert.deepEqual(guards.checkFile('frontend/src/api/first-load-prefetch.ts', 'const request = fetch(path, init);'), []);
   assert.equal(guards.checkFile('frontend/src/api/other-prefetch.ts', 'fetch(url);').length, 1);
   assert.deepEqual(guards.checkFile('frontend/src/api/__tests__/http.test.ts', 'vi.stubGlobal("fetch", fetch(1));'), []);
   assert.deepEqual(guards.checkFile('frontend/src/views/X.vue', 'refetch(); prefetch(); this.fetch()'), []);

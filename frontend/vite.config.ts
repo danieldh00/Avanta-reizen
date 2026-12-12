@@ -8,7 +8,7 @@ const backend = process.env.AVANTA_BACKEND_URL ?? 'http://127.0.0.1:8000';
 /** Source of the CRM shell; every /app screen renders inside it. */
 const CRM_SHELL = '/src/views/CrmLayout.vue';
 
-/** Small second entry that starts the session check (src/api/session-prefetch.ts). */
+/** Small second entry that starts the first requests of the page (src/api/first-load-prefetch.ts). */
 const PREFETCH_ENTRY = 'prefetch';
 
 /**
