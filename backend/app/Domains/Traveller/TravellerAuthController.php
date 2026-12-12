@@ -48,6 +48,10 @@ class TravellerAuthController
         }
 
         $account = CustomerAccount::query()->where('email', $email)->first();
+        if ($account !== null) {
+            // The same hashing work as for a new account, so the response time does not show whether the address is known.
+            Hash::make($password);
+        }
         if ($account === null) {
             try {
                 $account = CustomerAccount::query()->create(['email' => $email, 'password' => $password]);

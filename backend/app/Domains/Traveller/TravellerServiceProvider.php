@@ -42,9 +42,11 @@ class TravellerServiceProvider extends ServiceProvider
         RateLimiter::for('traveller-login', fn (Request $request): array => [
             Limit::perMinutes(15, 20)->by('ip:'.$request->ip()),
             Limit::perMinute(5)->by($this->email($request).'|'.$request->ip()),
-            // Against guessing from many addresses: per account.
-            Limit::perMinutes(15, 15)->by('account:'.$this->email($request)),
+            // No limit per account alone: that would let anyone who knows an address lock the traveller out. Guessing
+            // is held back by the limits per address and IP and by the password rules (12 characters, not leaked).
         ]);
+        // Confirming and resetting carry a token of 256 bits (no address in the request): a limit per IP is enough.
+        RateLimiter::for('traveller-token', fn (Request $request): Limit => Limit::perMinutes(15, 20)->by('ip:'.$request->ip()));
         RateLimiter::for('traveller-link', fn (Request $request): array => [
             Limit::perMinutes(15, 10)->by('ip:'.$request->ip()),
             Limit::perMinutes(15, 5)->by($this->email($request).'|'.$request->ip()),

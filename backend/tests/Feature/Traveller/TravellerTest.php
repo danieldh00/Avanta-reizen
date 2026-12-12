@@ -13,6 +13,7 @@ use App\Domains\Traveller\TravellerNotification;
 use App\Domains\Traveller\TravellerSessions;
 use App\Domains\Traveller\TravellerTokens;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -107,6 +108,14 @@ class TravellerTest extends BookingsTestCase
         $third = $this->send('POST', '/api/reiziger/registreren', ['email' => 'bea@example.com', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD]);
         $this->assertSame($new->json('message'), $third->json('message'));
         Notification::assertSentTo($confirmed, TravellerNotification::class, fn (TravellerNotification $mail): bool => $mail->kind === 'bestaat' && $mail->secret === '');
+    }
+
+    public function test_a_known_address_costs_the_same_hashing_work_as_a_new_one(): void
+    {
+        Notification::fake();
+        $confirmed = $this->verified('bea@example.com');
+        Hash::shouldReceive('make')->once()->andReturn('x');
+        $this->send('POST', '/api/reiziger/registreren', ['email' => $confirmed->email, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])->assertOk();
     }
 
     public function test_the_password_and_address_are_checked_and_mails_are_limited_per_hour(): void

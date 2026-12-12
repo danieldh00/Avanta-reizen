@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\Route;
 // need the code by e-mail first. CSRF protection comes from the stateful API group (the screens fetch the csrf cookie).
 Route::prefix('reiziger')->name('traveller.')->group(function (): void {
     Route::post('/registreren', [TravellerAuthController::class, 'register'])->middleware('throttle:traveller-register')->name('register');
-    Route::post('/bevestigen', [TravellerAuthController::class, 'confirm'])->middleware('throttle:traveller-link')->name('confirm');
+    Route::post('/bevestigen', [TravellerAuthController::class, 'confirm'])->middleware('throttle:traveller-token')->name('confirm');
     Route::post('/inloggen', [TravellerAuthController::class, 'login'])->middleware('throttle:traveller-login')->name('login');
     Route::post('/wachtwoord-vergeten', [TravellerPasswordController::class, 'forgot'])->middleware('throttle:traveller-link')->name('forgot');
-    Route::post('/wachtwoord-herstellen', [TravellerPasswordController::class, 'reset'])->middleware('throttle:traveller-link')->name('reset');
+    Route::post('/wachtwoord-herstellen', [TravellerPasswordController::class, 'reset'])->middleware('throttle:traveller-token')->name('reset');
 
     Route::middleware([RequireTraveller::class, 'throttle:traveller'])->group(function (): void {
         Route::get('/ik', [TravellerAuthController::class, 'me'])->name('me');
