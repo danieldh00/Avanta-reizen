@@ -38,16 +38,41 @@ class MigrationConventionsTest extends TestCase
         '/sqlite/i' => 'PostgreSQL only',
     ];
 
-    public function test_migration_files_are_numbered_without_gaps_and_match_the_last_migration_file(): void
+    public function test_migration_numbers_are_unique_ascending_inside_an_assigned_block_and_match_the_last_migration_file(): void
     {
+        $blocks = self::assignedBlocks();
         $names = self::migrationNames();
-        foreach ($names as $index => $name) {
+        $previous = 0;
+        foreach ($names as $name) {
             $this->assertMatchesRegularExpression('/^\d{4}_[a-z0-9]+(_[a-z0-9]+)*\.php$/', $name, "$name must be NNNN_description.php");
-            $this->assertSame($index + 1, (int) substr($name, 0, 4), "$name: numbers run from 0001 without gaps or duplicates");
+            $number = (int) substr($name, 0, 4);
+            $this->assertGreaterThan($previous, $number, "$name: numbers are unique and ascending (gaps are allowed)");
+            $this->assertTrue(self::inAssignedBlock($number, $blocks), "$name: number $number is in no block of docs/omzetting/migratienummers.md");
+            $previous = $number;
         }
 
         $expected = $names === [] ? 'geen' : $names[array_key_last($names)];
-        $this->assertSame($expected, trim((string) File::get(database_path('laatste-migratie.txt'))), 'database/laatste-migratie.txt must name the last migration');
+        $this->assertSame($expected, trim((string) File::get(database_path('laatste-migratie.txt'))), 'database/laatste-migratie.txt must name the migration with the highest number');
+    }
+
+    public function test_the_block_file_has_non_overlapping_blocks(): void
+    {
+        $blocks = self::assignedBlocks();
+        $this->assertNotSame([], $blocks, 'docs/omzetting/migratienummers.md has no blocks');
+        usort($blocks, fn (array $left, array $right): int => $left[0] <=> $right[0]);
+        $previousEnd = 0;
+        foreach ($blocks as [$start, $end]) {
+            $this->assertLessThanOrEqual($end, $start, "block $start-$end runs backwards");
+            $this->assertGreaterThan($previousEnd, $start, "block $start-$end overlaps the block before it");
+            $previousEnd = $end;
+        }
+    }
+
+    public function test_a_number_outside_every_block_is_caught(): void
+    {
+        $this->assertTrue(self::inAssignedBlock(25, [[20, 49]]));
+        $this->assertFalse(self::inAssignedBlock(19, [[20, 49]]));
+        $this->assertFalse(self::inAssignedBlock(50, [[20, 49]]));
     }
 
     public function test_every_migration_follows_the_data_model_rules(): void
@@ -95,6 +120,34 @@ class MigrationConventionsTest extends TestCase
     {
         $this->assertSame('pgsql', config('database.default'));
         $this->assertSame('pgsql', config('database.connections.'.config('database.default').'.driver'));
+    }
+
+    /**
+     * The number blocks from the table rows of docs/omzetting/migratienummers.md (`| 0020–0029 | ...`).
+     *
+     * @return list<array{int, int}>
+     */
+    private static function assignedBlocks(): array
+    {
+        $file = dirname(__DIR__, 3).'/docs/omzetting/migratienummers.md';
+        $text = is_file($file) ? (string) file_get_contents($file) : '';
+        preg_match_all('/^\|\s*(\d{4})\s*(?:–|-)\s*(\d{4})\s*\|/m', $text, $matches, PREG_SET_ORDER);
+
+        return array_map(fn (array $match): array => [(int) $match[1], (int) $match[2]], $matches);
+    }
+
+    /**
+     * @param  list<array{int, int}>  $blocks
+     */
+    private static function inAssignedBlock(int $number, array $blocks): bool
+    {
+        foreach ($blocks as [$start, $end]) {
+            if ($number >= $start && $number <= $end) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function isFrameworkMigration(string $name): bool

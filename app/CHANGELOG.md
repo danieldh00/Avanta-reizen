@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.5.1 — 2026-12-12 — Nummerblokken voor migraties en ADR's, Pagina's en Blog naar de SPA
+
+- In het nieuwe CRM openen Pagina's en Blog nu in de nieuwe omgeving.
+
+- `MigrationConventionsTest`: gaten in de migratienummering mogen; elk nummer is uniek, oplopend en valt in een blok uit `docs/omzetting/migratienummers.md`; `laatste-migratie.txt` noemt het hoogste nummer.
+- Nieuw `docs/omzetting/migratienummers.md` met blokken per domein voor migraties en ADR's; regels voor parallel werken in `backend/CLAUDE.md` en de skill `nieuwe-migratie`.
+- `ops/web/spa-paths.conf`: `/app/paginas` en `/app/blog` (lijst, uuid en `nieuw`) naar de SPA; `/app/blog/categorieen-en-tags` blijft bij de bestaande app. Smoke-test uitgebreid.
+
+## 1.5.0 — 2026-12-12 — WordPress-import voor de nieuwe stack
+
+Nieuw artisan-commando `avanta:import-wordpress` in de nieuwe stack (`backend/app/Domains/Import`). Het leest de
+sitemaps en de pagina's van de huidige WordPress-site en importeert reistypes en landen, reisleiders (met foto's en
+galerij), reizen (met prijzen, categorieën, reisleider en galerij), FAQ, de koppen van de lijstpagina's en de
+blogcategorieën en -tags, pagina's en blogberichten (met koppeling aan termen, uitgelichte post en publicatiedatum). Oude adressen die een nieuwe slug krijgen, krijgen een 301. Foto's komen in de fotobibliotheek met varianten; HTML gaat door de HTML-schoonmaker en links
+naar de oude site worden paden. Veilig te herhalen: rijen worden teruggevonden op hun oude WordPress-id, eerder
+geïmporteerde rijen blijven zoals ze zijn (wijzigingen in het CRM blijven staan) tenzij `--update`. Opties:
+`--dry-run` (telt en schrijft niets), `--without-photos`, `--site`, `--cache`, `--delay`. Nieuw: `symfony/dom-crawler`
+en `symfony/css-selector`.
+
+## 1.4.9 — 2026-12-12 — Berichten via het contactformulier in het nieuwe CRM
+
+- In het nieuwe CRM staat het scherm Berichten: berichten via het contactformulier lezen, afhandelen met een notitie, weer openen en verwijderen.
+
+- Nieuwe stack: domein Contact met tabel `contact_messages` (migratie 0019), `POST /api/public/contact` (limiet,
+  honeypot, captcha, melding aan kantoor via de wachtrij) en `/api/berichten` (recht `berichten`) met scherm
+  `/app/berichten`; testdata `contact:demo`; `BookingMailText` heet nu `App\Domains\Mail\MailText`.
+
+## 1.4.8 — 2026-12-12 — Publieke lees-API voor het reisaanbod
+
+- De nieuwe stack heeft een openbare lees-API voor de website: reizen, reistypes en landen en reisleiders. Daarmee kan de publieke site straks zijn gegevens uit de nieuwe stack halen in plaats van uit eigen queries.
+
+- `/api/public/reizen` (filters bestemming, type, vertrek, voor, zoek, beschikbaar, nieuw_eerst, limiet),
+  `/api/public/reizen/kenmerken` (vertrekdata en aantal nieuwe reizen), `/api/public/reizen/{adres}`,
+  `/api/public/reizen/oud/{wordpress-id}`, `/api/public/reistypes?soort=…`, `/api/public/reistypes/{adres}`,
+  `/api/public/reisleiders` en `/api/public/reisleiders/{adres of wordpress-id}`.
+- Alleen wat online staat; "vandaag" is de datum in Amsterdam. Lijsten zonder de grote teksten. Foto's als alt-tekst,
+  bijschrift, afmetingen en een adres per breedte (`MediaCatalog::publicImages`).
+- Zonder sessie, limiet 600 per minuut per bezoeker (met het site-token neemt de API het adres van de bezoeker over; een onbekende slug wordt 10 s gecachet), antwoorden een minuut in de cache.
+- Volgeboekt volgt voorlopig alleen het vinkje; het tellen van aanmeldingen komt met de aanmeldingen in de nieuwe stack.
+
 ## 1.4.7 — 2026-12-12 — Scherm Pagina's met blokkeneditor in de nieuwe stack
 
 - Nieuw scherm Pagina's (Website > Pagina's, recht `content`): pagina's maken onder een andere pagina, de inhoud opbouwen uit blokken, als concept opslaan, publiceren, een oude versie terugzetten, het adres wijzigen (met doorverwijzingen) en online of offline zetten.

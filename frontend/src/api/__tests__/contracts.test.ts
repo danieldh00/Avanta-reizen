@@ -18,6 +18,7 @@ import {
 } from '../cms';
 import { pageListSchema } from '../pages';
 import { postListSchema } from '../posts';
+import { messagePageSchema, messageResponseSchema } from '../messages';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -43,6 +44,8 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'identity.user': sessionUserSchema,
   'pages.index': pageListSchema,
   'posts.index': postListSchema,
+  'messages.index': messagePageSchema,
+  'messages.show': messageResponseSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };
