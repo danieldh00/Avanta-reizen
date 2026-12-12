@@ -43,6 +43,9 @@ const TEXT_KEYS = Object.keys(EMPTY).filter((key) => key !== 'sort' && key !== '
 >)[];
 
 const guide = ref<GuideDetail | null>(null);
+// What the form was filled from: the diff on save compares against this, not against `guide`, which a photo change
+// refreshes. Otherwise a text another user changed in between would look edited here and be written back.
+const baseline = ref<GuideDetail | null>(null);
 const loadError = ref<unknown>(null);
 const form = ref<FormState>({ ...EMPTY });
 const confirmDelete = ref(false);
@@ -54,6 +57,7 @@ const subtitle = computed(() => (guide.value ? `/reisleider/${guide.value.slug}/
 
 function show(loaded: GuideDetail): void {
   guide.value = loaded;
+  baseline.value = loaded;
   const next: FormState = { ...EMPTY, published: loaded.published, sort: String(loaded.sort_order) };
   for (const key of TEXT_KEYS) next[key] = loaded[key];
   form.value = next;
@@ -70,7 +74,7 @@ async function load(): Promise<void> {
 }
 void load();
 
-/** Only the fields that differ from the loaded guide; a sort order that is no whole number goes as text. */
+/** Only the fields that differ from what the form was filled from; a sort order that is no whole number goes as text. */
 function changes(current: GuideDetail): Partial<GuideInput> {
   const changed: Partial<GuideInput> = {};
   for (const key of TEXT_KEYS) {
@@ -92,7 +96,7 @@ const save = useSubmit(async () => {
     emit('saved', created.id);
     return;
   }
-  const changed = changes(current);
+  const changed = changes(baseline.value ?? current);
   if (Object.keys(changed).length > 0) show(await updateGuide(current.id, changed));
   showToast('Reisleider opgeslagen.');
   emit('saved', current.id);

@@ -232,6 +232,24 @@ describe('GuidesView', () => {
     expect(wrapper.findAll('.photo-field')[0]?.text()).toContain('Nog geen foto.');
   });
 
+  it('does not write back a text someone else changed before a photo change', async () => {
+    setGuidePhoto.mockResolvedValueOnce(detail({ portrait: null, city: 'Kampen' }));
+    updateGuide.mockResolvedValueOnce(detail({ portrait: null, city: 'Kampen', quote: 'Eigen tekst' }));
+    const { wrapper } = await mountAt(`/app/reisleiders/${MARTIJN}`);
+    const quote = wrapper.findAll('.form-field').find((candidate) => candidate.text().startsWith('Citaat'));
+    await quote?.find('input').setValue('Eigen tekst');
+
+    await wrapper
+      .findAll('.photo-field')[0]
+      ?.findAll('button')
+      .find((b) => b.text() === 'Geen foto')
+      ?.trigger('click');
+    await flushPromises();
+    await wrapper.find('#guide-form').trigger('submit');
+    await flushPromises();
+    expect(updateGuide).toHaveBeenLastCalledWith(MARTIJN, { quote: 'Eigen tekst' });
+  });
+
   it('changes the gallery and shows why it was refused', async () => {
     getGuide.mockResolvedValue(detail({ gallery: [PHOTO, { ...PHOTO, id: 'm2', title: 'Meer' }] }));
     setGuideGallery.mockResolvedValueOnce(detail({ gallery: [{ ...PHOTO, id: 'm2', title: 'Meer' }, PHOTO] }));
