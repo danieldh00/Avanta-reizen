@@ -67,4 +67,38 @@ class WordPressSiteRedirectTest extends TestCase
 
         $this->assertNull($site->photo('https://www.example.test/traag.jpg'));
     }
+
+    #[Test]
+    public function it_resolves_a_relative_location_without_a_leading_slash(): void
+    {
+        Http::fake([
+            'https://www.example.test/a/oud' => Http::response('', 301, ['Location' => 'nieuw/']),
+            'https://www.example.test/a/nieuw/' => Http::response('ok'),
+        ]);
+        $site = new WordPressSite('https://www.example.test/', '', 0);
+
+        $this->assertSame('ok', $site->page('https://www.example.test/a/oud'));
+    }
+
+    #[Test]
+    public function it_stops_after_three_redirects(): void
+    {
+        Http::fake(['https://www.example.test/*' => Http::response('', 301, ['Location' => '/lus/'])]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Te veel doorverwijzingen.');
+        $site->page('https://www.example.test/lus/');
+    }
+
+    #[Test]
+    public function a_redirect_without_location_is_an_error_status(): void
+    {
+        Http::fake(['https://www.example.test/leeg/' => Http::response('', 302)]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('HTTP 302');
+        $site->page('https://www.example.test/leeg/');
+    }
 }

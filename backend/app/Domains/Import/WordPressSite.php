@@ -21,6 +21,8 @@ class WordPressSite
 
     private readonly string $host;
 
+    private readonly string $origin;
+
     /**
      * @param  string  $base  Address of the site, e.g. https://www.avantareizen.nl
      * @param  string  $cache  Folder for the cached pages ('' for no cache)
@@ -33,6 +35,7 @@ class WordPressSite
             throw new RuntimeException('Het adres van de site moet met https:// beginnen.');
         }
         $this->host = strtolower($host);
+        $this->origin = rtrim($base, '/');
     }
 
     /** Whether an address is on the site itself (https, same host). */
@@ -152,13 +155,27 @@ class WordPressSite
             if ($location === '') {
                 return $response;
             }
-            $url = (string) preg_replace('~^/(?!/)~', $this->base.'/', $location);
+            $url = $this->resolve($url, $location);
             if (! $this->owns($url)) {
                 throw new RuntimeException('Doorverwijzing buiten de site geweigerd.');
             }
         }
 
         throw new RuntimeException('Te veel doorverwijzingen.');
+    }
+
+    /** The absolute address a Location header points to, seen from the page that sent it. */
+    private function resolve(string $from, string $location): string
+    {
+        if (preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $location) === 1) {
+            return $location;
+        }
+        if (str_starts_with($location, '/')) {
+            return $this->origin.$location;
+        }
+        $path = (string) parse_url($from, PHP_URL_PATH);
+
+        return $this->origin.substr($path, 0, (int) strrpos($path, '/') + 1).$location;
     }
 
     /**

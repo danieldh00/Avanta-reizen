@@ -122,6 +122,9 @@ class PhotoImporter
         }
 
         if ($media->refresh()->status !== MediaStatus::Ready) {
+            // Rejected by the upload processing: remove the row too, so a corrected photo is fetched again next run.
+            $media->delete();
+            Storage::disk(Media::INCOMING_DISK)->delete($media->id);
             $this->report->count('foto', 'mislukt');
             $this->report->warn("Foto niet bruikbaar (te klein of geen jpg/png/webp): {$url}");
 
