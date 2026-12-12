@@ -1,0 +1,12 @@
+{
+  "active": true,
+  "recent": [
+    {
+      "at": "2026-12-12T09:15:00+01:00",
+      "form": "aanmelden",
+      "outcome": "low_score",
+      "label": "Geweigerd: score te laag",
+      "score": 0.3
+    }
+  ]
+}

@@ -8,7 +8,8 @@ use Illuminate\Validation\Validator;
 
 /**
  * Input of PATCH /api/instellingen/{group}/{section}: `values` with only keys of that section, each checked against
- * its field definition, and optionally `clear` with secrets of that section to remove. The right "systeem" is checked by the route middleware.
+ * its field definition, and optionally `clear` with secrets of that section to remove, and `password` (the user's own)
+ * when a setting with `confirmOn` is switched on. The right "systeem" is checked by the route middleware.
  */
 class UpdateSettingSectionRequest extends FormRequest
 {
@@ -52,8 +53,32 @@ class UpdateSettingSectionRequest extends FormRequest
         foreach ($section->fields as $field) {
             $rules['values.'.$field->key] = $field->rules();
         }
+        if ($this->turnsOnConfirmedField($section)) {
+            // Turning on a setting with big effect (indexing by search engines) asks for the user's own password.
+            $rules['password'] = ['required', 'string', 'current_password:web'];
+        }
 
         return $rules;
+    }
+
+    /**
+     * Whether this request switches a yes/no setting with `confirmOn` from off to on.
+     */
+    private function turnsOnConfirmedField(SettingSection $section): bool
+    {
+        $values = $this->input('values');
+        if (! is_array($values)) {
+            return false;
+        }
+        $settings = app(SettingsService::class);
+        foreach ($section->fields as $field) {
+            if ($field->confirmOn && array_key_exists($field->key, $values)
+                && filter_var($values[$field->key], FILTER_VALIDATE_BOOL) && $settings->get($field->key) !== true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -103,6 +128,7 @@ class UpdateSettingSectionRequest extends FormRequest
         }
 
         $names['clear'] = 'te wissen geheimen';
+        $names['password'] = 'wachtwoord';
 
         return $names;
     }

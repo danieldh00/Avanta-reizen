@@ -60,6 +60,7 @@ final class SectionPresenter
             ),
             'value' => $secret ? null : $this->settings->get($field->key),
             'is_set' => $secret ? $this->settings->get($field->key) !== '' : null,
+            'confirm_on' => $field->confirmOn,
         ];
     }
 }

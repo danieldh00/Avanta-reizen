@@ -54,6 +54,17 @@ describe('DataList', () => {
     expect(wrapper.find('.data-list__card').text()).toBe('Kamperen in Noorwegen kaart');
   });
 
+  it('is an overview without buttons when readonly; its cards show every column', async () => {
+    const wrapper = mountList({ readonly: true });
+    expect(wrapper.find('.data-list__open').exists()).toBe(false);
+    expect(wrapper.find('button.data-list__card').exists()).toBe(false);
+    await wrapper.findAll('tbody tr')[0]?.trigger('click');
+    await wrapper.find('.data-list__card').trigger('click');
+    expect(wrapper.emitted('select')).toBeUndefined();
+    expect(wrapper.find('.data-list__card dl').text()).toBe('ReisKamperen in NoorwegenReisleiderAnnePrijs124500');
+    await expectNoAxeViolations(wrapper);
+  });
+
   it('hides low-priority columns when compact', () => {
     expect(
       mountList({ compact: true })
