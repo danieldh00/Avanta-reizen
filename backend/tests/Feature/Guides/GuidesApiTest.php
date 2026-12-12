@@ -129,6 +129,10 @@ class GuidesApiTest extends TestCase
         $as->postJson(self::URL, ['name' => '<b>Jan</b>'])->assertUnprocessable()->assertJsonValidationErrors(['name']);
         $as->postJson(self::URL, ['name' => 'Jan', 'slug' => 'Jan Smit'])->assertUnprocessable()->assertJsonValidationErrors(['slug']);
 
+        // An address made from a long name keeps the limit of a typed one and does not end in a hyphen.
+        $long = str_repeat('a', 79).' bcd';
+        $as->postJson(self::URL, ['name' => $long])->assertCreated()->assertJsonPath('slug', str_repeat('a', 79));
+
         $guide = $this->guide('Kees', 2);
         $as->patchJson(self::URL.'/'.$guide->id, ['since' => '15', 'quote' => str_repeat('a', 401), 'sort_order' => 1_000_000, 'slug' => 'martijn'])
             ->assertUnprocessable()

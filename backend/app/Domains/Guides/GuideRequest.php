@@ -104,7 +104,8 @@ class GuideRequest extends FormRequest
     {
         $name = $this->filled('name') ? $this->string('name')->value() : ($this->current()->name ?? '');
 
-        return Str::slug($name);
+        // The same limit as a typed address (80); a cut never ends in a hyphen.
+        return rtrim(Str::limit(Str::slug($name), 80, ''), '-');
     }
 
     /**
