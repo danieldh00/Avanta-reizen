@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.6.5 — 2026-12-12 — Servertaak voor de overstap van de testomgeving en alle klare schermen naar de SPA
+
+- Servertaak `004-testomgeving-overstappen` (in beide lijsten van Beheer > Servertaken): WordPress-import in de nieuwe
+  database, gebruikers en instellingen uit het oude CRM overzetten (droogloop eerst) en de publieke site op de API zetten,
+  met terugval van `.env` bij een mislukte controle.
+- `ops/web/spa-paths.conf`: alle klare CRM-schermen (aanmeldingen, berichten, betalingen, reizen, FAQ, menu's,
+  lijstpagina's, doorverwijzingen, zoeken, infobrief, wachtrij, systeem, logboek, categorieën en tags van de blog) worden
+  door de SPA getoond; de rooktest controleert ze.
+
+## 1.6.4 — 2026-12-12 — Gebruikers, wachtwoorden en instellingen overzetten naar het nieuwe CRM
+
+- Nieuw CRM: `avanta:import-node-accounts` zet gebruikers (met hun wachtwoord en tweestapsverificatie) en de opgeslagen
+  instellingen van het oude CRM één op één over, met een droogloop (`--dry-run`) en aantallen; besluit in
+  `docs/adr/0011` (vervangt 0010 voor gebruikers en instellingen).
+- Nieuw CRM: wachtwoorden van het oude CRM (scrypt) werken bij het inloggen en worden daarbij vervangen door een
+  bcrypt-hash (`LegacyScrypt`, `LegacyScryptHasher`).
+- Oud CRM: `src/crm/export-accounts.js` schrijft het document voor die overzetting (alleen lezen, naar een pipe).
+
+## 1.6.3 — 2026-12-12 — Contact- en aanmeldformulier gaan naar de API
+
+- Publieke site op de API: het contactformulier en het aanmeldformulier sturen hun velden (na de eigen controle) naar
+  `POST /api/public/contact` en `/api/public/aanmelden`. De API controleert de captcha, bewaart het bericht of de
+  aanmelding en mailt kantoor en de reiziger; de eigen database van de oude stack raakt de site dan niet meer. Een
+  afwijzing van de API (veldfouten, volgeboekt, captcha) komt als melding bij de bezoeker, een API die niet bereikbaar is
+  als "probeer het later opnieuw". Zonder `PUBLIC_API_URL` verandert er niets.
+- De API geeft het id van een reis mee op de detailpagina (`/api/public/reizen/<slug>`; de formulieren sturen het als
+  `trip_id`) en de sitesleutel van de captcha bij `/api/public/site` (`captcha_site_key`, leeg als de captcha niet in
+  gebruik is), zodat de formulieren de captcha van de nieuwe Beheer gebruiken.
+
+Het versturen van het contact- en aanmeldformulier naar de API heeft een eigen, ruimere wachttijd (20 seconden), zodat een trage controle niet leidt tot een foutmelding bij een aanmelding die toch slaagt.
+
 ## 1.6.2 — 2026-12-12 — Doorverwijzingen en 404-logboek in het nieuwe CRM
 
 - Onder Website staat nu Doorverwijzingen: het kantoor beheert de doorverwijzingen van de site en ziet welke adressen bezoekers niet vonden, zodat een oud adres met één klik een doorverwijzing krijgt.
