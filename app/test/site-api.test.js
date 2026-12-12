@@ -352,13 +352,19 @@ test('bron: valt de API weg nadat de menu\'s zijn geladen, dan blijven ze staan;
 });
 
 const DATABASE_URL = process.env.TEST_DATABASE_URL;
+const SCHEMA = 'site_api_test';
 
 test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpagina als de API wegvalt', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {
   const { createDatabase } = require('../src/database/db');
   const { createApp } = require('../src/server');
-  const db = createDatabase(DATABASE_URL);
-  await db.query('DROP SCHEMA public CASCADE');
-  await db.query('CREATE SCHEMA public');
+  // Eigen schema: andere testbestanden draaien tegelijk op dezelfde database.
+  const admin = createDatabase(DATABASE_URL);
+  await admin.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
+  await admin.query(`CREATE SCHEMA ${SCHEMA}`);
+  await admin.close();
+  const parsedUrl = new URL(DATABASE_URL);
+  parsedUrl.searchParams.set('options', `-c search_path=${SCHEMA}`);
+  const db = createDatabase(parsedUrl.toString());
   await db.migrate();
 
   const trip = { slug: 'namibie', title: 'Namibië vanuit de API', departure_date: '2999-01-03', destinations: ['Namibië'], image: photo('nam'), price_cents: 184900, fully_booked: false, trip_code: 'API-1', duration_label: '20 dagen' };
@@ -391,7 +397,13 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
   const app = createApp({ db, masterKey: Buffer.alloc(32, 3), publicApi: { baseUrl: BASE, token: 'site-token', fetch: fetchApi } });
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
-  testContext.after(async () => { server.close(); await db.close(); });
+  testContext.after(async () => {
+    server.close();
+    await db.close();
+    const cleaner = createDatabase(DATABASE_URL);
+    await cleaner.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
+    await cleaner.close();
+  });
   const get = async (path) => {
     const response = await fetch(base + path, { redirect: 'manual' });
     return { status: response.status, text: await response.text(), headers: response.headers };
