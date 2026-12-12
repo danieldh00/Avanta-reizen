@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.7 — 2026-12-12 — Teksteditor en HTML-schoonmaker voor de nieuwe stack
+
+- Backend: `App\Support\Html\HtmlSanitizer` (symfony/html-sanitizer 7.4) schoont opgemaakte tekst op met dezelfde
+  toegestane tags als de oude import (alinea's, koppen 2–5, vet/cursief/onderstreept, lijsten, citaat, tabellen,
+  links en afbeeldingen); scripts, stijlen, formulieren en ingesloten inhoud verdwijnen met inhoud, links alleen naar
+  http(s), mailto, tel of een relatief adres. Basis voor FAQ (2.A6), pagina's en blog (2.A7) en de tekst van
+  reisleiders, reistypes en reizen.
+- Frontend: component `RichTextEditor` (TipTap 3) met een kleine werkbalk (kop, tussenkop, vet, cursief,
+  onderstreept, opsomming, genummerde lijst, citaat, link); model is HTML, leeg geeft een lege tekst. Laadt los
+  (`defineAsyncComponent`), zodat TipTap alleen meekomt op schermen die de editor tonen.
+
+## 1.2.6 — 2026-12-12 — Fouten in het nieuwe CRM komen in het logboek
+
+- Gaat er in het nieuwe CRM iets mis dat het scherm zelf niet opvangt, dan zie je een foutmelding ("Er ging iets mis") in plaats van een scherm dat niets doet; de fout komt ook in het logboek van de server.
+
+- Frontend: `src/error-reporting.ts` (in `main.ts`) vangt fouten uit Vue, `window` en onafgehandelde promises op,
+  toont één foutmelding tegelijk en stuurt hoogstens 5 rapporten per pagina naar de API (soort, melding, routenaam;
+  nooit het pad met id's of formuliergegevens). API-fouten blijven bij het scherm; `ApiContractError` wordt wel gemeld.
+- Backend: `POST /api/client-errors` (ingelogd, limiet 10 per minuut en 200 per dag per gebruiker) schrijft een
+  waarschuwing `client-error` in het log met gebruikers-id; e-mailadressen en reeksen van 4 of meer cijfers worden
+  gemaskeerd (structuurcheck M0-07).
+
 ## 1.2.5 — 2026-12-12 — Scherm Reisleiders in de nieuwe stack
 
 - Nieuw scherm Reisleiders onder Reizen: zoeken, nieuwe reisleider, profiel, online/offline, volgorde, portret, tweede foto en een galerij uit de fotobibliotheek.
