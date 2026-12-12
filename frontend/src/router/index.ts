@@ -58,7 +58,7 @@ const routes: RouteRecordRaw[] = [
     path: '/app',
     component: () => import('@/views/CrmLayout.vue'),
     children: [
-      { path: '', name: 'overview', component: () => import('@/views/CrmOverviewView.vue') },
+      { path: '', name: 'overview', component: () => import('@/views/overview/OverviewView.vue') },
       // Every user's own account; no right needed.
       {
         path: 'account',

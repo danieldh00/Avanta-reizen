@@ -35,6 +35,7 @@ export { default as PhotoGrid } from './PhotoGrid.vue';
 export { default as PhotoListField } from './PhotoListField.vue';
 export { default as PhotoPicker } from './PhotoPicker.vue';
 export { default as RadioGroup } from './RadioGroup.vue';
+export { default as SearchField } from './SearchField.vue';
 export { default as SelectInput } from './SelectInput.vue';
 export { default as SensitiveBlock } from './SensitiveBlock.vue';
 export { default as SettingsForm } from './SettingsForm.vue';
