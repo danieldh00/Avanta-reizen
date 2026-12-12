@@ -50,4 +50,9 @@ final class ExpiredAccountLinksRule implements RetentionRule
     {
         return DB::table('password_reset_tokens')->where('created_at', '<', $now->subMinutes(self::longestValidityMinutes()));
     }
+
+    public function alwaysRuns(): bool
+    {
+        return true;
+    }
 }

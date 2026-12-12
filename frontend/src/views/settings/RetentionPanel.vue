@@ -60,7 +60,8 @@ const details = (round: RetentionRun): string =>
     <LoadingState v-else-if="!overview" />
     <template v-else>
       <NoticeMessage v-if="!overview.enabled" tone="warning">
-        Elke nacht automatisch opschonen staat uit. Zet het weer aan zodra het kan.
+        Opschonen van persoonsgegevens staat uit; alleen sessies, links, auditlog en mislukte taken worden nog
+        opgeschoond. Zet het weer aan zodra het kan.
       </NoticeMessage>
       <p class="retention__intro">Een ronde ruimt nu op:</p>
       <ul class="retention__rules">

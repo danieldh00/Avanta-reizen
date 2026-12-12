@@ -82,8 +82,9 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   domein registreert de zijne met `callAfterResolving(RetentionRules::class, …)`. Nu: verlopen sessies, verlopen
   links voor wachtwoord en uitnodiging (pas na de langste geldigheid van alle brokers, 72 uur), auditlog na 24
   maanden en mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`).
-- `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled` (Instellingen > Bewaartermijnen,
-  `retention_enabled`); één ronde tegelijk (cache-lock), een mislukte regel stopt de andere niet. Elke ronde staat
+- `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled`: staat `retention_enabled`
+  (Instellingen > Bewaartermijnen) uit, dan lopen alleen de regels met `alwaysRuns()` (vaste technische termijnen:
+  sessies, links, auditlog, mislukte taken); regels met een termijn uit de instellingen wachten. Eén ronde tegelijk (cache-lock), een mislukte regel stopt de andere niet. Elke ronde staat
   met alleen aantallen in `retention_runs` (migratie 0016, de laatste 100).
 - `GET /api/bewaartermijnen` (voorbeeld per regel, laatste 30 rondes) en `POST /api/bewaartermijnen/opschonen`
   (409 als er al een ronde loopt; audit `retention.run` met totaal), recht `systeem`, 10 rondes per uur per gebruiker.

@@ -38,4 +38,9 @@ final class ExpiredSessionsRule implements RetentionRule
 
         return DB::table('sessions')->where('last_activity', '<', $now->subMinutes($lifetimeMinutes)->getTimestamp());
     }
+
+    public function alwaysRuns(): bool
+    {
+        return true;
+    }
 }

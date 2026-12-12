@@ -45,7 +45,7 @@ describe('RetentionPanel', () => {
     const wrapper = mount(RetentionPanel, { attachTo: document.body });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('automatisch opschonen staat uit');
+    expect(wrapper.text()).toContain('Opschonen van persoonsgegevens staat uit');
     expect(wrapper.text()).toContain('Verlopen sessies');
     expect(wrapper.text()).toContain('7');
     expect(wrapper.text()).toContain('Elke nacht');

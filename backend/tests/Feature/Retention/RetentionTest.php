@@ -102,6 +102,11 @@ class RetentionTest extends TestCase
             {
                 throw new RuntimeException('mislukt');
             }
+
+            public function alwaysRuns(): bool
+            {
+                return true;
+            }
         });
 
         $run = $this->app->make(RetentionRunner::class)->run(RetentionRun::TRIGGER_SCHEDULE);
@@ -137,12 +142,48 @@ class RetentionTest extends TestCase
         $section = $group->section('avg');
         $this->assertNotNull($section);
         $settings->update($group, $section, ['retention_enabled' => false], null);
+        $paused = new class implements RetentionRule
+        {
+            public int $purged = 0;
 
+            public function key(): string
+            {
+                return 'persoonsgegevens';
+            }
+
+            public function label(): string
+            {
+                return 'Persoonsgegevens';
+            }
+
+            public function count(CarbonImmutable $now): int
+            {
+                return 1;
+            }
+
+            public function purge(CarbonImmutable $now): int
+            {
+                return ++$this->purged;
+            }
+
+            public function alwaysRuns(): bool
+            {
+                return false;
+            }
+        };
+        $this->app->make(RetentionRules::class)->add($paused);
+
+        // Switched off: the fixed technical rules still run, the rule with a term from the settings waits.
         $this->command('retention:run', ['--if-enabled' => true])->assertSuccessful();
-        $this->assertSame(0, RetentionRun::query()->count());
+        $run = RetentionRun::query()->sole();
+        $this->assertSame(1, $run->counts['failed_jobs']);
+        $this->assertArrayNotHasKey('persoonsgegevens', $run->counts);
+        $this->assertSame(0, $paused->purged);
 
+        // Without --if-enabled (and by hand) everything runs.
         $this->command('retention:run')->assertSuccessful();
-        $this->assertSame(RetentionRun::TRIGGER_SCHEDULE, RetentionRun::query()->sole()->trigger);
+        $this->assertSame(1, $paused->purged);
+        $this->assertSame(2, RetentionRun::query()->count());
     }
 
     public function test_the_round_is_scheduled_nightly_and_only_if_enabled(): void

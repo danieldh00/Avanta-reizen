@@ -22,4 +22,11 @@ interface RetentionRule
 
     /** Removes or anonymises them; returns how many. */
     public function purge(CarbonImmutable $now): int;
+
+    /**
+     * True for a technical rule with a fixed term (sessions, links, audit log, failed jobs): it runs every night, also
+     * when the switch in Instellingen > Bewaartermijnen is off. False for a rule with a term from the settings, which
+     * the switch pauses.
+     */
+    public function alwaysRuns(): bool;
 }

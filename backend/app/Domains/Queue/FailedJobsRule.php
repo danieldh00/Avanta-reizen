@@ -38,4 +38,9 @@ final class FailedJobsRule implements RetentionRule
     {
         return DB::table('failed_jobs')->where('failed_at', '<', $now->subDays(self::RETENTION_DAYS));
     }
+
+    public function alwaysRuns(): bool
+    {
+        return true;
+    }
 }

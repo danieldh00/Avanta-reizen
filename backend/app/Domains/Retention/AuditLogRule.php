@@ -33,4 +33,9 @@ final class AuditLogRule implements RetentionRule
     {
         return $this->audit->purgeExpired();
     }
+
+    public function alwaysRuns(): bool
+    {
+        return true;
+    }
 }
