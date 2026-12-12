@@ -33,7 +33,7 @@ x-api: &api
     DB_DATABASE: avanta_api
     DB_USERNAME: avanta_api
     DB_PASSWORD_FILE: /run/secrets/api_db_password
-    # Sessions (migration 0002) and the queue (migration 0015, every mail goes through it) live in the database.
+    # Sessions (migration 0002) and the queue (migration 0013, every mail goes through it) live in the database.
     SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
     CACHE_STORE: ${API_CACHE_STORE:-file}
     QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-database}
