@@ -1,0 +1,176 @@
+import { z } from 'zod';
+import { api } from './http';
+
+/**
+ * Participants (/api/deelnemers, right `deelnemers` for all persons). The list and the detail never contain special
+ * data; a sealed block is only opened with revealBlock, which the server logs in the audit log. Every right (per
+ * block too) is checked by the server; the SPA only hides what the user may not do.
+ */
+
+export const PERSONS_PAGE_SIZE = 50;
+
+export const personSummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  first_names: z.string(),
+  last_name: z.string(),
+  email: z.string(),
+  mobile: z.string(),
+  city: z.string(),
+  duplicate_of: z.uuid().nullable(),
+  anonymized: z.boolean(),
+  last_activity_at: z.string(),
+});
+
+export type PersonSummary = z.infer<typeof personSummarySchema>;
+
+const pageSchema = z.object({
+  items: z.array(personSummarySchema),
+  page: z.number().int(),
+  pages: z.number().int(),
+  total: z.number().int(),
+  duplicates: z.number().int(),
+});
+
+export type PersonPage = z.infer<typeof pageSchema>;
+
+export const blockSlugs = ['identiteit', 'religie', 'gezondheid', 'noodnummer', 'ouder'] as const;
+export type BlockSlug = (typeof blockSlugs)[number];
+
+const blockStateSchema = z.object({
+  slug: z.enum(blockSlugs),
+  label: z.string(),
+  filled: z.boolean(),
+  can_view: z.boolean(),
+  can_edit: z.boolean(),
+  needs_consent: z.boolean(),
+  consent_active: z.boolean(),
+});
+
+export type BlockState = z.infer<typeof blockStateSchema>;
+
+const consentSchema = z.object({
+  id: z.uuid(),
+  kind: z.string(),
+  label: z.string(),
+  given_by: z.string(),
+  text_version: z.string(),
+  given_at: z.string(),
+  withdrawn_at: z.string().nullable(),
+  withdrawable: z.boolean(),
+});
+
+export type Consent = z.infer<typeof consentSchema>;
+
+/** Name, address and contact: the readable fields of a person. */
+export const plainFieldsSchema = z.object({
+  gender: z.string(),
+  first_names: z.string(),
+  call_name: z.string(),
+  last_name: z.string(),
+  email: z.string(),
+  mobile: z.string(),
+  phone: z.string(),
+  street: z.string(),
+  postal_code: z.string(),
+  city: z.string(),
+  occupation: z.string(),
+});
+
+export type PlainFields = z.infer<typeof plainFieldsSchema>;
+
+export const personSchema = plainFieldsSchema.extend({
+  id: z.uuid(),
+  name: z.string(),
+  duplicate_of: z.uuid().nullable(),
+  anonymized_at: z.string().nullable(),
+  last_activity_at: z.string(),
+  created_at: z.string(),
+  can_edit: z.boolean(),
+  blocks: z.array(blockStateSchema),
+  consents: z.array(consentSchema),
+});
+
+export type Person = z.infer<typeof personSchema>;
+
+const oneSchema = z.object({ data: personSchema });
+const revealSchema = z.object({
+  data: z.object({ slug: z.enum(blockSlugs), fields: z.record(z.string(), z.string()) }),
+});
+
+export async function listPersons(filter: { search: string; duplicates: boolean; page: number }): Promise<PersonPage> {
+  const query = new URLSearchParams({ pagina: String(filter.page) });
+  if (filter.search !== '') query.set('zoek', filter.search);
+  if (filter.duplicates) query.set('dubbel', '1');
+  return api.request(`/api/deelnemers?${query.toString()}`, { schema: pageSchema });
+}
+
+export async function getPerson(id: string): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}`, { schema: oneSchema })).data;
+}
+
+export async function updatePerson(id: string, fields: PlainFields): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}`, { method: 'PATCH', body: fields, schema: oneSchema })).data;
+}
+
+/** Opens one sealed block; the server records this in the audit log. */
+export async function revealBlock(id: string, block: BlockSlug): Promise<Record<string, string>> {
+  const path = `/api/deelnemers/${id}/blokken/${block}/inzien`;
+  return (await api.request(path, { method: 'POST', schema: revealSchema })).data.fields;
+}
+
+export async function updateBlock(id: string, block: BlockSlug, fields: Record<string, string>): Promise<Person> {
+  const path = `/api/deelnemers/${id}/blokken/${block}`;
+  return (await api.request(path, { method: 'PUT', body: { fields }, schema: oneSchema })).data;
+}
+
+/** Withdraws an art. 9 consent; the server wipes the block it covers. */
+export async function withdrawConsent(id: string, consentId: string): Promise<Person> {
+  const path = `/api/deelnemers/${id}/toestemmingen/${consentId}/intrekken`;
+  return (await api.request(path, { method: 'POST', schema: oneSchema })).data;
+}
+
+/** The fields of each block in form order, with label and kind of input (the same as the booking form). */
+export interface BlockField {
+  name: string;
+  label: string;
+  kind: 'text' | 'date' | 'textarea' | 'choice' | 'email';
+  max?: number;
+  options?: readonly { value: string; label: string }[];
+}
+
+export const BLOCK_FIELDS: Record<BlockSlug, readonly BlockField[]> = {
+  identiteit: [
+    { name: 'birth_date', label: 'Geboortedatum', kind: 'date' },
+    { name: 'nationality', label: 'Nationaliteit', kind: 'text', max: 60 },
+    {
+      name: 'document_type',
+      label: 'Paspoort of ID-kaart',
+      kind: 'choice',
+      options: [
+        { value: 'paspoort', label: 'Paspoort' },
+        { value: 'id-kaart', label: 'ID-kaart' },
+        { value: 'aanvragen', label: 'Moet nog aanvragen' },
+      ],
+    },
+    { name: 'document_number', label: 'Documentnummer', kind: 'text', max: 20 },
+    { name: 'document_valid_until', label: 'Geldig tot', kind: 'date' },
+  ],
+  religie: [{ name: 'church', label: 'Kerkgenootschap', kind: 'text', max: 120 }],
+  gezondheid: [{ name: 'particulars', label: 'Bijzonderheden', kind: 'textarea', max: 2000 }],
+  noodnummer: [{ name: 'emergency_phone', label: 'Noodnummer tijdens de reis', kind: 'text', max: 30 }],
+  ouder: [
+    { name: 'guardian_name', label: 'Naam ouder of voogd', kind: 'text', max: 160 },
+    {
+      name: 'guardian_relation',
+      label: 'Ouder of voogd',
+      kind: 'choice',
+      options: [
+        { value: 'ouder', label: 'Ouder' },
+        { value: 'voogd', label: 'Voogd' },
+      ],
+    },
+    { name: 'guardian_email', label: 'E-mailadres ouder of voogd', kind: 'email', max: 200 },
+    { name: 'guardian_phone', label: 'Telefoonnummer ouder of voogd', kind: 'text', max: 30 },
+  ],
+};

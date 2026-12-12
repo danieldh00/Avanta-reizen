@@ -35,6 +35,7 @@ export const ICONS = {
   chevronDown: ['m6 9 6 6 6-6'],
   check: ['m5 12 5 5 9-10'],
   warning: ['M12 3 2 20h20z', 'M12 10v4M12 17v.5'],
+  lock: ['M5 11h14v10H5z', 'M8 11V8a4 4 0 0 1 8 0v3', 'M12 15v2'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

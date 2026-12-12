@@ -88,6 +88,11 @@ jobs:
         working-directory: backend
         run: |
           php artisan migrate --force
+          # Vault master key for the sealed participant data, made per run; it only exists in this job.
+          vault_key="$(openssl rand -hex 32)"
+          echo "::add-mask::$vault_key"
+          echo "AVANTA_MASTER_KEY=$vault_key" >> "$GITHUB_ENV"
+          export AVANTA_MASTER_KEY="$vault_key"
           # Test user with a password made per run; it only exists in this job's database.
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
@@ -112,6 +117,13 @@ jobs:
           echo "AVANTA_E2E_OFFICE_PASSWORD=$office_password" >> "$GITHUB_ENV"
           echo "AVANTA_E2E_OFFICE_EMAIL=e2e-kantoor@example.com" >> "$GITHUB_ENV"
           printf '%s\n' "$office_password" | php artisan user:create e2e-kantoor@example.com --name="E2E Kantoor 2" --role=kantoor --password-stdin
+          # Fifth user with role kantoor for Deelnemers (own login limit), plus made-up participants.
+          persons_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$persons_password"
+          echo "AVANTA_E2E_PERSONS_PASSWORD=$persons_password" >> "$GITHUB_ENV"
+          echo "AVANTA_E2E_PERSONS_EMAIL=e2e-deelnemers@example.com" >> "$GITHUB_ENV"
+          printf '%s\n' "$persons_password" | php artisan user:create e2e-deelnemers@example.com --name="E2E Deelnemers" --role=kantoor --password-stdin
+          php artisan persons:demo
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/artisan.log"; exit 1
