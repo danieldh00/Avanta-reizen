@@ -225,6 +225,13 @@ class TravellerTest extends BookingsTestCase
         Notification::assertSentTo($account, TravellerNotification::class, fn (TravellerNotification $mail): bool => $mail->kind === 'wachtwoord');
     }
 
+    public function test_a_group_behind_one_address_can_confirm_and_reset_more_than_twenty_times(): void
+    {
+        for ($attempt = 0; $attempt < 25; $attempt++) {
+            $this->send('POST', '/api/reiziger/bevestigen', ['token' => 'x'.$attempt, 'password' => self::PASSWORD])->assertJsonValidationErrors(['password']);
+        }
+    }
+
     public function test_sensitive_actions_need_the_code_by_email(): void
     {
         Notification::fake();

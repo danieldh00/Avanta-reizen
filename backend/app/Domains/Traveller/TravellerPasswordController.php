@@ -29,13 +29,19 @@ class TravellerPasswordController
     public function forgot(Request $request): JsonResponse
     {
         $request->validate(['email' => ['required', 'string', 'email:rfc', 'max:200']]);
-        $account = CustomerAccount::query()->where('email', mb_strtolower(trim($request->string('email')->value())))->first();
-        if ($account !== null) {
+        $email = mb_strtolower(trim($request->string('email')->value()));
+        // The lookup, the token and the mail run after the answer is sent, so the time of the answer is the same for
+        // a known and an unknown address (no account enumeration through the response time).
+        app()->terminating(function () use ($email): void {
+            $account = CustomerAccount::query()->where('email', $email)->first();
+            if ($account === null) {
+                return;
+            }
             $token = $this->tokens->createLink($account, 'herstellen');
             if ($token !== '') {
                 $account->notify(new TravellerNotification(TravellerNotification::RESET, $token));
             }
-        }
+        });
 
         return response()->json(['message' => self::SENT_MESSAGE]);
     }
