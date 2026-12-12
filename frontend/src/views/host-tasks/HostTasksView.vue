@@ -102,9 +102,11 @@ onMounted(load);
       readonly
     >
       <template #cell-title="{ row }">
-        <strong>{{ row.title }}</strong>
-        <span class="host-tasks__meta"> ({{ row.id }}, toegevoegd {{ row.added_at }})</span>
-        <span class="host-tasks__description">{{ row.description }}</span>
+        <span class="host-tasks__task">
+          <strong>{{ row.title }}</strong>
+          <span class="host-tasks__meta"> ({{ row.id }}, toegevoegd {{ row.added_at }})</span>
+          <span class="host-tasks__description">{{ row.description }}</span>
+        </span>
       </template>
       <template #cell-state="{ row }">
         <StatusBadge :tone="row.done ? 'success' : 'warning'">{{ stateText(row) }}</StatusBadge>
@@ -149,6 +151,12 @@ onMounted(load);
   font-size: 13px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+/* List cells do not wrap; the description of a task is a sentence or more, so this cell does. */
+.host-tasks__task {
+  display: block;
+  min-width: 16rem;
+  white-space: normal;
 }
 .host-tasks__description {
   display: block;
