@@ -29,15 +29,41 @@ class PhotoImporter
         private readonly bool $skipNew = false,
     ) {}
 
+    /** Whether this run downloads new photos (not a dry run and not --without-photos). */
+    public function downloads(): bool
+    {
+        return ! $this->dryRun && ! $this->skipNew;
+    }
+
     /**
      * The library id for a photo of the old site, or null (no photo of the site, not usable, or a dry run).
      */
     public function id(?string $url, string $alt = ''): ?string
     {
         $url = $this->absolute($url);
-        if ($url === null) {
-            return null;
+
+        return $url === null ? null : $this->byUrl($url, $alt, false);
+    }
+
+    /**
+     * The library id of the still image of a YouTube video (for a video slide without a photo), or null.
+     */
+    public function poster(string $videoId): ?string
+    {
+        $urls = $this->site->posterUrls($videoId);
+        foreach ($urls as $position => $url) {
+            $id = $this->byUrl($url, '', $position < count($urls) - 1);
+            if ($id !== null) {
+                return $id;
+            }
         }
+
+        return null;
+    }
+
+    /** @param  bool  $quiet  no warning when the download fails (another address is tried next) */
+    private function byUrl(string $url, string $alt, bool $quiet): ?string
+    {
         if (array_key_exists($url, $this->seen)) {
             return $this->seen[$url];
         }
@@ -60,7 +86,7 @@ class PhotoImporter
             return $this->seen[$url] = null;
         }
 
-        return $this->seen[$url] = $this->download($url, $alt);
+        return $this->seen[$url] = $this->download($url, $alt, $quiet);
     }
 
     /**
@@ -97,12 +123,14 @@ class PhotoImporter
         return $this->site->owns($url) && str_starts_with((string) parse_url($url, PHP_URL_PATH), '/app/uploads/') ? $url : null;
     }
 
-    private function download(string $url, string $alt): ?string
+    private function download(string $url, string $alt, bool $quiet): ?string
     {
         $bytes = $this->site->photo($url);
         if ($bytes === null) {
-            $this->report->count('foto', 'mislukt');
-            $this->report->warn("Foto niet op te halen: {$url}");
+            if (! $quiet) {
+                $this->report->count('foto', 'mislukt');
+                $this->report->warn("Foto niet op te halen: {$url}");
+            }
 
             return null;
         }
