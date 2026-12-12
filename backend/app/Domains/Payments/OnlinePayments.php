@@ -108,9 +108,10 @@ class OnlinePayments
                 $line->id,
             );
         } catch (MollieException $exception) {
-            // After a time-out Mollie may have created the payment: the line stays 'starting' (it stops blocking after a
-            // few minutes) and the webhook links it through the line id in the metadata. Other errors are a refusal.
-            if ($exception->reason !== 'network') {
+            // Only a plain refusal (4xx) means Mollie created nothing. After a time-out, a server error or an odd answer
+            // the payment may exist: the line stays 'starting' (it stops blocking after a few minutes) and the webhook
+            // links it through the line id in the metadata.
+            if (str_starts_with($exception->reason, 'http_4')) {
                 $line->forceFill(['status' => OnlinePaymentStatus::Failed])->save();
             }
             Log::warning('Mollie: betaling starten mislukt ('.$exception->reason.').', ['booking_id' => $bookingId]);
@@ -227,14 +228,14 @@ class OnlinePayments
 
     /**
      * The line that started a payment Mollie reports but we have no id for yet: found by the line id in the metadata,
-     * only while the line has no id and belongs to the same booking. The id is stored; null when nothing fits.
+     * only while the line has no id and has the same booking and amount. The id is stored; null when nothing fits.
      */
     private function adopt(MolliePayment $remote): ?OnlinePayment
     {
         if ($remote->lineId === null || $remote->bookingId === null || preg_match('/^[0-9a-f-]{36}$/', $remote->lineId) !== 1) {
             return null;
         }
-        $line = OnlinePayment::query()->whereKey($remote->lineId)->where('booking_id', $remote->bookingId)->whereNull('provider_ref')->first();
+        $line = OnlinePayment::query()->whereKey($remote->lineId)->where('booking_id', $remote->bookingId)->where('amount_cents', $remote->amountCents)->whereNull('provider_ref')->first();
         if ($line === null) {
             return null;
         }

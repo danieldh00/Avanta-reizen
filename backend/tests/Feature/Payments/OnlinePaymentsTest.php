@@ -205,7 +205,7 @@ class OnlinePaymentsTest extends BookingsTestCase
     {
         $booking = $this->payable();
         $this->enableMollie();
-        $this->fake(['api.mollie.com/v2/payments' => Http::response(['detail' => 'secret'], 500)]);
+        $this->fake(['api.mollie.com/v2/payments' => Http::response(['detail' => 'secret'], 422)]);
 
         $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(502);
         $this->assertSame(OnlinePaymentStatus::Failed, OnlinePayment::query()->where('booking_id', $booking->id)->sole()->status);
