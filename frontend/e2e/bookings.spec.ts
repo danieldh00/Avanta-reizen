@@ -44,4 +44,15 @@ test('office opens a booking, filters on a status and opens the entry form', asy
   await expect(page.getByRole('button', { name: 'Aanmelding opslaan' })).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Deelnemerslijsten in the same session (a third login would pass the limit of five per minute).
+  await page.goto('/app/deelnemerslijsten');
+  await expect(page.getByRole('heading', { name: 'Deelnemerslijsten', level: 1 })).toBeVisible();
+  await expect(page.getByText('Testreis Noorwegen').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download (.xlsx)' }).filter({ visible: true }).first()).toHaveAttribute(
+    'href',
+    /^\/api\/deelnemerslijsten\/[0-9a-f-]{36}\.xlsx$/,
+  );
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });
