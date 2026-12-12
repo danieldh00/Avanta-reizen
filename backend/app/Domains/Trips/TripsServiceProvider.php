@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Trips domain: audit labels, the settings group Reizen and the throttle for the screens of travel types, countries and trips.
+ * Trips domain: audit labels, the settings group Reizen, the throttle for the screens of travel types, countries and
+ * trips, and `trips:demo` (test data).
  */
 class TripsServiceProvider extends ServiceProvider
 {
@@ -38,5 +39,8 @@ class TripsServiceProvider extends ServiceProvider
 
             return Limit::perMinute(120)->by(is_string($id) ? $id : (string) $request->ip());
         });
+        if ($this->app->runningInConsole()) {
+            $this->commands([SeedDemoTripsCommand::class]);
+        }
     }
 }

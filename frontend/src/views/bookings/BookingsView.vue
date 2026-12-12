@@ -15,11 +15,15 @@ import {
   FilterChips,
   formatDate,
   ListPagination,
+  AppButton,
   PageHeader,
   SplitView,
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { can } from '@/permissions';
+import { useSession } from '@/session';
+import BookingCreatePanel from './BookingCreatePanel.vue';
 import BookingPanel from './BookingPanel.vue';
 import { STATUS_TONE } from './status';
 
@@ -45,7 +49,17 @@ const columns: DataColumn<BookingSummary>[] = [
   { key: 'created_at', label: 'Aangemeld', priority: 'low', value: (row) => formatDate(row.created_at) },
 ];
 
-const openId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null));
+const { user } = useSession();
+// Entering a booking needs the right for all trips plus the rights on the person's data (the server checks it again).
+const CREATE_RIGHTS = ['aanmeldingen', 'deelnemers.wijzigen', 'gegevens.identiteit', 'gegevens.gezondheid'] as const;
+const canCreate = computed(
+  () => user.value !== null && !user.value.trip_scoped && CREATE_RIGHTS.every((right) => can(user.value, right)),
+);
+
+const routeId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null));
+const isNew = computed(() => routeId.value === 'nieuw');
+const openId = computed(() => (isNew.value ? null : routeId.value));
+const panelOpen = computed(() => (isNew.value ? canCreate.value : openId.value !== null));
 const chips = computed(() => [
   { value: 'alle', label: 'Alle' },
   ...(result.value?.counts ?? []).map((count) => ({ value: count.value, label: count.label, count: count.total })),
@@ -87,12 +101,21 @@ onUnmounted(() => {
 
 const open = (id: string) => router.push(`${BASE}/${id}`);
 const close = () => router.push(BASE);
+
+function created(booking: BookingSummary): void {
+  void load();
+  void open(booking.id);
+}
 </script>
 
 <template>
-  <SplitView :panel-open="openId !== null">
-    <PageHeader title="Aanmeldingen" :subtitle="subtitle" />
-    <FilterBar v-model:search="search" search-label="Zoek op naam, e-mail of kenmerk" :collapsed="openId !== null" />
+  <SplitView :panel-open="panelOpen">
+    <PageHeader title="Aanmeldingen" :subtitle="subtitle">
+      <template v-if="canCreate" #actions>
+        <AppButton icon="plus" @click="open('nieuw')">Aanmelding invoeren</AppButton>
+      </template>
+    </PageHeader>
+    <FilterBar v-model:search="search" search-label="Zoek op naam, e-mail of kenmerk" :collapsed="panelOpen" />
     <FilterChips v-model="status" :chips="chips" label="Status" />
     <DataList
       :columns="columns"
@@ -102,7 +125,7 @@ const close = () => router.push(BASE);
       :selected-key="openId"
       :loading="loading && !result"
       :error="loadError"
-      :compact="openId !== null"
+      :compact="panelOpen"
       empty-text="Geen aanmeldingen gevonden"
       @select="open($event.id)"
       @retry="load"
@@ -134,7 +157,8 @@ const close = () => router.push(BASE);
       </template>
     </DataList>
     <template #panel>
-      <BookingPanel v-if="openId" :id="openId" :key="openId" @close="close" @changed="load" />
+      <BookingCreatePanel v-if="isNew && canCreate" key="nieuw" @saved="created" @close="close" />
+      <BookingPanel v-else-if="openId" :id="openId" :key="openId" @close="close" @changed="load" />
     </template>
   </SplitView>
 </template>

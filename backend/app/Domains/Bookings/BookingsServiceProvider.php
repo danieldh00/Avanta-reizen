@@ -16,7 +16,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Bookings: throttle, audit labels, the real OngoingBookings, the listeners for merging and erasing a person, and the
- * sheet "Aanmeldingen" of the inspection export.
+ * sheet "Aanmeldingen" of the inspection export, and `bookings:demo` (test data).
  */
 class BookingsServiceProvider extends ServiceProvider
 {
@@ -41,5 +41,8 @@ class BookingsServiceProvider extends ServiceProvider
             ->register('Aanmeldingen', fn (Person $person): array => $this->app->make(BookingInspectionSheet::class)->rows($person)));
         Event::listen(PersonsMerged::class, MoveBookingsOnMerge::class);
         Event::listen(PersonErased::class, AnonymiseBookingsOnErase::class);
+        if ($this->app->runningInConsole()) {
+            $this->commands([SeedDemoBookingsCommand::class]);
+        }
     }
 }

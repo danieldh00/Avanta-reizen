@@ -40,6 +40,28 @@ final class TripDirectory
     }
 
     /**
+     * Trips that depart today or later (date in Amsterdam), earliest first, for choosing a trip when entering a
+     * booking. Published or not: office may book a departure that is not on the site (yet).
+     *
+     * @return list<array{id: string, title: string, code: string|null, departure_date: string, capacity: int|null, fully_booked: bool}>
+     */
+    public function upcoming(int $limit = 300): array
+    {
+        $today = now('Europe/Amsterdam')->format('Y-m-d');
+        $trips = Trip::query()->where('departure_date', '>=', $today)->orderBy('departure_date')->orderBy('title')
+            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked']);
+
+        return array_values($trips->map(fn (Trip $trip): array => [
+            'id' => $trip->id,
+            'title' => $trip->title,
+            'code' => $trip->trip_code,
+            'departure_date' => $trip->departure_date->format('Y-m-d'),
+            'capacity' => $trip->capacity,
+            'fully_booked' => $trip->fully_booked,
+        ])->all());
+    }
+
+    /**
      * The ids of the trips led by this guide, for the scope of a guide's own trips.
      *
      * @return list<string>
