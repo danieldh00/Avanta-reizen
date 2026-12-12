@@ -44,7 +44,10 @@ class BookingsApiTest extends BookingsTestCase
         $leader->guide_id = $guide->id;
         $leader->save();
         $as->getJson(self::URL)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $ownBooking->id);
-        $as->getJson(self::URL.'/'.$ownBooking->id)->assertOk()->assertJsonPath('data.can_edit', false);
+        // A trip leader gets no office data: no history with internal notes, no costs, no payment choice.
+        $as->getJson(self::URL.'/'.$ownBooking->id)->assertOk()->assertJsonPath('data.can_edit', false)
+            ->assertJsonPath('data.internal', false)->assertJsonPath('data.events', [])->assertJsonPath('data.charges', [])
+            ->assertJsonPath('data.payment_choice', '')->assertJsonPath('data.cancel_reason', null);
         $as->getJson(self::URL.'/'.$otherBooking->id)->assertNotFound();
         // Changing needs the right for all trips.
         $as->postJson(self::URL.'/'.$ownBooking->id.'/status', ['from' => 'nieuw', 'to' => 'bevestigd'])->assertForbidden();

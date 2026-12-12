@@ -45,8 +45,11 @@ final class BookingPresenter
      */
     public function detail(Booking $booking, User $viewer): array
     {
-        $canEdit = $viewer->hasGlobalPermission(Permission::Bookings) && $booking->anonymized_at === null;
-        $events = $booking->events()->orderBy('created_at')->orderBy('id')->get();
+        // Office data (history with internal notes, cancel reason, payment choice and costs) only for the right on all
+        // trips; a trip leader gets the booking itself, the participant and the trip.
+        $internal = $viewer->hasGlobalPermission(Permission::Bookings);
+        $canEdit = $internal && $booking->anonymized_at === null;
+        $events = $booking->events()->when(! $internal, fn ($none) => $none->whereRaw('false'))->orderBy('created_at')->orderBy('id')->get();
         $names = $this->users->namesFor($events->map(fn (BookingEvent $event): ?string => $event->actor_id)->all());
 
         return $this->summaries([$booking])[0] + [
@@ -58,14 +61,15 @@ final class BookingPresenter
             'driver_interest' => $booking->driver_interest,
             'driver_before' => $booking->driver_before,
             'driver_when' => $booking->driver_when,
-            'payment_choice' => $booking->payment_choice,
+            'payment_choice' => $internal ? $booking->payment_choice : '',
             'price_cents' => $booking->price_cents,
             'deposit_cents' => $booking->deposit_cents,
             'consent_at' => $booking->consent_at->toIso8601String(),
             'confirmed_at' => $booking->confirmed_at?->toIso8601String(),
             'cancelled_at' => $booking->cancelled_at?->toIso8601String(),
-            'cancel_reason' => $booking->cancel_reason,
+            'cancel_reason' => $internal ? $booking->cancel_reason : null,
             'anonymized' => $booking->anonymized_at !== null,
+            'internal' => $internal,
             'can_edit' => $canEdit,
             'next_statuses' => $canEdit ? array_map(fn (BookingStatus $status): array => [
                 'value' => $status->value, 'label' => $status->label(),
@@ -78,7 +82,7 @@ final class BookingPresenter
                 'actor_name' => $event->actor_id === null ? null : ($names[$event->actor_id] ?? 'Verwijderde gebruiker'),
                 'created_at' => $event->created_at->toIso8601String(),
             ])->values()->all(),
-            'charges' => $booking->charges()->orderBy('created_at')->orderBy('id')->get()->map(fn (BookingCharge $charge): array => [
+            'charges' => ! $internal ? [] : $booking->charges()->orderBy('created_at')->orderBy('id')->get()->map(fn (BookingCharge $charge): array => [
                 'id' => $charge->id,
                 'kind' => $charge->kind->value,
                 'label' => $charge->kind->label(),

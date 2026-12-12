@@ -117,6 +117,16 @@ describe('BookingPanel', () => {
     await button(wrapper, 'Historie')?.trigger('click');
     expect(wrapper.find('textarea').exists()).toBe(false);
 
+    // Without office data: no history tab, no costs, no payment choice.
+    api.getBooking.mockResolvedValueOnce(
+      booking({ internal: false, can_edit: false, next_statuses: [], events: [], charges: [], payment_choice: '' }),
+    );
+    const leader = await mountPanel();
+    expect(button(leader, 'Historie')).toBeUndefined();
+    expect(leader.text()).not.toContain('Kosten');
+    expect(leader.text()).not.toContain('Betaalkeuze');
+    expect(leader.text()).toContain('Voorbeeldreis');
+
     api.getBooking.mockRejectedValue(new Error('weg'));
     const failing = await mountPanel();
     expect(failing.text()).toContain('Opnieuw');

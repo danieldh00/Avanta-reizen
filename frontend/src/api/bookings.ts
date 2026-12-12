@@ -87,6 +87,8 @@ export const bookingSchema = bookingSummarySchema.extend({
   cancelled_at: z.string().nullable(),
   cancel_reason: z.string().nullable(),
   anonymized: z.boolean(),
+  /** Office data (history, costs, payment choice) is in the answer; false for a trip leader. */
+  internal: z.boolean(),
   can_edit: z.boolean(),
   next_statuses: z.array(statusOptionSchema),
   events: z.array(bookingEventSchema),

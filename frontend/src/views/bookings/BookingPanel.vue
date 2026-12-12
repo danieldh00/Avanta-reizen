@@ -19,7 +19,7 @@ const tab = ref('gegevens');
 
 const tabs = computed<PanelTab[]>(() => [
   { key: 'gegevens', label: 'Gegevens' },
-  { key: 'historie', label: 'Historie', count: booking.value?.events.length ?? 0 },
+  ...(booking.value?.internal ? [{ key: 'historie', label: 'Historie', count: booking.value.events.length }] : []),
 ]);
 
 async function load(): Promise<void> {
@@ -58,7 +58,7 @@ function updated(next: Booking): void {
       <BookingStatusForm v-if="booking.next_statuses.length > 0" :booking="booking" @changed="updated" />
       <BookingDetails :booking="booking" />
     </div>
-    <BookingHistory v-else :booking="booking" @changed="updated" />
+    <BookingHistory v-else-if="tab === 'historie'" :booking="booking" @changed="updated" />
   </SidePanel>
 </template>
 

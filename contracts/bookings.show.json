@@ -35,6 +35,7 @@
     "cancelled_at": null,
     "cancel_reason": null,
     "anonymized": false,
+    "internal": true,
     "can_edit": true,
     "next_statuses": [
       {

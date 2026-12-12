@@ -40,8 +40,10 @@ const driver = computed(() => {
       <dd>{{ booking.reference }}</dd>
       <dt>Binnengekomen</dt>
       <dd>{{ booking.source_label }}, {{ formatDateTime(booking.created_at) }}</dd>
-      <dt>Betaalkeuze</dt>
-      <dd>{{ PAYMENT[booking.payment_choice] ?? booking.payment_choice }}</dd>
+      <template v-if="booking.internal">
+        <dt>Betaalkeuze</dt>
+        <dd>{{ PAYMENT[booking.payment_choice] ?? booking.payment_choice }}</dd>
+      </template>
       <dt>Reist samen met</dt>
       <dd>{{ booking.travel_with || '-' }}</dd>
       <dt>Eerder meegeweest</dt>
@@ -57,7 +59,7 @@ const driver = computed(() => {
         </dd>
       </template>
     </dl>
-    <section class="booking-costs" aria-labelledby="booking-costs-title">
+    <section v-if="booking.internal" class="booking-costs" aria-labelledby="booking-costs-title">
       <h3 id="booking-costs-title" class="booking-costs__title">Kosten</h3>
       <ul class="booking-costs__list">
         <li v-for="charge in charges" :key="charge.id" class="booking-costs__item">
