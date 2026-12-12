@@ -123,7 +123,8 @@ function createPublicSource(options) {
   const redirectFor = async (path) => {
     const normalized = normalizePath(path);
     if (!normalized) return null;
-    // Een pad zonder doorverwijzing korte tijd onthouden: bots die willekeurige paden aanroepen belasten de API zo niet.
+    // Een pad zonder doorverwijzing korte tijd onthouden: dat scheelt alleen bij herhaalde verzoeken voor hetzelfde pad;
+    // willekeurige paden raken de API nog steeds (de limiet per bezoeker staat op de webserver).
     const missUntil = misses.get(normalized);
     if (missUntil !== undefined && missUntil > now()) return null;
     const candidates = normalized.length > 1 && normalized.endsWith('/') ? [normalized, normalized.slice(0, -1)] : [normalized];
@@ -136,7 +137,7 @@ function createPublicSource(options) {
         return { status: found.status === 302 ? 302 : 301, to: target.url };
       }
     }
-    if (misses.size >= MAX_MISSES) misses.clear();
+    if (misses.size >= MAX_MISSES) misses.delete(misses.keys().next().value);
     misses.set(normalized, now() + MISS_TTL_MS);
     return null;
   };
