@@ -2,6 +2,7 @@
 
 namespace App\Domains\Payments;
 
+use App\Domains\Audit\AuditLog;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingStatus;
 use App\Domains\Mail\MailServer;
@@ -11,6 +12,7 @@ use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\TripDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 /**
  * Payment reminders to the traveller. Office sends one by hand from the payment page; with `payment_reminder_auto` on
@@ -34,6 +36,7 @@ class PaymentReminders
         private readonly PaymentOverview $overview,
         private readonly PersonDirectory $persons,
         private readonly TripDirectory $trips,
+        private readonly AuditLog $audit,
     ) {}
 
     /** Whether mail can be sent at all (the reminder is not even recorded without a mail server). */
@@ -74,15 +77,26 @@ class PaymentReminders
             if ($recent) {
                 return 'te-snel';
             }
-            PaymentReminder::query()->create(['booking_id' => $booking->id, 'kind' => $state['kind'], 'trigger' => $trigger, 'created_by' => $actorId]);
+            $line = PaymentReminder::query()->create(['booking_id' => $booking->id, 'kind' => $state['kind'], 'trigger' => $trigger, 'created_by' => $actorId]);
+            if ($actorId !== null) {
+                // In the same transaction as the line, so a reminder by hand never exists without its audit.
+                $this->audit->record('payment.reminder_sent', $actorId, $booking, ['trigger' => $trigger]);
+            }
 
-            return ['booking' => $booking, 'state' => $state, 'person' => $person];
+            return ['booking' => $booking, 'state' => $state, 'person' => $person, 'line' => $line];
         });
         if (is_string($prepared)) {
             /** @var 'geannuleerd'|'geen-adres'|'niets-open'|'te-snel' $prepared */
             return $prepared;
         }
-        $this->queue($prepared['booking'], $prepared['state'], $prepared['person']['email'], $prepared['person']['name']);
+        try {
+            $this->queue($prepared['booking'], $prepared['state'], $prepared['person']['email'], $prepared['person']['name']);
+        } catch (Throwable $failure) {
+            // Nothing was handed to the queue: the line must not count as an attempt (maximum, interval).
+            $prepared['line']->delete();
+
+            throw $failure;
+        }
 
         return 'ok';
     }

@@ -18,6 +18,7 @@ use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
@@ -205,6 +206,28 @@ class PaymentRemindersTest extends BookingsTestCase
 
         $this->assertSame(['sent' => 1, 'skipped' => PaymentReminders::MAX_PER_RUN], app(PaymentReminders::class)->runDaily());
         $this->assertSame(1, PaymentReminder::query()->where('booking_id', $last->id)->count());
+    }
+
+    public function test_a_failing_queue_leaves_no_attempt_behind(): void
+    {
+        $this->configureMailServer();
+        $booking = $this->overdue();
+        Notification::swap(new class extends ChannelManager
+        {
+            public function __construct() {}
+
+            public function send($notifiables, $notification): never
+            {
+                throw new \RuntimeException('queue down');
+            }
+        });
+
+        try {
+            app(PaymentReminders::class)->send($booking->id, 'handmatig', $this->accountant()->id);
+            $this->fail('The failure must reach the caller.');
+        } catch (\RuntimeException) {
+            $this->assertSame(0, PaymentReminder::query()->where('booking_id', $booking->id)->count());
+        }
     }
 
     public function test_the_command_runs_the_round(): void

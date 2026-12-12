@@ -2,7 +2,6 @@
 
 namespace App\Domains\Payments;
 
-use App\Domains\Audit\AuditLog;
 use App\Domains\Bookings\Booking;
 use App\Domains\Identity\User;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +21,7 @@ class SendPaymentReminderController
         'te-snel' => [429, 'Er is net al een herinnering voor deze termijn verstuurd. Probeer het over een paar minuten opnieuw.'],
     ];
 
-    public function __invoke(Request $request, Booking $booking, PaymentReminders $reminders, AuditLog $audit, PaymentPresenter $presenter): JsonResponse
+    public function __invoke(Request $request, Booking $booking, PaymentReminders $reminders, PaymentPresenter $presenter): JsonResponse
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
@@ -32,7 +31,6 @@ class SendPaymentReminderController
 
             return response()->json(['message' => $message], $status);
         }
-        $audit->record('payment.reminder_sent', $user->id, $booking, ['trigger' => 'handmatig']);
 
         return response()->json(['data' => $presenter->detail($booking->refresh())], 201);
     }
