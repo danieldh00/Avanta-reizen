@@ -10,6 +10,7 @@ const getMedia = vi.hoisted(() => vi.fn());
 const uploadMedia = vi.hoisted(() => vi.fn());
 const updateMedia = vi.hoisted(() => vi.fn());
 const deleteMedia = vi.hoisted(() => vi.fn());
+const listMediaCountries = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
 vi.mock('@/api/media', async (original) => ({
   ...(await original<object>()),
@@ -18,10 +19,17 @@ vi.mock('@/api/media', async (original) => ({
   uploadMedia,
   updateMedia,
   deleteMedia,
+  listMediaCountries,
 }));
 vi.mock('@/components/toast', async (original) => ({ ...(await original<object>()), showToast }));
 
 const ID = '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11';
+const NORWAY = '6f1c2a9e-1d3b-4c55-8e0a-9b7d3e2f1a01';
+const SWEDEN = '6f1c2a9e-1d3b-4c55-8e0a-9b7d3e2f1a02';
+const COUNTRIES = [
+  { id: NORWAY, name: 'Noorwegen' },
+  { id: SWEDEN, name: 'Zweden' },
+];
 
 function summary(overrides: Partial<MediaSummary> = {}): MediaSummary {
   return {
@@ -48,6 +56,7 @@ function detail(overrides: Partial<MediaDetail> = {}): MediaDetail {
       { width: 400, url: '/api-media/0b/a-400.webp' },
       { width: 800, url: '/api-media/0b/a-800.webp' },
     ],
+    countries: [],
     updated_at: '2026-12-11T09:00:00+00:00',
     ...overrides,
   };
@@ -76,6 +85,7 @@ function chooseFiles(wrapper: ReturnType<typeof mount>, files: File[]): Promise<
 describe('MediaView', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    listMediaCountries.mockResolvedValue(COUNTRIES);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -203,6 +213,35 @@ describe('MediaView', () => {
     expect(wrapper.find('.photo-grid').exists()).toBe(true);
     expect(showToast).toHaveBeenCalledWith('Foto opgeslagen.');
     expect(listMedia).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the countries on a photo and saves a changed choice', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ countries: [{ id: SWEDEN, name: 'Zweden' }] }));
+    updateMedia.mockResolvedValueOnce(detail({ countries: COUNTRIES }));
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    expect(wrapper.find('.multi-select__chosen').text()).toContain('Zweden');
+    const boxes = wrapper.findAll('.multi-select__option input');
+    expect(boxes).toHaveLength(2);
+    await boxes[0]?.trigger('change');
+    await wrapper.find('#media-form').trigger('submit');
+    await flushPromises();
+
+    expect(updateMedia).toHaveBeenCalledWith(ID, { country_ids: [SWEDEN, NORWAY] });
+  });
+
+  it('keeps the chosen countries when the list of countries does not load', async () => {
+    listMediaCountries.mockReset();
+    listMediaCountries.mockRejectedValue(new ApiError(500, 'Mislukt'));
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ countries: [{ id: SWEDEN, name: 'Zweden' }] }));
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    expect(wrapper.find('.multi-select__chosen').text()).toContain('Zweden');
+    await wrapper.find('#media-form').trigger('submit');
+    await flushPromises();
+    expect(updateMedia).not.toHaveBeenCalled();
   });
 
   it('shows field errors from the server and does not call the server without changes', async () => {

@@ -46,6 +46,18 @@ test('logging in returns to the CRM shell, logging out ends the session', async 
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
 
+  // Two-factor setup up to the QR code, then cancel: an unconfirmed secret does not change the next login.
+  await expect(page.getByRole('heading', { name: 'Tweestapsverificatie' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tweestapsverificatie aanzetten' }).click();
+  const twoFactor = page.getByRole('region', { name: 'Tweestapsverificatie' });
+  await twoFactor.getByLabel('Wachtwoord').fill(password ?? '');
+  await twoFactor.getByRole('button', { name: 'Doorgaan' }).click();
+  await expect(page.getByRole('img', { name: 'QR-code voor de authenticator-app' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+  await twoFactor.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(page.getByRole('button', { name: 'Tweestapsverificatie aanzetten' })).toBeVisible();
+
   await page.goto('/');
   await expect(page.getByText('Ingelogd als E2E Kantoor.')).toBeVisible();
   await page.getByRole('button', { name: 'Uitloggen' }).click();

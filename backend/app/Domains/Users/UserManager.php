@@ -4,6 +4,7 @@ namespace App\Domains\Users;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Identity\Role;
+use App\Domains\Identity\TwoFactorChangedNotification;
 use App\Domains\Identity\User;
 use App\Domains\Identity\UserSessions;
 use Illuminate\Auth\Passwords\PasswordBroker;
@@ -51,6 +52,25 @@ class UserManager
             return $this->inviteBroker()->createToken($user);
         });
         $user->notify(new InviteNotification($token));
+    }
+
+    /**
+     * Switches off two-factor authentication of another user who lost access to the authenticator app. The user sets it
+     * up again under Mijn account (and must, when the setting requires it). One's own goes through Mijn account.
+     */
+    public function resetTwoFactor(User $actor, User $user): User
+    {
+        $this->guardOwnAccount($actor, $user, 'user', 'Zet je eigen tweestapsverificatie uit onder Mijn account.');
+        if ($user->two_factor_secret === null) {
+            throw ValidationException::withMessages(['user' => 'Deze gebruiker heeft geen tweestapsverificatie.']);
+        }
+        DB::transaction(function () use ($actor, $user): void {
+            $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
+            $this->audit->record('user.two_factor_reset', $actor->id, $user);
+        });
+        $user->notify(new TwoFactorChangedNotification(false, now()->toImmutable(), byAdministrator: true));
+
+        return $user;
     }
 
     /** Changes name and role. */

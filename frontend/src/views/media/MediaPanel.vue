@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
-import { deleteMedia, getMedia, updateMedia, type MediaDetail, type MediaTexts } from '@/api/media';
+import {
+  deleteMedia,
+  getMedia,
+  listMediaCountries,
+  updateMedia,
+  type MediaChange,
+  type MediaDetail,
+} from '@/api/media';
 import {
   ActionBar,
   AppButton,
   ConfirmDialog,
   ErrorState,
   LoadingState,
+  MultiSelect,
   NoticeMessage,
   SidePanel,
   StatusBadge,
@@ -15,15 +23,16 @@ import {
   formatDateTime,
   showToast,
   type BadgeTone,
+  type SelectOption,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 
-// One photo in the side panel: a preview, the facts and the four texts. Saving sends only the changed texts;
-// deleting asks first and removes the photo and its files for good.
+// One photo in the side panel: a preview, the facts, the four texts and the countries on it. Saving sends only what
+// changed; deleting asks first and removes the photo and its files for good.
 const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: []; changed: []; removed: [] }>();
 
-type TextKey = keyof MediaTexts;
+type TextKey = 'title' | 'alt_text' | 'caption' | 'photographer';
 const TEXT_KEYS: TextKey[] = ['title', 'alt_text', 'caption', 'photographer'];
 const POLL_MS = 3000;
 const MAX_POLLS = 40;
@@ -31,6 +40,8 @@ const MAX_POLLS = 40;
 const photo = ref<MediaDetail | null>(null);
 const loadError = ref<unknown>(null);
 const texts = ref<Record<TextKey, string>>({ title: '', alt_text: '', caption: '', photographer: '' });
+const countryIds = ref<string[]>([]);
+const allCountries = ref<SelectOption[]>([]);
 const confirming = ref(false);
 const deleting = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +53,13 @@ const STATUS: Record<MediaDetail['status'], { label: string; tone: BadgeTone }> 
   failed: { label: 'Mislukt', tone: 'danger' },
 };
 
+const countryOptions = computed<SelectOption[]>(() => {
+  const known = new Set(allCountries.value.map((option) => option.value));
+  const saved = (photo.value?.countries ?? [])
+    .filter((country) => !known.has(country.id))
+    .map((country) => ({ value: country.id, label: country.name }));
+  return [...allCountries.value, ...saved];
+});
 const preview = computed(() => {
   const variants = photo.value?.variants ?? [];
   return (variants.find((variant) => variant.width >= 800) ?? variants.at(-1))?.url ?? null;
@@ -57,6 +75,13 @@ const facts = computed(() => {
 function show(loaded: MediaDetail): void {
   photo.value = loaded;
   for (const key of TEXT_KEYS) texts.value[key] = loaded[key];
+  countryIds.value = loaded.countries.map((country) => country.id);
+}
+
+/** True when the chosen countries differ from the saved ones (order does not matter). */
+function countriesChanged(current: MediaDetail): boolean {
+  const saved = new Set(current.countries.map((country) => country.id));
+  return saved.size !== countryIds.value.length || countryIds.value.some((countryId) => !saved.has(countryId));
 }
 
 async function load(): Promise<void> {
@@ -72,6 +97,12 @@ async function load(): Promise<void> {
   }
 }
 void load();
+// The list of countries is only a help for choosing: when it does not load, the saved countries still show.
+listMediaCountries()
+  .then((countries) => {
+    allCountries.value = countries.map((country) => ({ value: country.id, label: country.name }));
+  })
+  .catch(() => undefined);
 onUnmounted(() => {
   clearTimeout(pollTimer);
 });
@@ -79,11 +110,12 @@ onUnmounted(() => {
 const save = useSubmit(async () => {
   const current = photo.value;
   if (!current) return;
-  const changed: MediaTexts = {};
+  const changed: MediaChange = {};
   for (const key of TEXT_KEYS) {
     const value = texts.value[key].trim();
     if (value !== current[key]) changed[key] = value;
   }
+  if (countriesChanged(current)) changed.country_ids = [...countryIds.value];
   if (Object.keys(changed).length > 0) {
     show(await updateMedia(current.id, changed));
     emit('changed');
@@ -133,6 +165,15 @@ async function remove(): Promise<void> {
         label="Fotograaf"
         :maxlength="100"
         :error="save.fieldError('photographer')"
+      />
+      <MultiSelect
+        v-model="countryIds"
+        label="Landen op deze foto"
+        help="Zo vindt u de foto terug bij een reis of land."
+        placeholder="Zoek een land…"
+        :options="countryOptions"
+        :max="50"
+        :error="save.fieldError('country_ids')"
       />
     </form>
     <template v-if="photo" #actions>

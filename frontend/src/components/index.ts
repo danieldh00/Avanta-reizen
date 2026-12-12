@@ -23,6 +23,7 @@ export { default as FormField } from './FormField.vue';
 export { default as ListPagination } from './ListPagination.vue';
 export { default as LoadingState } from './LoadingState.vue';
 export { default as MoneyInput } from './MoneyInput.vue';
+export { default as MultiSelect } from './MultiSelect.vue';
 export { default as NoticeMessage } from './NoticeMessage.vue';
 export { default as PageHeader } from './PageHeader.vue';
 export { default as PanelTabs } from './PanelTabs.vue';

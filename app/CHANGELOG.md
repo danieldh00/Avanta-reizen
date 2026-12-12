@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11 — Tweestapsverificatie in de nieuwe stack (fase 3.6)
+
+- Tweestapsverificatie in het nieuwe CRM: onder Mijn account zet je het aan met een authenticator-app (QR-code en eerste code) en krijg je herstelcodes. Daarna vraagt het inloggen na het wachtwoord om een code of een herstelcode.
+- Beheer > Instellingen > Toegang en beveiliging: kies of tweestapsverificatie verplicht is voor niemand (standaard), voor gebruikers met rechten op bijzondere gegevens, of voor iedereen. Wie het dan nog niet heeft, kan alleen Mijn account gebruiken tot het aan staat.
+- Een beheerder kan bij Gebruikers de tweestapsverificatie van iemand anders uitzetten (telefoon kwijt en geen herstelcodes meer); de gebruiker krijgt daarover een mail.
+
+- Backend: Fortify-functie `twoFactorAuthentication` (bevestigen met een eerste code, wachtwoord opnieuw bevestigen
+  binnen 15 minuten) onder `/api/auth`; migratie 0010 (`two_factor_secret`, `two_factor_recovery_codes`,
+  `two_factor_confirmed_at` op `users`); geheim en herstelcodes versleuteld met de app-sleutel. Limiet op de
+  inlogcode per gebruiker: 5 per minuut, 20 per uur en 50 per dag (opnieuw inloggen zet de teller niet terug).
+- Instelling `two_factor_required_for` (groep `toegang`); middleware `RequireTwoFactor` in de groep `api` weigert
+  alles behalve `/api/user`, `/api/auth/*` en `/api/account*` met 403 `two_factor_required` zolang het verplicht is
+  en nog niet aan staat. `/api/user` geeft `two_factor_enabled` en `two_factor_required`.
+- `POST /api/gebruikers/{id}/tweestapsverificatie-uitzetten` (recht `gebruikers`, niet voor het eigen account).
+- Auditlog: aanzetten, uitzetten, uitzetten door een beheerder, nieuwe herstelcodes, gebruikte herstelcode en
+  mislukte code; mail bij aan- en uitzetten.
+- Frontend: tweede stap in het inlogscherm (code of herstelcode), blok Tweestapsverificatie in Mijn account, knop in
+  het zijpaneel van Gebruikers; de router stuurt naar Mijn account als het verplicht is. `TextInput` kreeg
+  `inputmode`. E2E opent de QR-stap in de bestaande inlogtest.
+
+## 1.1.9 — 2026-12-11 — Landen kiezen bij een foto in de nieuwe fotobibliotheek
+
+- In de nieuwe fotobibliotheek kiest u bij een foto welke landen erop staan. Zo vindt u de foto terug bij een reis of land.
+
+- Nieuw component `MultiSelect` in de componentenbibliotheek: meerdere keuzes uit een lange lijst, gekozen waarden als
+  chips met een knop om ze weg te halen, zoekveld met een korte lijst vinkjes en een maximum. Herbruikbaar voor de
+  categorieën van een reis.
+- Zijpaneel van de fotobibliotheek: veld "Landen op deze foto"; opslaan stuurt `country_ids` alleen mee als de keuze
+  veranderde.
+- Backend: `GET /api/media/landen` (recht `media`, limiet `media`) geeft id en naam van alle landen via de nieuwe
+  overzichtsservice `Trips\CountryDirectory`, zodat een redacteur zonder recht `reizen` toch landen kan kiezen.
+
+## 1.1.8 — 2026-12-11 — Deelnemers in de nieuwe stack (API)
+
+- Nieuwe stack, fase 2.B1: tabellen `persons` en `consents` (migratie 0009) en de API `/api/deelnemers`: lijst met
+  zoeken en filter op mogelijke dubbelen, detail zonder bijzondere gegevens, een blok inzien (POST, recht per blok,
+  auditlog), NAW wijzigen, een blok wijzigen (art. 9 alleen met geldige toestemming) en een art. 9-toestemming
+  intrekken (wist het blok). Blokken versleuteld met de kluis (`SealedJson`); `match_key` (HMAC) en `PersonRegistry`
+  voor ontdubbelen bij openbare formulieren. Artisan-commando `vault:rotate [--dry-run]` voor sleutelrotatie.
+
 ## 1.1.7 — 2026-12-11 — Kluis voor gevoelige velden in de nieuwe stack
 
 - Nieuwe stack: kluis in `backend/app/Support/Vault/` in het formaat van de huidige app (`v2.<sleutel-id>.<iv>.<tag>.<data>`,

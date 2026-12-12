@@ -41,6 +41,8 @@ const KIM = {
   role_label: 'Kantoor',
   permissions: [],
   trip_scoped: false,
+  two_factor_enabled: false,
+  two_factor_required: false,
 };
 
 const button = (wrapper: ReturnType<typeof mount>, text: string) => {

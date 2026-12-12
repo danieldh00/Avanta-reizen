@@ -1,0 +1,5 @@
+{
+    "The provided password was incorrect.": "Het wachtwoord klopt niet.",
+    "The provided two factor authentication code was invalid.": "De code klopt niet. Kijk in je authenticator-app en probeer het opnieuw.",
+    "The provided two factor recovery code was invalid.": "Deze herstelcode klopt niet of is al gebruikt."
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../http';
-import { acceptInvite, inviteUser, listUsers, resendInvite, setBlocked, updateUser } from '../users';
+import { acceptInvite, inviteUser, listUsers, resendInvite, resetTwoFactor, setBlocked, updateUser } from '../users';
 
 const USER = {
   id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
@@ -10,6 +10,7 @@ const USER = {
   role_label: 'Kantoor',
   blocked: false,
   invite_pending: true,
+  two_factor_enabled: false,
   last_login_at: null,
   created_at: '2026-12-11T09:00:00+01:00',
 };
@@ -66,6 +67,15 @@ describe('users api', () => {
         body: { email: 'kim@example.com', token: 't', password: 'p', password_confirmation: 'p' },
         handleUnauthorized: false,
       }),
+    );
+  });
+
+  it('switches off 2FA of another user', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: USER });
+    await expect(resetTwoFactor(USER.id)).resolves.toEqual(USER);
+    expect(request).toHaveBeenCalledWith(
+      `/api/gebruikers/${USER.id}/tweestapsverificatie-uitzetten`,
+      expect.objectContaining({ method: 'POST' }),
     );
   });
 });

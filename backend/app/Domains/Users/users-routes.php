@@ -14,6 +14,7 @@ Route::middleware(['auth:sanctum', 'can:gebruikers', 'throttle:users'])
         Route::patch('/{user}', [UserController::class, 'update'])->whereUuid('user')->name('update');
         Route::post('/{user}/blokkeren', [UserController::class, 'block'])->whereUuid('user')->name('block');
         Route::post('/{user}/deblokkeren', [UserController::class, 'unblock'])->whereUuid('user')->name('unblock');
+        Route::post('/{user}/tweestapsverificatie-uitzetten', [UserController::class, 'resetTwoFactor'])->whereUuid('user')->name('two-factor-reset');
         Route::post('/{user}/uitnodiging', [UserController::class, 'resendInvite'])->whereUuid('user')->name('invite');
     });
 
