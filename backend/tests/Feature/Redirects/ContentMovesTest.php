@@ -52,8 +52,11 @@ class ContentMovesTest extends TestCase
         $this->assertSame(['/reisleider/martijn-jansen/' => '/reisleider/', '/reisleider/martijn/' => '/reisleider/'], self::redirects());
         $this->assertSame(301, Redirect::query()->value('status'));
 
-        // A new guide on an old address takes it back.
-        Guide::query()->create(['name' => 'Martijn', 'slug' => 'martijn']);
+        // A new guide on an old address takes it back once it is online; offline the redirect keeps working.
+        $again = Guide::query()->create(['name' => 'Martijn', 'slug' => 'martijn']);
+        $this->assertCount(2, self::redirects());
+        $again->published = true;
+        $again->save();
         $this->assertSame(['/reisleider/martijn-jansen/' => '/reisleider/'], self::redirects());
     }
 

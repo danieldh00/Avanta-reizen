@@ -333,7 +333,9 @@ class PagesApiTest extends TestCase
         $this->assertSame(['/'], Page::query()->pluck('path')->all());
         // The deleted addresses lead to the page above (a chain is shortened), never to a 404.
         $this->assertSame(['/avanta/' => '/', '/avanta/voorpret/' => '/'], self::redirects());
-        $this->createId($editor, ['title' => 'Avanta', 'slug' => 'avanta']);
+        $again = $this->createId($editor, ['title' => 'Avanta', 'slug' => 'avanta']);
+        $this->assertCount(2, self::redirects());
+        $as->postJson(self::URL.'/'.$again.'/publiceren', ['draft_version' => 0])->assertOk();
         $this->assertSame(['/avanta/voorpret/' => '/'], self::redirects());
         $this->assertSame(2, AuditEntry::query()->where('action', 'page.deleted')->count());
     }

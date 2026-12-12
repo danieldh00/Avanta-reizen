@@ -196,8 +196,10 @@ class PostsApiTest extends TestCase
         $this->assertSame(['/noorwegen-2027/' => '/blog/', '/noorwegen/' => '/blog/', '/terug-van-noorwegen/' => '/blog/'],
             Redirect::query()->orderByRaw('from_path COLLATE "C"')->pluck('to_url', 'from_path')->all());
 
-        // A new post on one of those addresses takes it back: its redirect goes, the rest stays.
-        $this->createId($editor, 'noorwegen');
+        // A new post on one of those addresses takes it back once it is published (a concept keeps the redirect).
+        $new = $this->createId($editor, 'noorwegen');
+        $this->assertSame(3, Redirect::query()->count());
+        $as->postJson(self::URL.'/'.$new.'/publiceren', ['draft_version' => 0])->assertOk();
         $this->assertSame(['/noorwegen-2027/' => '/blog/', '/terug-van-noorwegen/' => '/blog/'],
             Redirect::query()->orderByRaw('from_path COLLATE "C"')->pluck('to_url', 'from_path')->all());
         $this->assertSame('zweden', Post::query()->findOrFail($other)->slug);
