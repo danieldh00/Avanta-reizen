@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.3 — 2026-12-12 — Livegang-controle in de nieuwe stack
+
+- Het nieuwe CRM heeft onder Beheer een Livegang-controle: per onderdeel wat nog open staat voor de livegang, met een link naar de plek waar je het regelt.
+
+- Nieuwe stack (pakket 3.7, deel 2): `Domains/GoLive` met `GoLiveChecklist` (regels per domein via
+  `callAfterResolving`), `GET /api/beheer/livegang` (recht `systeem`, alleen lezen) en contract
+  `contracts/golive.show.json`. Eerste regels: captcha, tweestapsverificatie (verplicht en iedereen met bijzondere
+  gegevens heeft het), balk "in ontwikkeling", basisadres en zoekmachines. Mail, bewaking, reisleidervenster, HSTS en
+  homepage komen met hun eigen pakket.
+- SPA: scherm `/app/beheer/livegang` met per groep een overzicht en statuslabels.
+
 ## 1.3.2 — 2026-12-12 — Opgemaakte tekst voor reizen, reisleiders en reistypes in de nieuwe stack
 
 - Reizen, reisleiders en reistypes en landen hebben in de nieuwe stack een veld voor de opgemaakte tekst van hun pagina op de site (koppen, vet, lijsten, links), met dezelfde teksteditor als de FAQ.
