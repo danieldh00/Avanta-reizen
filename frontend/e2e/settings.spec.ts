@@ -101,4 +101,23 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expect(page.getByRole('button', { name: 'Nu opschonen' })).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Systeem: a round of the monitoring by hand, then the log book (both read-only apart from the round).
+  await page.goto('/app/beheer/systeem');
+  await expect(page.getByRole('heading', { name: 'Systeem', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Nu controleren' }).click();
+  await expect(page.getByText(/^Laatste controle/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Controles' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.goto('/app/beheer/logboek');
+  await expect(page.getByRole('heading', { name: 'Logboek' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.goto('/app/beheer/instellingen/systeem/bewaking');
+  await expect(page.getByRole('heading', { name: 'Systeem: Bewaking' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });
