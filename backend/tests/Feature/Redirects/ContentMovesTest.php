@@ -80,6 +80,19 @@ class ContentMovesTest extends TestCase
         ], self::redirects());
         Event::assertDispatched(ContentMoved::class, fn (ContentMoved $event): bool => $event->toPath === '/reis/noorwegen-zomer/');
         Event::assertDispatchedTimes(ContentMoved::class, 3);
+
+        // New content on an old address: a category is visible at once, a trip only once it is online.
+        TripCategory::query()->create(['name' => 'Kamperen', 'slug' => 'kamperen', 'kind' => CategoryKind::Type]);
+        $again = new Trip(['title' => 'Noorwegen', 'slug' => 'noorwegen-2027', 'departure_date' => '2027-07-01']);
+        $again->save();
+        $this->assertSame([
+            '/reis-categorie/kampeerreis/' => '/reis-categorie/kampeerreizen/',
+            '/reis/noorwegen-2027/' => '/reis/noorwegen-zomer/',
+        ], self::redirects());
+        $again->guide_id = Guide::query()->create(['name' => 'Martijn', 'slug' => 'martijn'])->id;
+        $again->published = true;
+        $again->save();
+        $this->assertSame(['/reis-categorie/kampeerreis/' => '/reis-categorie/kampeerreizen/'], self::redirects());
     }
 
     public function test_chains_stay_short_and_a_move_back_never_loops(): void
