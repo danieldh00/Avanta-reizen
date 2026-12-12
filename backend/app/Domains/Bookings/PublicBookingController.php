@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * POST /api/public/aanmelden: a booking from the public booking form, posted by the server-rendered site (or a
  * browser). Order of checks: limit per visitor (route), honeypot (route, same answer as success), the fields (422),
  * the trip (404 unknown or not published, 409 departed or full), the captcha (422, or 503 when Google cannot be
- * reached), the ceiling for all visitors (429; counts only bookings that got this far), then BookingWriter. A second
- * booking of the same person (email and names) for the same trip, such as a double click, is not stored again and gets
- * the same 202 without mails, so the answer does not reveal who is booked. Answers 202 without details, like the
+ * reached), the ceiling for all visitors (429; counts only stored bookings), then BookingWriter. A second booking of the same
+ * person (email and names) for the same trip, such as a double click, is not stored again and gets the same 202
+ * without mails, so the answer does not reveal who is booked; the existing booking gets a line in its history. Answers 202 without details, like the
  * honeypot. The mails go through the queue after the transaction (BookingMails).
  */
 class PublicBookingController
@@ -50,7 +50,8 @@ class PublicBookingController
         if (! $verdict->passed) {
             return response()->json(['message' => $verdict->message], $verdict->unavailable ? 503 : 422);
         }
-        if (! RateLimiter::attempt(self::CEILING_KEY, self::CEILING_PER_HOUR, fn (): bool => true, 3600)) {
+        // Checked here, counted only for a stored booking (a small overshoot under concurrency is acceptable).
+        if (RateLimiter::tooManyAttempts(self::CEILING_KEY, self::CEILING_PER_HOUR)) {
             return response()->json(['message' => 'Het aanmelden is even erg druk. Probeer het over een uur opnieuw.'], 429);
         }
 
@@ -65,7 +66,7 @@ class PublicBookingController
         return match ($result['status']) {
             'unknown_trip' => response()->json(['message' => 'Deze reis bestaat niet (meer).'], 404),
             'full' => response()->json(['message' => 'Deze reis is volgeboekt.'], 409),
-            'existing' => response()->json(IgnoreHoneypot::received(), 202),
+            'existing' => $this->repeated($result['reference']),
             'created' => $this->created($result['booking'], $trip, $input, $payment, $mails),
         };
     }
@@ -76,7 +77,22 @@ class PublicBookingController
      */
     private function created(Booking $booking, array $trip, array $input, string $payment, BookingMails $mails): JsonResponse
     {
+        RateLimiter::hit(self::CEILING_KEY, 3600);
         $mails->afterPublicBooking($booking, $trip, $input, $payment);
+
+        return response()->json(IgnoreHoneypot::received(), 202);
+    }
+
+    /**
+     * The same person booked the same trip again: nothing new is stored, but office sees it in the history of the
+     * existing booking (the answers may differ, for instance after a correction). The visitor gets the usual answer.
+     */
+    private function repeated(string $reference): JsonResponse
+    {
+        Booking::query()->where('reference', $reference)->first()?->events()->create([
+            'from_status' => null, 'to_status' => null, 'actor_id' => null,
+            'note' => 'Opnieuw aangemeld via de website; niet opnieuw opgeslagen. Neem contact op als de gegevens kunnen afwijken.',
+        ]);
 
         return response()->json(IgnoreHoneypot::received(), 202);
     }

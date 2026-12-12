@@ -244,6 +244,9 @@ class PublicBookingTest extends BookingsTestCase
 
         $this->assertSame(1, Booking::query()->count());
         Notification::assertSentTimes(BookingConfirmationNotification::class, 1);
+        $this->assertSame(1, RateLimiter::attempts(PublicBookingController::CEILING_KEY));
+        $notes = Booking::query()->sole()->events()->pluck('note')->all();
+        $this->assertContains('Opnieuw aangemeld via de website; niet opnieuw opgeslagen. Neem contact op als de gegevens kunnen afwijken.', $notes);
     }
 
     public function test_the_overall_ceiling_counts_only_valid_bookings(): void
