@@ -26,3 +26,12 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'avanta_api')
 ALTER DATABASE avanta_api OWNER TO avanta_api;
 -- Only the owner (and the administrator) may connect; the existing app's role has no access.
 REVOKE ALL ON DATABASE avanta_api FROM PUBLIC;
+
+-- Scratch database for the weekly restore test of the back-up service (ops/backup/backup.sh, restore-test): the newest
+-- back-up goes in there, never into avanta_api, and the test empties it again afterwards. Same owner, same lock-down.
+SELECT 'CREATE DATABASE avanta_api_restoretest OWNER avanta_api ENCODING ''UTF8'' TEMPLATE template0'
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'avanta_api_restoretest')
+\gexec
+
+ALTER DATABASE avanta_api_restoretest OWNER TO avanta_api;
+REVOKE ALL ON DATABASE avanta_api_restoretest FROM PUBLIC;

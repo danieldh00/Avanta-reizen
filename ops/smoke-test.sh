@@ -141,6 +141,8 @@ if $containers; then
     sh -c "! docker compose exec -T backup sh -c 'head -c 5 /backups/api-$stamp.dump.gpg' | grep -q PGDMP"
   expect "backup -> archives decrypt and contain the media file" \
     sh -c "docker compose exec -T backup avanta-backup verify '$stamp' | grep -q '_smoke-test/smoke-320.webp'"
+  expect "backup -> restore test into the scratch database passes" \
+    sh -c "docker compose exec -T backup avanta-backup restore-test >/dev/null 2>&1 && docker compose exec -T backup cat /backups/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
 
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then

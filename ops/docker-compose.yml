@@ -122,7 +122,8 @@ services:
         condition: service_completed_successfully
 
   # Back-up of the new stack (ops/backup/backup.sh): daily at BACKUP_AT, kept BACKUP_KEEP_DAYS days, encrypted with
-  # the passphrase in the secret backup_key. Reads the media volume read-only.
+  # the passphrase in the secret backup_key. Reads the media volume read-only. Every RESTORE_TEST_EVERY_DAYS days a
+  # restore test into the scratch database avanta_api_restoretest (outcome in /backups/restore-test.json).
   backup:
     image: ${AVANTA_BACKUP_IMAGE:-avanta-backup:local}
     build:
@@ -142,6 +143,8 @@ services:
       BACKUP_KEY_FILE: /run/secrets/backup_key
       BACKUP_AT: ${BACKUP_AT:-03:15}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      RESTORE_TEST_DB: avanta_api_restoretest
+      RESTORE_TEST_EVERY_DAYS: ${RESTORE_TEST_EVERY_DAYS:-7}
       TZ: Europe/Amsterdam
     secrets: &backup-secrets [api_db_password, backup_key]
     volumes:
