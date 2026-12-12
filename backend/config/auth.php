@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Identity\User;
+use App\Domains\Traveller\CustomerAccount;
 
 return [
 
@@ -42,6 +43,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        // The traveller account: the cookie of the traveller, apart from the staff session (Domains/Traveller).
+        'customer' => [
+            'driver' => 'customer-cookie',
+            'provider' => 'customers',
+        ],
     ],
 
     /*
@@ -65,6 +71,10 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => User::class,
+        ],
+        'customers' => [
+            'driver' => 'eloquent',
+            'model' => CustomerAccount::class,
         ],
     ],
 

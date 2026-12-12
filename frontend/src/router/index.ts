@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { clearSession } from '@/session';
 import { onUnauthorized } from '@/api/http';
 import { devRoutes } from './dev-routes';
+import { travellerRoutes } from '@/traveller/routes';
 import { domainRoutes } from './domains';
 import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
 import { preloadRouteComponents } from './preload';
@@ -74,6 +75,7 @@ const routes: RouteRecordRaw[] = [
     name: NO_ACCESS_ROUTE,
     component: () => import('@/views/NoAccessView.vue'),
   },
+  ...travellerRoutes,
   ...(import.meta.env.DEV ? devRoutes : []),
 ];
 
