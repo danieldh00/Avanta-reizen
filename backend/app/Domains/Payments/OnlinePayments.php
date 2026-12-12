@@ -249,15 +249,23 @@ class OnlinePayments
 
     /**
      * The line that started a payment Mollie reports but we have no id for yet: found by the line id in the metadata,
-     * only while the line has no id and has the same booking and amount. The id is stored; null when nothing fits.
+     * only while the line has no id and has the same booking and amount (a different amount is logged). The id is stored; null when nothing fits.
      */
     private function adopt(MolliePayment $remote): ?OnlinePayment
     {
         if ($remote->lineId === null || $remote->bookingId === null || preg_match('/^[0-9a-f-]{36}$/', $remote->lineId) !== 1) {
             return null;
         }
-        $line = OnlinePayment::query()->whereKey($remote->lineId)->where('booking_id', $remote->bookingId)->where('amount_cents', $remote->amountCents)->whereNull('provider_ref')->first();
+        $line = OnlinePayment::query()->whereKey($remote->lineId)->where('booking_id', $remote->bookingId)->whereNull('provider_ref')->first();
         if ($line === null) {
+            return null;
+        }
+        if ($line->amount_cents !== $remote->amountCents) {
+            // Money at Mollie that we cannot register: leave a trace (ids and amounts only) so office can handle it by hand.
+            Log::warning('Mollie: betaling bij een regel zonder passend bedrag; niet geregistreerd, controleer in Mollie.', [
+                'line_id' => $line->id, 'booking_id' => $line->booking_id, 'line_cents' => $line->amount_cents, 'mollie_cents' => $remote->amountCents,
+            ]);
+
             return null;
         }
         $line->forceFill(['provider_ref' => $remote->id])->save();

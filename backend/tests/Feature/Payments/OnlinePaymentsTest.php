@@ -257,6 +257,20 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->assertSame(0, Payment::query()->count());
     }
 
+    public function test_a_server_error_or_time_out_leaves_the_line_starting_and_a_second_start_waits(): void
+    {
+        $this->enableMollie();
+        foreach ([Http::response([], 500), fn () => throw new ConnectionException('timeout')] as $answer) {
+            $booking = $this->payable();
+            $this->fake(['api.mollie.com/v2/payments' => $answer]);
+
+            $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(502);
+            $this->assertSame(OnlinePaymentStatus::Starting, OnlinePayment::query()->where('booking_id', $booking->id)->sole()->status);
+            $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(409);
+            $this->assertSame(1, OnlinePayment::query()->where('booking_id', $booking->id)->count());
+        }
+    }
+
     public function test_a_payment_lost_in_a_time_out_is_linked_by_the_line_id_when_it_is_paid(): void
     {
         $booking = $this->payable();
