@@ -4,6 +4,7 @@ namespace App\Domains\Import;
 
 use App\Support\Html\HtmlSanitizer;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 /**
  * `avanta:import-wordpress`: takes the content of the old WordPress site into the new tables. Running it again is safe:
@@ -26,11 +27,17 @@ class ImportWordPressCommand extends Command
     {
         $dryRun = (bool) $this->option('dry-run');
         $cache = $this->option('cache');
-        $site = new WordPressSite(
-            (string) $this->option('site'),
-            is_string($cache) && $cache !== '' ? $cache : storage_path('app/import-cache'),
-            max(0, (int) $this->option('delay')),
-        );
+        try {
+            $site = new WordPressSite(
+                (string) $this->option('site'),
+                is_string($cache) && $cache !== '' ? $cache : storage_path('app/import-cache'),
+                max(0, (int) $this->option('delay')),
+            );
+        } catch (RuntimeException $problem) {
+            $this->error($problem->getMessage());
+
+            return self::FAILURE;
+        }
         $report = new ImportReport;
         $photos = new PhotoImporter($site, $report, $dryRun, (bool) $this->option('without-photos'));
         $context = new ImportContext($site, $photos, new ImportedHtml($site, $photos, $sanitizer), $report, $dryRun, (bool) $this->option('update'));

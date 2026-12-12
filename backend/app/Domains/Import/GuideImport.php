@@ -54,8 +54,7 @@ final class GuideImport
 
             return null;
         }
-        $existing = $guide['legacy_id'] === null ? null : Guide::query()->where('legacy_post', $guide['legacy_id'])->first();
-        $existing ??= Guide::query()->where('slug', $slug)->first();
+        $existing = $this->context->find(Guide::query(), 'legacy_post', $guide['legacy_id'], 'slug', $slug);
         $outcome = $this->context->outcome($existing, $existing?->legacy_post !== null);
         $this->context->report->count(self::KIND, $outcome);
         if ($outcome === 'bestaat al') {
@@ -65,7 +64,7 @@ final class GuideImport
         $gallery = $this->gallery($guide['gallery']['images']);
         $values = [
             'legacy_post' => $guide['legacy_id'],
-            'slug' => $existing === null ? $slug : $existing->slug,
+            'slug' => $existing === null ? $this->context->freeSlug(Guide::query(), 'slug', $slug, '/reisleider/'.$guide['slug'].'/') : $existing->slug,
             'name' => mb_substr($guide['name'], 0, 120),
             'surname' => mb_substr($guide['surname'], 0, 80),
             'city' => mb_substr($guide['city'], 0, 80),
@@ -84,9 +83,10 @@ final class GuideImport
             return $existing === null ? 'droogloop:'.$slug : $existing->id;
         }
 
-        return DB::transaction(function () use ($existing, $values, $gallery): string {
+        return DB::transaction(function () use ($existing, $values, $gallery, $guide): string {
             $row = $existing ?? new Guide;
             $row->forceFill($values)->save();
+            $this->context->moved('/reisleider/'.$guide['slug'].'/', '/reisleider/'.$row->slug.'/');
             GalleryItem::query()->where('guide_id', $row->id)->delete();
             GalleryItem::query()->insert(array_map(
                 fn (string $id, int $position): array => ['guide_id' => $row->id, 'media_id' => $id, 'position' => $position],

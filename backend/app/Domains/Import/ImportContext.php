@@ -2,6 +2,7 @@
 
 namespace App\Domains\Import;
 
+use App\Domains\Redirects\RedirectRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -32,6 +33,20 @@ final class ImportContext
         }
 
         return $this->update || ! $linked ? 'bijwerken' : 'bestaat al';
+    }
+
+    /**
+     * Notes that an old address now leads to a new one (a 301), when they differ (slug cleaned, doubled or renamed).
+     * Nothing is written in a dry run.
+     */
+    public function moved(string $oldPath, string $newPath): void
+    {
+        $oldPath = ImportText::path($oldPath);
+        if ($oldPath === $newPath || $this->dryRun) {
+            return;
+        }
+        app(RedirectRegistry::class)->recordMove($oldPath, $newPath, 'WordPress-import', null);
+        $this->report->count('doorverwijzing', 'nieuw');
     }
 
     /**

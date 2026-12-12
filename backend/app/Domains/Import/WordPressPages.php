@@ -222,6 +222,79 @@ final class WordPressPages
     }
 
     /**
+     * A blog post: text, header photo, post date and the names of its categories.
+     *
+     * @return array{legacy_id: int|null, slug: string, title: string, intro: string, body_html: string, image: string|null,
+     *     published_at: string|null, categories: list<string>, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}}
+     */
+    public static function post(string $html, string $url): array
+    {
+        $page = new WordPressPage($html);
+        $categories = [];
+        foreach ($page->root->filter('a[rel~="category"]') as $link) {
+            $name = ImportText::line($link->textContent);
+            if ($name !== '') {
+                $categories[$name] = $name;
+            }
+        }
+
+        return [
+            'legacy_id' => $page->legacyId(),
+            'slug' => ImportText::lastSegment($url),
+            'title' => $page->title(),
+            'intro' => $page->introduction(),
+            'body_html' => $page->content(),
+            'image' => $page->headerImage() ?? $page->meta('og:image'),
+            'published_at' => $page->meta('article:published_time'),
+            'categories' => array_values($categories),
+            'gallery' => $page->gallery(),
+        ];
+    }
+
+    /**
+     * A plain page on its full path.
+     *
+     * @return array{legacy_id: int|null, path: string, title: string, pretitle: string, intro: string, body_html: string,
+     *     image: string|null, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}}
+     */
+    public static function page(string $html, string $url): array
+    {
+        $page = new WordPressPage($html);
+
+        return [
+            'legacy_id' => $page->legacyId(),
+            'path' => ImportText::path($url),
+            'title' => $page->title(),
+            'pretitle' => $page->pretitle(),
+            'intro' => $page->introduction(),
+            'body_html' => $page->content(),
+            'image' => $page->headerImage(),
+            'gallery' => $page->gallery(),
+        ];
+    }
+
+    /**
+     * The slugs of the posts listed on a category or tag page, in order.
+     *
+     * @return list<string>
+     */
+    public static function termPosts(string $html): array
+    {
+        $page = new WordPressPage($html);
+
+        return array_values(array_filter(array_map(ImportText::lastSegment(...), $page->links('.archive--post a.post-teaser'))));
+    }
+
+    /** The slug of the featured post on /blog/ (the big one on the right), or ''. */
+    public static function featuredPost(string $html): string
+    {
+        $page = new WordPressPage($html);
+        $links = $page->links('.featured-post a.post-teaser');
+
+        return $links === [] ? '' : ImportText::lastSegment($links[0]);
+    }
+
+    /**
      * The order of the guides on /reisleider/ (slugs; a guide whose address is an old id keeps the number).
      *
      * @return list<string>

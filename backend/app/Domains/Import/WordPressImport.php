@@ -3,12 +3,12 @@
 namespace App\Domains\Import;
 
 use App\Domains\Cms\PostTermKind;
+use App\Domains\Pages\Blocks\BlockValidator;
 use Throwable;
 
 /**
  * One run of the WordPress import: reads the sitemaps and the pages of the old site, then imports in dependency order
- * (trip types and countries, guides, trips, FAQ, list headers, blog categories and tags). Pages and blog posts follow
- * in a later step of the conversion.
+ * (trip types and countries, guides, trips, FAQ, list headers, blog categories and tags, pages, blog posts).
  */
 final class WordPressImport
 {
@@ -20,7 +20,7 @@ final class WordPressImport
     public function run(): void
     {
         $groups = $this->context->site->sitemaps();
-        foreach (['journey-category' => 'reistype of land', 'guide' => 'reisleider', 'journey' => 'reis', 'faq-category' => 'faq-categorie', 'faq' => 'faq-vraag', 'category' => 'blogcategorie', 'post_tag' => 'blogtag'] as $group => $kind) {
+        foreach (['journey-category' => 'reistype of land', 'guide' => 'reisleider', 'journey' => 'reis', 'faq-category' => 'faq-categorie', 'faq' => 'faq-vraag', 'category' => 'blogcategorie', 'post_tag' => 'blogtag', 'page' => 'pagina', 'post' => 'blogbericht'] as $group => $kind) {
             $this->context->report->count($kind, 'op de site', count($groups[$group] ?? []));
         }
 
@@ -55,6 +55,46 @@ final class WordPressImport
         $cms->listHeaders($this->listHeaders());
         $cms->terms(PostTermKind::Category, array_column($this->context->readAll($groups['category'] ?? [], WordPressPages::term(...)), 'item'));
         $cms->terms(PostTermKind::Tag, array_column($this->context->readAll($groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
+
+        $content = new ContentImport($this->context, app(BlockValidator::class));
+        $content->pages(array_column($this->context->readAll($groups['page'] ?? [], WordPressPages::page(...)), 'item'));
+
+        $content->posts(
+            array_column($this->context->readAll($groups['post'] ?? [], WordPressPages::post(...)), 'item'),
+            $this->termPosts(array_merge($groups['category'] ?? [], $groups['post_tag'] ?? []), $groups),
+            $this->featuredPost(),
+        );
+    }
+
+    /**
+     * The posts listed on each category and tag page: slugs per "kind:slug".
+     *
+     * @param  list<string>  $urls
+     * @param  array<string, list<string>>  $groups
+     * @return array<string, list<string>>
+     */
+    private function termPosts(array $urls, array $groups): array
+    {
+        $result = [];
+        foreach ($urls as $url) {
+            $kind = in_array($url, $groups['post_tag'] ?? [], true) ? 'tag' : 'categorie';
+            try {
+                $result[$kind.':'.ImportText::slug(ImportText::lastSegment($url))] = WordPressPages::termPosts($this->context->site->page($url));
+            } catch (Throwable $failure) {
+                $this->context->report->warn("{$url}: {$failure->getMessage()}");
+            }
+        }
+
+        return $result;
+    }
+
+    private function featuredPost(): string
+    {
+        try {
+            return WordPressPages::featuredPost($this->context->site->page($this->context->site->url('/blog/')));
+        } catch (Throwable) {
+            return '';
+        }
     }
 
     /**

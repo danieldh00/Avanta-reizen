@@ -77,8 +77,7 @@ final class CategoryImport
 
             return null;
         }
-        $existing = $category['legacy_id'] === null ? null : TripCategory::query()->where('legacy_term', $category['legacy_id'])->first();
-        $existing ??= TripCategory::query()->where('slug', $this->aliases[$slug] ?? $slug)->first();
+        $existing = $this->context->find(TripCategory::query(), 'legacy_term', $category['legacy_id'], 'slug', $this->aliases[$slug] ?? $slug);
         $outcome = $this->context->outcome($existing, $existing?->getAttribute('legacy_term') !== null);
         $this->context->report->count(self::KIND, $outcome);
         if ($outcome === 'bestaat al') {
@@ -96,8 +95,9 @@ final class CategoryImport
         }
 
         return DB::transaction(function () use ($category, $kind, $existing, $slug, $values): string {
-            $row = $existing ?? new TripCategory(['slug' => $slug, 'name' => mb_substr($category['name'], 0, 120), 'kind' => $kind]);
+            $row = $existing ?? new TripCategory(['slug' => $this->context->freeSlug(TripCategory::query(), 'slug', $slug, '/reis-categorie/'.$category['slug'].'/'), 'name' => mb_substr($category['name'], 0, 120), 'kind' => $kind]);
             $row->forceFill($values)->save();
+            $this->context->moved('/reis-categorie/'.$category['slug'].'/', '/reis-categorie/'.$row->slug.'/');
 
             return $row->id;
         });
