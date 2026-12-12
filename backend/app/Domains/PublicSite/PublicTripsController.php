@@ -68,7 +68,7 @@ class PublicTripsController
      */
     public function show(string $slug): JsonResponse
     {
-        $trip = $this->cache->remember('trip', ['slug' => $slug], fn (): ?array => $this->trips->trip($slug));
+        $trip = $this->cache->rememberFound('trip', ['slug' => $slug], fn (): ?array => $this->trips->trip($slug));
 
         return $trip === null ? self::notFound() : response()->json($trip);
     }
@@ -96,7 +96,7 @@ class PublicTripsController
 
     public function category(string $slug): JsonResponse
     {
-        $category = $this->cache->remember('category', ['slug' => $slug], fn (): ?array => $this->trips->category($slug));
+        $category = $this->cache->rememberFound('category', ['slug' => $slug], fn (): ?array => $this->trips->category($slug));
 
         return $category === null ? self::notFound() : response()->json($category);
     }
@@ -114,7 +114,7 @@ class PublicTripsController
      */
     public function guide(string $reference): JsonResponse
     {
-        $guide = $this->cache->remember('guide', ['reference' => $reference], fn (): ?array => $this->trips->guide($reference));
+        $guide = $this->cache->rememberFound('guide', ['reference' => $reference], fn (): ?array => $this->trips->guide($reference));
 
         return $guide === null ? self::notFound() : response()->json($guide);
     }

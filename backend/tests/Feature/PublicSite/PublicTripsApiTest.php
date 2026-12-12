@@ -6,12 +6,10 @@ use App\Domains\Guides\Guide;
 use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
-use App\Domains\PublicSite\PublicCache;
 use App\Domains\PublicSite\PublicSiteServiceProvider;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -190,25 +188,14 @@ class PublicTripsApiTest extends TestCase
         $this->getJson(self::URL.'/reisleiders/offline')->assertNotFound();
     }
 
-    public function test_an_unknown_slug_is_cached_too_so_scanners_do_not_reach_the_database(): void
+    public function test_an_unknown_slug_writes_no_cache_item(): void
     {
-        foreach (['/reizen/bestaat-niet', '/reistypes/bestaat-niet', '/reisleiders/bestaat-niet'] as $path) {
-            $this->getJson(self::URL.$path)->assertNotFound();
-        }
-        $queries = [];
-        DB::listen(function (QueryExecuted $query) use (&$queries): void {
-            $queries[] = $query->sql;
-        });
+        $spy = Cache::spy();
         foreach (['/reizen/bestaat-niet', '/reistypes/bestaat-niet', '/reisleiders/bestaat-niet'] as $path) {
             $this->getJson(self::URL.$path)->assertNotFound();
         }
 
-        $this->assertSame([], $queries);
-
-        // A "not found" is only kept for a short time, so scanners cannot fill the cache with it.
-        Carbon::setTestNow(now()->addSeconds(PublicCache::SECONDS_NOT_FOUND + 1));
-        $this->getJson(self::URL.'/reizen/bestaat-niet')->assertNotFound();
-        $this->assertNotSame([], $queries);
+        $spy->shouldNotHaveReceived('put');
     }
 
     public function test_empty_trip_lists_and_searches_are_not_cached(): void
