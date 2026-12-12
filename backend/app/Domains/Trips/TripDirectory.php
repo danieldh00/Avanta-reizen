@@ -45,13 +45,13 @@ final class TripDirectory
      * Trips that depart today or later (date in Amsterdam), earliest first, for choosing a trip when entering a
      * booking. Published or not: office may book a departure that is not on the site (yet).
      *
-     * @return list<array{id: string, title: string, code: string|null, departure_date: string, capacity: int|null, fully_booked: bool}>
+     * @return list<array{id: string, title: string, code: string|null, departure_date: string, capacity: int|null, fully_booked: bool, published: bool}>
      */
     public function upcoming(int $limit = 300): array
     {
         $today = now('Europe/Amsterdam')->format('Y-m-d');
         $trips = Trip::query()->where('departure_date', '>=', $today)->orderBy('departure_date')->orderBy('title')
-            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked']);
+            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked', 'published']);
 
         return array_values($trips->map(fn (Trip $trip): array => [
             'id' => $trip->id,
@@ -60,7 +60,38 @@ final class TripDirectory
             'departure_date' => $trip->departure_date->format('Y-m-d'),
             'capacity' => $trip->capacity,
             'fully_booked' => $trip->fully_booked,
+            'published' => $trip->published,
         ])->all());
+    }
+
+    /**
+     * Ids of the trips that depart on or after the given date (Y-m-d), earliest first, at most `$limit`: the trips
+     * a list of departures needs, so old trips cannot crowd out the coming ones.
+     *
+     * @param  list<string>|null  $onlyIds  only these trips (the filter is in the query, before the limit); null = all
+     * @return list<string>
+     */
+    public function idsDepartingFrom(string $date, ?array $onlyIds = null, int $limit = 300): array
+    {
+        if ($onlyIds === []) {
+            return [];
+        }
+        $ids = [];
+        $query = Trip::query()->where('departure_date', '>=', $date);
+        if ($onlyIds !== null) {
+            $query->whereKey($onlyIds);
+        }
+        foreach ($query->orderBy('departure_date')->orderBy('id')->limit($limit)->get(['id']) as $trip) {
+            $ids[] = $trip->id;
+        }
+
+        return $ids;
+    }
+
+    /** The number of trips that are not published (for the overview). */
+    public function draftCount(): int
+    {
+        return Trip::query()->where('published', false)->count();
     }
 
     /**

@@ -18,6 +18,12 @@ final class PaymentSettings
 
     public const BALANCE_DAYS_BEFORE = 'payment_balance_days_before';
 
+    public const REMINDER_AUTO = 'payment_reminder_auto';
+
+    public const REMINDER_EVERY_DAYS = 'payment_reminder_every_days';
+
+    public const REMINDER_MAX = 'payment_reminder_max';
+
     public const MOLLIE_ENABLED = 'mollie_enabled';
 
     public const MOLLIE_KEY = 'mollie_api_key';
@@ -32,6 +38,11 @@ final class PaymentSettings
                 new SettingField(self::BALANCE_DAYS_BEFORE, SettingType::Integer, 'Restant uiterlijk (dagen vóór vertrek)', 42,
                     'Vervaldatum van het restant. Wie zich later aanmeldt, betaalt het restant op de vervaldatum van de aanbetaling. Advies: 42 dagen (6 weken).',
                     required: true, min: 0, max: 365),
+            ]),
+            new SettingSection('herinneringen', 'Betaalherinneringen', 'Een herinnering aan de reiziger voor een termijn die te laat is. Kantoor kan er altijd een met de hand sturen vanaf de betaalpagina; deze schakelaar regelt de dagelijkse automatische ronde. Alleen voor bevestigde aanmeldingen, nooit voor geannuleerde.', [
+                new SettingField(self::REMINDER_AUTO, SettingType::Boolean, 'Automatisch herinneren aan', false, 'Elke ochtend een herinnering voor elke aanmelding met een te late termijn. Vraagt een ingestelde mailserver.'),
+                new SettingField(self::REMINDER_EVERY_DAYS, SettingType::Integer, 'Hoogstens eens per (dagen)', 7, 'De tijd tussen twee automatische herinneringen voor dezelfde termijn.', required: true, min: 1, max: 60),
+                new SettingField(self::REMINDER_MAX, SettingType::Integer, 'Hoogstens zoveel herinneringen per termijn', 3, 'Daarna houdt de app op; kantoor neemt het over.', required: true, min: 1, max: 10),
             ]),
             new SettingSection('online', 'Online betalen (Mollie)', 'De reiziger betaalt de aanbetaling of het restant met iDEAL via een vaste betaallink. Mollie krijgt alleen het bedrag, de referentie en de reis; nooit een naam of adres. Een geslaagde betaling komt vanzelf bij de aanmelding te staan.', [
                 new SettingField(self::MOLLIE_ENABLED, SettingType::Boolean, 'Online betalen aan', false, 'Alleen met een geldige API-sleutel en een https-basisadres van de site (Instellingen > Vindbaarheid).'),

@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.5.8 — 2026-12-12 — Overzicht met kengetallen en zoeken in het nieuwe CRM
+
+- Het overzicht toont wat vandaag aandacht vraagt, de komende vertrekken met bezetting en de laatste wijzigingen aan aanmeldingen. Een reisleider ziet zijn eigen vertrekken met het venster voor bijzondere gegevens.
+- Zoeken in de kopbalk: één zoekterm over aanmeldingen, deelnemers, reizen, reisleiders, pagina's, blog, vragen en gebruikers, per onderdeel alleen wat de rol mag zien.
+
+Nieuwe stack: `/api/overzicht` met register `DashboardTiles` en `/api/zoeken` met register `SearchSources` (andere domeinen voegen eigen tegels en bronnen toe), scherm Overzicht, zoekveld en resultatenpagina. Leesmethoden in `BookingDirectory`, `PersonDirectory` en `TripDirectory`.
+
+## 1.5.7 — 2026-12-12 — Deelnemerslijsten per vertrek in het nieuwe CRM
+
+- Deelnemerslijsten per vertrek als Excel-bestand, met bijzondere gegevens per categorie. Een reisleider ziet alleen de eigen vertrekken en kan identiteit en gezondheid alleen kiezen in het venster rond het vertrek (instelbaar bij Instellingen > Reisleider).
+
+Nieuwe stack: `/api/deelnemerslijsten` en `/api/deelnemerslijsten/{reis}.xlsx` (recht `export.deelnemers`), scherm Deelnemerslijsten, instellingengroep Reisleider (`guide_window_days_before`/`after`), `BookingDirectory` en `PersonExportReader` als leesingang voor andere domeinen. Exports in het auditlog per categorie, 30 per 10 minuten per gebruiker, maximaal 1000 regels.
+
+## 1.5.6 — 2026-12-12 — Betaalherinneringen en betaalpagina in het nieuwe CRM
+
+- Op de betalingenpagina van een aanmelding staat de knop Herinnering sturen, met de geschiedenis van eerdere herinneringen. Staat Mollie aan, dan bevat de mail een betaallink.
+- Optioneel stuurt het systeem elke ochtend zelf herinneringen aan wie te laat is (Instellingen > Betalingen > Herinneringen; standaard uit).
+- Reizigers kunnen via de betaallink online betalen op een eigen pagina.
+
+Nieuwe stack: migratie 0090 (`payment_reminders`, geen adres of mailtekst), `PaymentReminders` (verzenden onder de
+aanmeldingsvergrendeling, minimale afstand, maximum per termijn), commando `payments:remind` (dagelijks 08:00),
+`POST /api/betalingen/{aanmelding}/herinnering`, instellingen `payment_reminder_*`. Het betalingenoverzicht leest
+expliciete kolommen in plaats van `bookings.*`. SPA: openbare routes `/betalen/:link` en `/betalen/:link/klaar`;
+nginx stuurt alleen de uuid-vorm naar de SPA.
+
+## 1.5.5 — 2026-12-12 — Cache die opruimt, livegang-regel en blok voor aanmelden en betalingen
+
+- Migratie 0030 maakt de cache-tabellen; de compose-stack en `.env.example` gebruiken `database` als cache-store (het file-stuurprogramma ruimt verlopen items niet op).
+- Livegang-controle, groep Server: regel Cache, open zolang `CACHE_STORE` op `file` staat.
+- `docs/omzetting/migratienummers.md`: blok 0019-0029 is voor contact, aanmelden, betalingen en Mollie.
+- Smoke-test: de controles op de oude app falen nu ook bij een mislukte aanvraag.
+
+## 1.5.4 — 2026-12-12 — Publieke lees-API voor pagina's, blog, FAQ en doorverwijzingen
+
+- De openbare lees-API van de nieuwe stack bevat nu ook pagina's, blog, veelgestelde vragen, menu's, koppen van lijstpagina's, de sitemap, zoeken en de doorverwijzingen. De website kan hiermee straks al zijn inhoud uit de nieuwe stack halen.
+
+- `/api/public/paginas?pad=`, `/blog`, `/blog/kenmerken`, `/blog/selectie?slugs=`, `/blog/bericht/{adres}`,
+  `/blog/term/{categorie|tag}/{adres}`, `/faq`, `/menus`, `/lijstkoppen`, `/site`, `/sitemap`, `/zoeken?q=`,
+  `/doorverwijzing?pad=` en `POST /doorverwijzing/treffer`.
+- Alleen gepubliceerde inhoud in de gepubliceerde stand (nooit het concept); een gepland blogbericht blijft verborgen tot
+  zijn datum. Instellingen alleen uit een vaste lijst zonder geheimen. Zelfde limiet en cache als het reisaanbod.
+
 ## 1.5.3 — 2026-12-12 — WordPress-import neemt de homepage over
 
 `avanta:import-wordpress` importeert nu ook de vaste delen van de homepage van de huidige site: de slider (met de

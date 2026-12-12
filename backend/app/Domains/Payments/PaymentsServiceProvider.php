@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLabels;
 use App\Domains\Settings\SettingsRegistry;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -18,7 +19,18 @@ class PaymentsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->make(SettingsRegistry::class)->add(PaymentSettings::group());
+        if ($this->app->runningInConsole()) {
+            $this->commands([RemindPaymentsCommand::class]);
+        }
+        // Every morning; the command itself does nothing while Betaalherinneringen is switched off.
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule
+            ->command(RemindPaymentsCommand::class)
+            ->dailyAt('08:00')
+            ->timezone('Europe/Amsterdam')
+            ->withoutOverlapping());
         RateLimiter::for('payments', fn (Request $request): Limit => Limit::perMinute(120)->by($this->userKey($request)));
+        // A reminder sends a mail: at most twenty per ten minutes per user.
+        RateLimiter::for('payments-remind', fn (Request $request): Limit => Limit::perMinutes(10, 20)->by($this->userKey($request)));
         // An export reads up to 5,000 bookings: ten per ten minutes per user.
         RateLimiter::for('payments-export', fn (Request $request): Limit => Limit::perMinutes(10, 10)->by($this->userKey($request)));
         // Public payment pages: per visitor (the real address through the site token, see VisitorAddress).
@@ -28,6 +40,7 @@ class PaymentsServiceProvider extends ServiceProvider
             'payment.registered' => 'Betaling geregistreerd',
             'payment.charge_added' => 'Bedrag toegevoegd bij een aanmelding',
             'payment.charge_removed' => 'Bedrag weggehaald bij een aanmelding',
+            'payment.reminder_sent' => 'Betaalherinnering gestuurd',
             'payment.exported' => 'Betaaloverzicht geëxporteerd (.xlsx)',
         ]));
     }

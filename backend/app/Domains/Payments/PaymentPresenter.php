@@ -20,6 +20,7 @@ final class PaymentPresenter
         private readonly PaymentLedger $ledger,
         private readonly UserDirectory $users,
         private readonly OnlinePayments $online,
+        private readonly PaymentReminders $reminders,
     ) {}
 
     /**
@@ -30,10 +31,12 @@ final class PaymentPresenter
         $lines = $this->ledger->lines($booking);
         $summary = $this->ledger->summary($booking, $lines);
         $all = $lines['charges']->concat($lines['removed']);
+        $reminderLines = PaymentReminder::query()->where('booking_id', $booking->id)->orderByDesc('created_at')->orderByDesc('id')->limit(50)->get();
         $names = $this->users->namesFor([
             ...$all->map(fn (BookingCharge $charge): ?string => $charge->created_by)->all(),
             ...$lines['removed']->map(fn (BookingCharge $charge): ?string => $charge->removed_by)->all(),
             ...$lines['payments']->map(fn (Payment $payment): ?string => $payment->created_by)->all(),
+            ...$reminderLines->map(fn (PaymentReminder $reminder): ?string => $reminder->created_by)->all(),
         ]);
         $name = fn (?string $id): ?string => $id === null ? null : ($names[$id] ?? 'Verwijderde gebruiker');
 
@@ -62,6 +65,17 @@ final class PaymentPresenter
                     'created_at' => $line->created_at->toIso8601String(),
                     'paid_at' => $line->paid_at?->toIso8601String(),
                 ])->values()->all(),
+            ],
+            'reminders' => [
+                'can_send' => $this->reminders->canSend(),
+                'items' => $reminderLines
+                    ->map(fn (PaymentReminder $reminder): array => [
+                        'id' => $reminder->id,
+                        'kind' => $reminder->kind,
+                        'trigger' => $reminder->trigger,
+                        'created_at' => $reminder->created_at->toIso8601String(),
+                        'created_by_name' => $name($reminder->created_by),
+                    ])->values()->all(),
             ],
             'payments' => $lines['payments']->map(fn (Payment $payment): array => [
                 'id' => $payment->id,

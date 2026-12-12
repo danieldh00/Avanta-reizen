@@ -82,6 +82,7 @@ class GoLiveCheckTest extends TestCase
         ApiContract::assertMatches($response, 'golive.show');
         $this->assertSame([
             'Servertaken gedaan' => 'klaar',
+            'Cache' => 'klaar',
             'Captcha op de formulieren' => 'open',
             'Iedereen met bijzondere gegevens heeft tweestapsverificatie' => 'open',
             'Tweestapsverificatie verplicht' => 'open',
@@ -124,6 +125,17 @@ class GoLiveCheckTest extends TestCase
             ->assertJsonPath('open', 1)
             ->assertJsonPath('groups.1.checks.2.detail', 'Verplicht voor iedereen.')
             ->assertJsonPath('groups.3.checks.0.detail', 'Nu test.example.com; zet het op de dag van de overstap op https://www.avantareizen.nl.');
+    }
+
+    public function test_the_file_cache_driver_is_an_open_line(): void
+    {
+        $admin = User::factory()->role(Role::Administrator)->create();
+
+        config(['cache.default' => 'file']);
+        $this->assertSame('open', $this->states($admin)['Cache']);
+
+        config(['cache.default' => 'database']);
+        $this->assertSame('klaar', $this->states($admin)['Cache']);
     }
 
     public function test_other_domains_add_lines_and_groups_with_the_same_title_are_joined(): void

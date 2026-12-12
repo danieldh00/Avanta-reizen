@@ -79,4 +79,10 @@ final class PersonDirectory
             ->whereRaw('lower(first_names) = ?', [mb_strtolower(trim($firstNames))])
             ->whereRaw('lower(last_name) = ?', [mb_strtolower(trim($lastName))]));
     }
+
+    /** The number of persons marked as a possible duplicate (for the overview). */
+    public function duplicateCount(): int
+    {
+        return Person::query()->whereNotNull('duplicate_of')->count();
+    }
 }

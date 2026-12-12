@@ -16,8 +16,11 @@ import {
   postTermDetailSchema,
   postTermListSchema,
 } from '../cms';
+import { overviewSchema } from '../overview';
 import { pageListSchema } from '../pages';
+import { participantListsSchema } from '../participant-lists';
 import { postListSchema } from '../posts';
+import { searchSchema } from '../search';
 import { messagePageSchema, messageResponseSchema } from '../messages';
 import { bookingPaymentsResponseSchema, paymentPageSchema } from '../payments';
 import { statusSchema } from '../system';
@@ -43,8 +46,11 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'cms.post-terms.index': postTermListSchema,
   'cms.post-terms.show': postTermDetailSchema,
   'identity.user': sessionUserSchema,
+  'overview.show': overviewSchema,
   'pages.index': pageListSchema,
+  'participant-lists.index': participantListsSchema,
   'posts.index': postListSchema,
+  'search.show': searchSchema,
   'messages.index': messagePageSchema,
   'messages.show': messageResponseSchema,
   'payments.index': paymentPageSchema,

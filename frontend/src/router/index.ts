@@ -28,6 +28,19 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/betalen/:link',
+    name: 'pay',
+    component: () => import('@/views/pay/PayView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/betalen/:link/klaar',
+    name: 'pay-returned',
+    component: () => import('@/views/pay/PayView.vue'),
+    props: { returned: true },
+    meta: { public: true },
+  },
+  {
     path: '/wachtwoord-vergeten',
     name: 'forgot-password',
     component: () => import('@/views/ForgotPasswordView.vue'),
@@ -45,7 +58,7 @@ const routes: RouteRecordRaw[] = [
     path: '/app',
     component: () => import('@/views/CrmLayout.vue'),
     children: [
-      { path: '', name: 'overview', component: () => import('@/views/CrmOverviewView.vue') },
+      { path: '', name: 'overview', component: () => import('@/views/overview/OverviewView.vue') },
       // Every user's own account; no right needed.
       {
         path: 'account',
