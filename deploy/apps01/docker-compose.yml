@@ -146,3 +146,5 @@ secrets:
     file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/app_key
   backup_key:
     file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/backup_key
+  site_token:
+    file: ${SECRETS_DIR:?zet SECRETS_DIR in .env}/site_token

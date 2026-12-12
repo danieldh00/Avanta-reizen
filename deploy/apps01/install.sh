@@ -113,6 +113,8 @@ unset app_db_password
 [ -s "$secrets_dir/app_key" ] || write_secret app_key "base64:$(openssl rand -base64 32 | tr -d '\n')"
 # Wachtwoord van de back-ups van de nieuwe stack (service backup); kopie in de wachtwoordkluis, zie ops/README.md.
 [ -s "$secrets_dir/backup_key" ] || write_secret backup_key "$(openssl rand -hex 32)"
+# Gedeeld geheim tussen de publieke site en de API (X-Avanta-Site-Token); de site gebruikt de API als SITE_API_URL in .env staat.
+[ -s "$secrets_dir/site_token" ] || write_secret site_token "$(openssl rand -hex 32)"
 # nginx luistert op 3400 en neemt de alias avanta-app in het tunnelnetwerk over (de tunnelregel blijft gelijk); zijn
 # eigen poort op de host is willekeurig vrij, de scripts praten via APP_PORT rechtstreeks met de bestaande app.
 for setting in "SECRETS_DIR=$secrets_dir" "WEB_PORT=3400" "WEB_HOST_PORT="; do

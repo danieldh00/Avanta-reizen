@@ -10,6 +10,8 @@ const path = require('node:path');
 const net = require('node:net');
 const { createDatabase } = require('./database/db');
 const { createSiteRouter } = require('./site/routes');
+const { isReservedPath } = require('./site/redirects');
+const { PublicApiError } = require('./site/api/public-api-client');
 const { createBookingRouter } = require('./booking/routes');
 const { createAccountRouter } = require('./account/routes');
 const { createContactForm } = require('./contact/routes');
@@ -129,7 +131,9 @@ function createApp(options) {
   // Alle diensten (instellingen, logboek, mail, back-ups, bewaking, …) staan in `services.js`. `app.locals` geeft ze
   // door aan `start()` en aan de tests.
   const services = createServices(options);
-  const { vault, settings, appLog, captcha, passwordCheck, menus, systemUpdate, redirects, mediaDir, mediaLibrary, imageFormats, mailer, notifications, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, listHeaders, accounts } = services;
+  const { vault, settings, appLog, captcha, passwordCheck, menus, systemUpdate, redirects, mediaDir, mediaLibrary, imageFormats, mailer, notifications, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, listHeaders: databaseListHeaders, accounts, publicSite } = services;
+  // De publieke site leest uit de Laravel-API als `PUBLIC_API_URL` staat (`site/api/`), anders uit de eigen database.
+  const listHeaders = publicSite ? publicSite.listHeaders : databaseListHeaders;
   Object.assign(app.locals, { services, settings, appLog, captcha, passwordCheck, menus, systemUpdate, redirects, mediaLibrary, mailer, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders, infobriefSender, accounts });
   app.disable('x-powered-by');
   const trustedProxy = parseTrustProxy(options.trustProxy ?? process.env.TRUST_PROXY);
@@ -155,7 +159,7 @@ function createApp(options) {
         appLog.warn('traag', `${req.method} ${normalizePath(req.originalUrl)} ${res.statusCode} in ${Math.round(durationMs)} ms`, { requestId, durationMs });
       }
     });
-    runWithContext({ requestId }, next);
+    runWithContext({ requestId, visitorIp: req.ip }, next);
   });
 
   // Gezondheid voor Docker en het updatescript; de versie alleen voor verzoeken van binnen de server (`system/health.js`).
@@ -166,12 +170,13 @@ function createApp(options) {
     try {
       await settings.ready();
       await listHeaders.load();
-      res.locals.site = siteSettingsOf(settings);
-      // HSTS-preload pas hier, met de geladen waarden uit Beheer (zie `hstsValue`).
-      if (req.secure) res.set('Strict-Transport-Security', hstsValue(req, settings));
       // Express routeert hoofdletterongevoelig, dus ook `/APP/…` is het CRM: dat blijft altijd noindex.
       const lowerPath = req.path.toLowerCase();
       const inCrm = lowerPath.startsWith('/app/') || lowerPath === '/app';
+      // Op de publieke site komen de instellingen uit de API; het CRM houdt die van Beheer.
+      res.locals.site = siteSettingsOf(publicSite && !inCrm ? await publicSite.siteSettings() : settings);
+      // HSTS-preload pas hier, met de geladen waarden uit Beheer (zie `hstsValue`).
+      if (req.secure) res.set('Strict-Transport-Security', hstsValue(req, settings));
       if (res.locals.site.indexable && !inCrm) res.removeHeader('X-Robots-Tag');
       // Statistieken alleen op de publieke site en alleen met een actieve ID; het CRM blijft op de standaardpolicy.
       // Clarity ook niet op Mijn Avanta, het aanmeldformulier en online betalen (`clarityAllowedOn`).
@@ -184,12 +189,24 @@ function createApp(options) {
       if (res.locals.site.captchaSiteKey) res.set('Content-Security-Policy', captchaCspWith(res.get('Content-Security-Policy')));
       return next();
     } catch (error) {
+      // Geen antwoord van de API: de foutpagina tekent met de instellingen van Beheer (nooit zonder `site`).
+      if (!res.locals.site) res.locals.site = siteSettingsOf(settings);
       return next(error);
     }
   });
 
   // Menu's van de site uit het CRM (`cms/menus.js`), één keer geladen; lukt dat niet, dan toont de site het vaste menu.
-  app.use(async (_req, res, next) => {
+  app.use(async (req, res, next) => {
+    if (publicSite && !/^\/app(\/|$)/i.test(req.path)) {
+      // Menu's uit de API: lukt dat niet, dan toont de site een foutpagina (geen verouderd of leeg menu).
+      try {
+        await publicSite.menus.ready();
+        res.locals.site.menus = publicSite.menus.current();
+        return next();
+      } catch (error) {
+        return next(error);
+      }
+    }
     try {
       await menus.ready();
     } catch (error) {
@@ -208,7 +225,8 @@ function createApp(options) {
   app.use(maintenanceGuard(() => currentContext().maintenance));
 
   // Doorverwijzingen uit Beheer (oude adressen naar nieuwe), vóór de statische bestanden en de site.
-  app.use(redirects.middleware);
+  // Met de API-bron zoekt de 404-afhandeling ze pas op als er geen zichtbare inhoud op het pad is (zie onderaan).
+  if (!publicSite) app.use(redirects.middleware);
 
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send(seo.robotsTxt(res.locals.site));
@@ -249,11 +267,23 @@ function createApp(options) {
   app.use(createBookingRouter({ db: options.db, vault, formKey, notifications, captcha, now: options.now, listHeaders, prefill: accountRouter.prefillFor, customerFor: accountRouter.customerFor }));
   app.use(accountRouter);
   const contactForm = createContactForm({ db: options.db, formKey, notifications, captcha, now: options.now });
-  app.use(createSiteRouter({ db: options.db, contactForm, listHeaders }));
+  app.use(createSiteRouter({ db: options.db, contactForm, listHeaders, content: publicSite ? publicSite.content : undefined }));
 
   // 404: telt mee in de 404-lijst van Beheer; altijd noindex (kop en renderPage zonder indexable), met een canonical
   // naar het gevraagde pad.
-  app.use((req, res) => {
+  app.use(async (req, res, next) => {
+    try {
+      // Met de API-bron pas hier (na de zichtbare inhoud) zoeken naar een doorverwijzing: een gepland bericht houdt zo zijn 301.
+      const found = publicSite && (req.method === 'GET' || req.method === 'HEAD') && !isReservedPath(req.path) ? await publicSite.redirectFor(req.path) : null;
+      if (found) {
+        const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+        res.set('Cache-Control', found.status === 301 ? 'private, max-age=300' : 'no-store');
+        return res.redirect(found.status, found.to.includes('?') || !query ? found.to : found.to + query);
+      }
+    } catch (error) {
+      // Een storing of limiet van de API bij het zoeken naar een doorverwijzing maakt van een onbekend adres geen 503.
+      if (!(error instanceof PublicApiError)) return next(error);
+    }
     redirects.recordNotFound(req);
     res.set('X-Robots-Tag', 'noindex, nofollow');
     res.status(404).send(renderPage({
@@ -264,6 +294,7 @@ function createApp(options) {
       header: renderPageHeader({ title: 'Pagina niet gevonden' }),
       body: html`<div class="container section"><p>Deze pagina bestaat niet (meer). Bekijk <a href="/reis/">ons reisaanbod</a> of ga naar de <a href="/">homepage</a>.</p></div>`,
     }));
+    return undefined;
   });
 
   // Express herkent een foutafhandelaar aan de vier parameters.
@@ -281,12 +312,14 @@ function createApp(options) {
     process.stderr.write(`[fout ${errorCode}] ${req.method} ${normalizePath(req.originalUrl)}${requestId ? ` verzoek ${requestId}` : ''}: ${described.name}: ${described.message}\n`);
     const debug = settings.get('debugMode') === true && req.user && roleHasRight(req.user.role, 'systeem');
     res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
-    res.status(500).send(renderPage({
-      title: 'Er ging iets mis',
+    // De inhoud komt uit de API en die geeft geen antwoord: 503 met een vriendelijke tekst, zonder iets van de API-kant.
+    const apiDown = error instanceof PublicApiError;
+    res.status(apiDown ? 503 : 500).send(renderPage({
+      title: apiDown ? 'Even niet beschikbaar' : 'Er ging iets mis',
       path: req.path,
       site: res.locals.site,
-      header: renderPageHeader({ title: 'Er ging iets mis' }),
-      body: html`<div class="container section"><p>Probeer het later opnieuw. Blijft het gebeuren, geef dan foutcode <strong>${errorCode}</strong> door.</p>
+      header: renderPageHeader({ title: apiDown ? 'Even niet beschikbaar' : 'Er ging iets mis' }),
+      body: html`<div class="container section"><p>${apiDown ? 'We kunnen de inhoud van deze pagina nu niet laden. Probeer het over een paar minuten opnieuw.' : 'Probeer het later opnieuw.'} Blijft het gebeuren, geef dan foutcode <strong>${errorCode}</strong> door.</p>
         ${debug ? html`<details class="debug-details" open><summary>Details (debugmodus)</summary>
           <p>${described.name}: ${described.message}${described.code ? ` (code ${described.code})` : ''}</p>
           <p>Verzoek ${requestId}, ${req.method} ${normalizePath(req.originalUrl)}</p>

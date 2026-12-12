@@ -18,7 +18,8 @@ final class PublicBlog
     /** Posts shown on a category or tag page. */
     public const TERM_POSTS_MAX = 500;
 
-    private const SUMMARY_LENGTH = 220;
+    /** Bytes of text a teaser shows when a post has no summary of its own (the length the public site always used). */
+    private const SUMMARY_BYTES = 197;
 
     public function __construct(private readonly PublicBlocks $blocks, private readonly PublicImages $images) {}
 
@@ -151,15 +152,21 @@ final class PublicBlog
     }
 
     /**
-     * The summary of a post: its own, or the start of the imported text without markup.
+     * The summary of a post: its own, or the start of the imported text without markup (same rules as the old site:
+     * the video link and [shortcodes] left out, 197 bytes, then " ..."), so lists look the same.
      */
     private function summary(Post $post): string
     {
         if ($post->excerpt !== '') {
             return $post->excerpt;
         }
-        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags(str_replace('<', ' <', mb_substr($post->body_html, 0, 4000)))));
+        $html = (string) preg_replace('~<a [^>]*>Bekijk de video</a>~u', '', mb_substr($post->body_html, 0, 6000));
+        $text = html_entity_decode(strip_tags((string) preg_replace('~<[^>]*(>|$)~u', ' ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace('/\[[^\]]{0,40}\]/u', '', mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 800))));
+        if ($text === '') {
+            return '';
+        }
 
-        return mb_strlen($text) > self::SUMMARY_LENGTH ? rtrim(mb_substr($text, 0, self::SUMMARY_LENGTH)).'…' : $text;
+        return mb_strcut($text, 0, self::SUMMARY_BYTES).' ...';
     }
 }
