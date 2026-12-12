@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.9 — 2026-12-12 — Berichten via het contactformulier in het nieuwe CRM
+
+- In het nieuwe CRM staat het scherm Berichten: berichten via het contactformulier lezen, afhandelen met een notitie, weer openen en verwijderen.
+
+- Nieuwe stack: domein Contact met tabel `contact_messages` (migratie 0019), `POST /api/public/contact` (limiet,
+  honeypot, captcha, melding aan kantoor via de wachtrij) en `/api/berichten` (recht `berichten`) met scherm
+  `/app/berichten`; testdata `contact:demo`; `BookingMailText` heet nu `App\Domains\Mail\MailText`.
+
 ## 1.4.8 — 2026-12-12 — Publieke lees-API voor het reisaanbod
 
 - De nieuwe stack heeft een openbare lees-API voor de website: reizen, reistypes en landen en reisleiders. Daarmee kan de publieke site straks zijn gegevens uit de nieuwe stack halen in plaats van uit eigen queries.
