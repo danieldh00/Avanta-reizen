@@ -215,6 +215,23 @@ describe('GuidesView', () => {
     expect(wrapper.findAll('.photo-field')[1]?.text()).not.toContain('Kies een foto die klaar is.');
   });
 
+  it('keeps unsaved text when a photo changes', async () => {
+    setGuidePhoto.mockResolvedValueOnce(detail({ portrait: null }));
+    const { wrapper } = await mountAt(`/app/reisleiders/${MARTIJN}`);
+    const quote = wrapper.findAll('.form-field').find((candidate) => candidate.text().startsWith('Citaat'));
+    await quote?.find('input').setValue('Nog niet opgeslagen');
+
+    await wrapper
+      .findAll('.photo-field')[0]
+      ?.findAll('button')
+      .find((b) => b.text() === 'Geen foto')
+      ?.trigger('click');
+    await flushPromises();
+    expect(setGuidePhoto).toHaveBeenCalledWith(MARTIJN, 'portret', null);
+    expect(quote?.find('input').element.value).toBe('Nog niet opgeslagen');
+    expect(wrapper.findAll('.photo-field')[0]?.text()).toContain('Nog geen foto.');
+  });
+
   it('changes the gallery and shows why it was refused', async () => {
     getGuide.mockResolvedValue(detail({ gallery: [PHOTO, { ...PHOTO, id: 'm2', title: 'Meer' }] }));
     setGuideGallery.mockResolvedValueOnce(detail({ gallery: [{ ...PHOTO, id: 'm2', title: 'Meer' }, PHOTO] }));

@@ -163,7 +163,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
           />
         </template>
       </form>
-      <GuidePhotos v-if="guide" :guide="guide" @changed="show" />
+      <GuidePhotos v-if="guide" :guide="guide" @changed="guide = $event" />
     </div>
     <template #actions>
       <ActionBar>
