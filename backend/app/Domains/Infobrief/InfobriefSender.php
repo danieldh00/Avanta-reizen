@@ -1,0 +1,251 @@
+<?php
+
+namespace App\Domains\Infobrief;
+
+use App\Domains\Mail\MailFailure;
+use App\Domains\Mail\MailHostRejected;
+use App\Domains\Settings\SettingsService;
+use App\Domains\Trips\TripDirectory;
+use App\Support\Html\HtmlSanitizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+
+/**
+ * Starts, continues and finishes the mailing of an infobrief. Starting happens once, under a row lock: the recipients
+ * are fixed at that moment (one row per booking and role) and one queue job per recipient is planned, spread over the
+ * minutes at the pace of the setting `infobrief_per_minute`. A recipient is claimed by the job with one UPDATE
+ * (wachtrij → bezig), so a job that runs twice, or a retry that overlaps, never sends twice.
+ */
+final class InfobriefSender
+{
+    /** A recipient that stays "bezig" longer than this many minutes is "onzeker": the worker stopped in the middle. */
+    public const STALE_MINUTES = 15;
+
+    private const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+
+    public function __construct(
+        private readonly RecipientResolver $resolver,
+        private readonly SettingsService $settings,
+        private readonly TripDirectory $trips,
+    ) {}
+
+    /**
+     * Fixes the recipients and plans the jobs. Returns false when the infobrief is not (any more) a draft; throws
+     * InfobriefNotSendable when it cannot be sent as it is.
+     *
+     * @throws InfobriefNotSendable
+     */
+    public function start(string $infobriefId, string $actorId): bool
+    {
+        $queued = DB::transaction(function () use ($infobriefId, $actorId): ?array {
+            $infobrief = Infobrief::query()->whereKey($infobriefId)->lockForUpdate()->first();
+            if ($infobrief === null || $infobrief->status !== InfobriefStatus::Draft) {
+                return null;
+            }
+            if (trim($infobrief->subject) === '') {
+                throw new InfobriefNotSendable('Vul een onderwerp in.');
+            }
+            if (! HtmlSanitizer::hasText($infobrief->body_html)) {
+                throw new InfobriefNotSendable('Schrijf eerst de tekst van de infobrief.');
+            }
+            $resolved = $this->resolver->resolve($infobrief);
+            if ($resolved['too_many']) {
+                throw new InfobriefNotSendable('Deze reis heeft meer dan '.RecipientResolver::MAX_BOOKINGS.' aanmeldingen; zo\'n mailing verstuurt het CRM niet in één keer.');
+            }
+            if (RecipientResolver::counts($resolved['list'])['total'] === 0) {
+                throw new InfobriefNotSendable('Er is niemand om de infobrief naar te sturen.');
+            }
+            $now = CarbonImmutable::now();
+            $ids = [];
+            foreach ($resolved['list'] as $item) {
+                $recipient = new InfobriefRecipient(['booking_id' => $item['booking_id'], 'role' => $item['role'],
+                    'status' => $item['status'], 'note' => $item['note']]);
+                $recipient->infobrief_id = $infobrief->id;
+                $recipient->save();
+                if ($item['status'] === RecipientStatus::Queued) {
+                    $ids[] = $recipient->id;
+                }
+            }
+            $infobrief->status = InfobriefStatus::Sending;
+            $infobrief->sent_by = $actorId;
+            $infobrief->send_started_at = $now;
+            $infobrief->save();
+
+            return $ids;
+        });
+        if ($queued === null) {
+            return false;
+        }
+        $this->dispatch($infobriefId, $queued);
+
+        return true;
+    }
+
+    /**
+     * Plans the jobs of the given recipients, `infobrief_per_minute` per minute, after the commit.
+     *
+     * @param  list<string>  $recipientIds
+     */
+    public function dispatch(string $infobriefId, array $recipientIds): void
+    {
+        $perMinute = max(1, (int) $this->settings->get('infobrief_per_minute'));
+        foreach ($recipientIds as $index => $recipientId) {
+            SendInfobriefMail::dispatch($infobriefId, $recipientId)->delay(now()->addMinutes(intdiv($index, $perMinute)))->afterCommit();
+        }
+    }
+
+    /**
+     * Sends the mail of one recipient. Claims the row first; whoever does not get the claim does nothing.
+     */
+    public function sendOne(string $infobriefId, string $recipientId): void
+    {
+        $claimed = InfobriefRecipient::query()->whereKey($recipientId)->where('infobrief_id', $infobriefId)
+            ->where('status', RecipientStatus::Queued->value)
+            ->update(['status' => RecipientStatus::Busy->value, 'updated_at' => now()]);
+        if ($claimed !== 1) {
+            return;
+        }
+        $recipient = InfobriefRecipient::query()->find($recipientId);
+        $infobrief = Infobrief::query()->find($infobriefId);
+        if ($recipient === null || $infobrief === null) {
+            return;
+        }
+        $this->finish($recipient, $this->deliver($infobrief, $recipient));
+        $this->finalize($infobriefId);
+    }
+
+    /**
+     * A test mail of the draft to the address of the user, never to a recipient. Throws what the mailer throws.
+     */
+    public function sendTest(Infobrief $infobrief, string $to, string $callName): void
+    {
+        Notification::sendNow((new AnonymousNotifiable)->route('mail', $to), $this->notification($infobrief, RecipientRole::Participant, $callName, true));
+    }
+
+    /**
+     * The mail as the recipient gets it, for the preview and the test mail.
+     */
+    public function notification(Infobrief $infobrief, RecipientRole $role, string $callName, bool $test = false): InfobriefNotification
+    {
+        $trip = $this->trips->summariesFor([$infobrief->trip_id])[$infobrief->trip_id] ?? null;
+        $date = $trip === null ? null : CarbonImmutable::parse($trip['departure_date']);
+        $departure = $date === null ? '' : $date->day.' '.self::MONTHS[$date->month - 1].' '.$date->year;
+
+        return new InfobriefNotification(
+            $infobrief->subject,
+            MailHtml::prepare($infobrief->body_html, (string) $this->settings->get('site_url')),
+            $trip['title'] ?? '',
+            $departure,
+            $role,
+            $callName,
+            $test,
+        );
+    }
+
+    /**
+     * Puts recipients that are "wachtrij" or "mislukt" back in the queue and plans their jobs again (retry of what
+     * failed, or restart of jobs that got lost). "onzeker" is never sent again on its own. Returns the number.
+     */
+    public function retry(string $infobriefId): int
+    {
+        $ids = DB::transaction(function () use ($infobriefId): array {
+            $infobrief = Infobrief::query()->whereKey($infobriefId)->lockForUpdate()->first();
+            if ($infobrief === null || $infobrief->status === InfobriefStatus::Draft) {
+                return [];
+            }
+            InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Failed->value)
+                ->update(['status' => RecipientStatus::Queued->value, 'note' => '', 'updated_at' => now()]);
+            $infobrief->status = InfobriefStatus::Sending;
+            $infobrief->send_finished_at = null;
+            $infobrief->save();
+
+            return InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
+                ->orderBy('created_at')->orderBy('id')->pluck('id')->all();
+        });
+        if ($ids === []) {
+            $this->finalize($infobriefId);
+
+            return 0;
+        }
+        /** @var list<string> $ids */
+        $this->dispatch($infobriefId, $ids);
+
+        return count($ids);
+    }
+
+    /**
+     * Turns recipients that were "bezig" for too long into "onzeker", then closes infobrieven that have nothing left.
+     * Returns the number of recipients changed.
+     */
+    public function sweep(): int
+    {
+        $count = InfobriefRecipient::query()->where('status', RecipientStatus::Busy->value)
+            ->where('updated_at', '<', now()->subMinutes(self::STALE_MINUTES))
+            ->update(['status' => RecipientStatus::Uncertain->value, 'note' => 'De mail werd verstuurd toen de verwerking stopte; controleer of hij is aangekomen.', 'updated_at' => now()]);
+        foreach (Infobrief::query()->where('status', InfobriefStatus::Sending->value)->pluck('id')->all() as $id) {
+            if (is_string($id)) {
+                $this->finalize($id);
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Marks the infobrief as sent when no recipient is waiting or busy any more.
+     */
+    public function finalize(string $infobriefId): void
+    {
+        DB::transaction(function () use ($infobriefId): void {
+            $infobrief = Infobrief::query()->whereKey($infobriefId)->lockForUpdate()->first();
+            if ($infobrief === null || $infobrief->status !== InfobriefStatus::Sending) {
+                return;
+            }
+            $open = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)
+                ->whereIn('status', [RecipientStatus::Queued->value, RecipientStatus::Busy->value])->exists();
+            if (! $open) {
+                $infobrief->status = InfobriefStatus::Sent;
+                $infobrief->send_finished_at = CarbonImmutable::now();
+                $infobrief->save();
+            }
+        });
+    }
+
+    /**
+     * @return array{status: RecipientStatus, note: string}
+     */
+    private function deliver(Infobrief $infobrief, InfobriefRecipient $recipient): array
+    {
+        $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
+        if ($address === null) {
+            return ['status' => RecipientStatus::Skipped, 'note' => 'geen bruikbaar e-mailadres meer'];
+        }
+        try {
+            Notification::sendNow((new AnonymousNotifiable)->route('mail', $address['email']),
+                $this->notification($infobrief, $recipient->role, $address['call_name']));
+        } catch (\Throwable $error) {
+            // Only the class in the log: the message of a mailer can hold the address.
+            logger()->warning('Infobrief mail failed.', ['recipient' => $recipient->id, 'error' => $error::class]);
+
+            return ['status' => RecipientStatus::Failed, 'note' => $error instanceof TransportExceptionInterface
+                || $error instanceof MailHostRejected ? Str::limit(MailFailure::advice($error), 290, '') : 'De mail kon niet worden verstuurd.'];
+        }
+
+        return ['status' => RecipientStatus::Sent, 'note' => ''];
+    }
+
+    /**
+     * @param  array{status: RecipientStatus, note: string}  $result
+     */
+    private function finish(InfobriefRecipient $recipient, array $result): void
+    {
+        $recipient->status = $result['status'];
+        $recipient->note = $result['note'];
+        $recipient->sent_at = $result['status'] === RecipientStatus::Sent ? CarbonImmutable::now() : null;
+        $recipient->save();
+    }
+}

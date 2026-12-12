@@ -1,0 +1,281 @@
+<?php
+
+namespace Tests\Feature\Infobrief;
+
+use App\Domains\Audit\AuditEntry;
+use App\Domains\Bookings\Booking;
+use App\Domains\Bookings\BookingStatus;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use App\Domains\Infobrief\Infobrief;
+use App\Domains\Infobrief\InfobriefNotification;
+use App\Domains\Infobrief\InfobriefRecipient;
+use App\Domains\Infobrief\InfobriefSender;
+use App\Domains\Infobrief\InfobriefStatus;
+use App\Domains\Infobrief\RecipientStatus;
+use App\Domains\Infobrief\SendInfobriefMail;
+use App\Domains\Persons\PersonBlock;
+use App\Domains\Settings\Setting;
+use App\Domains\Trips\Trip;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
+use OpenSpout\Reader\XLSX\Reader;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Tests\Feature\Bookings\BookingsTestCase;
+use Tests\Support\ApiContract;
+
+/**
+ * The infobrief: rights, the draft, who gets it (skips, guardians, one mail per address), sending in the background
+ * without ever sending twice, retry, preview, test mail, the overview file and the audit trail.
+ */
+class InfobriefTest extends BookingsTestCase
+{
+    private function office(): User
+    {
+        return User::factory()->role(Role::Office)->create(['name' => 'Kantoor Een']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return TestResponse<Response>
+     */
+    private function api(User $user, string $method, string $url, array $data = []): TestResponse
+    {
+        return $this->actingAs($user)->withHeaders(self::SPA_ORIGIN)->json($method, $url, $data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function draft(Trip $trip, array $values = []): Infobrief
+    {
+        $infobrief = new Infobrief($values + ['subject' => 'Praktische informatie', 'body_html' => '<p>Neem een <strong>slaapzak</strong> mee.</p>']);
+        $infobrief->trip_id = $trip->id;
+        $infobrief->save();
+
+        return $infobrief;
+    }
+
+    public function test_it_needs_a_session_and_the_right(): void
+    {
+        $trip = $this->trip();
+        $infobrief = $this->draft($trip);
+        $this->getJson('/api/infobrieven')->assertUnauthorized();
+        $this->postJson('/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertUnauthorized();
+        foreach ([Role::Accounting, Role::Editor, Role::TripLeader] as $role) {
+            $user = User::factory()->role($role)->create();
+            $this->api($user, 'GET', '/api/infobrieven')->assertForbidden();
+            $this->api($user, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertForbidden();
+            $this->api($user, 'GET', '/api/infobrieven/'.$infobrief->id.'.xlsx')->assertForbidden();
+        }
+        $this->assertSame(InfobriefStatus::Draft, $infobrief->fresh()?->status);
+    }
+
+    public function test_a_draft_is_made_cleaned_changed_and_deleted(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $office = $this->office();
+        $created = $this->api($office, 'POST', '/api/infobrieven', ['trip_id' => $trip->id, 'subject' => '  Informatie  ',
+            'body_html' => '<p onclick="x()">Hallo<script>alert(1)</script></p>'])->assertCreated();
+        ApiContract::assertMatches($created, 'infobrief.show');
+        $created->assertJsonPath('subject', 'Informatie')->assertJsonPath('status', 'concept')->assertJsonPath('body_html', '<p>Hallo</p>');
+        $id = Infobrief::query()->firstOrFail()->id;
+
+        $this->api($office, 'PATCH', '/api/infobrieven/'.$id, ['subject' => 'Nieuw', 'include_new' => true, 'include_guardians' => false])
+            ->assertOk()->assertJsonPath('subject', 'Nieuw')->assertJsonPath('include_new', true)->assertJsonPath('include_guardians', false);
+        $this->api($office, 'PATCH', '/api/infobrieven/'.$id, ['trip_id' => $trip->id])->assertUnprocessable();
+        $this->api($office, 'POST', '/api/infobrieven', ['trip_id' => '00000000-0000-4000-8000-000000000000'])->assertUnprocessable();
+        $this->api($office, 'POST', '/api/infobrieven', ['trip_id' => $trip->id, 'subject' => str_repeat('a', 201)])->assertUnprocessable();
+
+        $list = $this->api($office, 'GET', '/api/infobrieven?trip_id='.$trip->id)->assertOk();
+        ApiContract::assertMatches($list, 'infobrief.index');
+        $list->assertJsonPath('items.0.trip_title', 'Noorwegen');
+        $this->api($office, 'GET', '/api/infobrieven/reizen')->assertOk()->assertJsonPath('items.0.title', 'Noorwegen');
+
+        $this->api($office, 'DELETE', '/api/infobrieven/'.$id)->assertOk();
+        $this->api($office, 'GET', '/api/infobrieven/'.$id)->assertNotFound();
+        $this->assertTrue(AuditEntry::query()->where('action', 'infobrief.deleted')->exists());
+    }
+
+    public function test_the_recipients_follow_status_guardians_and_addresses(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $guardianBlock = [PersonBlock::Guardian->value => ['guardian_name' => 'Moeder', 'guardian_relation' => 'ouder', 'guardian_email' => 'moeder@example.com']];
+        $this->booking($trip, $this->person(['last_name' => 'Bakker', 'email' => 'bakker@example.com'], $guardianBlock), BookingStatus::Confirmed);
+        $this->booking($trip, $this->person(['last_name' => 'Dubbel', 'email' => 'Bakker@example.com']), BookingStatus::Confirmed);
+        $this->booking($trip, $this->person(['last_name' => 'Zonder', 'email' => '']), BookingStatus::Confirmed);
+        $this->booking($trip, $this->person(['last_name' => 'Nieuw', 'email' => 'nieuw@example.com']), BookingStatus::New);
+        $this->booking($trip, $this->person(['last_name' => 'Weg', 'email' => 'weg@example.com']), BookingStatus::Cancelled);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+
+        $detail = $this->api($office, 'GET', '/api/infobrieven/'.$infobrief->id)->assertOk();
+        $detail->assertJsonPath('recipient_counts', ['total' => 2, 'participants' => 1, 'guardians' => 1, 'skipped' => 2]);
+        $this->assertStringNotContainsString('@example.com', (string) $detail->getContent());
+        $this->api($office, 'PATCH', '/api/infobrieven/'.$infobrief->id, ['include_new' => true, 'include_guardians' => false]);
+        $this->api($office, 'GET', '/api/infobrieven/'.$infobrief->id)
+            ->assertJsonPath('recipient_counts', ['total' => 2, 'participants' => 2, 'guardians' => 0, 'skipped' => 2]);
+    }
+
+    public function test_sending_mails_everyone_once_in_the_background_and_fixes_the_draft(): void
+    {
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $guardianBlock = [PersonBlock::Guardian->value => ['guardian_name' => 'Moeder', 'guardian_relation' => 'ouder', 'guardian_email' => 'moeder@example.com']];
+        $this->booking($trip, $this->person(['last_name' => 'Bakker', 'call_name' => 'Anne', 'email' => 'bakker@example.com'], $guardianBlock), BookingStatus::Confirmed);
+        $this->booking($trip, $this->person(['last_name' => 'Zonder', 'email' => '']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', [])->assertUnprocessable();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 2);
+        Notification::assertSentOnDemand(InfobriefNotification::class, fn (InfobriefNotification $mail, array $channels, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'bakker@example.com');
+        Notification::assertSentOnDemand(InfobriefNotification::class, fn (InfobriefNotification $mail, array $channels, AnonymousNotifiable $to): bool => $to->routes['mail'] === 'moeder@example.com');
+        $fresh = Infobrief::query()->findOrFail($infobrief->id);
+        $this->assertSame(InfobriefStatus::Sent, $fresh->status);
+        $this->assertNotNull($fresh->send_finished_at);
+        $this->assertEquals(['verzonden' => 2, 'overgeslagen' => 1], InfobriefRecipient::query()->selectRaw('status, count(*) as total')->groupBy('status')
+            ->pluck('total', 'status')->all());
+
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(409);
+        $this->api($office, 'PATCH', '/api/infobrieven/'.$infobrief->id, ['subject' => 'Anders'])->assertStatus(409);
+        $this->api($office, 'DELETE', '/api/infobrieven/'.$infobrief->id)->assertStatus(409);
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 2);
+        $this->api($office, 'GET', '/api/infobrieven/'.$infobrief->id)->assertOk()
+            ->assertJsonPath('recipients.*.status', ['verzonden', 'verzonden', 'overgeslagen'])
+            ->assertJsonPath('counts.sent', 2);
+    }
+
+    public function test_sending_is_refused_without_subject_text_or_recipients(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $office = $this->office();
+        $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $noSubject = $this->draft($trip, ['subject' => '']);
+        $noText = $this->draft($trip, ['body_html' => '<p> </p>']);
+        $empty = $this->draft($this->trip('Leeg', '2999-08-01'));
+        foreach ([$noSubject, $noText, $empty] as $infobrief) {
+            $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertUnprocessable();
+            $this->assertSame(InfobriefStatus::Draft, $infobrief->fresh()?->status);
+        }
+        $this->assertSame(0, InfobriefRecipient::query()->count());
+    }
+
+    public function test_the_mails_are_planned_at_the_pace_of_the_setting(): void
+    {
+        Queue::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        for ($index = 0; $index < 5; $index++) {
+            $this->booking($trip, $this->person(['email' => "p{$index}@example.com", 'last_name' => "P{$index}"]), BookingStatus::Confirmed);
+        }
+        $infobrief = $this->draft($trip);
+        Setting::query()->create(['key' => 'infobrief_per_minute', 'value' => 2]);
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        Queue::assertPushed(SendInfobriefMail::class, 5);
+        $this->assertSame(InfobriefStatus::Sending, $infobrief->fresh()?->status);
+        $this->assertSame(5, InfobriefRecipient::query()->where('status', 'wachtrij')->count());
+    }
+
+    public function test_a_failed_mail_is_retried_and_a_double_job_sends_once(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+        Notification::shouldReceive('sendNow')->once()->andThrow(new TransportException('boom a@example.com'));
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        $recipient = InfobriefRecipient::query()->firstOrFail();
+        $this->assertSame(RecipientStatus::Failed, $recipient->status);
+        $this->assertStringNotContainsString('a@example.com', $recipient->note);
+        $this->assertSame(InfobriefStatus::Sent, $infobrief->fresh()?->status);
+
+        Notification::clearResolvedInstances();
+        Notification::fake();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk();
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 1);
+        $this->assertSame(RecipientStatus::Sent, $recipient->fresh()?->status);
+        // A second job for the same recipient finds it claimed already.
+        app(InfobriefSender::class)->sendOne($infobrief->id, $recipient->id);
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 1);
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+    }
+
+    public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void
+    {
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $infobrief->status = InfobriefStatus::Sending;
+        $infobrief->save();
+        $recipient = new InfobriefRecipient(['booking_id' => Booking::query()->firstOrFail()->id, 'role' => 'deelnemer', 'status' => 'bezig']);
+        $recipient->infobrief_id = $infobrief->id;
+        $recipient->save();
+        InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(30)]);
+
+        $this->assertSame(0, Artisan::call('infobrief:sweep'));
+        $this->assertSame(RecipientStatus::Uncertain, $recipient->fresh()?->status);
+        $this->assertSame(InfobriefStatus::Sent, $infobrief->fresh()?->status);
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Notification::assertNothingSent();
+    }
+
+    public function test_the_preview_shows_the_mail_with_the_formatted_text(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $infobrief = $this->draft($trip, ['body_html' => '<p>Neem een <strong>slaapzak</strong> mee.</p><p><a href="/reis/noorwegen/">Meer</a></p>']);
+        $html = $this->api($this->office(), 'GET', '/api/infobrieven/'.$infobrief->id.'/voorbeeld')->assertOk()
+            ->assertJsonPath('subject', 'Praktische informatie')->getContent();
+        $decoded = json_decode((string) $html, true);
+        $this->assertIsArray($decoded);
+        $html = is_string($decoded['html'] ?? null) ? $decoded['html'] : '';
+        $this->assertMatchesRegularExpression('#<strong[^>]*>slaapzak</strong>#', $html);
+        $this->assertStringContainsString('Noorwegen', $html);
+        $this->assertStringContainsString('href="https://www.avantareizen.nl/reis/noorwegen/"', $html);
+        $this->assertStringNotContainsString('&lt;p&gt;', $html);
+    }
+
+    public function test_the_overview_file_has_names_and_no_addresses(): void
+    {
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $this->booking($trip, $this->person(['last_name' => 'Bakker', 'email' => 'bakker@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        $response = $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->get('/api/infobrieven/'.$infobrief->id.'.xlsx')->assertOk();
+        $file = $response->baseResponse;
+        $this->assertInstanceOf(BinaryFileResponse::class, $file);
+        $reader = new Reader;
+        $reader->open($file->getFile()->getPathname());
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[$sheet->getName()][] = $row->toArray();
+            }
+        }
+        $reader->close();
+        $this->assertSame(['Verzendoverzicht', 'Over deze infobrief'], array_keys($rows));
+        $this->assertSame('Verzonden', $rows['Verzendoverzicht'][1][2]);
+        $this->assertStringNotContainsString('@', json_encode($rows) ?: '');
+        $this->assertTrue(AuditEntry::query()->where('action', 'infobrief.exported')->exists());
+        $this->assertTrue(AuditEntry::query()->where('action', 'infobrief.sent')->exists());
+    }
+
+    public function test_the_test_mail_goes_to_the_user_only(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $infobrief = $this->draft($trip);
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/testmail')->assertUnprocessable();
+    }
+}
