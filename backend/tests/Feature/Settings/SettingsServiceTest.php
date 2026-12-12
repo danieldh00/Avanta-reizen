@@ -182,6 +182,6 @@ class SettingsServiceTest extends TestCase
     {
         $ids = array_map(fn (SettingGroup $group): string => $group->id, app(SettingsRegistry::class)->groups());
 
-        $this->assertSame(['organisatie', 'toegang', 'bewaartermijnen', 'reizen', 'vindbaarheid', 'e-mail', 'systeem', 'proef'], $ids);
+        $this->assertSame(['organisatie', 'toegang', 'bewaartermijnen', 'reizen', 'reisleider', 'vindbaarheid', 'e-mail', 'systeem', 'proef'], $ids);
     }
 }

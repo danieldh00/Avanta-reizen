@@ -29,7 +29,8 @@ async function submit(): Promise<void> {
       id="crm-search"
       v-model="term"
       class="search-field__input"
-      type="search"
+      type="text"
+      enterkeyhint="search"
       placeholder="Zoeken"
       maxlength="100"
     />
