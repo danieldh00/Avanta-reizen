@@ -17,6 +17,9 @@ final class SettingsRegistry
     /** @var array<string, SettingField> */
     private array $fields = [];
 
+    /** @var array<string, true> keys of internal settings (no screen, changed only by their own domain) */
+    private array $internal = [];
+
     public function add(SettingGroup $group): void
     {
         if (isset($this->groups[$group->id])) {
@@ -31,6 +34,25 @@ final class SettingsRegistry
             }
         }
         $this->groups[$group->id] = $group;
+    }
+
+    /**
+     * A setting without a screen: state that a domain keeps itself (e.g. which server tasks were ticked off by hand).
+     * It is read with SettingsService::get and changed only with SettingsService::updateInternal; the settings API
+     * never shows or changes it.
+     */
+    public function addInternal(SettingField $field): void
+    {
+        if (isset($this->fields[$field->key])) {
+            throw new LogicException("Setting {$field->key} is registered twice.");
+        }
+        $this->fields[$field->key] = $field;
+        $this->internal[$field->key] = true;
+    }
+
+    public function isInternal(string $key): bool
+    {
+        return isset($this->internal[$key]);
     }
 
     /**

@@ -160,7 +160,8 @@ Regels:
   chat of geheugen.
 - **Servertaken**: geef Daniël nooit losse servercommando's in de chat; zie `docs/WERKWIJZE.md`, *Servertaken en scripts*.
   Heeft een PR iets op de server nodig dat `install.sh` (draait bij elke update) niet zelf doet: één regel in
-  `HOST_TASKS` (`app/src/system/host-tasks.js`) én een functie `hosttask_<id>` + id in `deploy/apps01/servertaken.sh`;
+  `HOST_TASKS` (`app/src/system/host-tasks.js`) én in `tasks` van `backend/config/host-tasks.php` (nieuwe stack, zelfde
+  id), plus een functie `hosttask_<id>` + id in `deploy/apps01/servertaken.sh`;
   Daniël draait dan het vaste commando uit Beheer > Servertaken.
 - **Structuurcheck bij elke grote mijlpaal**: draai de skill `/structuurcheck` (typecontrole, architectuur, tests,
   beveiliging, beheer) zonder dat Daniël erom vraagt. Een grote mijlpaal is: de afronding van een pakket uit het

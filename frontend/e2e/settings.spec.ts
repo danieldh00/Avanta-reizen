@@ -68,4 +68,11 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expect(page.getByText(/stappen? open voor de livegang/)).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Beheer > Servertaken with the same login: the command and the list (nothing changed here).
+  await page.goto('/app/beheer/servertaken');
+  await expect(page.getByRole('heading', { name: 'Het vaste commando' })).toBeVisible();
+  await expect(page.getByText('TASKS_REF=')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });

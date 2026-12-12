@@ -19,7 +19,9 @@ Beheer > Systeem > Servertaken. Achtergrond: `docs/WERKWIJZE.md`, *Servertaken e
 1. **Id kiezen**: volgende vrije nummer + korte naam, formaat `NNN-kebab-case` (`/^[0-9]{3}-[a-z0-9-]{1,80}$/`).
    Een bestaande id verandert nooit; het hostscript onthoudt id's als gedaan.
 2. **`app/src/system/host-tasks.js`**: één regel onderaan `HOST_TASKS` met `id`, `title`, `description` (wat er
-   gebeurt en wat Daniël daarna nog met de hand moet doen) en `addedAt` (vandaag, `JJJJ-MM-DD`).
+   gebeurt en wat Daniël daarna nog met de hand moet doen) en `addedAt` (vandaag, `JJJJ-MM-DD`). Dezelfde regel
+   (met `added_at`) onderaan `tasks` in **`backend/config/host-tasks.php`** (Beheer > Servertaken van de nieuwe stack;
+   na het opruimen van `app/` is dat de enige lijst).
 3. **`deploy/apps01/servertaken.sh`**:
    - de id onderaan `HOST_TASK_IDS`;
    - een functie `hosttask_<id met underscores>` bij de andere taken. Eisen: idempotent (een tweede keer draaien
@@ -29,8 +31,9 @@ Beheer > Systeem > Servertaken. Achtergrond: `docs/WERKWIJZE.md`, *Servertaken e
    ```sh
    node --test tests/deploy-update.test.js
    cd app && node --test test/system-update.test.js
+   cd ../backend && php artisan test --filter=HostTasksTest
    ```
-   De test bewaakt dat beide lijsten gelijk zijn.
+   De tests bewaken dat de lijsten gelijk zijn.
 5. **Releasenotes**: `changes/<naam>.md` (de taak verschijnt in Beheer, dus `app/` is gewijzigd).
 6. **PR-tekst en melding aan Daniël**: noem de titel van de taak en zeg dat hij het vaste commando uit
    Beheer > Systeem > Servertaken moet draaien. Geen commando's uitschrijven.

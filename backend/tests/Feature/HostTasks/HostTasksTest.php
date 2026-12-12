@@ -1,0 +1,186 @@
+<?php
+
+namespace Tests\Feature\HostTasks;
+
+use App\Domains\Audit\AuditEntry;
+use App\Domains\HostTasks\HostTaskList;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use App\Domains\Settings\SettingsRegistry;
+use App\Domains\Settings\SettingsService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use InvalidArgumentException;
+use Tests\Support\ApiContract;
+use Tests\TestCase;
+
+/**
+ * Beheer > Servertaken: the list against the host script, the state from the host and by hand, rights and limits.
+ */
+class HostTasksTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SPA_ORIGIN = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'];
+
+    private string $statusDir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->statusDir = sys_get_temp_dir().'/avanta-host-status-'.bin2hex(random_bytes(4));
+        File::ensureDirectoryExists($this->statusDir);
+        config(['host-tasks.status_dir' => $this->statusDir]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->statusDir);
+        parent::tearDown();
+    }
+
+    private function administrator(): User
+    {
+        return User::factory()->role(Role::Administrator)->create();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function configuredIds(): array
+    {
+        return array_column(app(HostTaskList::class)->definitions(), 'id');
+    }
+
+    public function test_every_task_has_a_function_in_the_host_script_and_matches_the_old_app(): void
+    {
+        $script = (string) file_get_contents(base_path('../deploy/apps01/servertaken.sh'));
+        preg_match_all('/^hosttask_([0-9]{3}_[a-z0-9_]+)\(\)/m', $script, $functions);
+        $this->assertSame(
+            array_map(fn (string $id): string => str_replace('-', '_', $id), $this->configuredIds()),
+            $functions[1],
+        );
+
+        $oldApp = (string) file_get_contents(base_path('../app/src/system/host-tasks.js'));
+        preg_match_all("/id: '([0-9]{3}-[a-z0-9-]+)'/", $oldApp, $oldIds);
+        $this->assertSame($oldIds[1], $this->configuredIds());
+        foreach ($this->configuredIds() as $id) {
+            $this->assertMatchesRegularExpression(HostTaskList::TASK_ID, $id);
+        }
+        $this->assertStringContainsString('commits/main)', config()->string('host-tasks.command'));
+        $this->assertStringEndsWith('TASKS_REF="$REF" bash "$T" openstaand', config()->string('host-tasks.command'));
+    }
+
+    public function test_the_list_shows_what_the_host_did_and_what_was_ticked_off_by_hand(): void
+    {
+        [$first, $second] = $this->configuredIds();
+        file_put_contents($this->statusDir.'/host-tasks.json', json_encode([
+            'done' => [$first => '2026-12-12T09:00:00+01:00'],
+            'checkedAt' => '2026-12-12T09:05:00+01:00',
+        ]));
+        $admin = $this->administrator();
+
+        $response = $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
+            ->assertOk()
+            ->assertJsonPath('pending', 1)
+            ->assertJsonPath('checked_at', '2026-12-12T08:05:00Z')
+            ->assertJsonPath('tasks.0.done_by', 'server')
+            ->assertJsonPath('tasks.0.done_at', '2026-12-12T08:00:00Z')
+            ->assertJsonPath('tasks.1.done', false)
+            ->assertJsonPath('tasks.1.done_by', null);
+        ApiContract::assertMatches($response, 'host-tasks.index');
+
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$second}", ['done' => true])
+            ->assertOk()
+            ->assertJsonPath('pending', 0)
+            ->assertJsonPath('tasks.1.done_by', 'handmatig');
+        $entry = AuditEntry::query()->where('action', 'host_task.done')->sole();
+        $this->assertSame($admin->id, $entry->actor_id);
+        $this->assertSame(['task' => $second], $entry->metadata);
+
+        // Ticking off again changes nothing and writes no second entry; opening again does.
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$second}", ['done' => true])->assertOk();
+        $this->assertSame(1, AuditEntry::query()->where('action', 'host_task.done')->count());
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$second}", ['done' => false])
+            ->assertOk()
+            ->assertJsonPath('pending', 1);
+        $this->assertSame(1, AuditEntry::query()->where('action', 'host_task.reopened')->count());
+        $this->assertSame('', app(SettingsService::class)->get(HostTaskList::DONE_SETTING));
+    }
+
+    public function test_a_missing_broken_or_linked_ledger_counts_as_nothing_done(): void
+    {
+        $admin = $this->administrator();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
+            ->assertOk()->assertJsonPath('checked_at', null)->assertJsonPath('pending', 2);
+
+        file_put_contents($this->statusDir.'/host-tasks.json', '{kapot');
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+
+        file_put_contents($this->statusDir.'/host-tasks.json', json_encode(['done' => [$this->configuredIds()[0] => 'geen tijd'], 'checkedAt' => str_repeat('9', 50)]));
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')
+            ->assertJsonPath('pending', 2)->assertJsonPath('checked_at', null);
+
+        $elsewhere = $this->statusDir.'/elders.json';
+        file_put_contents($elsewhere, json_encode(['done' => [$this->configuredIds()[0] => '2026-12-12T08:00:00Z']]));
+        unlink($this->statusDir.'/host-tasks.json');
+        symlink($elsewhere, $this->statusDir.'/host-tasks.json');
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+
+        config(['host-tasks.status_dir' => '']);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+    }
+
+    public function test_unknown_tasks_and_bad_input_are_refused(): void
+    {
+        $admin = $this->administrator();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/beheer/servertaken/999-bestaat-niet', ['done' => true])->assertNotFound();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/beheer/servertaken/geen-id', ['done' => true])->assertNotFound();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/beheer/servertaken/'.$this->configuredIds()[0], ['done' => 'misschien'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['done']);
+        $this->assertSame(0, AuditEntry::query()->count());
+    }
+
+    public function test_the_internal_setting_is_not_on_the_settings_screen_and_only_changes_through_its_domain(): void
+    {
+        $registry = app(SettingsRegistry::class);
+        $this->assertTrue($registry->isInternal(HostTaskList::DONE_SETTING));
+        foreach ($registry->groups() as $group) {
+            foreach ($group->sections as $section) {
+                $this->assertNull($section->field(HostTaskList::DONE_SETTING));
+            }
+        }
+        $this->expectException(InvalidArgumentException::class);
+        app(SettingsService::class)->updateInternal('contact_phone', '0118 000000', null, 'x');
+    }
+
+    public function test_rights_and_the_limit(): void
+    {
+        $id = $this->configuredIds()[0];
+        $this->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertUnauthorized();
+        $this->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$id}", ['done' => true])->assertUnauthorized();
+        $office = User::factory()->role(Role::Office)->create();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertForbidden();
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$id}", ['done' => true])->assertForbidden();
+
+        $admin = $this->administrator();
+        for ($i = 0; $i < 60; $i++) {
+            $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$id}", ['done' => $i % 2 === 0])->assertOk();
+        }
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->patchJson("/api/beheer/servertaken/{$id}", ['done' => true])->assertTooManyRequests();
+    }
+
+    public function test_open_tasks_are_a_line_in_the_go_live_check(): void
+    {
+        $admin = $this->administrator();
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
+            ->assertJsonPath('groups.0.title', 'Server')
+            ->assertJsonPath('groups.0.checks.0.detail', 'Er staan 2 servertaken open.');
+        app(HostTaskList::class)->mark($this->configuredIds()[0], true, null);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
+            ->assertJsonPath('groups.0.checks.0.detail', 'Er staat 1 servertaak open.');
+        app(HostTaskList::class)->mark($this->configuredIds()[1], true, null);
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
+            ->assertJsonPath('groups.0.checks.0.state', 'klaar');
+    }
+}

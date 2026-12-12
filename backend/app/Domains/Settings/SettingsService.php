@@ -81,6 +81,30 @@ final class SettingsService
         return $changed;
     }
 
+    /**
+     * Changes an internal setting (SettingsRegistry::addInternal) in one transaction with the domain's own audit entry,
+     * written only when the value really changes. Returns whether it changed.
+     *
+     * @param  array<string, bool|float|int|string|null>  $auditMetadata
+     */
+    public function updateInternal(string $key, string|bool|int $value, ?string $actorId, string $auditAction, array $auditMetadata = []): bool
+    {
+        $field = $this->registry->field($key);
+        if ($field === null || ! $this->registry->isInternal($key) || $field->type === SettingType::Secret) {
+            throw new InvalidArgumentException("Setting {$key} is not an internal setting.");
+        }
+        $changed = false;
+        DB::transaction(function () use ($field, $value, $actorId, $auditAction, $auditMetadata, &$changed): void {
+            $changed = $this->store($field, $value, $actorId);
+            if ($changed) {
+                $this->audit->record($auditAction, $actorId, null, $auditMetadata);
+            }
+        });
+        $this->forget();
+
+        return $changed;
+    }
+
     private function fieldOf(SettingSection $section, string $key): SettingField
     {
         return $section->field($key) ?? throw new InvalidArgumentException("Setting {$key} is not in section {$section->id}.");
