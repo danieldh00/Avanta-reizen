@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Domains\Infobrief;
+
+use App\Domains\Bookings\BookingDirectory;
+use App\Domains\Persons\PersonMailAddresses;
+
+/**
+ * Works out who an infobrief goes to, as it is now: per booking the participant and (when switched on and there is
+ * one) the parent or guardian, with who is skipped and why. The same address (also participant and parent) counts
+ * once. Addresses stay in memory: the result holds names and states only. A departure with more than MAX_BOOKINGS
+ * bookings is refused (`too_many`) rather than cut off silently.
+ */
+final class RecipientResolver
+{
+    public const MAX_BOOKINGS = 1000;
+
+    public function __construct(private readonly BookingDirectory $bookings, private readonly PersonMailAddresses $addresses) {}
+
+    /**
+     * @return array{list: list<array{booking_id: string, role: RecipientRole, name: string, status: RecipientStatus, note: string}>, too_many: bool}
+     */
+    public function resolve(Infobrief $infobrief): array
+    {
+        $bookings = $this->bookings->forMailing($infobrief->trip_id, $infobrief->include_new, self::MAX_BOOKINGS + 1);
+        if (count($bookings) > self::MAX_BOOKINGS) {
+            return ['list' => [], 'too_many' => true];
+        }
+        $persons = $this->addresses->for(array_column($bookings, 'person_id'));
+        usort($bookings, fn (array $left, array $right): int => [mb_strtolower($persons[$left['person_id']]['last_name'] ?? ''), $left['id']]
+            <=> [mb_strtolower($persons[$right['person_id']]['last_name'] ?? ''), $right['id']]);
+
+        $seen = [];
+        $list = [];
+        $add = function (string $bookingId, RecipientRole $role, string $name, string $email, string $missing) use (&$seen, &$list): void {
+            $key = mb_strtolower(trim($email));
+            $note = '';
+            if ($key === '') {
+                $note = $missing;
+            } elseif (filter_var($key, FILTER_VALIDATE_EMAIL) === false) {
+                $note = 'geen geldig e-mailadres';
+            } elseif (isset($seen[$key])) {
+                $note = 'zelfde e-mailadres als een andere ontvanger';
+            }
+            if ($note === '') {
+                $seen[$key] = true;
+            }
+            $list[] = ['booking_id' => $bookingId, 'role' => $role, 'name' => $name,
+                'status' => $note === '' ? RecipientStatus::Queued : RecipientStatus::Skipped, 'note' => $note];
+        };
+        foreach ($bookings as $booking) {
+            $person = $persons[$booking['person_id']] ?? null;
+            if ($person === null) {
+                continue;
+            }
+            $add($booking['id'], RecipientRole::Participant, $person['name'], $person['email'], 'geen e-mailadres');
+            if ($infobrief->include_guardians && $person['has_guardian']) {
+                $add($booking['id'], RecipientRole::Guardian, 'Ouder of voogd van '.$person['name'], $person['guardian_email'],
+                    $person['guardian_unreadable'] ? 'gegevens van de ouder niet te openen' : 'geen e-mailadres');
+            }
+        }
+
+        return ['list' => $list, 'too_many' => false];
+    }
+
+    /**
+     * The address and names for one recipient at the moment of sending; null when the person is gone or erased, or the
+     * address is missing or invalid (the caller marks the recipient as skipped or failed).
+     *
+     * @return array{email: string, call_name: string}|null
+     */
+    public function addressFor(string $bookingId, RecipientRole $role): ?array
+    {
+        $booking = $this->bookings->find($bookingId);
+        if ($booking === null || $booking['anonymized']) {
+            return null;
+        }
+        $person = $this->addresses->for([$booking['person_id']])[$booking['person_id']] ?? null;
+        if ($person === null) {
+            return null;
+        }
+        $email = $role === RecipientRole::Guardian ? $person['guardian_email'] : $person['email'];
+
+        return filter_var($email, FILTER_VALIDATE_EMAIL) === false ? null : ['email' => $email, 'call_name' => $person['call_name']];
+    }
+
+    /**
+     * Counts of a resolved list for the screen: who gets the mail and how many are skipped.
+     *
+     * @param  list<array{role: RecipientRole, status: RecipientStatus}>  $list
+     * @return array{total: int, participants: int, guardians: int, skipped: int}
+     */
+    public static function counts(array $list): array
+    {
+        $sending = array_filter($list, fn (array $item): bool => $item['status'] === RecipientStatus::Queued);
+
+        return [
+            'total' => count($sending),
+            'participants' => count(array_filter($sending, fn (array $item): bool => $item['role'] === RecipientRole::Participant)),
+            'guardians' => count(array_filter($sending, fn (array $item): bool => $item['role'] === RecipientRole::Guardian)),
+            'skipped' => count($list) - count($sending),
+        ];
+    }
+}

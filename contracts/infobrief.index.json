@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "01a26938-0000-7000-8000-000000000010",
+      "trip_id": "01a26938-0000-7000-8000-000000000002",
+      "trip_title": "Voorbeeldreis",
+      "trip_code": "VR27",
+      "departure_date": "2027-07-01",
+      "title": "Praktische informatie",
+      "status": "verzonden",
+      "status_label": "Verzonden",
+      "counts": { "sent": 10, "waiting": 0, "failed": 1, "uncertain": 0, "skipped": 2 },
+      "send_started_at": "2027-06-01T10:00:00+00:00",
+      "send_finished_at": "2027-06-01T10:05:00+00:00",
+      "updated_at": "2027-06-01T10:05:00+00:00"
+    }
+  ]
+}
