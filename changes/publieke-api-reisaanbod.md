@@ -13,5 +13,5 @@ titel: Publieke lees-API voor het reisaanbod
   `/api/public/reisleiders` en `/api/public/reisleiders/{adres of wordpress-id}`.
 - Alleen wat online staat; "vandaag" is de datum in Amsterdam. Lijsten zonder de grote teksten. Foto's als alt-tekst,
   bijschrift, afmetingen en een adres per breedte (`MediaCatalog::publicImages`).
-- Zonder sessie, limiet 600 per minuut per adres, antwoorden een minuut in de cache.
+- Zonder sessie, limiet 6000 per minuut per adres (de Node-site belt van één adres; een onbekende slug wordt ook een minuut gecachet), antwoorden een minuut in de cache.
 - Volgeboekt volgt voorlopig alleen het vinkje; het tellen van aanmeldingen komt met de aanmeldingen in de nieuwe stack.

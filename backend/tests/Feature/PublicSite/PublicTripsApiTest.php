@@ -6,9 +6,11 @@ use App\Domains\Guides\Guide;
 use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
+use App\Domains\PublicSite\PublicSiteServiceProvider;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -187,6 +189,22 @@ class PublicTripsApiTest extends TestCase
         $this->getJson(self::URL.'/reisleiders/offline')->assertNotFound();
     }
 
+    public function test_an_unknown_slug_is_cached_too_so_scanners_do_not_reach_the_database(): void
+    {
+        foreach (['/reizen/bestaat-niet', '/reistypes/bestaat-niet', '/reisleiders/bestaat-niet'] as $path) {
+            $this->getJson(self::URL.$path)->assertNotFound();
+        }
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $queries[] = $query->sql;
+        });
+        foreach (['/reizen/bestaat-niet', '/reistypes/bestaat-niet', '/reisleiders/bestaat-niet'] as $path) {
+            $this->getJson(self::URL.$path)->assertNotFound();
+        }
+
+        $this->assertSame([], $queries);
+    }
+
     public function test_answers_are_cached_for_a_minute_and_the_api_has_a_limit(): void
     {
         $guide = $this->guide('Martijn');
@@ -198,7 +216,7 @@ class PublicTripsApiTest extends TestCase
         Carbon::setTestNow(now()->addSeconds(61));
         $this->assertSame(['fjorden', 'zweden'], self::slugs($this->getJson(self::URL.'/reizen')));
 
-        for ($attempt = 0; $attempt < 600; $attempt++) {
+        for ($attempt = 0; $attempt < PublicSiteServiceProvider::LIMIT_PER_MINUTE; $attempt++) {
             $this->getJson(self::URL.'/reisleiders');
         }
         $this->getJson(self::URL.'/reisleiders')->assertTooManyRequests();

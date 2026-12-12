@@ -25,6 +25,14 @@ final class PublicCache
     {
         ksort($input);
 
-        return Cache::remember('public:'.$endpoint.':'.hash('sha256', (string) json_encode($input)), self::SECONDS, $load);
+        // The value goes in a wrapper: Cache::remember does not keep a bare null, so an unknown slug (a 404) would ask
+        // the database again on every call, which old links and scanners would use to get around the cache.
+        $wrapped = Cache::remember(
+            'public:'.$endpoint.':'.hash('sha256', (string) json_encode($input)),
+            self::SECONDS,
+            fn (): array => ['value' => $load()],
+        );
+
+        return $wrapped['value'];
     }
 }
