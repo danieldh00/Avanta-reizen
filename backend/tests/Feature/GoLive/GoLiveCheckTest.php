@@ -82,6 +82,7 @@ class GoLiveCheckTest extends TestCase
         ApiContract::assertMatches($response, 'golive.show');
         $this->assertSame([
             'Servertaken gedaan' => 'klaar',
+            'Cache' => 'klaar',
             'Captcha op de formulieren' => 'open',
             'Iedereen met bijzondere gegevens heeft tweestapsverificatie' => 'open',
             'Tweestapsverificatie verplicht' => 'open',
