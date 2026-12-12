@@ -44,7 +44,7 @@ class HostTasksServiceProvider extends ServiceProvider
                     GoLiveCheck::when(
                         config('cache.default') !== 'file',
                         'Cache',
-                        'Cache staat op '.config('cache.default').'.',
+                        'Cache staat op '.(is_string(config('cache.default')) ? config('cache.default') : 'een eigen stuurprogramma').'.',
                         'CACHE_STORE staat op file, dat verlopen items niet opruimt. Zet API_CACHE_STORE op database of redis.',
                     ),
                 ];
