@@ -2,6 +2,7 @@
 
 namespace App\Domains\Import;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -65,7 +66,7 @@ class WordPressSite
             return File::get($file);
         }
         $this->pause();
-        $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])->timeout(30)->get($url);
+        $response = $this->fetch($url, 30);
         if (! $response->successful()) {
             throw new RuntimeException("HTTP {$response->status()}");
         }
@@ -108,7 +109,11 @@ class WordPressSite
             return null;
         }
         $this->pause();
-        $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])->timeout(60)->get($url);
+        try {
+            $response = $this->fetch($url, 60);
+        } catch (RuntimeException) {
+            return null;
+        }
         $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
         $body = $response->body();
         if (! $response->successful() || ! in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) || strlen($body) > self::MAX_PHOTO_BYTES) {
@@ -116,6 +121,33 @@ class WordPressSite
         }
 
         return $body;
+    }
+
+    /**
+     * A GET that follows redirects by hand (at most 3), so every hop stays on the site itself.
+     * A redirect to another host, to http or beyond the limit ends in an exception.
+     */
+    private function fetch(string $url, int $timeoutSeconds): Response
+    {
+        for ($hop = 0; $hop <= 3; $hop++) {
+            $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])
+                ->withoutRedirecting()
+                ->timeout($timeoutSeconds)
+                ->get($url);
+            if ($response->status() < 300 || $response->status() >= 400) {
+                return $response;
+            }
+            $location = $response->header('Location');
+            if ($location === '') {
+                return $response;
+            }
+            $url = (string) preg_replace('~^/(?!/)~', $this->base.'/', $location);
+            if (! $this->owns($url)) {
+                throw new RuntimeException('Doorverwijzing buiten de site geweigerd.');
+            }
+        }
+
+        throw new RuntimeException('Te veel doorverwijzingen.');
     }
 
     /**
