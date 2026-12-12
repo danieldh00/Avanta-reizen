@@ -181,6 +181,14 @@ final class SettingsService
         });
     }
 
+    /**
+     * Drops the values this instance has read, so the next get() sees what another request saved meanwhile.
+     */
+    public function refresh(): void
+    {
+        $this->stored = null;
+    }
+
     private function forget(): void
     {
         $this->stored = null;

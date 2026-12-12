@@ -4,6 +4,7 @@ namespace App\Domains\HostTasks;
 
 use App\Domains\Settings\SettingsService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache as CacheStore;
 use Throwable;
 
 /**
@@ -65,23 +66,27 @@ final class HostTaskList
     }
 
     /**
-     * Ticks a task off by hand or opens it again; returns whether anything changed.
+     * Ticks a task off by hand or opens it again; returns whether anything changed. Read and write run under one
+     * lock, so two admins ticking different tasks at the same time do not overwrite each other.
      */
     public function mark(string $id, bool $done, ?string $actorId): bool
     {
-        $ids = array_values(array_diff($this->manuallyDone(), [$id]));
-        if ($done) {
-            $ids[] = $id;
-        }
-        sort($ids);
+        return CacheStore::lock(self::DONE_SETTING.'.lock', 5)->block(3, function () use ($id, $done, $actorId): bool {
+            $this->settings->refresh();
+            $ids = array_values(array_diff($this->manuallyDone(), [$id]));
+            if ($done) {
+                $ids[] = $id;
+            }
+            sort($ids);
 
-        return $this->settings->updateInternal(
-            self::DONE_SETTING,
-            implode(',', $ids),
-            $actorId,
-            $done ? 'host_task.done' : 'host_task.reopened',
-            ['task' => $id],
-        );
+            return $this->settings->updateInternal(
+                self::DONE_SETTING,
+                implode(',', $ids),
+                $actorId,
+                $done ? 'host_task.done' : 'host_task.reopened',
+                ['task' => $id],
+            );
+        });
     }
 
     /**

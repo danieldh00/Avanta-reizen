@@ -9,6 +9,7 @@ use App\Domains\Identity\User;
 use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use Tests\Support\ApiContract;
@@ -129,6 +130,37 @@ class HostTasksTest extends TestCase
 
         config(['host-tasks.status_dir' => '']);
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/servertaken')->assertJsonPath('pending', 2);
+    }
+
+    public function test_two_admins_ticking_off_at_the_same_time_keep_both_ticks(): void
+    {
+        [$first, $second] = $this->configuredIds();
+        // Two requests: each with its own settings, both read before either one saves.
+        $one = app(HostTaskList::class);
+        $one->view();
+        app()->forgetScopedInstances();
+        $other = app(HostTaskList::class);
+        $other->view();
+
+        $this->assertTrue($other->mark($first, true, null));
+        $this->assertTrue($one->mark($second, true, null));
+
+        app()->forgetScopedInstances();
+        $this->assertSame("{$first},{$second}", app(SettingsService::class)->get(HostTaskList::DONE_SETTING));
+    }
+
+    public function test_a_change_while_another_one_is_busy_is_refused_with_409(): void
+    {
+        $lock = Cache::lock(HostTaskList::DONE_SETTING.'.lock', 10);
+        $this->assertTrue($lock->get());
+        try {
+            $this->actingAs($this->administrator())->withHeaders(self::SPA_ORIGIN)
+                ->patchJson('/api/beheer/servertaken/'.$this->configuredIds()[0], ['done' => true])
+                ->assertStatus(409);
+        } finally {
+            $lock->release();
+        }
+        $this->assertSame(0, AuditEntry::query()->count());
     }
 
     public function test_unknown_tasks_and_bad_input_are_refused(): void
