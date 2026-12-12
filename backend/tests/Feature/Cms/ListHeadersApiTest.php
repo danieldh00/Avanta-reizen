@@ -49,6 +49,8 @@ class ListHeadersApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['title']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/lijstpaginas/blog', ['introduction' => str_repeat('a', 401)])
             ->assertUnprocessable()->assertJsonValidationErrors(['introduction']);
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/lijstpaginas/blog', ['introduction' => "Nul\0teken"])
+            ->assertUnprocessable()->assertJsonValidationErrors(['introduction']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson('/api/lijstpaginas/blog', ['title' => 'Verhalen'])->assertOk();
         $this->assertSame(1, AuditEntry::query()->where('action', 'list_header.updated')->count());
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson('/api/lijstpaginas/blog')->assertOk()->assertJsonPath('title', 'Verhalen');

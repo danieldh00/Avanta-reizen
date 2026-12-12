@@ -78,7 +78,7 @@ class MenusApiTest extends TestCase
     public function test_addresses_are_a_site_path_or_https(): void
     {
         $editor = $this->editor();
-        foreach (['javascript:alert(1)', '//evil.example', 'http://example.com', 'reizen/', '/a b/', '/"x"/', 'https:///x'] as $href) {
+        foreach (['javascript:alert(1)', '//evil.example', 'http://example.com', 'reizen/', '/a b/', '/"x"/', 'https:///x', "/rei\0zen/", "/a\x7f/"] as $href) {
             $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson('/api/menus', ['menu' => 'voet', 'label' => 'x', 'href' => $href])
                 ->assertUnprocessable()->assertJsonValidationErrors(['href']);
         }

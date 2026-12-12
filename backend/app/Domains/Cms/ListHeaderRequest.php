@@ -15,7 +15,7 @@ class ListHeaderRequest extends CmsRequest
         return [
             'pretitle' => ['sometimes', 'nullable', 'string', 'max:120', self::ONE_LINE],
             'title' => ['sometimes', 'required', 'string', 'max:120', self::ONE_LINE],
-            'introduction' => ['sometimes', 'nullable', 'string', 'max:400'],
+            'introduction' => ['sometimes', 'nullable', 'string', 'max:400', self::MULTI_LINE],
         ];
     }
 

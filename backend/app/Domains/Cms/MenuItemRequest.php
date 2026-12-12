@@ -21,7 +21,7 @@ class MenuItemRequest extends CmsRequest
             'menu' => [$this->needed(), Rule::enum(MenuName::class)],
             'parent_id' => ['sometimes', 'nullable', 'uuid'],
             'label' => [$this->needed(), 'string', 'max:60', self::ONE_LINE],
-            'href' => [$this->needed(), 'string', 'max:300', 'regex:'.self::HREF],
+            'href' => [$this->needed(), 'string', 'max:300', self::ONE_LINE, 'regex:'.self::HREF],
             'sort_order' => ['sometimes', 'integer', 'between:-9999,9999'],
         ];
     }

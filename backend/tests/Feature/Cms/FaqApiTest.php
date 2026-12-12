@@ -103,14 +103,18 @@ class FaqApiTest extends TestCase
     public function test_a_question_needs_a_question_a_category_and_an_answer_with_text(): void
     {
         $editor = $this->editor();
+        $category = $this->category();
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson('/api/faq/vragen', [])
             ->assertUnprocessable()->assertJsonValidationErrors(['question', 'category_id', 'answer_html']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson('/api/faq/vragen', [
             'question' => 'Vraag', 'category_id' => (string) Str::uuid(), 'answer_html' => '<p>&nbsp;</p><script>x</script>',
         ])->assertUnprocessable()->assertJsonValidationErrors(['category_id', 'answer_html']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson('/api/faq/vragen', [
-            'question' => "Twee\nregels", 'category_id' => $this->category()->id, 'answer_html' => str_repeat('a', 20_001),
+            'question' => "Twee\nregels", 'category_id' => $category->id, 'answer_html' => str_repeat('a', 20_001),
         ])->assertUnprocessable()->assertJsonValidationErrors(['question', 'answer_html']);
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson('/api/faq/vragen', [
+            'question' => 'Vraag', 'category_id' => $category->id, 'answer_html' => "<p>Nul\0teken</p>",
+        ])->assertUnprocessable()->assertJsonValidationErrors(['answer_html']);
         $this->assertSame(0, Faq::query()->count());
     }
 

@@ -21,7 +21,7 @@ class PostTermRequest extends CmsRequest
             'kind' => $this->current() === null ? ['required', Rule::enum(PostTermKind::class)] : ['prohibited'],
             'name' => [$this->needed(), 'string', 'max:100', self::ONE_LINE],
             'slug' => ['sometimes', 'nullable', 'string', 'max:80', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/'],
-            'intro' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'intro' => ['sometimes', 'nullable', 'string', 'max:1000', self::MULTI_LINE],
             'sort_order' => ['sometimes', 'integer', 'between:-999999,999999'],
         ];
     }

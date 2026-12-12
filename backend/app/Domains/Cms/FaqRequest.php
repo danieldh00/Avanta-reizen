@@ -22,7 +22,7 @@ class FaqRequest extends CmsRequest
         return [
             'question' => [$this->needed(), 'string', 'max:300', self::ONE_LINE],
             'category_id' => [$this->needed(), 'uuid', Rule::exists('faq_categories', 'id')],
-            'answer_html' => [$this->needed(), 'string', 'max:'.self::MAX_ANSWER],
+            'answer_html' => [$this->needed(), 'string', 'max:'.self::MAX_ANSWER, self::MULTI_LINE],
             'sort_order' => ['sometimes', 'integer', 'between:-999999,999999'],
         ];
     }

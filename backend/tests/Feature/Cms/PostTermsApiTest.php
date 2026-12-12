@@ -120,6 +120,8 @@ class PostTermsApiTest extends TestCase
         $editor = $this->editor();
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['kind' => 'tag', 'name' => 'Te veel'])
             ->assertUnprocessable()->assertJsonValidationErrors(['name']);
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['kind' => 'categorie', 'name' => 'Nul', 'intro' => "Nul\0teken"])
+            ->assertUnprocessable()->assertJsonValidationErrors(['intro']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['kind' => 'categorie', 'name' => 'Nog plek'])->assertCreated();
     }
 }
