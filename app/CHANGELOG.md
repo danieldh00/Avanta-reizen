@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.0 — 2026-12-12 — Publieke site kan haar inhoud uit de Laravel-API lezen
+
+- Nieuw: `app/src/site/api/` (client van `/api/public` met site-token, bezoekersadres, geheugen van 30 s en bewaard antwoord
+  bij een storing, `api-content.js` met dezelfde methoden als `content.js`, foto's met versies voor `srcset`, menu's,
+  lijstkoppen, instellingen en doorverwijzingen uit de API). Aan met `PUBLIC_API_URL`; zonder blijft alles zoals het was.
+- Bij een API-fout toont de site een foutpagina (503, foutcode) zonder gegevens van de API.
+- Foto-adressen onder `/api-media/` zijn toegestaan in blokken; `media/formats.js` kent versies uit de API.
+- Compose: geheim `site_token` en `SITE_API_URL` (standaard leeg: uit).
+- Bewaard antwoord van de API blijft tot 2 minuten meteen beschikbaar terwijl op de achtergrond een nieuw komt; bij een storing tot 10 minuten.
+- API: de foto's van een pagina of bericht bleven niet heel na een cachetreffer (object in de cache, `cache.serializable_classes`); nu een array, met test op de bestandscache.
+- API: blogteaser zonder eigen samenvatting volgt de regels van de oude site (197 bytes, " ..."); reizen met dezelfde datum en titel staan op vaste volgorde (slug).
+
+## 1.5.9 — 2026-12-12 — Deelnemerslijsten openen in het nieuwe CRM
+
+- Het scherm Deelnemerslijsten opent nu in het nieuwe CRM.
+
+- `ops/web/spa-paths.conf`: `/app/deelnemerslijsten` (met en zonder slash) naar de SPA; smoke-test uitgebreid.
+
 ## 1.5.8 — 2026-12-12 — Overzicht met kengetallen en zoeken in het nieuwe CRM
 
 - Het overzicht toont wat vandaag aandacht vraagt, de komende vertrekken met bezetting en de laatste wijzigingen aan aanmeldingen. Een reisleider ziet zijn eigen vertrekken met het venster voor bijzondere gegevens.

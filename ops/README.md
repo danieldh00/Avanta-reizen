@@ -44,7 +44,7 @@ het vaste adres van `web` op het interne netwerk (`WEB_PROXY_IP`). Laravel krijg
 
 Alleen als bestanden in `ops/secrets/` (staat in `.gitignore`), nooit in compose of `.env`:
 `postgres_password`, `app_db_password` (met `app_database_url`, de volledige verbindings-URL voor de bestaande app),
-`api_db_password`, `app_key`, `backup_key` (wachtwoord van de back-ups van de nieuwe stack). `./init-secrets.sh` maakt ze één keer aan en
+`api_db_password`, `app_key`, `backup_key` (wachtwoord van de back-ups van de nieuwe stack), `site_token` (gedeeld geheim van de publieke site en de API, header `X-Avanta-Site-Token`). `./init-secrets.sh` maakt ze één keer aan en
 overschrijft nooit iets. De bestaande app leest `DATABASE_URL_FILE` zelf. Het API-image zet elke `NAAM_FILE` bij het starten om in `NAAM` (`app/entrypoint.sh`), zodat
 Laravel gewoon zijn omgevingsvariabelen leest.
 

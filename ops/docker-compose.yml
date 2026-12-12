@@ -41,7 +41,10 @@ x-api: &api
     # worker stay in storage/app/media-incoming on the shared storage volume.
     MEDIA_ROOT: /var/www/html/storage/app/media
     MEDIA_URL: /api-media
-  secrets: [app_key, api_db_password]
+    # Shared secret of the public site (header X-Avanta-Site-Token): the API then takes the visitor's address from
+    # X-Avanta-Visitor-Ip (limits per visitor) and counts redirect hits only for the site itself.
+    AVANTA_SITE_TOKEN_FILE: /run/secrets/site_token
+  secrets: [app_key, api_db_password, site_token]
   volumes:
     - api-storage:/var/www/html/storage
     - api-media:/var/www/html/storage/app/media
@@ -195,7 +198,11 @@ services:
       TRUST_PROXY: ${WEB_PROXY_IP:-172.30.80.10}
       SITE_URL: ${SITE_URL:-http://localhost:8080}
       SITE_INDEXABLE: "false"
-    secrets: [app_database_url]
+      # The public site reads its content from the Laravel API (app/src/site/api/) when this is set, e.g.
+      # http://web:8080/api/public (the nginx service and its port, WEB_PORT). Empty: it reads its own database.
+      PUBLIC_API_URL: ${SITE_API_URL:-}
+      AVANTA_SITE_TOKEN_FILE: /run/secrets/site_token
+    secrets: [app_database_url, site_token]
     volumes:
       - app-data:/data
     networks: [internal]
@@ -262,3 +269,5 @@ secrets:
     file: ${SECRETS_DIR:-./secrets}/app_key
   backup_key:
     file: ${SECRETS_DIR:-./secrets}/backup_key
+  site_token:
+    file: ${SECRETS_DIR:-./secrets}/site_token

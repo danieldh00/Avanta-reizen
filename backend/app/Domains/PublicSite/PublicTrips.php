@@ -54,7 +54,7 @@ final class PublicTrips
         if (($filter['new_first'] ?? false) === true) {
             $query->orderByDesc('t.is_new');
         }
-        $query->orderBy('t.departure_date')->orderBy('t.title')->limit(min(self::MAX_CARDS, $filter['limit'] ?? self::MAX_CARDS));
+        $query->orderBy('t.departure_date')->orderBy('t.title')->orderBy('t.slug')->limit(min(self::MAX_CARDS, $filter['limit'] ?? self::MAX_CARDS));
 
         return $this->finishCards(self::rows($query->get()->all()));
     }

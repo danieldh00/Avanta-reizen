@@ -37,6 +37,7 @@ const { createInfobriefSender } = require('./infobrief/sender');
 const { createAccounts } = require('./account/accounts');
 const { startAccountMaintenance } = require('./account/routes');
 const { MEDIA_DIR, DATA_DIR } = require('./paths');
+const { publicSourceFromEnv } = require('./site/api/public-source');
 
 /**
  * Maakt alle diensten aan. Er start hier nog niets op de achtergrond: timers en planners starten pas in
@@ -105,13 +106,15 @@ function createServices(options) {
 
   // Koppen van de lijstpagina's (W28): uit de database, in het geheugen voor de site (`listHeaders.get`).
   const listHeaders = createListHeaders({ db: options.db });
+  // De publieke site op de Laravel-API (`site/api/`): alleen met `PUBLIC_API_URL`, anders null.
+  const publicSite = publicSourceFromEnv(options);
   // Reizigersaccounts onder /account/ (eigen sessies, los van het CRM).
   const accounts = createAccounts({ db: options.db });
 
   return {
     vault, settings, appLog, captcha, passwordCheck, menus, systemUpdate, hostTasks, redirects, mediaDir, mediaLibrary, imageFormats,
     mailer, wanIp, notifications, drive, backups, restoreTests, monitor, retention, onlinePayments, paymentReminders,
-    infobriefSender, listHeaders, accounts,
+    infobriefSender, listHeaders, accounts, publicSite,
   };
 }
 

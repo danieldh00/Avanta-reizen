@@ -137,12 +137,40 @@ function parseMediaUrl(url) {
   return null;
 }
 
+/** Versies van foto's uit de publieke API, per adres van de grootste versie (zie `registerVariants`). */
+/** @type {Map<string, {widths: number[], urlFor: (width: number) => string}>} */
+const apiVariants = new Map();
+
+/** Meer foto's onthouden we niet; daarna begint het overzicht opnieuw (het wordt bij elke API-aanroep weer aangevuld). */
+const MAX_API_VARIANTS = 5000;
+
+/**
+ * Onthoudt de versies van een foto uit de publieke API (`{breedte: adres}`), zodat `imageAttributes` en
+ * `sizedImageUrl` er `srcset` van maken. Geeft het adres terug dat de weergave als `url` van de foto gebruikt: de
+ * grootste versie. Zonder versies `''`.
+ * @param {Record<string, string>|string[]|null|undefined} variants Adressen per breedte.
+ * @returns {string} Adres van de grootste versie, of leeg.
+ */
+function registerVariants(variants) {
+  const widths = Object.keys(variants || {}).map(Number).filter((width) => Number.isInteger(width) && width > 0).sort((left, right) => left - right);
+  if (!widths.length) return '';
+  const byWidth = /** @type {Record<string, string>} */ (variants);
+  const url = byWidth[String(widths[widths.length - 1])];
+  if (!apiVariants.has(url)) {
+    if (apiVariants.size >= MAX_API_VARIANTS) apiVariants.clear();
+    apiVariants.set(url, { widths, urlFor: (width) => byWidth[String(width)] });
+  }
+  return url;
+}
+
 /**
  * De beschikbare breedtes van een foto volgens de actieve index.
  * @param {string} url Adres van de foto.
  * @returns {({widths: number[], urlFor: (width: number) => string}|null)} Breedtes en adressen, of null als er geen versies zijn.
  */
 function versionsOf(url) {
+  const registered = apiVariants.get(url);
+  if (registered) return registered;
   const parsed = parseMediaUrl(url);
   const entry = parsed && activeIndex.get(parsed.key);
   if (!parsed || !entry || !entry.widths.length) return null;
@@ -383,5 +411,5 @@ function createImageFormats(options) {
 }
 
 module.exports = {
-  createImageFormats, createImageIndex, useImageIndex, imageAttributes, sizedImageUrl, scanFormats, FORMAT_DIR,
+  createImageFormats, createImageIndex, registerVariants, useImageIndex, imageAttributes, sizedImageUrl, scanFormats, FORMAT_DIR,
 };

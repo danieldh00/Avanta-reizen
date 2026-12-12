@@ -85,7 +85,7 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
-for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/blog/00000000-0000-4000-8000-000000000000; do
+for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/deelnemerslijsten /app/deelnemerslijsten/ /app/blog/00000000-0000-4000-8000-000000000000; do
   fetch "$path"
   expect "$path -> SPA shell" body_has 'id="app"'
 done

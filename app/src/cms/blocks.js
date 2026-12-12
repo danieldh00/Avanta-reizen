@@ -637,13 +637,19 @@ function normalizeBlock(stored) {
 }
 
 /**
+ * Een toegestaan adres van een foto: een bestand onder `/media/` (oude opslag) of een versie van de fotobibliotheek van
+ * de nieuwe stack onder `/api-media/` (publieke API, `site/api/api-photos.js`).
+ */
+const MEDIA_URL_PATTERN = /^\/(?:media\/[A-Za-z0-9._-]+|api-media\/[0-9a-f]{2}\/[0-9a-f-]{36}-\d{1,5}\.webp)$/;
+
+/**
  * Leest een opgeslagen foto van een blok: `{mediaId, url, alt, width, height}` met een adres onder `/media/`.
  * @param {*} value Opgeslagen waarde.
  * @returns {(any|null)} Foto of null.
  */
 function normalizeImage(value) {
   if (!value || typeof value !== 'object') return null;
-  const url = typeof value.url === 'string' && /^\/media\/[A-Za-z0-9._-]+$/.test(value.url) ? value.url : '';
+  const url = typeof value.url === 'string' && MEDIA_URL_PATTERN.test(value.url) ? value.url : '';
   if (!url) return null;
   const size = (number) => (Number.isInteger(number) && number > 0 && number < 100_000 ? number : null);
   return {
