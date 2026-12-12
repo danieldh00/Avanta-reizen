@@ -13,12 +13,18 @@ use Illuminate\Support\Facades\RateLimiter;
 final class LegacyScryptHasher extends BcryptHasher
 {
     /**
-     * Slow checks per minute for the whole server. One takes about 3 seconds of processor time, so without a ceiling
-     * someone who knows the address of a user that was taken over could keep the workers busy (the login limits are per
-     * address and per visitor). Past the ceiling a check fails like a wrong password; the user tries again a minute
-     * later, and only users that did not log in yet since the move are affected.
+     * Slow checks per minute per taken-over hash (so per user). One takes about 3 seconds of processor time, so
+     * without a ceiling someone who knows the address of such a user could keep the workers busy. Because the ceiling
+     * is per hash, one targeted user cannot lock out the others. Past it a check fails like a wrong password; the user
+     * tries again a minute later, and only users that did not log in yet since the move are affected.
      */
-    public const SLOW_CHECKS_PER_MINUTE = 12;
+    public const SLOW_CHECKS_PER_USER_PER_MINUTE = 4;
+
+    /**
+     * Slow checks per minute for the whole server, a wide ceiling that only protects the workers against an attacker
+     * who knows many addresses. It is far above what one targeted user can use up (see the per-user ceiling).
+     */
+    public const SLOW_CHECKS_PER_MINUTE = 60;
 
     public const LIMIT_KEY = 'legacy-scrypt';
 
@@ -29,7 +35,8 @@ final class LegacyScryptHasher extends BcryptHasher
     public function check(#[\SensitiveParameter] $value, $hashedValue, array $options = []): bool
     {
         if (is_string($hashedValue) && LegacyScrypt::isLegacy($hashedValue)) {
-            return RateLimiter::attempt(self::LIMIT_KEY, self::SLOW_CHECKS_PER_MINUTE, fn (): bool => true, 60)
+            return RateLimiter::attempt(self::LIMIT_KEY.':'.sha1($hashedValue), self::SLOW_CHECKS_PER_USER_PER_MINUTE, fn (): bool => true, 60)
+                && RateLimiter::attempt(self::LIMIT_KEY, self::SLOW_CHECKS_PER_MINUTE, fn (): bool => true, 60)
                 && LegacyScrypt::verify($value, $hashedValue);
         }
 

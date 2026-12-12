@@ -36,8 +36,10 @@ en andere gegevens blijven buiten dit besluit (de import van de oude site heeft 
 - De trage controle maakt het inloggen van een nog niet vernieuwde hash merkbaar langzamer. Dat verraadt van een
   bestaand adres dat het account nog een oud wachtwoord heeft (tot het eerste inloggen) en geldt voor een handvol
   medewerkers; het rekent niet door voor onbekende adressen, dus dat verschil blijft zichtbaar. De schade is begrensd:
-  alle trage controles samen hebben een plafond van 12 per minuut voor de hele server
-  (`LegacyScryptHasher::SLOW_CHECKS_PER_MINUTE`); daarboven mislukt een controle als een fout wachtwoord en lukt het een
+  elke overgezette gebruiker heeft een plafond van 4 trage controles per minuut
+  (`SLOW_CHECKS_PER_USER_PER_MINUTE`, per hash), zodat één aangevallen adres de anderen niet buitensluit, en er is een
+  ruim plafond van 60 per minuut voor de hele server (`SLOW_CHECKS_PER_MINUTE`) tegen een aanvaller die veel adressen
+  kent; daarboven mislukt een controle als een fout wachtwoord en lukt het een
   minuut later weer. Een dummy-controle van 3 seconden voor onbekende adressen is bewust niet gekozen: dat zou elke
   inlogpoging met een onbekend adres een belasting van 3 seconden geven.
 - Een reisleider koppelt aan zijn profiel via de slug, dus de WordPress-import moet vóór deze overzetting draaien (het
