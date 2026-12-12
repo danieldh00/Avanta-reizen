@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.7 — 2026-12-12 — Reizigersaccount op de testomgeving in de nieuwe applicatie
+
+- Het account voor reizigers (inloggen, registreren, Mijn reizen) wordt op de testomgeving door de nieuwe applicatie getoond.
+
+De schermen van het reizigersaccount (`/account`, `/account/inloggen`, `registreren`, `bevestigen`, `wachtwoord-vergeten`, `wachtwoord-herstellen`, `reizen` en `gegevens`, ook met een slash aan het eind) gaan naar de SPA in `spa-paths.conf`, met controles in de smoke-test; de overige paden onder `/account/` blijven bij de bestaande app.
+
 ## 1.6.6 — 2026-12-12 — Reizigersaccount in het nieuwe CRM-stack
 
 - Reizigers kunnen een account maken, hun adres bevestigen, inloggen en hun aanmeldingen zien onder Mijn reizen. Hun gegevens halen ze op als Excel-bestand na een code per e-mail; het wachtwoord wijzigen kan daar ook.
