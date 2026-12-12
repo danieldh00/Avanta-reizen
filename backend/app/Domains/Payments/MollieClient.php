@@ -37,14 +37,14 @@ class MollieClient
      *
      * @return array{id: string, checkout_url: string}
      */
-    public function createPayment(int $amountCents, string $description, string $redirectUrl, string $webhookUrl, string $bookingId, string $kind): array
+    public function createPayment(int $amountCents, string $description, string $redirectUrl, string $webhookUrl, string $bookingId, string $kind, string $lineId): array
     {
         $payment = $this->call('POST', '/payments', [
             'amount' => ['currency' => 'EUR', 'value' => number_format($amountCents / 100, 2, '.', '')],
             'description' => mb_substr($description, 0, 255),
             'redirectUrl' => $redirectUrl,
             'webhookUrl' => $webhookUrl,
-            'metadata' => ['bookingId' => $bookingId, 'kind' => $kind],
+            'metadata' => ['bookingId' => $bookingId, 'kind' => $kind, 'lineId' => $lineId],
             'locale' => 'nl_NL',
         ]);
         $id = $payment['id'] ?? null;
@@ -67,6 +67,7 @@ class MollieClient
         $metadata = $payment['metadata'] ?? null;
         $bookingId = is_array($metadata) ? ($metadata['bookingId'] ?? null) : null;
         $paidAt = $payment['paidAt'] ?? null;
+        $lineId = is_array($metadata) ? ($metadata['lineId'] ?? null) : null;
 
         return new MolliePayment(
             is_string($payment['id'] ?? null) ? $payment['id'] : '',
@@ -74,6 +75,7 @@ class MollieClient
             is_array($amount) ? self::centsOf($amount) : null,
             is_string($paidAt) ? $paidAt : null,
             is_string($bookingId) ? $bookingId : null,
+            is_string($lineId) ? $lineId : null,
         );
     }
 

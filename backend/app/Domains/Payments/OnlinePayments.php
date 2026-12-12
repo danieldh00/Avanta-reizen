@@ -105,9 +105,14 @@ class OnlinePayments
                 $base.'/api/public/betalen/webhook',
                 $bookingId,
                 $line->kind,
+                $line->id,
             );
         } catch (MollieException $exception) {
-            $line->forceFill(['status' => OnlinePaymentStatus::Failed])->save();
+            // After a time-out Mollie may have created the payment: the line stays 'starting' (it stops blocking after a
+            // few minutes) and the webhook links it through the line id in the metadata. Other errors are a refusal.
+            if ($exception->reason !== 'network') {
+                $line->forceFill(['status' => OnlinePaymentStatus::Failed])->save();
+            }
             Log::warning('Mollie: betaling starten mislukt ('.$exception->reason.').', ['booking_id' => $bookingId]);
 
             return ['status' => 'mislukt'];
@@ -172,15 +177,19 @@ class OnlinePayments
             return ['status' => 'onbekend'];
         }
         $line = OnlinePayment::query()->where('provider_ref', $providerRef)->first();
-        if ($line === null) {
-            return ['status' => 'onbekend'];
-        }
         try {
             $remote = $this->mollie->getPayment($providerRef);
         } catch (MollieException $exception) {
-            Log::warning('Mollie: betaling opvragen mislukt ('.$exception->reason.').', ['booking_id' => $line->booking_id]);
+            Log::warning('Mollie: betaling opvragen mislukt ('.$exception->reason.').', ['booking_id' => $line?->booking_id]);
 
-            return ['status' => 'mislukt'];
+            return ['status' => $line === null && $exception->reason !== 'network' && ! str_starts_with($exception->reason, 'http_5') ? 'onbekend' : 'mislukt'];
+        }
+        if ($line === null) {
+            // A payment Mollie created but we never saw the answer of (time-out, failed save): link it by the line id we sent.
+            $line = $this->adopt($remote);
+            if ($line === null) {
+                return ['status' => 'onbekend'];
+            }
         }
         if ($remote->id !== $providerRef || $remote->bookingId !== $line->booking_id || $remote->amountCents !== $line->amount_cents) {
             Log::warning('Mollie: betaling wijkt af van wat de site heeft aangemaakt; niet geregistreerd.', ['booking_id' => $line->booking_id]);
@@ -214,6 +223,24 @@ class OnlinePayments
 
             return ['status' => 'ok', 'state' => $state, 'moved_to' => $moved];
         });
+    }
+
+    /**
+     * The line that started a payment Mollie reports but we have no id for yet: found by the line id in the metadata,
+     * only while the line has no id and belongs to the same booking. The id is stored; null when nothing fits.
+     */
+    private function adopt(MolliePayment $remote): ?OnlinePayment
+    {
+        if ($remote->lineId === null || $remote->bookingId === null || preg_match('/^[0-9a-f-]{36}$/', $remote->lineId) !== 1) {
+            return null;
+        }
+        $line = OnlinePayment::query()->whereKey($remote->lineId)->where('booking_id', $remote->bookingId)->whereNull('provider_ref')->first();
+        if ($line === null) {
+            return null;
+        }
+        $line->forceFill(['provider_ref' => $remote->id])->save();
+
+        return $line;
     }
 
     /**

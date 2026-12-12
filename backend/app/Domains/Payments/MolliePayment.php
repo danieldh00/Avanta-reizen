@@ -13,5 +13,6 @@ final readonly class MolliePayment
         public ?int $amountCents,
         public ?string $paidAt,
         public ?string $bookingId,
+        public ?string $lineId = null,
     ) {}
 }

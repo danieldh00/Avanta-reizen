@@ -13,6 +13,7 @@ use App\Domains\Payments\Payment;
 use App\Domains\Payments\PaymentSettings;
 use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -148,12 +149,13 @@ class OnlinePaymentsTest extends BookingsTestCase
             ->assertJsonPath('data.checkout_url', $first->json('data.checkout_url'));
 
         Http::assertSentCount(1);
-        Http::assertSent(function (HttpRequest $request) use ($booking): bool {
+        $lineId = OnlinePayment::query()->where('booking_id', $booking->id)->value('id');
+        Http::assertSent(function (HttpRequest $request) use ($booking, $lineId): bool {
             $body = $request->data();
 
             return $request->hasHeader('Authorization', 'Bearer '.self::MOLLIE_TEST_KEY)
                 && $body['amount'] === ['currency' => 'EUR', 'value' => '270.00']
-                && $body['metadata'] === ['bookingId' => $booking->id, 'kind' => 'aanbetaling']
+                && $body['metadata'] === ['bookingId' => $booking->id, 'kind' => 'aanbetaling', 'lineId' => $lineId]
                 && is_string($body['webhookUrl']) && str_contains($body['webhookUrl'], '/api/public/betalen/webhook')
                 && ! str_contains((string) json_encode($body), 'example.com');
         });
@@ -212,6 +214,45 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertOk();
     }
 
+    public function test_a_payment_lost_in_a_time_out_is_linked_by_the_line_id_when_it_is_paid(): void
+    {
+        $booking = $this->payable();
+        $this->enableMollie();
+        $this->fake(['api.mollie.com/v2/payments' => fn () => throw new ConnectionException('timeout')]);
+
+        $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(502);
+        $line = OnlinePayment::query()->where('booking_id', $booking->id)->sole();
+        $this->assertSame(OnlinePaymentStatus::Starting, $line->status);
+        $this->assertNull($line->provider_ref);
+
+        $this->fake(['api.mollie.com/v2/payments/*' => Http::response([
+            'id' => self::REF, 'status' => 'paid', 'amount' => ['currency' => 'EUR', 'value' => '270.00'],
+            'paidAt' => '2027-01-05T10:00:00+00:00', 'metadata' => ['bookingId' => $booking->id, 'lineId' => $line->id],
+        ])]);
+        $this->post('/api/public/betalen/webhook', ['id' => self::REF])->assertOk();
+
+        $this->assertSame(self::REF, $line->refresh()->provider_ref);
+        $this->assertSame(OnlinePaymentStatus::Paid, $line->status);
+        $this->assertSame(1, Payment::query()->where('booking_id', $booking->id)->count());
+    }
+
+    public function test_a_line_id_of_another_booking_is_not_adopted(): void
+    {
+        $booking = $this->payable();
+        $other = $this->payable();
+        $this->enableMollie();
+        $line = OnlinePayment::query()->create(['booking_id' => $other->id, 'kind' => 'aanbetaling', 'amount_cents' => 27000]);
+        $this->fake(['api.mollie.com/v2/payments/*' => Http::response([
+            'id' => self::REF, 'status' => 'paid', 'amount' => ['currency' => 'EUR', 'value' => '270.00'],
+            'metadata' => ['bookingId' => $booking->id, 'lineId' => $line->id],
+        ])]);
+
+        $this->post('/api/public/betalen/webhook', ['id' => self::REF])->assertOk();
+
+        $this->assertNull($line->refresh()->provider_ref);
+        $this->assertSame(0, Payment::query()->count());
+    }
+
     public function test_a_checkout_address_outside_mollie_is_refused(): void
     {
         $booking = $this->payable();
@@ -267,11 +308,11 @@ class OnlinePaymentsTest extends BookingsTestCase
     {
         $booking = $this->payable();
         $this->enableMollie();
-        $this->fake();
+        $this->fake(['api.mollie.com/*' => Http::response(['status' => 404], 404)]);
         $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid1'])->assertOk();
         $this->post('/api/public/betalen/webhook', ['id' => '../../etc'])->assertOk();
         $this->post('/api/public/betalen/webhook')->assertOk();
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
 
         $this->startedLine($booking);
         $this->fake(['api.mollie.com/*' => Http::response([], 503)]);
