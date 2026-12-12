@@ -39,7 +39,7 @@ en andere gegevens blijven buiten dit besluit (de import van de oude site heeft 
   elke overgezette gebruiker heeft per bezoekersadres een plafond van 4 trage controles per minuut
   (`SLOW_CHECKS_PER_USER_PER_MINUTE`, per hash en IP), zodat een aanvaller de gebruiker zelf niet kan buitensluiten, en er is een
   ruim plafond van 60 per minuut voor de hele server (`SLOW_CHECKS_PER_MINUTE`) tegen een aanvaller die veel adressen
-  kent; daarboven mislukt een controle als een fout wachtwoord en lukt het een
+  kent. Restrisico, bewust geaccepteerd: een aanvaller met de adressen van een paar overgezette gebruikers kan die 60 per minuut vullen en zo tijdelijk (een minuut per keer) het inloggen van gebruikers met een nog oud wachtwoord blokkeren; het geeft geen toegang, geldt alleen tot hun eerste login en de testomgeving wordt nog niet echt gebruikt. Daarboven mislukt een controle als een fout wachtwoord en lukt het een
   minuut later weer. Een dummy-controle van 3 seconden voor onbekende adressen is bewust niet gekozen: dat zou elke
   inlogpoging met een onbekend adres een belasting van 3 seconden geven.
 - Een reisleider koppelt aan zijn profiel via de slug, dus de WordPress-import moet vóór deze overzetting draaien (het
