@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 — 2026-12-12 — Nieuw CRM haalt de gegevens van het scherm al op tijdens het laden
+
+- Bij openen of verversen (F5) van een scherm in het nieuwe CRM komen de gegevens eerder binnen. Op een telefoon is verversen ongeveer een kwart sneller.
+
+- SPA: het kleine tweede instappunt (`src/prefetch.ts`, nu `src/api/first-load-prefetch.ts`) start op `/app`-paden
+  zonder querystring naast `GET /api/user` ook de eerste GET-verzoeken van het scherm (lijst `SCREEN_DATA`: gebruikers,
+  deelnemers, reisleiders, reistypes en landen, auditlog, fotobibliotheek, instellingen, livegang-controle,
+  servertaken). Dat gebeurt terwijl de code nog laadt.
+- `api.request` neemt een gestart antwoord over voor een GET op precies dat pad: één keer, en binnen 10 seconden na
+  het laden van de pagina. Daarna gaat alles weer over het netwerk. De optie `sentRequest` en de aparte sessie-prefetch
+  vervallen.
+- Een test vergelijkt per scherm de paden in `SCREEN_DATA` met wat de API-client van dat scherm opvraagt.
+
 ## 1.3.9 — 2026-12-12 — Aanmelding invoeren in het nieuwe CRM
 
 - Kantoor kan in het nieuwe CRM een aanmelding invoeren die per telefoon, op papier, per mail of persoonlijk binnenkwam, met dezelfde vragen en toestemmingen als het aanmeldformulier.
