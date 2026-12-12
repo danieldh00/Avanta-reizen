@@ -73,4 +73,21 @@ test('an editor publishes a page and a blog post with blocks and deletes them', 
   await expect(page.getByText('Bericht verwijderd.')).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Doorverwijzingen: same session; an own address per viewport.
+  await page.goto('/app/doorverwijzingen');
+  await expect(page.getByRole('heading', { name: 'Doorverwijzingen', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Nieuwe doorverwijzing' }).click();
+  await page.getByRole('textbox', { name: 'Oud adres' }).fill(`/${slug}-oud/`);
+  await page.getByRole('textbox', { name: 'Nieuw adres' }).fill('/blog/');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.getByText('Doorverwijzing aangemaakt.')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+  await page.getByRole('button', { name: 'Verwijderen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Verwijderen' }).click();
+  await expect(page.getByText('Doorverwijzing verwijderd.')).toBeVisible();
+  await page.getByRole('button', { name: /^Niet gevonden/ }).click();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });
