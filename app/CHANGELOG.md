@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.8 — 2026-12-12 — Publieke lees-API voor het reisaanbod
+
+- De nieuwe stack heeft een openbare lees-API voor de website: reizen, reistypes en landen en reisleiders. Daarmee kan de publieke site straks zijn gegevens uit de nieuwe stack halen in plaats van uit eigen queries.
+
+- `/api/public/reizen` (filters bestemming, type, vertrek, voor, zoek, beschikbaar, nieuw_eerst, limiet),
+  `/api/public/reizen/kenmerken` (vertrekdata en aantal nieuwe reizen), `/api/public/reizen/{adres}`,
+  `/api/public/reizen/oud/{wordpress-id}`, `/api/public/reistypes?soort=…`, `/api/public/reistypes/{adres}`,
+  `/api/public/reisleiders` en `/api/public/reisleiders/{adres of wordpress-id}`.
+- Alleen wat online staat; "vandaag" is de datum in Amsterdam. Lijsten zonder de grote teksten. Foto's als alt-tekst,
+  bijschrift, afmetingen en een adres per breedte (`MediaCatalog::publicImages`).
+- Zonder sessie, limiet 600 per minuut per bezoeker (met het site-token neemt de API het adres van de bezoeker over; een onbekende slug wordt 10 s gecachet), antwoorden een minuut in de cache.
+- Volgeboekt volgt voorlopig alleen het vinkje; het tellen van aanmeldingen komt met de aanmeldingen in de nieuwe stack.
+
 ## 1.4.7 — 2026-12-12 — Scherm Pagina's met blokkeneditor in de nieuwe stack
 
 - Nieuw scherm Pagina's (Website > Pagina's, recht `content`): pagina's maken onder een andere pagina, de inhoud opbouwen uit blokken, als concept opslaan, publiceren, een oude versie terugzetten, het adres wijzigen (met doorverwijzingen) en online of offline zetten.
