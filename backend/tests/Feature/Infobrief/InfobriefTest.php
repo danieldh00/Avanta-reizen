@@ -210,6 +210,24 @@ class InfobriefTest extends BookingsTestCase
         $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
     }
 
+    public function test_retry_during_sending_plans_no_extra_jobs_but_restarts_lost_ones(): void
+    {
+        Queue::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+        Queue::assertPushed(SendInfobriefMail::class, 1);
+
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Queue::assertPushed(SendInfobriefMail::class, 1);
+
+        InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(30)]);
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk();
+        Queue::assertPushed(SendInfobriefMail::class, 2);
+    }
+
     public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void
     {
         Notification::fake();

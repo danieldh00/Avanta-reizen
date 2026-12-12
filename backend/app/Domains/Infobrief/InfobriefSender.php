@@ -148,7 +148,7 @@ final class InfobriefSender
 
     /**
      * Puts recipients that are "wachtrij" or "mislukt" back in the queue and plans their jobs again (retry of what
-     * failed, or restart of jobs that got lost). "onzeker" is never sent again on its own. Returns the number.
+     * failed, or restart of jobs that got lost: waiting rows younger than the stale limit keep their own job). "onzeker" is never sent again on its own. Returns the number.
      */
     public function retry(string $infobriefId): int
     {
@@ -157,13 +157,18 @@ final class InfobriefSender
             if ($infobrief === null || $infobrief->status === InfobriefStatus::Draft) {
                 return [];
             }
-            InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Failed->value)
+            $failed = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Failed->value)
+                ->pluck('id')->all();
+            InfobriefRecipient::query()->whereIn('id', $failed)
                 ->update(['status' => RecipientStatus::Queued->value, 'note' => '', 'updated_at' => now()]);
             $infobrief->status = InfobriefStatus::Sending;
             $infobrief->send_finished_at = null;
             $infobrief->save();
 
+            // Plan the jobs of what was just put back and of waiting rows that have been waiting so long that their job is
+            // lost; the others still have their job, so a click during sending adds none and keeps the pace.
             return InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
+                ->where(fn ($query) => $query->whereIn('id', $failed)->orWhere('updated_at', '<', now()->subMinutes(self::STALE_MINUTES)))
                 ->orderBy('created_at')->orderBy('id')->pluck('id')->all();
         });
         if ($ids === []) {
