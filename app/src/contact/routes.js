@@ -29,12 +29,14 @@ function tripSlugFrom(value) {
 
 /**
  * Bouwt het contactformulier met verwerking.
- * @param {{db: AvantaDb, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number}} options Database,
- *   sleutel voor het formuliertoken, de meldingen aan kantoor, de captcha en (voor tests) de klok.
+ * @param {{db: AvantaDb, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number, publicSite?: any}} options Database,
+ *   sleutel voor het formuliertoken, de meldingen aan kantoor, de captcha en (voor tests) de klok. Met `publicSite` (de
+ *   API-bron, `site/api/public-source.js`) komt de reis uit de API en gaat het bericht naar de API
+ *   (`site/api/api-forms.js`): die controleert de captcha, bewaart het bericht en meldt het aan kantoor.
  * @returns {{middleware: import('express').RequestHandler[], findTrip: Function, renderForm: Function, renderThanks: Function, submit: Function}} Het formulier.
  */
 function createContactForm(options) {
-  const content = createContent(options.db);
+  const content = options.publicSite ? options.publicSite.content : createContent(options.db);
   const guard = createFormGuard({
     purpose: 'contact',
     formKey: options.formKey,
@@ -125,6 +127,11 @@ function createContactForm(options) {
     const tokenProblem = guard.tokenProblem(body);
     if (tokenProblem) return { values, errors: { ...errors, _form: tokenProblem }, trip };
     if (Object.keys(errors).length) return { values, errors, trip };
+    if (options.publicSite) {
+      const outcome = await options.publicSite.forms.contact(values, trip, body.captchaToken);
+      if (outcome.ok) return { redirect: THANKS_PATH };
+      return { values, errors: outcome.formErrors, trip, status: outcome.status === 422 ? undefined : outcome.status };
+    }
     if (options.captcha) {
       const verdict = await options.captcha.check({ token: body.captchaToken, action: 'contact', remoteIp: request.ip });
       if (!verdict.ok) return { values, errors: { _form: verdict.message }, trip, status: verdict.unavailable ? 503 : 422 };

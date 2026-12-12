@@ -2,12 +2,13 @@
 
 namespace App\Domains\PublicSite;
 
+use App\Domains\Captcha\CaptchaVerifier;
 use App\Domains\Settings\SettingsService;
 
 /**
  * The settings the public site needs for every page (/api/public/site): what Beheer holds about the name, the
- * address, search engines, contact and the "in development" bar. A fixed list of keys: never a secret, never an
- * internal setting.
+ * address, search engines, contact, the "in development" bar and the site key of the captcha. A fixed list of keys:
+ * never a secret, never an internal setting.
  */
 final class PublicSiteInfo
 {
@@ -22,7 +23,10 @@ final class PublicSiteInfo
 
     private const FLAG_KEYS = ['seo_indexing', 'llms_enabled', 'dev_banner_enabled', 'analytics_enabled'];
 
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly CaptchaVerifier $captcha,
+    ) {}
 
     /**
      * @return array<string, string|bool>
@@ -36,6 +40,9 @@ final class PublicSiteInfo
         foreach (self::FLAG_KEYS as $key) {
             $values[$key] = $this->settings->get($key) === true;
         }
+        // The key of the browser side of the captcha (public by design); empty when the captcha is not in use, and the
+        // forms of the site then load nothing of Google. The secret never leaves the server.
+        $values['captcha_site_key'] = $this->captcha->siteKey();
 
         return $values;
     }

@@ -1,6 +1,6 @@
 # 0010 Geen datamigratie uit het huidige CRM
 
-- Status: aangenomen (11-12-2026)
+- Status: vervangen door [0011](0011-gebruikers-en-instellingen-een-op-een-over.md) (12-12-2026)
 
 ## Besluit
 Het huidige CRM bevat geen echte gegevens (alleen testdata en de import van de oude site). Er komt dus geen migratie

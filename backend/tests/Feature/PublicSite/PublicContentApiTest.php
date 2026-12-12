@@ -3,6 +3,7 @@
 namespace Tests\Feature\PublicSite;
 
 use App\Domains\Blog\Post;
+use App\Domains\Captcha\CaptchaSettings;
 use App\Domains\Cms\Faq;
 use App\Domains\Cms\FaqCategory;
 use App\Domains\Media\Media;
@@ -10,6 +11,7 @@ use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
 use App\Domains\Pages\Page;
 use App\Domains\Redirects\Redirect;
+use App\Domains\Settings\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -183,6 +185,23 @@ class PublicContentApiTest extends TestCase
         $site = $this->getJson(self::URL.'/site')->assertOk();
         $this->assertArrayNotHasKey('captcha_secret', (array) $site->json());
         $this->assertArrayNotHasKey('smtp_password', (array) $site->json());
+        $site->assertJsonPath('captcha_site_key', '');
+    }
+
+    public function test_the_site_key_of_the_captcha_is_public_once_the_captcha_is_in_use_and_the_secret_never(): void
+    {
+        $settings = app(SettingsService::class);
+        $siteKey = '6L'.str_repeat('a', 38);
+        $settings->restore(CaptchaSettings::SITE_KEY, $siteKey, true);
+        $settings->restore(CaptchaSettings::SECRET, 'geheim-van-google', true);
+        Cache::flush();
+        // Not in use yet: the switch is off, so the forms must not load anything of Google.
+        $this->getJson(self::URL.'/site')->assertOk()->assertJsonPath('captcha_site_key', '');
+
+        $settings->restore(CaptchaSettings::ENABLED, true, true);
+        Cache::flush();
+        $response = $this->getJson(self::URL.'/site')->assertOk()->assertJsonPath('captcha_site_key', $siteKey);
+        $this->assertStringNotContainsString('geheim-van-google', (string) $response->getContent());
     }
 
     public function test_sitemap_has_published_content_only(): void

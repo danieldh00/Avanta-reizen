@@ -30,5 +30,11 @@ return [
             'description' => 'De ombouw naar Vue is gestopt; de stagingomgeving die daarvoor naast de testomgeving stond, gaat weg: de timer en service voor het bijwerken, de containers, volumes en het image van staging en de map /opt/apps/avanta-staging (de buildcache ruimt de taak schijf op). De testomgeving zelf verandert niet. Op een server zonder staging doet de taak niets. Daarna nog met de hand: in Cloudflare de hostname van staging en de Access-applicatie van staging verwijderen.',
             'added_at' => '2026-11-25',
         ],
+        [
+            'id' => '004-testomgeving-overstappen',
+            'title' => 'Testomgeving volledig op de nieuwe stack zetten',
+            'description' => 'Zet de testomgeving in één keer over: de WordPress-import in de nieuwe database, alle gebruikers met hun wachtwoord en tweestapsverificatie en alle instellingen uit het oude CRM (eerst een droogloop met aantallen, dan echt), en daarna de publieke site op de API (de formulieren gaan mee). Werkt .env alleen bij als de controle na het omzetten slaagt, anders gaat alles terug. De productiesite is geen onderdeel. Daarna nog met de hand: inloggen met het oude wachtwoord en de herstelcodes van tweestapsverificatie opnieuw maken (die zijn niet over te zetten).',
+            'added_at' => '2026-12-12',
+        ],
     ],
 ];

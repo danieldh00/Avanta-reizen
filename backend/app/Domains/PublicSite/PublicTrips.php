@@ -96,7 +96,8 @@ final class PublicTrips
             ->get(['c.slug', 'c.name', 'c.kind', 'c.icon'])->all());
         $guide = is_string($trip['guide_id']) ? $this->guideCards([$trip['guide_id']]) : [];
         $trip['guide'] = $guide[0] ?? null;
-        unset($trip['id'], $trip['guide_id']);
+        // The id stays: the forms of the site (contact, aanmelden) post it as `trip_id`. It is public data, like the slug.
+        unset($trip['guide_id']);
 
         return $trip;
     }

@@ -11,6 +11,7 @@
 const fs = require('node:fs');
 const { createPublicApiClient } = require('./public-api-client');
 const { createApiContent } = require('./api-content');
+const { createApiForms } = require('./api-forms');
 const { photoUrl } = require('./api-photos');
 const { sizedImageUrl } = require('../../media/formats');
 const { DEFAULT_LIST_HEADERS } = require('../../cms/list-headers');
@@ -51,7 +52,7 @@ function menuShape(menus) {
 /**
  * Maakt de bron uit een client van de API.
  * @param {{client: ReturnType<typeof createPublicApiClient>, now?: () => number}} options Client van de API.
- * @returns {{content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, siteSettings: () => Promise<{get: (key: string) => any}>, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>}} De bron.
+ * @returns {{content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, siteSettings: () => Promise<{get: (key: string) => any}>, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>, forms: ReturnType<typeof createApiForms>, captchaSiteKey: () => string}} De bron.
  */
 function createPublicSource(options) {
   const { client } = options;
@@ -142,7 +143,17 @@ function createPublicSource(options) {
     return null;
   };
 
-  return { content: createApiContent(client), menus, listHeaders, siteSettings, redirectFor };
+  /**
+   * De sitesleutel van de captcha, zoals de API hem geeft bij de site-instellingen (leeg als de captcha niet in gebruik
+   * is). Synchroon uit het laatst geladen antwoord: `siteSettings` laadt het bij elk verzoek vooraf.
+   * @returns {string} Sitesleutel, of leeg.
+   */
+  const captchaSiteKey = () => {
+    const key = (sitePart.value() || {}).captcha_site_key;
+    return typeof key === 'string' ? key : '';
+  };
+
+  return { content: createApiContent(client), menus, listHeaders, siteSettings, redirectFor, forms: createApiForms(client), captchaSiteKey };
 }
 
 /**

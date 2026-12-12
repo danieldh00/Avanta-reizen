@@ -280,6 +280,7 @@ remote_update_run() {
 HOST_TASK_IDS=(
   001-updaten-vanuit-app-inrichten
   003-staging-verwijderen
+  004-testomgeving-overstappen
 )
 LEDGER="$STATUS_DIR/host-tasks.json"
 hosttask_function() { printf 'hosttask_%s' "${1//-/_}"; }
@@ -370,6 +371,72 @@ hosttask_003_staging_verwijderen() {
   fi
   echo "Staging is weg: timer, service, containers, volumes, image en $STAGING_DIR. De testomgeving draait door."
   echo "Nog met de hand: in Cloudflare de hostname van staging in de tunnel en de Access-applicatie van staging verwijderen."
+}
+
+# Taak 004: de testomgeving in één keer volledig op de nieuwe stack (docs/adr/0011, docs/stand/overstap-*.md). Vier
+# stappen, elk veilig herhaalbaar: (1) de WordPress-import in de Laravel-database (reizen, reisleiders, pagina's, blog,
+# foto's; wat er al staat blijft), (2) de gebruikers met wachtwoord en tweestapsverificatie en de instellingen uit het
+# oude CRM, eerst als droogloop met aantallen en dan echt (via een pipe tussen de containers: de geheimen komen nooit in een
+# bestand, log of terminal), (3) controle dat de API inhoud heeft, (4) de publieke site op de API zetten
+# (SITE_API_URL in .env, app opnieuw aanmaken, controle van de pagina's; bij een fout gaat .env terug). Alleen de testomgeving:
+# de productiesite avantareizen.nl is geen onderdeel.
+OVERSTAP_API_URL="http://web:3400/api/public"
+hosttask_004_testomgeving_overstappen() {
+  local env_file="$STACK_DIR/.env" backup status commands i
+  systemctl start avanta-update.service || true
+  docker info >/dev/null 2>&1 || { echo "FOUT: Docker is niet bereikbaar; er is niets veranderd." >&2; return 1; }
+  # De taak draait op de nieuwste commit, maar de containers moeten die ook draaien (de update hierboven kan nog bezig zijn).
+  commands="$(cd "$STACK_DIR" && docker compose exec -T api avanta-entrypoint php artisan list --raw 2>/dev/null || true)"
+  grep -q '^avanta:import-node-accounts ' <<<"$commands" \
+    || { echo "FOUT: de nieuwe stack draait nog niet op de nieuwste versie. Wacht tot de update klaar is en draai het commando opnieuw." >&2; return 1; }
+  (cd "$STACK_DIR" && docker compose exec -T app test -f src/crm/export-accounts.js) \
+    || { echo "FOUT: de oude app draait nog niet op de nieuwste versie. Wacht tot de update klaar is en draai het commando opnieuw." >&2; return 1; }
+
+  log "Stap 1 van 4: WordPress-import in de nieuwe stack (kan een kwartier duren; foto's volgen op de achtergrond)"
+  (cd "$STACK_DIR" && docker compose exec -T api avanta-entrypoint php artisan avanta:import-wordpress) \
+    || { echo "FOUT: de WordPress-import is mislukt (zie hierboven). Er is verder niets veranderd; draai het commando opnieuw als het probleem opgelost is." >&2; return 1; }
+
+  log "Stap 2 van 4: gebruikers, wachtwoorden en instellingen uit het oude CRM (eerst een droogloop)"
+  (cd "$STACK_DIR" && set -o pipefail \
+    && docker compose exec -T app node src/crm/export-accounts.js \
+    | docker compose exec -T api avanta-entrypoint php artisan avanta:import-node-accounts --dry-run) \
+    || { echo "FOUT: de droogloop van de overzetting is mislukt. Er is niets overgezet." >&2; return 1; }
+  (cd "$STACK_DIR" && set -o pipefail \
+    && docker compose exec -T app node src/crm/export-accounts.js \
+    | docker compose exec -T api avanta-entrypoint php artisan avanta:import-node-accounts) \
+    || { echo "FOUT: de overzetting is mislukt (zie hierboven); draai het commando opnieuw." >&2; return 1; }
+
+  log "Stap 3 van 4: controleren dat de API inhoud heeft"
+  (cd "$STACK_DIR" && docker compose exec -T app node -e "fetch('$OVERSTAP_API_URL/reizen?limiet=1').then((r) => r.json()).then((j) => process.exit(j.items && j.items.length ? 0 : 1), () => process.exit(1))") \
+    || { echo "FOUT: de API geeft geen reizen terug; de site blijft op de eigen database." >&2; return 1; }
+
+  log "Stap 4 van 4: de publieke site op de API zetten"
+  if grep -qx "SITE_API_URL=$OVERSTAP_API_URL" "$env_file"; then
+    echo "De publieke site staat al op de API."
+  else
+    backup="$env_file.voor-overstap-$(date '+%Y%m%d-%H%M%S')"
+    cp -p -- "$env_file" "$backup"
+    grep -q '^SITE_API_URL=' "$env_file" || echo 'SITE_API_URL=' >> "$env_file"
+    sed -i "s|^SITE_API_URL=.*|SITE_API_URL=$OVERSTAP_API_URL|" "$env_file"
+    (cd "$STACK_DIR" && docker compose up -d app) >/dev/null
+    status=""
+    for i in $(seq 1 45); do
+      status="$(docker inspect -f '{{.State.Health.Status}}' avanta-app-1 2>/dev/null || true)"
+      [[ "$status" == healthy ]] && break
+      sleep 2
+    done
+    if [[ "$status" != healthy ]] || ! (cd "$STACK_DIR" && docker compose exec -T app node -e "Promise.all(['/', '/reis/', '/contact/'].map((p) => fetch('http://web:3400' + p).then((r) => r.status))).then((s) => process.exit(s.every((c) => c === 200) ? 0 : 1), () => process.exit(1))"); then
+      echo "FOUT: de site werkt niet op de API; .env gaat terug naar de vorige stand en de app wordt opnieuw gestart." >&2
+      cp -p -- "$backup" "$env_file"
+      (cd "$STACK_DIR" && docker compose up -d app) >/dev/null || true
+      return 1
+    fi
+  fi
+  echo
+  echo "Klaar: de testomgeving draait volledig op de nieuwe stack. Gebruikers loggen in met hun oude wachtwoord (bij het eerste"
+  echo "inloggen wordt dat vernieuwd); wie tweestapsverificatie had, gebruikt dezelfde authenticator-app."
+  echo "Nog met de hand: de herstelcodes van tweestapsverificatie zijn niet overgegaan (nieuwe maken onder Mijn account),"
+  echo "en instellingen die de nieuwe stack nog niet kent staan in de uitvoer hierboven onder \"Zonder tegenhanger\"."
 }
 
 # Toont wat er openstaat. Uitgangscode 10 = er is iets te doen (two_step vraagt dan om bevestiging).
