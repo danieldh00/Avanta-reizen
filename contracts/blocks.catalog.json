@@ -1,0 +1,39 @@
+{
+  "types": [
+    {
+      "type": "tekst",
+      "label": "Tekst",
+      "help": "Opgemaakte tekst met koppen, lijsten en links.",
+      "home_only": false,
+      "style": {
+        "achtergrond": "geen",
+        "breedte": "normaal",
+        "uitlijning": "links",
+        "ruimteBoven": "normaal",
+        "ruimteOnder": "normaal"
+      },
+      "fields": [
+        {
+          "name": "html",
+          "label": "Tekst",
+          "kind": "richtext",
+          "required": false,
+          "max": 100000
+        }
+      ]
+    }
+  ],
+  "styles": [
+    {
+      "name": "achtergrond",
+      "label": "Achtergrond",
+      "choices": [{ "value": "geen", "label": "Geen (zoals de pagina)" }]
+    }
+  ],
+  "limits": { "blocks": 60, "trip_blocks": 5 },
+  "sources": {
+    "types": [{ "value": "kamperen", "label": "Kamperen" }],
+    "countries": [{ "value": "noorwegen", "label": "Noorwegen" }],
+    "faq": [{ "value": "Betalen", "label": "Betalen" }]
+  }
+}

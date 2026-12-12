@@ -10,7 +10,7 @@ const { rows = 4 } = defineProps<{
   error?: string | undefined;
   required?: boolean;
   rows?: number;
-  maxlength?: number;
+  maxlength?: number | undefined;
 }>();
 </script>
 

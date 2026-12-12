@@ -3,6 +3,7 @@
 namespace App\Domains\Trips;
 
 use App\Domains\Media\Media;
+use App\Domains\Redirects\OwnsPublicPath;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
 class TripCategory extends Model
 {
     use HasUuids;
+    use OwnsPublicPath;
 
     protected $table = 'trip_categories';
 
@@ -51,5 +53,18 @@ class TripCategory extends Model
     public function photos(): BelongsToMany
     {
         return $this->belongsToMany(Media::class, 'media_countries', 'category_id', 'media_id');
+    }
+
+    /**
+     * The address of a category on the public site (travel types, destinations and other categories alike).
+     */
+    public static function publicPath(string $slug): string
+    {
+        return '/reis-categorie/'.$slug.'/';
+    }
+
+    public function ownPublicPath(): string
+    {
+        return self::publicPath($this->slug);
     }
 }

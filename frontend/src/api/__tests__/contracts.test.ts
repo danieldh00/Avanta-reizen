@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod/mini';
 import { sessionUserSchema } from '../../session';
+import { blockCatalogSchema } from '../blocks';
 import { bookableTripsSchema, bookingPageSchema, bookingResponseSchema } from '../bookings';
 import { captchaStatusSchema } from '../captcha';
 import { goLiveSchema } from '../golive';
@@ -15,6 +16,8 @@ import {
   postTermDetailSchema,
   postTermListSchema,
 } from '../cms';
+import { pageListSchema } from '../pages';
+import { postListSchema } from '../posts';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -24,6 +27,7 @@ import { userListSchema } from '../users';
  * every new file in contracts/.
  */
 const CONTRACTS: Record<string, z.core.$ZodType> = {
+  'blocks.catalog': blockCatalogSchema,
   'bookings.index': bookingPageSchema,
   'bookings.show': bookingResponseSchema,
   'bookings.trips': bookableTripsSchema,
@@ -37,6 +41,8 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'cms.post-terms.index': postTermListSchema,
   'cms.post-terms.show': postTermDetailSchema,
   'identity.user': sessionUserSchema,
+  'pages.index': pageListSchema,
+  'posts.index': postListSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };

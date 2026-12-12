@@ -2,6 +2,7 @@
 
 namespace App\Domains\Guides;
 
+use App\Domains\Redirects\OwnsPublicPath;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
 class Guide extends Model
 {
     use HasUuids;
+    use OwnsPublicPath;
 
     protected $table = 'guides';
 
@@ -64,5 +66,10 @@ class Guide extends Model
         }
 
         return $ids;
+    }
+
+    public function ownPublicPath(): string
+    {
+        return '/reisleider/'.$this->slug.'/';
     }
 }

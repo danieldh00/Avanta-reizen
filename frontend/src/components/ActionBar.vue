@@ -13,6 +13,7 @@
 <style scoped>
 .action-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -23,6 +24,8 @@
 .action-bar__start,
 .action-bar__end {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
 }
 @media (max-width: 719px) {

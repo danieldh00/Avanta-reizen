@@ -14,7 +14,9 @@ import { getGoLiveCheck } from '../golive';
 import { listGuides } from '../guides';
 import { getHostTasks } from '../host-tasks';
 import { listMedia } from '../media';
+import { listPages } from '../pages';
 import { listPersons } from '../persons';
+import { listPosts } from '../posts';
 import { getSettingGroups, getSettingSection } from '../settings';
 import { listUsers } from '../users';
 
@@ -94,6 +96,8 @@ describe('first-load prefetch', () => {
     ['/app/reistypes-en-landen', () => listCategories()],
     ['/app/auditlog', () => Promise.all([listAudit(EMPTY_AUDIT_FILTER, 1), auditChoices()])],
     ['/app/fotobibliotheek', () => listMedia('', 1)],
+    ['/app/paginas', () => listPages()],
+    ['/app/blog', () => listPosts({ search: '', status: 'alle', page: 1 })],
     ['/app/beheer/livegang', () => getGoLiveCheck()],
     ['/app/beheer/servertaken', () => getHostTasks()],
     [

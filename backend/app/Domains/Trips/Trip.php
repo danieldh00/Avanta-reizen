@@ -2,6 +2,7 @@
 
 namespace App\Domains\Trips;
 
+use App\Domains\Redirects\OwnsPublicPath;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -45,6 +46,7 @@ use Illuminate\Support\Carbon;
 class Trip extends Model
 {
     use HasUuids;
+    use OwnsPublicPath;
 
     protected $table = 'trips';
 
@@ -102,5 +104,10 @@ class Trip extends Model
         }
 
         return $ids;
+    }
+
+    public function ownPublicPath(): string
+    {
+        return '/reis/'.$this->slug.'/';
     }
 }
