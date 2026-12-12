@@ -2,6 +2,7 @@
 
 namespace App\Domains\PublicSite;
 
+use App\Domains\Redirects\NotFoundLog;
 use App\Domains\Redirects\Redirect;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ class PublicContentController
         private readonly PublicSitemap $sitemap,
         private readonly PublicSearch $search,
         private readonly PublicCache $cache,
+        private readonly NotFoundLog $notFoundLog,
     ) {}
 
     /**
@@ -171,6 +173,25 @@ class PublicContentController
         $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/']]);
         Redirect::query()->where('from_path', $request->string('pad')->value())
             ->update(['hits' => DB::raw('hits + 1'), 'last_hit_at' => now()]);
+
+        return response()->json(null, 204);
+    }
+
+    /**
+     * POST /api/public/niet-gevonden {pad, herkomst?}: counts one visit to an address of the site that was not found
+     * (the 404 log in Beheer). Only the public site itself (shared site token) may write; anyone else gets 403.
+     */
+    public function notFoundHit(Request $request): JsonResponse
+    {
+        if (! VisitorAddress::isSite($request)) {
+            return response()->json(['message' => 'Alleen de website zelf mag het logboek aanvullen.'], 403);
+        }
+        $request->validate([
+            'pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/'],
+            'herkomst' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+        $referrer = $request->input('herkomst');
+        $this->notFoundLog->record($request->string('pad')->value(), is_string($referrer) ? $referrer : null);
 
         return response()->json(null, 204);
     }
