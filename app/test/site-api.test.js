@@ -104,6 +104,25 @@ test('client: fouten zonder gegevens van de API, en een bewaard antwoord als de 
   answer = null;
 });
 
+test('client: iets verlopen antwoord komt meteen terug terwijl op de achtergrond een nieuw wordt gehaald', async () => {
+  let version = 1;
+  let time = 0;
+  const client = createPublicApiClient({
+    baseUrl: BASE, ttlMs: 1000, now: () => time,
+    fetch: async () => ({ status: 200, ok: true, json: async () => ({ version }) }),
+  });
+  assert.deepEqual(await client.get('/site'), { version: 1 });
+  version = 2;
+  time = 1500;
+  assert.deepEqual(await client.get('/site'), { version: 1 }, 'verlopen: het bewaarde antwoord, zonder te wachten');
+  await new Promise((resolve) => { setImmediate(resolve); });
+  time = 1600;
+  assert.deepEqual(await client.get('/site'), { version: 2 }, 'daarna het nieuwe');
+  version = 3;
+  time = 10 * 60 * 1000;
+  assert.deepEqual(await client.get('/site'), { version: 3 }, 'te oud voor het bewaarde antwoord: wachten op een nieuw');
+});
+
 test('client: een doorverwijzing van de API wordt niet gevolgd', async () => {
   let init;
   const client = createPublicApiClient({ baseUrl: BASE, fetch: async (_url, options) => { init = options; return { status: 200, ok: true, json: async () => ({}) }; } });

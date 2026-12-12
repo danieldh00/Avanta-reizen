@@ -5,7 +5,8 @@
  *
  * - Elk verzoek draagt het gedeelde site-token (`X-Avanta-Site-Token`) en het adres van de bezoeker
  *   (`X-Avanta-Visitor-Ip`, uit de context van het verzoek), zodat de limiet van de API per bezoeker telt.
- * - Antwoorden blijven kort in het geheugen (standaard 30 seconden, de API zelf bewaart 60 seconden) en gelijke
+ * - Antwoorden blijven kort in het geheugen (standaard 30 seconden, de API zelf bewaart 60 seconden); daarna krijgt een
+ *   bezoeker het bewaarde antwoord nog tot 2 minuten meteen terwijl een nieuw op de achtergrond komt. Gelijke
  *   verzoeken die tegelijk lopen delen één aanroep. "Niet gevonden" en vrije invoer (zoekterm) worden niet bewaard,
  *   zodat het geheugen niet groeit met wat een bezoeker intikt.
  * - Een 404 is `null`. Elke andere fout (geen verbinding, tijdsoverschrijding, 5xx, 429) is een `PublicApiError`
@@ -18,6 +19,9 @@ const DEFAULT_TTL_MS = 30 * 1000;
 
 /** Hoe lang een verzoek maximaal duurt (ms). */
 const DEFAULT_TIMEOUT_MS = 5 * 1000;
+
+/** Tot zo lang (ms) na het ophalen krijgt een bezoeker het bewaarde antwoord meteen, ook als het al verlopen is; op de achtergrond komt een nieuw. */
+const REFRESH_WINDOW_MS = 2 * 60 * 1000;
 
 /** Valt de API weg, dan tonen we een bewaard antwoord tot zo lang (ms) na het ophalen. */
 const STALE_MS = 10 * 60 * 1000;
@@ -123,13 +127,34 @@ function createPublicApiClient(options) {
     const url = `${baseUrl}${path}${queryString(query)}`;
     if (flags.cache === false) return (await request('GET', url)).json;
     const hit = cache.get(url);
-    if (hit && now() - hit.at < ttlMs) return hit.value;
+    if (hit) {
+      const age = now() - hit.at;
+      if (age < ttlMs) return hit.value;
+      // Iets verlopen: meteen het bewaarde antwoord, en op de achtergrond een nieuw. Zo wacht een bezoeker zelden op de API.
+      if (age < REFRESH_WINDOW_MS) {
+        refresh(url, hit).catch(() => {});
+        return hit.value;
+      }
+    }
+    return refresh(url, hit);
+  };
+
+  /**
+   * Haalt een antwoord van de API (gedeeld met gelijke aanroepen die al lopen) en bewaart het. Valt de API weg, dan blijft
+   * een recent bewaard antwoord bruikbaar.
+   * @param {string} url Volledig adres.
+   * @param {{at: number, value: any}|undefined} hit Wat er al bewaard is.
+   * @returns {Promise<any>} De inhoud, of null bij 404.
+   */
+  const refresh = (url, hit) => {
     if (!loading.has(url)) {
       const pending = request('GET', url).then(({ json }) => {
         // Een "niet gevonden" bewaren we niet: het adres is vrije invoer van de bezoeker.
         if (json !== null) {
           if (cache.size >= MAX_CACHED) cache.delete(/** @type {string} */ (cache.keys().next().value));
           cache.set(url, { at: now(), value: json });
+        } else {
+          cache.delete(url);
         }
         return json;
       }).catch((error) => {
@@ -139,7 +164,7 @@ function createPublicApiClient(options) {
       }).finally(() => loading.delete(url));
       loading.set(url, pending);
     }
-    return loading.get(url);
+    return /** @type {Promise<any>} */ (loading.get(url));
   };
 
   /**

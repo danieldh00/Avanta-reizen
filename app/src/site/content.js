@@ -124,7 +124,7 @@ function createContent(db) {
       if (filter.onlyAvailable) conditions.push(`NOT ${fullyBookedSql('t')}`);
       if (filter.search) conditions.push(`(t.title ILIKE ${param(`%${filter.search}%`)} OR t.trip_code ILIKE $${params.length} OR EXISTS (SELECT 1 FROM trip_category_links l JOIN trip_categories c ON c.id = l.category_id WHERE l.trip_id = t.id AND c.kind = 'bestemming' AND c.name ILIKE $${params.length}))`);
       const limit = filter.limit ? ` LIMIT ${param(filter.limit)}` : '';
-      const order = filter.newFirst ? 't.is_new DESC, t.departure_date, t.title' : 't.departure_date, t.title';
+      const order = filter.newFirst ? 't.is_new DESC, t.departure_date, t.title, t.slug' : 't.departure_date, t.title, t.slug';
       return db.query(`SELECT ${TRIP_CARD_COLUMNS} FROM trips t WHERE ${conditions.join(' AND ')} ORDER BY ${order}${limit}`, params);
     },
 
