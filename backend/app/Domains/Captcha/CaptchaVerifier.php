@@ -170,7 +170,7 @@ final class CaptchaVerifier
     {
         $form = ['secret' => $secret, 'response' => $token];
         if ($remoteIp !== null && $remoteIp !== '') {
-            // An IPv4 address behind a dual-stack socket arrives as ::ffff:1.2.3.4; Google gets the plain address.
+            // An IPv4 address behind a dual-stack socket arrives with the prefix ::ffff:; Google gets the plain address.
             $form['remoteip'] = (string) preg_replace('/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i', '', $remoteIp);
         }
         try {
