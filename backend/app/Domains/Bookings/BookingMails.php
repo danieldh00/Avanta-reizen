@@ -12,13 +12,14 @@ use Illuminate\Support\Facades\RateLimiter;
 /**
  * The mails after a booking from the public form, all through the queue: a notice to office (Instellingen > E-mail >
  * Meldingen), a confirmation to the traveller and, under 16, to the parent or guardian (Bevestiging aan de reiziger).
- * Nothing is sent without a configured mail server. The parent's confirmation is limited per address per day, so the
- * form cannot be used to flood someone's mailbox; a skipped mail is logged without address or name.
+ * Nothing is sent without a configured mail server. The confirmations to the traveller and to the parent are limited per
+ * address per day: the form does not prove that the visitor owns the address, so it cannot be used to flood someone's
+ * mailbox. A skipped mail is logged without address or name; the booking itself stands.
  */
 final class BookingMails
 {
-    /** At most this many parent confirmations per address per 24 hours. */
-    public const GUARDIAN_MAILS_PER_DAY = 3;
+    /** At most this many confirmations (traveller or parent) per address per 24 hours. */
+    public const CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3;
 
     public function __construct(private readonly SettingsService $settings) {}
 
@@ -56,21 +57,20 @@ final class BookingMails
         if ($this->settings->get('booking_confirm_enabled') !== true) {
             return;
         }
-        Notification::route('mail', $plain['email'])->notify(new BookingConfirmationNotification(
-            $booking->reference, $trip['title'], $plain['call_name'] !== '' ? $plain['call_name'] : $plain['first_names'],
-            [...$tripRows, ['Betaling', BookingMailText::payment($paymentChoice)], ...self::amountRows($trip, $paymentChoice)],
-            (string) $this->settings->get('booking_payment_text'),
-        ));
+        if (self::withinDailyLimit('booking-confirm-mail', $plain['email'])) {
+            Notification::route('mail', $plain['email'])->notify(new BookingConfirmationNotification(
+                $booking->reference, $trip['title'], $plain['call_name'] !== '' ? $plain['call_name'] : $plain['first_names'],
+                [...$tripRows, ['Betaling', BookingMailText::payment($paymentChoice)], ...self::amountRows($trip, $paymentChoice)],
+                (string) $this->settings->get('booking_payment_text'),
+            ));
+        }
 
         $guardian = $input['blocks'][PersonBlock::Guardian->value] ?? [];
         $guardianEmail = mb_strtolower(trim($guardian['guardian_email'] ?? ''));
         if (! $input['minor'] || $guardianEmail === '') {
             return;
         }
-        $key = 'booking-guardian-mail:'.hash('sha256', $guardianEmail);
-        if (! RateLimiter::attempt($key, self::GUARDIAN_MAILS_PER_DAY, fn (): bool => true, 86_400)) {
-            Log::warning('Bevestiging aan ouder of voogd overgeslagen: limiet per adres per etmaal bereikt.');
-
+        if (! self::withinDailyLimit('booking-guardian-mail', $guardianEmail)) {
             return;
         }
         Notification::route('mail', $guardianEmail)->notify(new GuardianConfirmationNotification($booking->reference, $trip['title'], [
@@ -113,5 +113,20 @@ final class BookingMails
         }
 
         return $rows;
+    }
+
+    /**
+     * Counts one confirmation to this address and says whether it may still be sent today. The key holds a hash of the
+     * address, never the address itself.
+     */
+    private static function withinDailyLimit(string $kind, string $address): bool
+    {
+        $key = $kind.':'.hash('sha256', mb_strtolower(trim($address)));
+        if (RateLimiter::attempt($key, self::CONFIRMATIONS_PER_ADDRESS_PER_DAY, fn (): bool => true, 86_400)) {
+            return true;
+        }
+        Log::warning('Bevestiging van een aanmelding overgeslagen: limiet per adres per etmaal bereikt.', ['soort' => $kind]);
+
+        return false;
     }
 }

@@ -8,16 +8,24 @@ use App\Domains\Trips\TripDirectory;
 use App\Support\PublicForms\IgnoreHoneypot;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * POST /api/public/aanmelden: a booking from the public booking form, posted by the server-rendered site (or a
- * browser). Order of checks: limit per visitor and overall (route), honeypot (route, same answer as success), the
- * fields (422), the trip (404 unknown or not published, 409 departed or full), the captcha as the last check (422, or
- * 503 when Google cannot be reached), then BookingWriter. Answers 202 without details, like the honeypot. The mails go
- * through the queue after the transaction (BookingMails).
+ * browser). Order of checks: limit per visitor (route), honeypot (route, same answer as success), the fields (422),
+ * the trip (404 unknown or not published, 409 departed or full), the captcha (422, or 503 when Google cannot be
+ * reached), the ceiling for all visitors (429; counts only bookings that got this far), then BookingWriter. A second
+ * booking of the same person (email and names) for the same trip, such as a double click, is not stored again and gets
+ * the same 202 without mails, so the answer does not reveal who is booked. Answers 202 without details, like the
+ * honeypot. The mails go through the queue after the transaction (BookingMails).
  */
 class PublicBookingController
 {
+    /** Valid public bookings per hour for all visitors together. */
+    public const CEILING_PER_HOUR = 200;
+
+    public const CEILING_KEY = 'public-booking-all';
+
     public function __invoke(
         PublicBookingRequest $request,
         TripDirectory $trips,
@@ -42,18 +50,22 @@ class PublicBookingController
         if (! $verdict->passed) {
             return response()->json(['message' => $verdict->message], $verdict->unavailable ? 503 : 422);
         }
+        if (! RateLimiter::attempt(self::CEILING_KEY, self::CEILING_PER_HOUR, fn (): bool => true, 3600)) {
+            return response()->json(['message' => 'Het aanmelden is even erg druk. Probeer het over een uur opnieuw.'], 429);
+        }
 
         $input = $request->bookingInput();
         $payment = $request->text('payment_choice');
         $result = $writer->create($tripId, BookingSource::Form, $input['plain'], $input['blocks'], $input['answers'], $payment,
-            $input['consents'], $input['minor'], false, function (Booking $booking): void {
+            $input['consents'], $input['minor'], true, function (Booking $booking): void {
                 $booking->events()->create(['from_status' => null, 'to_status' => BookingStatus::New, 'actor_id' => null,
                     'note' => 'Aangemeld via de website']);
             });
 
         return match ($result['status']) {
             'unknown_trip' => response()->json(['message' => 'Deze reis bestaat niet (meer).'], 404),
-            'full', 'existing' => response()->json(['message' => 'Deze reis is volgeboekt.'], 409),
+            'full' => response()->json(['message' => 'Deze reis is volgeboekt.'], 409),
+            'existing' => response()->json(IgnoreHoneypot::received(), 202),
             'created' => $this->created($result['booking'], $trip, $input, $payment, $mails),
         };
     }

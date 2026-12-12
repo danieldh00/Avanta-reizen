@@ -349,7 +349,7 @@ class TripsApiTest extends TestCase
         $this->assertSame([$trip->id], array_keys($summary));
         $this->assertSame(['id' => $trip->id, 'title' => 'Noorwegen', 'code' => 'NO27', 'departure_date' => '2027-07-01',
             'duration_days' => 10, 'capacity' => 15, 'fully_booked' => false, 'price_cents' => null, 'deposit_cents' => null,
-            'guide_id' => $guide->id], $summary[$trip->id]);
+            'extra_costs_cents' => null, 'guide_id' => $guide->id, 'published' => false], $summary[$trip->id]);
         $this->assertSame([], $directory->summariesFor([]));
         $this->assertSame([$trip->id], $directory->idsGuidedBy($guide->id));
     }

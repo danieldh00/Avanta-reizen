@@ -8,6 +8,7 @@ use App\Domains\Bookings\BookingMails;
 use App\Domains\Bookings\BookingReceivedNotification;
 use App\Domains\Bookings\BookingSource;
 use App\Domains\Bookings\GuardianConfirmationNotification;
+use App\Domains\Bookings\PublicBookingController;
 use App\Domains\Captcha\CaptchaSettings;
 use App\Domains\Persons\Consent;
 use App\Domains\Persons\Person;
@@ -213,24 +214,51 @@ class PublicBookingTest extends BookingsTestCase
         Notification::assertCount(3);
     }
 
-    public function test_settings_switch_mails_off_and_the_parent_mail_is_limited(): void
+    public function test_settings_switch_mails_off_and_confirmations_are_limited_per_address(): void
     {
         $this->configureMailServer();
         $this->saveMailSettings('meldingen', ['notify_email' => 'kantoor@example.com', 'notify_booking' => false]);
         $birth = now('Europe/Amsterdam')->subYears(12)->format('Y-m-d');
         $guardian = ['birth_date' => $birth, 'guardian_name' => 'Moeder', 'guardian_relation' => 'ouder', 'guardian_email' => 'moeder@example.com', 'consent_guardian' => true];
         $trip = $this->openTrip();
-        RateLimiter::clear('booking-guardian-mail:'.hash('sha256', 'moeder@example.com'));
-        for ($attempt = 0; $attempt < BookingMails::GUARDIAN_MAILS_PER_DAY + 1; $attempt++) {
-            $this->postJson(self::URL, $this->form($trip, $guardian))->assertStatus(202);
+        // Four different children with the same addresses: the fourth booking stands, its mails are skipped.
+        foreach (['Anne', 'Bert', 'Carla', 'Daan'] as $firstName) {
+            $this->postJson(self::URL, $this->form($trip, $guardian + ['first_names' => $firstName]))->assertStatus(202);
         }
+        $this->assertSame(4, Booking::query()->count());
         Notification::assertNotSentTo(new AnonymousNotifiable, BookingReceivedNotification::class);
-        Notification::assertSentTimes(GuardianConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY);
-        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY + 1);
+        Notification::assertSentTimes(GuardianConfirmationNotification::class, BookingMails::CONFIRMATIONS_PER_ADDRESS_PER_DAY);
+        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::CONFIRMATIONS_PER_ADDRESS_PER_DAY);
 
         $this->saveMailSettings('bevestiging', ['booking_confirm_enabled' => false]);
-        RateLimiter::clear('visitor|127.0.0.1');
+        $this->postJson(self::URL, $this->form($trip, ['email' => 'eva@example.com', 'email_confirm' => 'eva@example.com']))->assertStatus(202);
+        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::CONFIRMATIONS_PER_ADDRESS_PER_DAY);
+    }
+
+    public function test_a_repeated_booking_of_the_same_person_is_received_once(): void
+    {
+        $this->configureMailServer();
+        $trip = $this->openTrip();
         $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
-        Notification::assertSentTimes(BookingConfirmationNotification::class, BookingMails::GUARDIAN_MAILS_PER_DAY + 1);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202)->assertExactJson(['message' => 'Ontvangen.']);
+
+        $this->assertSame(1, Booking::query()->count());
+        Notification::assertSentTimes(BookingConfirmationNotification::class, 1);
+    }
+
+    public function test_the_overall_ceiling_counts_only_valid_bookings(): void
+    {
+        $trip = $this->openTrip();
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            $this->postJson(self::URL, ['trip_id' => $trip->id])->assertUnprocessable();
+        }
+        $this->assertSame(0, RateLimiter::attempts(PublicBookingController::CEILING_KEY));
+
+        for ($attempt = 0; $attempt < PublicBookingController::CEILING_PER_HOUR; $attempt++) {
+            RateLimiter::hit(PublicBookingController::CEILING_KEY, 3600);
+        }
+        $this->postJson(self::URL, $this->form($trip))->assertTooManyRequests()
+            ->assertJsonPath('message', 'Het aanmelden is even erg druk. Probeer het over een uur opnieuw.');
+        $this->assertSame(0, Booking::query()->count());
     }
 }
