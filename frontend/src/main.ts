@@ -1,5 +1,8 @@
 import { createApp } from 'vue';
 import App from './App.vue';
+import { installErrorReporting } from './error-reporting';
 import { router } from './router';
 
-createApp(App).use(router).mount('#app');
+const app = createApp(App).use(router);
+installErrorReporting(app, router);
+app.mount('#app');

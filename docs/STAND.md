@@ -35,10 +35,10 @@ Tot en met 1.1 in deze tabel (bevroren; kern-PR's blijven hier); daarna één be
 | 3.6 | Tweestapsverificatie (TOTP en herstelcodes via Fortify, migratie 0010), verplicht per instelling (niemand, bijzondere gegevens, iedereen) met middleware `RequireTwoFactor`, uitzetten door een beheerder, auditlog en mail; tweede stap in het inlogscherm, blok in Mijn account | #208 |
 
 ## Volgende
-Structuurcheck M0: klaar zijn M0-02 (1.1), M0-03 (3.6), M0-04 (#203), M0-10, M0-11, M0-12 en M0-14. Nog: M0-01
-automatische hersteltest van de back-up (de kopie buiten de server wacht op de hostingkeuze, besluit Daniël 12-12),
-M0-05 API-contract, M0-07 foutregistratie in de SPA, M0-08 bewaking; M0-06 en M0-09 gaan mee met de pakketten die
-schermen en de eerste achtergrondtaak brengen. Migraties: 0009 (deelnemers) en 0010 (tweestapsverificatie) staan op
+Structuurcheck M0: klaar zijn M0-01 hersteltest (#213; de kopie buiten de server wacht op de hostingkeuze, besluit
+Daniël 12-12), M0-02 (1.1), M0-03 (3.6), M0-04 (#203), M0-07 foutregistratie in de SPA, M0-10, M0-11, M0-12 en M0-14
+(#211). Nog: M0-05 API-contract (`ApiContractError` komt nu wel in het log); M0-06, M0-08 (bewaking, fase 3.3) en
+M0-09 (wachtrijtabellen, migratie 0015 in fase 3.1) gaan mee met de pakketten die ze brengen. Migraties: 0009 (deelnemers) en 0010 (tweestapsverificatie) staan op
 main; 0011 is voor de reisleiders (inhoud-thread); één migratie-PR tegelijk, nummer altijd via de kernthread.
 
 ## Snelheid (gemeten per fase)
