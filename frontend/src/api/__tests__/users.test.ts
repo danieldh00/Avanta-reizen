@@ -8,6 +8,7 @@ const USER = {
   email: 'kim@example.com',
   role: 'kantoor',
   role_label: 'Kantoor',
+  guide_id: null,
   blocked: false,
   invite_pending: true,
   two_factor_enabled: false,
@@ -36,11 +37,23 @@ describe('users api', () => {
   });
 
   it('changes name and role without the address', async () => {
-    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: USER });
+    const request = vi.spyOn(api, 'request').mockResolvedValue({ data: USER });
     await updateUser(USER.id, { name: 'Kim', email: 'genegeerd@example.com', role: 'kantoor' });
     expect(request).toHaveBeenCalledWith(
       `/api/gebruikers/${USER.id}`,
       expect.objectContaining({ method: 'PATCH', body: { name: 'Kim', role: 'kantoor' } }),
+    );
+    const guide = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+    await updateUser(USER.id, { name: 'Kim', email: '', role: 'reisleider', guide });
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/gebruikers/${USER.id}`,
+      expect.objectContaining({ body: { name: 'Kim', role: 'reisleider', guide_id: guide } }),
+    );
+    // Another role or no choice: no link.
+    await updateUser(USER.id, { name: 'Kim', email: '', role: 'kantoor', guide });
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/gebruikers/${USER.id}`,
+      expect.objectContaining({ body: { name: 'Kim', role: 'kantoor', guide_id: null } }),
     );
   });
 

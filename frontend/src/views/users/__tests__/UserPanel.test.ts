@@ -1,7 +1,7 @@
 import type * as UsersApi from '@/api/users';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiValidationError } from '@/api/errors';
+import { ApiError, ApiValidationError } from '@/api/errors';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import UserPanel from '../UserPanel.vue';
 
@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   resetTwoFactor: vi.fn(),
 }));
 vi.mock('@/api/users', async (original) => ({ ...(await original<typeof UsersApi>()), ...api }));
+const guidesApi = vi.hoisted(() => ({ listGuides: vi.fn() }));
+vi.mock('@/api/guides', () => guidesApi);
 
 const KIM = {
   id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
@@ -20,6 +22,7 @@ const KIM = {
   email: 'kim@example.com',
   role: 'kantoor',
   role_label: 'Kantoor',
+  guide_id: null,
   blocked: false,
   invite_pending: true,
   two_factor_enabled: false,
@@ -62,6 +65,7 @@ describe('UserPanel', () => {
       name: 'Kim Kantoor',
       email: 'kim@example.com',
       role: 'redacteur',
+      guide: '',
     });
     expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...KIM, role: 'redacteur' }]);
   });
@@ -158,5 +162,33 @@ describe('UserPanel', () => {
   it('hides the 2FA reset when it is off', () => {
     const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
     expect(wrapper.text()).not.toContain('Tweestapsverificatie staat aan');
+  });
+
+  it('links a trip leader to a guide profile', async () => {
+    const guideId = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+    guidesApi.listGuides.mockResolvedValueOnce([{ id: guideId, name: 'Jan', surname: 'Voorbeeld' }]);
+    api.updateUser.mockResolvedValueOnce({ ...KIM, role: 'reisleider', guide_id: guideId });
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+
+    expect(wrapper.text()).not.toContain('Reisleidersprofiel');
+    await wrapper.findAll('select')[0]?.setValue('reisleider');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Reisleidersprofiel');
+    await wrapper.findAll('select')[1]?.setValue(guideId);
+    await button(wrapper, 'Opslaan').trigger('click');
+    await flushPromises();
+
+    expect(api.updateUser).toHaveBeenCalledWith(
+      KIM.id,
+      expect.objectContaining({ role: 'reisleider', guide: guideId }),
+    );
+    await expectNoAxeViolations(wrapper);
+  });
+
+  it('says so when the guides cannot be loaded', async () => {
+    guidesApi.listGuides.mockRejectedValueOnce(new ApiError(403, 'Geen toegang'));
+    const wrapper = mount(UserPanel, { props: { user: { ...KIM, role: 'reisleider' } }, attachTo: document.body });
+    await flushPromises();
+    expect(wrapper.text()).toContain('De reisleiders konden niet worden geladen');
   });
 });

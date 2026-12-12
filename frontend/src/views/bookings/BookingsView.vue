@@ -92,11 +92,7 @@ const close = () => router.push(BASE);
 <template>
   <SplitView :panel-open="openId !== null">
     <PageHeader title="Aanmeldingen" :subtitle="subtitle" />
-    <FilterBar
-      v-model:search="search"
-      search-label="Zoek op naam, e-mail of kenmerk"
-      :collapsed="openId !== null"
-    />
+    <FilterBar v-model:search="search" search-label="Zoek op naam, e-mail of kenmerk" :collapsed="openId !== null" />
     <FilterChips v-model="status" :chips="chips" label="Status" />
     <DataList
       :columns="columns"
