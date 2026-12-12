@@ -87,6 +87,16 @@ const paymentLineSchema = z.object({
   created_by_name: z.string().nullable(),
 });
 
+const onlinePaymentSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(['aanbetaling', 'restant']),
+  amount_cents: z.number().int(),
+  status: z.enum(['open', 'pending', 'authorized', 'paid', 'canceled', 'expired', 'failed']),
+  status_label: z.string(),
+  created_at: z.string(),
+  paid_at: z.string().nullable(),
+});
+
 export const bookingPaymentsSchema = z.object({
   booking: z.object({
     id: z.uuid(),
@@ -115,6 +125,11 @@ export const bookingPaymentsSchema = z.object({
   removed_charges: z.array(
     chargeSchema.extend({ removed_at: z.string().nullable(), removed_by_name: z.string().nullable() }),
   ),
+  online: z.object({
+    enabled: z.boolean(),
+    pay_link: z.string(),
+    payments: z.array(onlinePaymentSchema),
+  }),
   payments: z.array(paymentLineSchema),
 });
 

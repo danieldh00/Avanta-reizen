@@ -93,6 +93,17 @@ final class PaymentLedger
         }
         $change($locked);
 
+        $to = $this->advance($locked, $actorId, $note);
+
+        return ['status' => 'done', 'moved_to' => $to];
+    }
+
+    /**
+     * Moves a locked booking along with its payments (call inside a transaction, after the lines changed). The actor
+     * is null for a step the system takes itself, such as an online payment. Returns the new status, null = stayed.
+     */
+    public function advance(Booking $locked, ?string $actorId, string $note): ?BookingStatus
+    {
         $summary = $this->summary($locked, $this->lines($locked));
         $to = $summary->nextBookingStatus($locked->status);
         if ($to !== null) {
@@ -104,7 +115,7 @@ final class PaymentLedger
             $this->audit->record('booking.status_changed', $actorId, $locked, ['from' => $from->value, 'to' => $to->value]);
         }
 
-        return ['status' => 'done', 'moved_to' => $to];
+        return $to;
     }
 
     public static function today(): string

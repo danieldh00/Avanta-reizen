@@ -254,6 +254,24 @@ const failure = computed(() => registerSubmit.error.value ?? chargeSubmit.error.
         </form>
       </section>
 
+      <section v-if="data.online.enabled || data.online.payments.length > 0" aria-labelledby="payment-online">
+        <h3 id="payment-online" class="payment-title">Online betalen</h3>
+        <p v-if="data.online.pay_link" class="payment-online__link">
+          Betaallink van deze aanmelding:
+          <a :href="data.online.pay_link" target="_blank" rel="noopener noreferrer">{{ data.online.pay_link }}</a>
+        </p>
+        <p v-else class="payment-empty">Online betalen staat uit; er is geen betaallink.</p>
+        <ul v-if="data.online.payments.length > 0" class="payment-lines">
+          <li v-for="line in data.online.payments" :key="line.id" class="payment-line">
+            <span class="payment-line__text">
+              {{ formatDateTime(line.created_at) }} · {{ line.kind }}
+              <small>{{ line.status_label }}</small>
+            </span>
+            <span class="payment-line__amount">{{ formatEuro(line.amount_cents) }}</span>
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="payment-received">
         <h3 id="payment-received" class="payment-title">Ontvangen betalingen</h3>
         <p v-if="data.payments.length === 0" class="payment-empty">Nog geen betalingen ontvangen.</p>

@@ -2,8 +2,12 @@
 
 use App\Domains\Payments\ExportPaymentsController;
 use App\Domains\Payments\ListPaymentsController;
+use App\Domains\Payments\MollieWebhookController;
+use App\Domains\Payments\OnlinePaymentStatusController;
 use App\Domains\Payments\RemoveChargeController;
 use App\Domains\Payments\ShowPaymentsController;
+use App\Domains\Payments\ShowPayPageController;
+use App\Domains\Payments\StartOnlinePaymentController;
 use App\Domains\Payments\StoreChargeController;
 use App\Domains\Payments\StorePaymentController;
 use App\Domains\Persons\EnsureGlobalPermission;
@@ -23,3 +27,14 @@ Route::middleware(['auth:sanctum', 'can:betalingen', EnsureGlobalPermission::cla
         Route::post('/{booking}/bedragen', StoreChargeController::class)->whereUuid('booking')->name('charge.store');
         Route::delete('/{booking}/bedragen/{charge}', RemoveChargeController::class)->whereUuid(['booking', 'charge'])->name('charge.remove');
     });
+
+// Paying online (2.B7), public: the payment link is the key (an HMAC of the booking id), so there is no login. A limit
+// per visitor on every route; the webhook first, so {link} never catches it.
+Route::prefix('public/betalen')->name('public.pay.')->group(function (): void {
+    Route::post('/webhook', MollieWebhookController::class)->middleware('throttle:public-pay-hook')->name('webhook');
+    Route::middleware('throttle:public-pay')->group(function (): void {
+        Route::get('/{link}', ShowPayPageController::class)->name('show');
+        Route::post('/{link}/start', StartOnlinePaymentController::class)->name('start');
+        Route::get('/{link}/status', OnlinePaymentStatusController::class)->name('status');
+    });
+});

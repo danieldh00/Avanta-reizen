@@ -19,6 +19,7 @@ final class PaymentPresenter
         private readonly BookingPresenter $bookings,
         private readonly PaymentLedger $ledger,
         private readonly UserDirectory $users,
+        private readonly OnlinePayments $online,
     ) {}
 
     /**
@@ -49,6 +50,19 @@ final class PaymentPresenter
                 'removed_at' => $charge->removed_at?->toIso8601String(),
                 'removed_by_name' => $name($charge->removed_by),
             ])->all(),
+            'online' => [
+                'enabled' => $this->online->enabled(),
+                'pay_link' => $this->online->linkFor($booking->id),
+                'payments' => $this->online->listFor($booking)->map(fn (OnlinePayment $line): array => [
+                    'id' => $line->id,
+                    'kind' => $line->kind,
+                    'amount_cents' => $line->amount_cents,
+                    'status' => $line->status->value,
+                    'status_label' => $line->status->label(),
+                    'created_at' => $line->created_at->toIso8601String(),
+                    'paid_at' => $line->paid_at?->toIso8601String(),
+                ])->values()->all(),
+            ],
             'payments' => $lines['payments']->map(fn (Payment $payment): array => [
                 'id' => $payment->id,
                 'amount_cents' => $payment->amount_cents,

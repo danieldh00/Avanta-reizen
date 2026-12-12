@@ -18,6 +18,10 @@ final class PaymentSettings
 
     public const BALANCE_DAYS_BEFORE = 'payment_balance_days_before';
 
+    public const MOLLIE_ENABLED = 'mollie_enabled';
+
+    public const MOLLIE_KEY = 'mollie_api_key';
+
     public static function group(): SettingGroup
     {
         return new SettingGroup('betalingen', 'Betalingen', 45, [
@@ -28,6 +32,10 @@ final class PaymentSettings
                 new SettingField(self::BALANCE_DAYS_BEFORE, SettingType::Integer, 'Restant uiterlijk (dagen vóór vertrek)', 42,
                     'Vervaldatum van het restant. Wie zich later aanmeldt, betaalt het restant op de vervaldatum van de aanbetaling. Advies: 42 dagen (6 weken).',
                     required: true, min: 0, max: 365),
+            ]),
+            new SettingSection('online', 'Online betalen (Mollie)', 'De reiziger betaalt de aanbetaling of het restant met iDEAL via een vaste betaallink. Mollie krijgt alleen het bedrag, de referentie en de reis; nooit een naam of adres. Een geslaagde betaling komt vanzelf bij de aanmelding te staan.', [
+                new SettingField(self::MOLLIE_ENABLED, SettingType::Boolean, 'Online betalen aan', false, 'Alleen met een geldige API-sleutel en een https-basisadres van de site (Instellingen > Vindbaarheid).'),
+                new SettingField(self::MOLLIE_KEY, SettingType::Secret, 'Mollie API-sleutel', '', 'Uit het Mollie-dashboard (begint met test_ of live_). Staat versleuteld opgeslagen en gaat nooit naar de browser.', max: 100, pattern: '/^((test|live)_[A-Za-z0-9]{20,64})?$/', patternMessage: 'Een Mollie-sleutel begint met test_ of live_.'),
             ]),
         ]);
     }

@@ -119,6 +119,26 @@ describe('PaymentPanel', () => {
     document.body.innerHTML = '';
   });
 
+  it('shows the pay link and the online attempts, and hides the section when online paying never was used', async () => {
+    api.getBookingPayments.mockResolvedValue(detail());
+    const on = await mountPanel();
+    expect(on.text()).toContain('Online betalen');
+    expect(on.find('.payment-online__link a').attributes('href')).toBe(example.online.pay_link);
+    expect(on.text()).toContain('Betaald');
+    await expectNoAxeViolations(on);
+    on.unmount();
+
+    api.getBookingPayments.mockResolvedValue(detail({ online: { enabled: false, pay_link: '', payments: [] } }));
+    const off = await mountPanel();
+    expect(off.text()).not.toContain('Online betalen');
+  });
+
+  it('says there is no link when online paying was switched off but attempts exist', async () => {
+    api.getBookingPayments.mockResolvedValue(detail({ online: { ...example.online, enabled: false, pay_link: '' } }));
+    const wrapper = await mountPanel();
+    expect(wrapper.text()).toContain('Online betalen staat uit');
+  });
+
   it('shows the position, the amounts and the payments and passes axe', async () => {
     api.getBookingPayments.mockResolvedValue(
       detail({ status_warning: 'De aanmelding staat op betaald, maar er staat nog een bedrag open.' }),

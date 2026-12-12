@@ -180,8 +180,10 @@ class PaymentsApiTest extends BookingsTestCase
         $foreign = $other->charges()->first();
         $this->assertNotNull($foreign);
         $as->deleteJson(self::URL.'/'.$booking->id.'/bedragen/'.$foreign->id, ['version' => $this->version($booking)])->assertNotFound();
-        $this->assertSame(['payment.charge_added' => 2, 'payment.charge_removed' => 1], AuditEntry::query()->whereIn('action', ['payment.charge_added', 'payment.charge_removed'])
-            ->toBase()->selectRaw('action, count(*) AS total')->groupBy('action')->pluck('total', 'action')->map(fn (mixed $total): int => is_numeric($total) ? (int) $total : 0)->all());
+        $counts = AuditEntry::query()->whereIn('action', ['payment.charge_added', 'payment.charge_removed'])
+            ->toBase()->selectRaw('action, count(*) AS total')->groupBy('action')->pluck('total', 'action')->map(fn (mixed $total): int => is_numeric($total) ? (int) $total : 0)->all();
+        ksort($counts);
+        $this->assertSame(['payment.charge_added' => 2, 'payment.charge_removed' => 1], $counts);
     }
 
     public function test_the_overview_has_views_a_trip_filter_and_a_total(): void
