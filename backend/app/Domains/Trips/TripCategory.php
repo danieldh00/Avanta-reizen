@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $iso_code
  * @property string $icon
  * @property string $intro
+ * @property string $body_html
  * @property string|null $image_media_id
  * @property int $sort_order
  * @property bool $show_on_home
@@ -32,7 +33,7 @@ class TripCategory extends Model
     protected $table = 'trip_categories';
 
     /** @var list<string> */
-    protected $fillable = ['slug', 'name', 'kind', 'icon', 'intro', 'sort_order', 'show_on_home'];
+    protected $fillable = ['slug', 'name', 'kind', 'icon', 'intro', 'body_html', 'sort_order', 'show_on_home'];
 
     /** @return array<string, string> */
     protected function casts(): array

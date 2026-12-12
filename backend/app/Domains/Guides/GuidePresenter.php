@@ -40,6 +40,7 @@ final class GuidePresenter
             'since' => $guide->since,
             'quote' => $guide->quote,
             'intro' => $guide->intro,
+            'body_html' => $guide->body_html,
             'header' => $guide->header_media_id === null ? null : ($tiles[$guide->header_media_id] ?? null),
             'gallery_title' => $guide->gallery_title,
             'gallery_subtitle' => $guide->gallery_subtitle,

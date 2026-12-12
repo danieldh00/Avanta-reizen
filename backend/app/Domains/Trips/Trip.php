@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $trip_code
  * @property string $tagline
  * @property string $summary
+ * @property string $body_html
  * @property Carbon $departure_date
  * @property string $duration_label
  * @property int|null $duration_days
@@ -48,7 +49,7 @@ class Trip extends Model
     protected $table = 'trips';
 
     /** The fields the form may change (the photos, gallery and categories have their own calls). */
-    public const EDITABLE = ['slug', 'title', 'trip_code', 'tagline', 'summary', 'departure_date', 'duration_label', 'duration_days',
+    public const EDITABLE = ['slug', 'title', 'trip_code', 'tagline', 'summary', 'body_html', 'departure_date', 'duration_label', 'duration_days',
         'price_cents', 'old_price_cents', 'offer_until', 'extra_costs_cents', 'deposit_cents', 'price_note', 'status_label',
         'capacity', 'guaranteed', 'fully_booked', 'is_new', 'guide_id', 'gallery_title', 'gallery_subtitle', 'published'];
 
@@ -56,7 +57,7 @@ class Trip extends Model
     protected $fillable = self::EDITABLE;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['tagline' => '', 'summary' => '', 'duration_label' => '', 'price_note' => '', 'status_label' => '',
+    protected $attributes = ['tagline' => '', 'summary' => '', 'body_html' => '', 'duration_label' => '', 'price_note' => '', 'status_label' => '',
         'gallery_title' => '', 'gallery_subtitle' => '', 'guaranteed' => false, 'fully_booked' => false, 'is_new' => false,
         'published' => false];
 

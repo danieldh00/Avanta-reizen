@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $since
  * @property string $quote
  * @property string $intro
+ * @property string $body_html
  * @property string|null $portrait_media_id
  * @property string|null $header_media_id
  * @property string $gallery_title
@@ -35,11 +36,11 @@ class Guide extends Model
     protected $table = 'guides';
 
     /** @var list<string> */
-    protected $fillable = ['slug', 'name', 'surname', 'city', 'since', 'quote', 'intro', 'gallery_title', 'gallery_subtitle',
+    protected $fillable = ['slug', 'name', 'surname', 'city', 'since', 'quote', 'intro', 'body_html', 'gallery_title', 'gallery_subtitle',
         'published', 'sort_order'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['surname' => '', 'city' => '', 'since' => '', 'quote' => '', 'intro' => '',
+    protected $attributes = ['surname' => '', 'city' => '', 'since' => '', 'quote' => '', 'intro' => '', 'body_html' => '',
         'gallery_title' => '', 'gallery_subtitle' => '', 'published' => false, 'sort_order' => 0];
 
     /** @return array<string, string> */

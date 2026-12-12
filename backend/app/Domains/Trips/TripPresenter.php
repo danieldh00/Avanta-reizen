@@ -38,6 +38,7 @@ final class TripPresenter
         return self::summary($trip, $names) + [
             'tagline' => $trip->tagline,
             'summary' => $trip->summary,
+            'body_html' => $trip->body_html,
             'duration_label' => $trip->duration_label,
             'duration_days' => $trip->duration_days,
             'old_price_cents' => $trip->old_price_cents,

@@ -24,6 +24,7 @@ const categorySummarySchema = z.object({
 const categoryDetailSchema = categorySummarySchema.extend({
   icon: z.string(),
   intro: z.string(),
+  body_html: z.string(),
   image: z.object({ id: z.string(), title: z.string(), thumbnail_url: z.string().nullable() }).nullable(),
   updated_at: z.string(),
 });
@@ -41,6 +42,8 @@ export interface CategoryInput {
   kind: CategoryKind | '';
   icon: string;
   intro: string;
+  /** Formatted text (HTML from the RichTextEditor); the server cleans it. */
+  body_html: string;
   sort_order: number | string;
   show_on_home: boolean;
 }

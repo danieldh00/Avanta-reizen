@@ -52,6 +52,7 @@ function detail(overrides: Partial<GuideDetail> = {}): GuideDetail {
     since: '2015',
     quote: '',
     intro: '',
+    body_html: '',
     header: null,
     gallery_title: '',
     gallery_subtitle: '',

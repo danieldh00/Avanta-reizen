@@ -163,6 +163,27 @@ class GuidesApiTest extends TestCase
         $as->patchJson(self::URL.'/'.$guide->id, ['slug' => ''])->assertOk()->assertJsonPath('slug', 'martijn');
     }
 
+    public function test_the_text_is_cleaned_before_it_is_saved(): void
+    {
+        $guide = $this->guide('Martijn');
+        $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
+        $url = self::URL.'/'.$guide->id;
+
+        $as->patchJson($url, ['body_html' => '<h1>Over mij</h1><p onclick="x()">Op <strong>pad</strong></p><script>alert(1)</script>'])
+            ->assertOk()
+            ->assertJsonPath('body_html', '<h2>Over mij</h2><p>Op <strong>pad</strong></p>');
+        $this->assertSame('body_html', AuditEntry::query()->where('action', 'guide.updated')->sole()->metadata['fields'] ?? null);
+
+        // The same text as the editor sends it again changes nothing; an empty text is ''.
+        $as->patchJson($url, ['body_html' => '<h2>Over mij</h2><p>Op <strong>pad</strong></p>'])->assertOk();
+        $this->assertSame(1, AuditEntry::query()->where('action', 'guide.updated')->count());
+        $as->patchJson($url, ['body_html' => null])->assertOk()->assertJsonPath('body_html', '');
+
+        $as->patchJson($url, ['body_html' => '<p>'.str_repeat('a', 50_000).'</p>'])->assertUnprocessable()
+            ->assertJsonPath('errors.body_html.0', 'De tekst is te lang.');
+        $as->patchJson($url, ['body_html' => ['<p>a</p>']])->assertUnprocessable()->assertJsonValidationErrors(['body_html']);
+    }
+
     public function test_portrait_and_second_photo_come_from_the_library(): void
     {
         $guide = $this->guide();

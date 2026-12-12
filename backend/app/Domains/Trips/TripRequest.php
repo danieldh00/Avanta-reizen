@@ -2,6 +2,8 @@
 
 namespace App\Domains\Trips;
 
+use App\Support\Html\HtmlSanitizer;
+use App\Support\Html\RichText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -34,6 +36,7 @@ class TripRequest extends FormRequest
             'trip_code' => $text(30),
             'tagline' => $text(300),
             'summary' => ['sometimes', 'nullable', 'string', 'max:1000', 'not_regex:/[\x{0000}-\x{0009}\x{000B}-\x{001F}\x{007F}<>]/u'],
+            'body_html' => RichText::field(200_000),
             'departure_date' => [$creating ? 'required' : 'sometimes', 'date_format:Y-m-d'],
             'offer_until' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'duration_label' => $text(60),
@@ -63,7 +66,7 @@ class TripRequest extends FormRequest
     public function attributes(): array
     {
         return ['title' => 'titel', 'slug' => 'adres', 'trip_code' => 'reiscode', 'tagline' => 'ondertitel',
-            'summary' => 'samenvatting', 'departure_date' => 'vertrekdatum', 'offer_until' => 'aanbieding tot',
+            'summary' => 'samenvatting', 'body_html' => 'reistekst', 'departure_date' => 'vertrekdatum', 'offer_until' => 'aanbieding tot',
             'duration_label' => 'duur', 'duration_days' => 'aantal dagen', 'price_cents' => 'prijs',
             'old_price_cents' => 'oude prijs', 'extra_costs_cents' => 'extra kosten', 'deposit_cents' => 'aanbetaling',
             'price_note' => 'toelichting op de prijs', 'status_label' => 'statustekst', 'capacity' => 'plaatsen',
@@ -139,8 +142,8 @@ class TripRequest extends FormRequest
     }
 
     /**
-     * The validated trip fields as model attributes (without the categories): texts trimmed, an empty optional text
-     * as '' (the trip code as null), an empty slug made from the title.
+     * The validated trip fields as model attributes (without the categories): texts trimmed, the formatted text
+     * cleaned, an empty optional text as '' (the trip code as null), an empty slug made from the title.
      *
      * @return array<string, mixed>
      */
@@ -151,7 +154,9 @@ class TripRequest extends FormRequest
         $nullable = ['trip_code', 'offer_until', 'duration_days', 'price_cents', 'old_price_cents', 'extra_costs_cents',
             'deposit_cents', 'capacity', 'guide_id'];
         foreach ($values as $key => $value) {
-            if (is_string($value)) {
+            if ($key === 'body_html') {
+                $values[$key] = app(HtmlSanitizer::class)->clean(is_string($value) ? $value : null);
+            } elseif (is_string($value)) {
                 $values[$key] = trim($value);
             }
             if ($values[$key] === null || $values[$key] === '') {

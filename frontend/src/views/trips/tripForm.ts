@@ -9,6 +9,7 @@ export interface TripForm {
   trip_code: string;
   tagline: string;
   summary: string;
+  body_html: string;
   departure_date: string;
   offer_until: string;
   duration_label: string;
@@ -38,6 +39,7 @@ export function emptyTripForm(): TripForm {
     trip_code: '',
     tagline: '',
     summary: '',
+    body_html: '',
     departure_date: '',
     offer_until: '',
     duration_label: '',
@@ -68,6 +70,7 @@ export function tripForm(trip: TripDetail): TripForm {
     trip_code: trip.trip_code ?? '',
     tagline: trip.tagline,
     summary: trip.summary,
+    body_html: trip.body_html,
     departure_date: trip.departure_date,
     offer_until: trip.offer_until ?? '',
     duration_label: trip.duration_label,
@@ -106,6 +109,7 @@ export function tripInput(form: TripForm): TripInput {
     trip_code: form.trip_code.trim(),
     tagline: form.tagline.trim(),
     summary: form.summary.trim(),
+    body_html: form.body_html.trim(),
     duration_label: form.duration_label.trim(),
     price_note: form.price_note.trim(),
     status_label: form.status_label.trim(),
