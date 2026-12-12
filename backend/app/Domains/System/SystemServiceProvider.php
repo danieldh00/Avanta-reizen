@@ -19,7 +19,7 @@ class SystemServiceProvider extends ServiceProvider
             $id = $request->user()?->getAuthIdentifier();
             $key = is_string($id) ? 'user:'.$id : 'ip:'.$request->ip();
 
-            return [Limit::perMinute(10)->by($key), Limit::perDay(200)->by($key)];
+            return [Limit::perMinute(10)->by('minute|'.$key), Limit::perDay(200)->by('day|'.$key)];
         });
     }
 }
