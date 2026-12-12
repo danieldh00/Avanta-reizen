@@ -88,6 +88,25 @@ class PublicContentApiTest extends TestCase
         $this->getJson(self::URL.'/blog?aantal=500')->assertUnprocessable();
     }
 
+    public function test_imported_post_without_excerpt_gets_the_old_summary(): void
+    {
+        $post = new Post(['slug' => 'import', 'title' => 'Import']);
+        $post->forceFill(['published' => true, 'published_at' => '2027-06-01 08:00:00', 'excerpt' => '', 'managed_in_crm' => false,
+            'body_html' => '<p>Kijk &amp; luister [gallery ids="1"] <strong>nu</strong></p><p><a href="https://x.example/v">Bekijk de video</a></p>'.str_repeat('<p>lange tekst </p>', 40)]);
+        $post->save();
+        $short = new Post(['slug' => 'kort', 'title' => 'Kort']);
+        $short->forceFill(['published' => true, 'published_at' => '2027-05-01 08:00:00', 'excerpt' => '', 'managed_in_crm' => false, 'body_html' => '<p>Eén zin.</p>']);
+        $short->save();
+
+        $items = collect((array) $this->getJson(self::URL.'/blog')->assertOk()->json('items'))->keyBy('slug');
+        $summary = (string) $items['import']['summary'];
+        $this->assertStringStartsWith('Kijk & luister nu lange tekst', $summary);
+        $this->assertStringEndsWith(' ...', $summary);
+        $this->assertLessThanOrEqual(197 + 4, strlen($summary));
+        $this->assertStringNotContainsString('Bekijk de video', $summary);
+        $this->assertSame('Eén zin. ...', $items['kort']['summary']);
+    }
+
     public function test_scheduled_post_becomes_visible_when_its_time_has_come(): void
     {
         $this->makePost('later', true, '2027-07-15 08:00:00');
