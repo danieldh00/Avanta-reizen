@@ -311,6 +311,9 @@ test('bron: menu\'s, koppen, instellingen en doorverwijzingen', async () => {
   assert.equal(site.devBanner, 'In ontwikkeling');
   assert.deepEqual(await source.redirectFor('/oud/'), { status: 301, to: '/nieuw/' });
   assert.equal(await source.redirectFor('/onbekend/'), null);
+  const callsAfterMiss = api.calls.length;
+  assert.equal(await source.redirectFor('/onbekend/'), null);
+  assert.equal(api.calls.length, callsAfterMiss, 'een pad zonder doorverwijzing wordt kort onthouden');
   assert.equal(await source.redirectFor('/kwaad/'), null, 'een doel buiten de regels wordt niet gevolgd');
   assert.equal(await source.redirectFor('//evil.example/'), null, 'geen geldig pad: geen aanroep');
   const hit = api.calls.find((call) => call.url === '/doorverwijzing/treffer');
@@ -361,6 +364,7 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
   const trip = { slug: 'namibie', title: 'Namibië vanuit de API', departure_date: '2999-01-03', destinations: ['Namibië'], image: photo('nam'), price_cents: 184900, fully_booked: false, trip_code: 'API-1', duration_label: '20 dagen' };
   const calls = [];
   let down = false;
+  let redirectsDown = false;
   const answers = {
     ...ANSWERS,
     '/menus': { main: [{ label: 'Menu uit API', href: '/reis/', children: [] }], footer: [{ label: 'Voet uit API', href: '/faq/' }] },
@@ -375,6 +379,7 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
   const fetchApi = async (url, init = {}) => {
     const path = String(url).replace(BASE, '');
     calls.push({ path, headers: init.headers });
+    if (redirectsDown && path.startsWith('/doorverwijzing')) return { status: 429, ok: false, json: async () => null };
     if (down) throw new Error('connect ECONNREFUSED http://api.test:9000');
     let answer = answers[path];
     if (answer === undefined && (path === '/reizen' || path.startsWith('/reizen?'))) answer = { items: [trip] };
@@ -429,6 +434,12 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
     assert.equal((await get('/app/bestaat-niet/')).status, 404);
     assert.equal((await get('/app/inloggen/')).status, 200);
     assert.equal(calls.length, before, 'geen aanroepen voor het CRM');
+  });
+
+  await testContext.test('een limiet of storing bij het zoeken naar een doorverwijzing laat een onbekend adres een 404', async () => {
+    redirectsDown = true;
+    assert.equal((await get('/nog-zo-een-onbekend-pad/')).status, 404);
+    redirectsDown = false;
   });
 
   await testContext.test('valt de API weg, dan een nette foutpagina (503) zonder gegevens van de API', async () => {

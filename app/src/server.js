@@ -281,7 +281,8 @@ function createApp(options) {
         return res.redirect(found.status, found.to.includes('?') || !query ? found.to : found.to + query);
       }
     } catch (error) {
-      return next(error);
+      // Een storing of limiet van de API bij het zoeken naar een doorverwijzing maakt van een onbekend adres geen 503.
+      if (!(error instanceof PublicApiError)) return next(error);
     }
     redirects.recordNotFound(req);
     res.set('X-Robots-Tag', 'noindex, nofollow');

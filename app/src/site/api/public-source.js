@@ -18,6 +18,9 @@ const { normalizePath, redirectTarget } = require('../redirects');
 
 /** Hoe lang menu's, koppen en instellingen uit het geheugen komen (ms); de API bewaart ze zelf een minuut. */
 const PARTS_TTL_MS = 30 * 1000;
+/** Hoe lang "geen doorverwijzing" voor een pad wordt onthouden, en hoeveel paden hooguit. */
+const MISS_TTL_MS = 30 * 1000;
+const MAX_MISSES = 1000;
 
 /** Breedte van de kopfoto van een lijstpagina, gelijk aan de oude opslag. */
 const LIST_HEADER_IMAGE_WIDTH = 1600;
@@ -76,6 +79,9 @@ function createPublicSource(options) {
     };
   };
 
+  /** @type {Map<string, number>} Paden zonder doorverwijzing met het tijdstip waarop de uitkomst verloopt. */
+  const misses = new Map();
+
   const menuPart = shared(async () => menuShape(await client.get('/menus') || {}));
   const headerPart = shared(async () => await client.get('/lijstkoppen') || {});
   const sitePart = shared(async () => await client.get('/site') || {});
@@ -117,6 +123,9 @@ function createPublicSource(options) {
   const redirectFor = async (path) => {
     const normalized = normalizePath(path);
     if (!normalized) return null;
+    // Een pad zonder doorverwijzing korte tijd onthouden: bots die willekeurige paden aanroepen belasten de API zo niet.
+    const missUntil = misses.get(normalized);
+    if (missUntil !== undefined && missUntil > now()) return null;
     const candidates = normalized.length > 1 && normalized.endsWith('/') ? [normalized, normalized.slice(0, -1)] : [normalized];
     for (const candidate of candidates) {
       const found = await client.get('/doorverwijzing', { pad: candidate });
@@ -127,6 +136,8 @@ function createPublicSource(options) {
         return { status: found.status === 302 ? 302 : 301, to: target.url };
       }
     }
+    if (misses.size >= MAX_MISSES) misses.clear();
+    misses.set(normalized, now() + MISS_TTL_MS);
     return null;
   };
 
