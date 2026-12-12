@@ -11,7 +11,7 @@ final class TripDirectory
      * Short descriptions of the given trips, keyed by id; an unknown id is left out.
      *
      * @param  list<string>  $ids
-     * @return array<string, array{id: string, title: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, guide_id: string|null}>
+     * @return array<string, array{id: string, title: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null, guide_id: string|null, published: bool}>
      */
     public function summariesFor(array $ids): array
     {
@@ -20,7 +20,7 @@ final class TripDirectory
         }
         $summaries = [];
         $trips = Trip::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'title', 'trip_code', 'departure_date',
-            'duration_days', 'capacity', 'fully_booked', 'price_cents', 'deposit_cents', 'guide_id']);
+            'duration_days', 'capacity', 'fully_booked', 'price_cents', 'deposit_cents', 'extra_costs_cents', 'guide_id', 'published']);
         foreach ($trips as $trip) {
             $summaries[$trip->id] = [
                 'id' => $trip->id,
@@ -32,7 +32,9 @@ final class TripDirectory
                 'fully_booked' => $trip->fully_booked,
                 'price_cents' => $trip->price_cents,
                 'deposit_cents' => $trip->deposit_cents,
+                'extra_costs_cents' => $trip->extra_costs_cents,
                 'guide_id' => $trip->guide_id,
+                'published' => $trip->published,
             ];
         }
 

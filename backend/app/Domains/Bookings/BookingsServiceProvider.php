@@ -8,6 +8,7 @@ use App\Domains\Persons\OngoingBookings;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonErased;
 use App\Domains\Persons\PersonsMerged;
+use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -30,6 +31,11 @@ class BookingsServiceProvider extends ServiceProvider
 
             return Limit::perMinute(120)->by(is_string($id) ? $id : (string) $request->ip());
         });
+        // Public form: as many as the old site allowed per visitor (5 per 10 minutes). The ceiling for all visitors
+        // counts only valid bookings and sits in PublicBookingController, so invalid requests cannot use it up.
+        RateLimiter::for('public-booking', fn (Request $request): Limit => Limit::perMinutes(10, 5)
+            ->by('visitor|'.VisitorAddress::of($request))->response(fn () => response()->json(
+                ['message' => 'Te veel aanmeldingen in korte tijd. Probeer het over tien minuten opnieuw.'], 429)));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions([
                 'booking.created_manually' => 'Aanmelding handmatig ingevoerd',

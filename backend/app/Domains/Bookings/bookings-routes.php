@@ -4,9 +4,11 @@ use App\Domains\Bookings\AddBookingNoteController;
 use App\Domains\Bookings\ChangeBookingStatusController;
 use App\Domains\Bookings\ListBookableTripsController;
 use App\Domains\Bookings\ListBookingsController;
+use App\Domains\Bookings\PublicBookingController;
 use App\Domains\Bookings\ShowBookingController;
 use App\Domains\Bookings\StoreBookingController;
 use App\Domains\Persons\EnsureGlobalPermission;
+use App\Support\PublicForms\IgnoreHoneypot;
 use Illuminate\Support\Facades\Route;
 
 // Bookings: right "aanmeldingen"; a trip leader sees only the bookings of their own departures (BookingScope).
@@ -25,3 +27,9 @@ Route::middleware(['auth:sanctum', 'can:aanmeldingen', 'throttle:bookings'])
             Route::post('/{booking}/notities', AddBookingNoteController::class)->whereUuid('booking')->name('note');
         });
     });
+
+// The public booking form (posted by the server-rendered site): no login, a limit per visitor and overall, the
+// honeypot before anything else, the captcha as the last check in the controller.
+Route::post('public/aanmelden', PublicBookingController::class)
+    ->middleware(['throttle:public-booking', IgnoreHoneypot::class])
+    ->name('public.bookings.store');

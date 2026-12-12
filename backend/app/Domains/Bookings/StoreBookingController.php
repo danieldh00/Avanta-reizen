@@ -5,9 +5,6 @@ namespace App\Domains\Bookings;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Identity\Permission;
 use App\Domains\Identity\User;
-use App\Domains\Persons\ConsentKind;
-use App\Domains\Persons\Person;
-use App\Domains\Persons\PersonBlock;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -29,48 +26,13 @@ class StoreBookingController
             abort_unless($viewer->hasGlobalPermission($right), 403);
         }
 
-        $minor = $request->isMinor();
-        $religion = $request->mayRecordReligion() && $request->text('church') !== '';
-        $health = $request->text('particulars') !== '';
         $source = BookingSource::from($request->text('source'));
         $note = $request->text('note');
-
-        $plain = [];
-        foreach (Person::PLAIN_FIELDS as $name) {
-            $plain[$name] = $request->text($name);
-        }
-        $blocks = [];
-        foreach (PersonBlock::cases() as $block) {
-            $fields = [];
-            foreach ($block->fields() as $name) {
-                $fields[$name] = $request->text($name);
-            }
-            $blocks[$block->value] = $fields;
-        }
-        if (! $religion) {
-            unset($blocks[PersonBlock::Religion->value]);
-        }
-        if (! $minor) {
-            unset($blocks[PersonBlock::Guardian->value]);
-        }
-
-        $answers = [
-            'travel_with' => $request->text('travel_with'),
-            'earlier_trip' => $request->boolean('earlier_trip'),
-            'credit_card' => $request->boolean('credit_card'),
-            'driver_interest' => $request->boolean('driver_interest'),
-            'driver_before' => $request->boolean('driver_before'),
-            'driver_when' => $request->text('driver_when'),
-        ];
-        $consents = array_values(array_filter([
-            $religion ? ConsentKind::Religion : null,
-            $health ? ConsentKind::Health : null,
-            $minor ? ConsentKind::Guardian : null,
-        ]));
+        $input = $request->bookingInput();
 
         $result = $writer->create(
-            $request->text('trip_id'), $source, $plain, $blocks, $answers, $request->text('payment_choice'), $consents,
-            $minor, ! $request->boolean('allow_existing'),
+            $request->text('trip_id'), $source, $input['plain'], $input['blocks'], $input['answers'], $request->text('payment_choice'),
+            $input['consents'], $input['minor'], ! $request->boolean('allow_existing'),
             function (Booking $booking) use ($source, $note, $viewer, $audit): void {
                 $history = 'Handmatig ingevoerd ('.mb_strtolower($source->label()).')'.($note === '' ? '' : ': '.$note);
                 $booking->events()->create(['from_status' => null, 'to_status' => BookingStatus::New, 'actor_id' => $viewer->id,
