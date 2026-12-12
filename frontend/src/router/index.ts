@@ -28,6 +28,19 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/betalen/:link',
+    name: 'pay',
+    component: () => import('@/views/pay/PayView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/betalen/:link/klaar',
+    name: 'pay-returned',
+    component: () => import('@/views/pay/PayView.vue'),
+    props: { returned: true },
+    meta: { public: true },
+  },
+  {
     path: '/wachtwoord-vergeten',
     name: 'forgot-password',
     component: () => import('@/views/ForgotPasswordView.vue'),

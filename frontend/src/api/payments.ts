@@ -125,6 +125,18 @@ export const bookingPaymentsSchema = z.object({
   removed_charges: z.array(
     chargeSchema.extend({ removed_at: z.string().nullable(), removed_by_name: z.string().nullable() }),
   ),
+  reminders: z.object({
+    can_send: z.boolean(),
+    items: z.array(
+      z.object({
+        id: z.uuid(),
+        kind: z.enum(['aanbetaling', 'restant']),
+        trigger: z.enum(['handmatig', 'automatisch']),
+        created_at: z.string(),
+        created_by_name: z.string().nullable(),
+      }),
+    ),
+  }),
   online: z.object({
     enabled: z.boolean(),
     pay_link: z.string(),
@@ -191,4 +203,10 @@ export async function addCharge(bookingId: string, charge: NewCharge, version: s
 export async function removeCharge(bookingId: string, chargeId: string, version: string): Promise<BookingPayments> {
   const path = `/api/betalingen/${bookingId}/bedragen/${chargeId}`;
   return (await api.request(path, { method: 'DELETE', body: { version }, schema: bookingPaymentsResponseSchema })).data;
+}
+
+/** Sends a payment reminder for the open term (no version: it does not change the lines). */
+export async function sendPaymentReminder(bookingId: string): Promise<BookingPayments> {
+  const path = `/api/betalingen/${bookingId}/herinnering`;
+  return (await api.request(path, { method: 'POST', body: {}, schema: bookingPaymentsResponseSchema })).data;
 }

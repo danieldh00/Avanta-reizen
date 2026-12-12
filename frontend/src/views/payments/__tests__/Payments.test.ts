@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   registerPayment: vi.fn(),
   addCharge: vi.fn(),
   removeCharge: vi.fn(),
+  sendPaymentReminder: vi.fn(),
 }));
 vi.mock('@/api/payments', async (original) => ({ ...(await original<typeof PaymentsApi>()), ...api }));
 
@@ -137,6 +138,32 @@ describe('PaymentPanel', () => {
     api.getBookingPayments.mockResolvedValue(detail({ online: { ...example.online, enabled: false, pay_link: '' } }));
     const wrapper = await mountPanel();
     expect(wrapper.text()).toContain('Online betalen staat uit');
+  });
+
+  it('sends a reminder and shows the new history; without a mail server the button is off', async () => {
+    api.getBookingPayments.mockResolvedValue(detail());
+    api.sendPaymentReminder.mockResolvedValue(
+      detail({
+        reminders: {
+          can_send: true,
+          items: example.reminders.items.map((item) => ({ ...item, trigger: 'automatisch' as const })),
+        },
+      }),
+    );
+    const wrapper = await mountPanel();
+    expect(wrapper.text()).toContain('Herinneringen');
+    expect(wrapper.text()).toContain('door Marit Boekhouding');
+    await button(wrapper, 'Herinnering sturen')?.trigger('click');
+    await flushPromises();
+    expect(api.sendPaymentReminder).toHaveBeenCalledWith(BOOKING_ID);
+    expect(wrapper.text()).toContain('automatisch');
+    await expectNoAxeViolations(wrapper);
+    wrapper.unmount();
+
+    api.getBookingPayments.mockResolvedValue(detail({ reminders: { can_send: false, items: [] } }));
+    const off = await mountPanel();
+    expect(off.text()).toContain('Er is geen mailserver ingesteld');
+    expect(button(off, 'Herinnering sturen')?.attributes('disabled')).toBeDefined();
   });
 
   it('shows the position, the amounts and the payments and passes axe', async () => {
