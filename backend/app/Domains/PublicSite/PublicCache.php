@@ -39,4 +39,30 @@ final class PublicCache
 
         return $value;
     }
+
+    /**
+     * Like remember(), but a "not found" is never stored. For endpoints with free-form input (a path or slug typed by
+     * a visitor): the number of cache items then follows the real content, not what a scanner makes up.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $input
+     * @param  Closure(): T  $load
+     * @return T
+     */
+    public function rememberFound(string $endpoint, array $input, Closure $load): mixed
+    {
+        ksort($input);
+        $key = 'public:v2:'.$endpoint.':'.hash('sha256', (string) json_encode($input));
+        $stored = Cache::get($key);
+        if (is_array($stored) && array_key_exists('value', $stored)) {
+            return $stored['value'];
+        }
+        $value = $load();
+        if ($value !== null) {
+            Cache::put($key, ['value' => $value], self::SECONDS);
+        }
+
+        return $value;
+    }
 }

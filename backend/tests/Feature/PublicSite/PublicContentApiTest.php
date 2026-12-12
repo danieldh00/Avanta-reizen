@@ -125,8 +125,11 @@ class PublicContentApiTest extends TestCase
         $faq = new Faq(['question' => 'Hoe boek ik?', 'answer_html' => '<p>Zo.</p>', 'category_id' => $category->id, 'sort_order' => 1]);
         $faq->forceFill(['slug' => 'hoe-boek-ik'])->save();
 
+        (new FaqCategory(['name' => 'Leeg', 'sort_order' => 2]))->save();
+
         $faqResponse = $this->getJson(self::URL.'/faq')->assertOk();
-        $this->assertSame('Hoe boek ik?', $faqResponse->json('0.questions.0.question') ?? $faqResponse->json('categories.0.questions.0.question'));
+        $faqResponse->assertJsonPath('categories.0.questions.0.question', 'Hoe boek ik?');
+        $faqResponse->assertJsonCount(1, 'categories');
 
         $this->getJson(self::URL.'/menus')->assertOk()->assertJsonStructure(['main', 'footer']);
         $this->getJson(self::URL.'/lijstkoppen')->assertOk();
@@ -187,13 +190,34 @@ class PublicContentApiTest extends TestCase
         $this->assertNotNull($fresh->last_hit_at);
     }
 
-    public function test_answers_are_cached_and_a_missing_page_is_cached_briefly(): void
+    public function test_found_answers_are_cached_but_misses_are_not(): void
     {
         $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertNotFound();
-        $this->makePage('/later/', 'Later');
-        $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertNotFound();
+        $page = $this->makePage('/later/', 'Later');
+        // A miss is never stored, so a new page shows at once.
+        $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertOk()->assertJsonPath('title', 'Later');
 
-        Carbon::setTestNow(Carbon::now()->addSeconds(11));
-        $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertOk();
+        // A hit is kept for a minute.
+        $page->forceFill(['title' => 'Nieuwe titel'])->save();
+        $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertJsonPath('title', 'Later');
+        Carbon::setTestNow(Carbon::now()->addSeconds(61));
+        $this->getJson(self::URL.'/paginas?pad='.urlencode('/later/'))->assertJsonPath('title', 'Nieuwe titel');
+    }
+
+    public function test_selection_is_capped_and_free_input_adds_no_cache_items(): void
+    {
+        $slugs = [];
+        for ($i = 0; $i < 60; $i++) {
+            $slugs[] = $this->makePost('bericht-'.$i)->slug;
+        }
+
+        $items = $this->getJson(self::URL.'/blog/selectie?slugs='.implode(',', $slugs))->assertOk()->json('items');
+        $this->assertCount(50, (array) $items);
+
+        $spy = Cache::spy();
+        $this->getJson(self::URL.'/zoeken?q=willekeurig')->assertOk();
+        $this->getJson(self::URL.'/blog/bericht/bestaat-niet')->assertNotFound();
+        $this->getJson(self::URL.'/doorverwijzing?pad='.urlencode('/onbekend/'))->assertNotFound();
+        $spy->shouldNotHaveReceived('put');
     }
 }

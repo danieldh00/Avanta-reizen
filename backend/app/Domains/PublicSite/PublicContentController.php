@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 class PublicContentController
 {
+    /** Most slugs one selection answers. */
+    private const SELECTION_MAX = 50;
+
     private const PAGE_PATH = 'regex:#^/([a-z0-9]+(-[a-z0-9]+)*/)*$#';
 
     public function __construct(
@@ -33,7 +36,7 @@ class PublicContentController
     {
         $request->validate(['pad' => ['required', 'string', 'max:200', self::PAGE_PATH]]);
         $path = $request->string('pad')->value();
-        $page = $this->cache->remember('page', ['path' => $path], fn (): ?array => $this->pages->page($path));
+        $page = $this->cache->rememberFound('page', ['path' => $path], fn (): ?array => $this->pages->page($path));
 
         return $page === null ? $this->notFound() : response()->json($page);
     }
@@ -57,7 +60,7 @@ class PublicContentController
      */
     public function post(string $slug): JsonResponse
     {
-        $post = $this->cache->remember('post', ['slug' => $slug], fn (): ?array => $this->blog->post($slug));
+        $post = $this->cache->rememberFound('post', ['slug' => $slug], fn (): ?array => $this->blog->post($slug));
 
         return $post === null ? $this->notFound() : response()->json($post);
     }
@@ -78,7 +81,8 @@ class PublicContentController
         $request->validate(['slugs' => ['required', 'string', 'max:20000']]);
         $slugs = array_values(array_filter(explode(',', $request->string('slugs')->value()), fn (string $slug): bool => preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug) === 1));
 
-        return response()->json(['items' => $this->cache->remember('posts-selection', ['slugs' => $slugs], fn (): array => $this->blog->bySlugs($slugs))]);
+        // Free-form input and cheap to answer: never cached, at most SELECTION_MAX slugs.
+        return response()->json(['items' => $this->blog->bySlugs(array_slice(array_values(array_unique($slugs)), 0, self::SELECTION_MAX))]);
     }
 
     /**
@@ -86,7 +90,7 @@ class PublicContentController
      */
     public function term(string $kind, string $slug): JsonResponse
     {
-        $term = $this->cache->remember('post-term', ['kind' => $kind, 'slug' => $slug], fn (): ?array => $this->blog->term($kind, $slug));
+        $term = $this->cache->rememberFound('post-term', ['kind' => $kind, 'slug' => $slug], fn (): ?array => $this->blog->term($kind, $slug));
 
         return $term === null ? $this->notFound() : response()->json($term);
     }
@@ -139,7 +143,8 @@ class PublicContentController
         $request->validate(['q' => ['required', 'string', 'min:2', 'max:100']]);
         $term = trim($request->string('q')->value());
 
-        return response()->json($this->cache->remember('search', ['q' => mb_strtolower($term)], fn (): array => $this->search->search($term)));
+        // Free-form input: not cached (the number of cache items must not follow what a visitor types); the limit applies.
+        return response()->json($this->search->search($term));
     }
 
     /**
@@ -149,7 +154,7 @@ class PublicContentController
     {
         $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/']]);
         $path = $request->string('pad')->value();
-        $found = $this->cache->remember('redirect', ['path' => $path], fn (): ?array => $this->redirectOf($path));
+        $found = $this->cache->rememberFound('redirect', ['path' => $path], fn (): ?array => $this->redirectOf($path));
 
         return $found === null ? $this->notFound() : response()->json($found);
     }
