@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isChunkLoadError, registerServiceWorker, reloadForNewRelease } from '@/service-worker';
+import { isChunkLoadError, refreshShell, registerServiceWorker, reloadForNewRelease } from '@/service-worker';
 
 function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
   const values = new Map<string, string>();
@@ -54,5 +54,25 @@ describe('reloadForNewRelease', () => {
     expect(reloadForNewRelease('/app/gebruikers', 30_000, storage, load)).toBe(true);
     expect(reloadForNewRelease('/app/gebruikers', 100_000, storage, load)).toBe(true);
     expect(load.mock.calls.map(([path]) => path)).toEqual(['/app/deelnemers', '/app/gebruikers', '/app/gebruikers']);
+  });
+});
+
+describe('refreshShell', () => {
+  it('asks the controlling worker to store the current shell and waits for its answer', async () => {
+    const postMessage = vi.fn((_message: unknown, ports: MessagePort[]) => {
+      ports[0]?.postMessage('done');
+    });
+    const container = { controller: { postMessage } } as unknown as ServiceWorkerContainer;
+
+    await refreshShell(container);
+
+    expect(postMessage).toHaveBeenCalledWith({ type: 'refresh-shell' }, [expect.any(MessagePort)]);
+  });
+
+  it('does not wait without a worker, and at most the timeout when it does not answer', async () => {
+    await expect(refreshShell(undefined)).resolves.toBeUndefined();
+    await expect(refreshShell({ controller: null } as unknown as ServiceWorkerContainer)).resolves.toBeUndefined();
+    const silent = { controller: { postMessage: vi.fn() } } as unknown as ServiceWorkerContainer;
+    await expect(refreshShell(silent, 10)).resolves.toBeUndefined();
   });
 });

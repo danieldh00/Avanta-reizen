@@ -12,7 +12,8 @@
  *   path is forgotten; is it a new release, the new index.html is stored and used from the next page load on.
  * - /spa-assets/ files are immutable (their name holds a hash): cache first, so a stored older index.html can still
  *   load its own files after a release. A screen of an older release whose file is gone makes the SPA load the page
- *   again (router onError), which then gets the new release.
+ *   again (router onError); it first asks the worker to store the current shell (message "refresh-shell"), so that
+ *   page load gets the new release.
  * - A new version of this file replaces the old one at once (skipWaiting, clients.claim); the caches carry a version.
  */
 const VERSION = 'v1';
@@ -67,6 +68,19 @@ async function storeIfShell(cache, response) {
 
 self.addEventListener('message', (event) => {
   const data = event.data;
+  // The SPA is about to load the page again because a file of an older release is gone: store the current shell
+  // first, so that page load gets the new release instead of the same older shell. Answers on the given port.
+  if (data && data.type === 'refresh-shell') {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(SHELL_CACHE);
+        await storeIfShell(cache, await fetch('/app', { credentials: 'same-origin', cache: 'no-store' }));
+      })()
+        .catch(() => undefined)
+        .finally(() => event.ports[0]?.postMessage('done')),
+    );
+    return;
+  }
   if (!data || data.type !== 'spa-path' || typeof data.path !== 'string' || !data.path.startsWith('/')) return;
   event.waitUntil(
     (async () => {

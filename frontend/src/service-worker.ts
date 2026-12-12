@@ -51,3 +51,22 @@ export function reloadForNewRelease(
   load(path);
   return true;
 }
+
+/**
+ * Ask the service worker to store the current shell before the page loads again, so the new page load gets the new
+ * release and not the same older shell (see public/sw.js). Resolves when the worker is done, or after `timeoutMs`
+ * (no worker, or it does not answer): loading the page again must never wait long.
+ */
+export function refreshShell(container: ServiceWorkerContainer | undefined, timeoutMs = 3000): Promise<void> {
+  const worker = container?.controller;
+  if (worker === undefined || worker === null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(resolve, timeoutMs);
+    channel.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    worker.postMessage({ type: 'refresh-shell' }, [channel.port2]);
+  });
+}
