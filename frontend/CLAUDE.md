@@ -10,6 +10,7 @@ het **Nederlands**.
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/api/http.ts`              | de enige plek die `fetch` aanroept: `api.request(pad, { schema })` met Zod, CSRF (419 opnieuw), 401 naar inloggen, 422 naar veldfouten, 429 als Nederlandse melding |
 | `src/api/<onderwerp>.ts`       | API-client per onderwerp met het Zod-schema van het antwoord (`auth.ts`, `system.ts`)                                                                               |
+| `src/api/__tests__/contracts.test.ts` | elk voorbeeldantwoord in `contracts/` (root) moet door zijn Zod-schema; de backend controleert dezelfde bestanden |
 | `src/components/`              | componentenbibliotheek (`docs/adr/0009`), import alleen via `@/components`; voorbeelden op `/componenten`                                                           |
 | `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier                                                                                                                |
 | `src/error-reporting.ts` | fouten die geen scherm opvangt (Vue `errorHandler`, `error`, `unhandledrejection`): één foutmelding tegelijk en een kort rapport naar `POST /api/client-errors` (soort, melding, routenaam; max. 5 per pagina); API-fouten (`ApiError`) niet |

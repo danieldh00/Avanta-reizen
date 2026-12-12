@@ -22,7 +22,7 @@ export const managedUserSchema = z.object({
 
 export type ManagedUser = z.infer<typeof managedUserSchema>;
 
-const listSchema = z.object({ data: z.array(managedUserSchema) });
+export const userListSchema = z.object({ data: z.array(managedUserSchema) });
 const oneSchema = z.object({ data: managedUserSchema });
 
 /** The values of the user form; an empty role means no rights. */
@@ -44,7 +44,7 @@ export const ROLE_OPTIONS = [
 const roleOrNull = (role: string): string | null => (role === '' ? null : role);
 
 export async function listUsers(): Promise<ManagedUser[]> {
-  return (await api.request('/api/gebruikers', { schema: listSchema })).data;
+  return (await api.request('/api/gebruikers', { schema: userListSchema })).data;
 }
 
 /** Creates the user and sends the invitation mail. */

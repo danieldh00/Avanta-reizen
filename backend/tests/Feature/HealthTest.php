@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Tests\Support\ApiContract;
 use Tests\TestCase;
 
 class HealthTest extends TestCase
@@ -13,9 +14,10 @@ class HealthTest extends TestCase
 
     public function test_status_returns_only_name_and_version(): void
     {
-        $this->getJson('/api/status')
+        $response = $this->getJson('/api/status')
             ->assertOk()
             ->assertExactJson(['name' => config('app.name'), 'version' => config('app.version')]);
+        ApiContract::assertMatches($response, 'system.status');
     }
 
     public function test_status_is_throttled(): void

@@ -30,8 +30,10 @@ Regels: `backend/CLAUDE.md`. Code en commentaar in het Engels, meldingen in `lan
    - zonder sessie 401, ontbrekend recht 403, record van een ander 404;
    - ongeldige invoer 422 met de Nederlandse melding;
    - de limiet (`assertTooManyRequests`) en de auditregel.
-8. **SPA-kant**: een client in `frontend/src/api/<onderwerp>.ts` met het Zod-schema van dit antwoord (skill
-   `/nieuw-scherm`). Het schema en de JSON-vorm horen bij elkaar: verander ze in dezelfde PR.
+8. **Contract en SPA-kant**: een voorbeeldantwoord `contracts/<onderwerp>.<actie>.json` (verzonnen waarden,
+   `contracts/README.md`) en in de test van het goede pad `ApiContract::assertMatches($response, '<onderwerp>.<actie>')`;
+   een client in `frontend/src/api/<onderwerp>.ts` met het Zod-schema van dit antwoord (skill `/nieuw-scherm`) en een
+   regel in `frontend/src/api/__tests__/contracts.test.ts`. Voorbeeld, controller en schema veranderen in dezelfde PR.
 9. **Controle en afronden**
    ```sh
    cd backend && php artisan test && vendor/bin/pint --test && php -d memory_limit=1G vendor/phpstan/phpstan/phpstan analyse --no-progress

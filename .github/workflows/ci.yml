@@ -61,7 +61,7 @@ jobs:
             echo "Geen code gewijzigd (alleen docs of changes/): tests overgeslagen."
           fi
           # Nieuwe stack (Laravel + Vue, docs/adr/0001): eigen jobs `backend` en `frontend`.
-          if echo "$files" | grep -Eq '^(backend/|frontend/|ops/|\.github/workflows/)'; then
+          if echo "$files" | grep -Eq '^(backend/|frontend/|ops/|contracts/|\.github/workflows/)'; then
             echo "stack=true" >> "$GITHUB_OUTPUT"
           else
             echo "stack=false" >> "$GITHUB_OUTPUT"

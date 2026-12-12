@@ -28,6 +28,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `database/migrations/` | `NNNN_naam.php`, laatste in `database/laatste-migratie.txt` |
 | `lang/nl/` | meldingen van Fortify en de invoercontrole |
 | `tests/Feature/<Onderwerp>/`, `tests/Unit/` | PHPUnit op PostgreSQL (`app_test`), nooit SQLite |
+| `tests/Support/ApiContract.php` | `assertMatches($response, '<naam>')`: vorm van het antwoord gelijk aan `contracts/<naam>.json` (gedeeld met de Zod-test van de SPA) |
 
 ## Commando's
 ```sh

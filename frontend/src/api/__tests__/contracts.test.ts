@@ -1,0 +1,39 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { sessionUserSchema } from '../../session';
+import { statusSchema } from '../system';
+import { userListSchema } from '../users';
+
+/**
+ * The example answers in contracts/ (repository root) parsed with the Zod schema of the SPA; the backend checks the same
+ * files against its real answers (backend/tests/Support/ApiContract.php, structuurcheck M0-05). Add a line here for
+ * every new file in contracts/.
+ */
+const CONTRACTS: Record<string, z.ZodType> = {
+  'identity.user': sessionUserSchema,
+  'system.status': statusSchema,
+  'users.index': userListSchema,
+};
+
+const directory = join(import.meta.dirname, '..', '..', '..', '..', 'contracts');
+
+function example(name: string): unknown {
+  return JSON.parse(readFileSync(join(directory, `${name}.json`), 'utf8')) as unknown;
+}
+
+describe('API contracts', () => {
+  it('has a schema for every example answer', () => {
+    const files = readdirSync(directory)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.replace(/\.json$/, ''))
+      .sort();
+    expect(files).toEqual(Object.keys(CONTRACTS).sort());
+  });
+
+  it.each(Object.entries(CONTRACTS))('%s matches its Zod schema', (name, schema) => {
+    const parsed = schema.safeParse(example(name));
+    expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
+  });
+});
