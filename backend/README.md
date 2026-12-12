@@ -65,7 +65,7 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   certificaat; STARTTLS moet lukken). Alleen naar een mailserver op een openbaar adres (`MailHostGuard`;
   `MAIL_ALLOW_PRIVATE_HOSTS=true` alleen voor een lokale mailvanger). Zonder server of afzender gaat er niets weg
   (waarschuwing in het log, zonder adressen). Lokaal zonder mailserver: `MAIL_MAILER=log`.
-- Alle mail gaat via de wachtrij (`QUEUE_CONNECTION=database`, migratie 0015; elke notificatie `ShouldQueue`, bewaakt
+- Alle mail gaat via de wachtrij (`QUEUE_CONNECTION=database`, migratie 0013; elke notificatie `ShouldQueue`, bewaakt
   door `tests/Unit/QueuedMailTest.php`). Enige uitzondering: de testmail `POST /api/e-mail/testmail` (optioneel `to`,
   anders het eigen adres) gaat meteen weg, zodat het scherm kan zeggen of de server werkt; een fout geeft een
   Nederlands advies op basis van de SMTP-code, nooit de tekst van de server. Recht `systeem`, 5 per minuut en 30 per

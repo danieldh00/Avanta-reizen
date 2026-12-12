@@ -17,6 +17,6 @@ titel: E-mail en wachtrij in de nieuwe stack (fase 3.1)
   `resources/views/mail` (kleur met contrastcontrole, voettekst).
 - `backend/app/Domains/Queue`: `GET /api/wachtrij`, opnieuw proberen en verwijderen van mislukte taken (audit), zonder
   payload of e-mailadressen; mislukte taken na 30 dagen gewist (`queue:prune-failed`, dagelijks 03:40).
-- Migratie `0015_create_jobs_table` (jobs, job_batches, failed_jobs); `QUEUE_CONNECTION=database` in `ops/` en
+- Migratie `0013_create_jobs_table` (jobs, job_batches, failed_jobs); `QUEUE_CONNECTION=database` in `ops/` en
   `backend/.env.example`. Test `QueuedMailTest`: elke notificatie loopt via de wachtrij.
 - `frontend`: testmail onder Instellingen > E-mail > Mailserver (`TestMailForm`), scherm `views/queue` (Wachtrij).
