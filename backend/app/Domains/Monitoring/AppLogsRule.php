@@ -47,4 +47,10 @@ final class AppLogsRule implements RetentionRule
     {
         return DB::table('monitor_incidents')->whereNotNull('closed_at')->where('closed_at', '<', $now->subMonths(self::INCIDENT_MONTHS));
     }
+
+    /** Technical logs and closed incidents, no personal data: always cleaned up. */
+    public function alwaysRuns(): bool
+    {
+        return true;
+    }
 }
