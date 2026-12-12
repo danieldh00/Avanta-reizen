@@ -20,7 +20,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`); scherm-API `/api/auditlog`, `/keuzes` en `/api/auditlog.xlsx` (recht `gebruikers`); `AuditLabels`: omschrijving per actie en soort record, elk domein registreert de zijne met `callAfterResolving(AuditLabels::class, …)` in zijn provider; Excel via OpenSpout (`AuditWorkbook`) |
 | `app/Domains/Identity/UserDirectory.php` | id en naam van gebruikers voor andere domeinen (nooit het `User`-model buiten Identity gebruiken) |
-| `app/Domains/System/` | `/api/status` |
+| `app/Domains/System/` | `/api/status`; `POST /api/client-errors` (ingelogd, limiet `client-errors`): fout uit de SPA als waarschuwing `client-error` in het log, met gemaskeerde e-mailadressen en getallen |
 | `app/Support/DomainRoutes.php` | laadt elk `*-routes.php` onder `app/Domains/` (geen `routes/web.php`) |
 | `app/Providers/AppServiceProvider.php` | strikte modellen buiten productie, limieten per routegroep |
 | `bootstrap/app.php` | routes, `statefulApi`, limiet op `/sanctum/csrf-cookie`, JSON-fouten |
