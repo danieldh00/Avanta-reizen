@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.4 — 2026-12-12 — Publieke lees-API voor pagina's, blog, FAQ en doorverwijzingen
+
+- De openbare lees-API van de nieuwe stack bevat nu ook pagina's, blog, veelgestelde vragen, menu's, koppen van lijstpagina's, de sitemap, zoeken en de doorverwijzingen. De website kan hiermee straks al zijn inhoud uit de nieuwe stack halen.
+
+- `/api/public/paginas?pad=`, `/blog`, `/blog/kenmerken`, `/blog/selectie?slugs=`, `/blog/bericht/{adres}`,
+  `/blog/term/{categorie|tag}/{adres}`, `/faq`, `/menus`, `/lijstkoppen`, `/site`, `/sitemap`, `/zoeken?q=`,
+  `/doorverwijzing?pad=` en `POST /doorverwijzing/treffer`.
+- Alleen gepubliceerde inhoud in de gepubliceerde stand (nooit het concept); een gepland blogbericht blijft verborgen tot
+  zijn datum. Instellingen alleen uit een vaste lijst zonder geheimen. Zelfde limiet en cache als het reisaanbod.
+
 ## 1.5.3 — 2026-12-12 — WordPress-import neemt de homepage over
 
 `avanta:import-wordpress` importeert nu ook de vaste delen van de homepage van de huidige site: de slider (met de
