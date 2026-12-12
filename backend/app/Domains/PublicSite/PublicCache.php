@@ -41,7 +41,7 @@ final class PublicCache
     }
 
     /**
-     * Like remember(), but a "not found" is never stored. For endpoints with free-form input (a path or slug typed by
+     * Like remember(), but a "not found" (null or an empty list) is never stored. For endpoints with free-form input (a path or slug typed by
      * a visitor): the number of cache items then follows the real content, not what a scanner makes up.
      *
      * @template T
@@ -59,7 +59,7 @@ final class PublicCache
             return $stored['value'];
         }
         $value = $load();
-        if ($value !== null) {
+        if ($value !== null && $value !== []) {
             Cache::put($key, ['value' => $value], self::SECONDS);
         }
 

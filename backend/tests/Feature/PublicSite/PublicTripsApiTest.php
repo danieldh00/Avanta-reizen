@@ -211,6 +211,14 @@ class PublicTripsApiTest extends TestCase
         $this->assertNotSame([], $queries);
     }
 
+    public function test_empty_trip_lists_and_searches_are_not_cached(): void
+    {
+        $spy = Cache::spy();
+        $this->getJson(self::URL.'/reizen?vertrek=2031-01-01')->assertOk()->assertJsonPath('items', []);
+        $this->getJson(self::URL.'/reizen?zoek=iets')->assertOk();
+        $spy->shouldNotHaveReceived('put');
+    }
+
     public function test_answers_are_cached_for_a_minute_and_the_api_has_a_limit(): void
     {
         $guide = $this->guide('Martijn');
