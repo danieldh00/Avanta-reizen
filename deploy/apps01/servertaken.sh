@@ -188,7 +188,9 @@ remote_beheerder_herstel() {
 remote_nieuw_crm_beheerder() {
   local email="${1:-}"
   [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || { echo "FOUT: geef het e-mailadres van de beheerder (nieuw-crm-beheerder naam@voorbeeld.nl)." >&2; return 2; }
-  (cd "$STACK_DIR" && docker compose exec -T api php artisan user:admin-access "$email")
+  # Through avanta-entrypoint: `exec` skips the image's entrypoint, and only that turns the *_FILE secrets (database
+  # password, APP_KEY) into the environment Laravel reads.
+  (cd "$STACK_DIR" && docker compose exec -T api avanta-entrypoint php artisan user:admin-access "$email")
 }
 
 # ---------- testdata ----------

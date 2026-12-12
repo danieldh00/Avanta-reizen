@@ -281,3 +281,12 @@ test('alle hostscripts zijn geldige bash', () => {
     assert.equal(out.status, 0, `${name}: ${out.stderr}`);
   }
 });
+
+test('servertaken.sh: artisan in de api-container altijd via avanta-entrypoint (anders geen databasewachtwoord)', () => {
+  const script = fs.readFileSync(path.join(DEPLOY, 'servertaken.sh'), 'utf8');
+  const artisanCalls = script.split('\n').filter((line) => /docker compose (exec|run)\b.*\bapi\b.*\bartisan\b/.test(line));
+  assert.ok(artisanCalls.length > 0, 'er is minstens één artisan-aanroep (nieuw-crm-beheerder)');
+  for (const line of artisanCalls) {
+    assert.match(line, /\bapi avanta-entrypoint php artisan\b/, `via de entrypoint: ${line.trim()}`);
+  }
+});
