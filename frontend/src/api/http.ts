@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiContractError, ApiError, ApiValidationError } from './errors';
+import { API_HEADERS } from './session-prefetch';
 
 /**
  * The only place that calls fetch. Every request goes same-origin with the session cookie; mutating requests send
@@ -19,6 +20,11 @@ export interface RequestOptions<Schema extends z.ZodType> {
    * router guard, which makes its own redirect with the right return path.
    */
   handleUnauthorized?: boolean;
+  /**
+   * The answer of a GET that was already sent (the session check from api/session-prefetch.ts); used instead of
+   * sending the request. Every other step (401, errors, schema) is the same.
+   */
+  sentRequest?: Promise<Response> | undefined;
 }
 
 const SAFE_METHODS: ReadonlySet<Method> = new Set(['GET']);
@@ -45,7 +51,7 @@ async function refreshCsrfCookie(): Promise<void> {
 }
 
 async function send(path: string, method: Method, body: unknown, signal: AbortSignal | undefined): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+  const headers: Record<string, string> = { ...API_HEADERS };
   // A FormData body (file upload) sets its own multipart Content-Type with the boundary.
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
@@ -95,7 +101,7 @@ export async function request<Schema extends z.ZodType>(
   options: RequestOptions<Schema>,
 ): Promise<z.infer<Schema>> {
   const method = options.method ?? 'GET';
-  let response = await send(path, method, options.body, options.signal);
+  let response = await (options.sentRequest ?? send(path, method, options.body, options.signal));
   if (response.status === 419) {
     await refreshCsrfCookie();
     response = await send(path, method, options.body, options.signal);

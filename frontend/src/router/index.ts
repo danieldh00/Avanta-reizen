@@ -4,6 +4,7 @@ import { onUnauthorized } from '@/api/http';
 import { devRoutes } from './dev-routes';
 import { domainRoutes } from './domains';
 import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
+import { preloadRouteComponents } from './preload';
 
 // Routes are private by default; a public route sets meta.public (see guard.ts).
 const routes: RouteRecordRaw[] = [
@@ -67,6 +68,8 @@ export const router = createRouter({
   routes,
 });
 
+// First start loading the screen code, then check the session: both requests run at the same time.
+router.beforeEach(preloadRouteComponents);
 router.beforeEach(authGuard);
 
 // A 401 on any request: forget the session and go to the login screen, then back to where the user was.

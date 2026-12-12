@@ -155,6 +155,25 @@ describe('api.request', () => {
     await expect(api.request('/api/x', { schema: z.undefined(), signal: controller.signal })).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
   });
+
+  it('uses an already sent request instead of sending again, with the same checks', async () => {
+    await expect(
+      api.request('/api/user', { schema: okSchema, sentRequest: Promise.resolve(json(200, { ok: true })) }),
+    ).resolves.toEqual({ ok: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const unauthorized = vi.fn();
+    onUnauthorized(unauthorized);
+    await expect(
+      api.request('/api/user', {
+        schema: okSchema,
+        handleUnauthorized: false,
+        sentRequest: Promise.resolve(json(401, { message: 'Unauthenticated.' })),
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(unauthorized).not.toHaveBeenCalled();
+    onUnauthorized(undefined);
+  });
 });
 
 describe('readCookie', () => {
