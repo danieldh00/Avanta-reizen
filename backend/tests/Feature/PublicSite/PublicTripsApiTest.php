@@ -152,7 +152,7 @@ class PublicTripsApiTest extends TestCase
             ->assertJsonPath('gallery.0.alt', 'Alt Een')->assertJsonPath('gallery.1.alt', 'Alt Twee')->assertJsonCount(2, 'gallery')
             ->assertJsonPath('guide.slug', 'martijn')->assertJsonPath('guide.portrait.alt', 'Alt Portret')
             ->assertJsonPath('categories.0.slug', 'noorwegen')->assertJsonPath('deposit_cents', 10000)
-            ->assertJsonMissingPath('id')->assertJsonMissingPath('guide_id');
+            ->assertJsonPath('id', $trip->id)->assertJsonMissingPath('guide_id');
         $this->getJson(self::URL.'/reizen/concept')->assertNotFound();
         $this->getJson(self::URL.'/reizen/bestaat-niet')->assertNotFound()->assertJsonPath('message', 'Niet gevonden.');
         $this->getJson(self::URL.'/reizen/Hoofdletters')->assertNotFound();

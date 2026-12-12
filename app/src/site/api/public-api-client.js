@@ -58,7 +58,7 @@ function queryString(query = {}) {
  * Maakt de client.
  * @param {{baseUrl: string, token?: string, fetch?: Function, ttlMs?: number, timeoutMs?: number, now?: () => number}} options
  *   `baseUrl` is het adres van `/api/public` (bijv. `http://web:8080/api/public`), `token` het site-token.
- * @returns {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>, post: (path: string, body: any) => Promise<void>, clear: () => void}} Client.
+ * @returns {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>, post: (path: string, body: any) => Promise<void>, submit: (path: string, body: any) => Promise<{status: number, json: any}>, clear: () => void}} Client.
  */
 function createPublicApiClient(options) {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -91,9 +91,11 @@ function createPublicApiClient(options) {
    * @param {string} method GET of POST.
    * @param {string} url Volledig adres.
    * @param {any} [body] JSON-inhoud (POST).
+   * @param {boolean} [keepAnswers] Geef ook een antwoord met een foutstatus (4xx, 5xx) terug in plaats van een fout te
+   *   gooien: voor formulieren, waar de melding van de API naar de bezoeker moet.
    * @returns {Promise<{status: number, json: any}>} Status en inhoud.
    */
-  const request = async (method, url, body) => {
+  const request = async (method, url, body, keepAnswers = false) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -104,6 +106,7 @@ function createPublicApiClient(options) {
         signal: controller.signal,
         redirect: 'error',
       });
+      if (keepAnswers) return { status: response.status, json: await response.json().catch(() => null) };
       if (response.status === 404) return { status: 404, json: null };
       if (response.status === 204) return { status: 204, json: null };
       if (!response.ok) throw new PublicApiError(`De publieke API gaf status ${response.status}.`, response.status);
@@ -177,7 +180,16 @@ function createPublicApiClient(options) {
     await request('POST', `${baseUrl}${path}`, body);
   };
 
-  return { get, post, clear: () => cache.clear() };
+  /**
+   * Stuurt een formulier naar de API en geeft het antwoord terug, ook bij een afwijzing (422, 409, 429, 503): de
+   * melding van de API is voor de bezoeker. Alleen een API die niet bereikbaar is geeft een `PublicApiError`.
+   * @param {string} path Pad onder `/api/public` (begint met /).
+   * @param {any} body Velden van het formulier.
+   * @returns {Promise<{status: number, json: any}>} Status en inhoud (of null zonder inhoud).
+   */
+  const submit = (path, body) => request('POST', `${baseUrl}${path}`, body, true);
+
+  return { get, post, submit, clear: () => cache.clear() };
 }
 
 module.exports = { createPublicApiClient, PublicApiError, queryString };
