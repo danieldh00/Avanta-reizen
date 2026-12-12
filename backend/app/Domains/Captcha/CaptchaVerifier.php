@@ -191,8 +191,8 @@ final class CaptchaVerifier
 
     /**
      * Adds an outcome to the list under a short lock, so simultaneous form posts do not overwrite each other. The list
-     * is only an aid for Beheer: when the lock is not free within a second the outcome is left out rather than
-     * holding up the visitor.
+     * is only an aid for Beheer: the visitor waits at most one second for the lock; when it is still busy the outcome
+     * is left out.
      */
     private function record(string $action, CaptchaOutcome $outcome, ?float $score = null): void
     {

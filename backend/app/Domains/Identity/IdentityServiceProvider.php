@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Settings\SettingsRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -24,6 +25,8 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Toegang en beveiliging', 20, fn (): array => $this->app->make(TwoFactorGoLiveChecks::class)()));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions([
                 'auth.login' => 'Ingelogd',

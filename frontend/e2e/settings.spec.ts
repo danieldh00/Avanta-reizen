@@ -60,4 +60,12 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expectNoAxeViolations(page);
   await dialog.getByRole('button', { name: 'Annuleren' }).click();
   await expect(dialog).toBeHidden();
+
+  // Beheer > Livegang-controle with the same login: a fresh installation still has open steps.
+  await page.goto('/app/beheer/livegang');
+  await expect(page.getByRole('heading', { name: 'Livegang-controle', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Toegang en beveiliging' })).toBeVisible();
+  await expect(page.getByText(/stappen? open voor de livegang/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });

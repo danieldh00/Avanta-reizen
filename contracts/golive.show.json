@@ -1,0 +1,17 @@
+{
+  "open": 1,
+  "groups": [
+    {
+      "title": "Toegang en beveiliging",
+      "checks": [
+        {
+          "label": "Captcha op de formulieren",
+          "state": "open",
+          "state_label": "Open",
+          "detail": "Uit, of de sitesleutel of geheime sleutel ontbreekt.",
+          "href": "/app/beheer/instellingen/toegang/captcha"
+        }
+      ]
+    }
+  ]
+}

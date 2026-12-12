@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { sessionUserSchema } from '../../session';
 import { captchaStatusSchema } from '../captcha';
+import { goLiveSchema } from '../golive';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -14,6 +15,7 @@ import { userListSchema } from '../users';
  */
 const CONTRACTS: Record<string, z.ZodType> = {
   'captcha.status': captchaStatusSchema,
+  'golive.show': goLiveSchema,
   'identity.user': sessionUserSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
