@@ -13,6 +13,9 @@ use Illuminate\Validation\Validator;
  */
 class RedirectRequest extends FormRequest
 {
+    /** No control characters (line breaks and NUL included). */
+    private const NO_CONTROL = 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u';
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -21,11 +24,11 @@ class RedirectRequest extends FormRequest
         $current = $this->route('redirect');
 
         return [
-            'from_path' => [$needed, 'string', 'max:500', 'regex:#^/[^\s?\#]*$#',
+            'from_path' => [$needed, 'string', 'max:500', 'regex:#^/[^\s?\#]*\z#', self::NO_CONTROL,
                 Rule::unique('redirects', 'from_path')->ignore($current?->id)],
-            'to_url' => [$needed, 'string', 'max:1000', 'regex:'.Redirect::TARGET_PATTERN],
+            'to_url' => [$needed, 'string', 'max:1000', 'regex:'.Redirect::TARGET_PATTERN, self::NO_CONTROL],
             'status' => [$needed, 'integer', Rule::in([301, 302])],
-            'note' => ['sometimes', 'nullable', 'string', 'max:200', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u'],
+            'note' => ['sometimes', 'nullable', 'string', 'max:200', self::NO_CONTROL],
         ];
     }
 

@@ -28,7 +28,7 @@ class Redirect extends Model
      * A target is a site path (starting with a single /, so never `//host` or `/\host`, which browsers read as another
      * host) or an https address.
      */
-    public const TARGET_PATTERN = '#^(/(?![/\\\\])[^\s]*|https://[^\s/]+[^\s]*)$#';
+    public const TARGET_PATTERN = '#^(/(?![/\\\\])[^\s]*|https://[^\s/]+[^\s]*)\z#';
 
     protected $table = 'redirects';
 
