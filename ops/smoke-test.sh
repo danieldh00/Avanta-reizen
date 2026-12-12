@@ -85,10 +85,16 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
-for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact; do
+for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/blog/00000000-0000-4000-8000-000000000000; do
   fetch "$path"
   expect "$path -> SPA shell" body_has 'id="app"'
 done
+
+fetch /app/paginas/12/
+expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+
+fetch /app/blog/categorieen-en-tags/
+expect "/app/blog/categorieen-en-tags/ -> still the existing CRM (screen not moved)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /sw.js
 expect "/sw.js -> service worker of the SPA" body_has 'avanta-shell-'

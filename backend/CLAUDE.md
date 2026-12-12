@@ -54,9 +54,15 @@ Weigert de sandbox de downloads van `composer install`, haal dan de pakketten ui
 - **Datamodel** (`docs/adr/0005`, `tests/Unit/MigrationConventionsTest.php`): primaire sleutel `uuid` (`HasUuids`),
   verwijzingen `foreignUuid`, tijden `timestampTz`/`timestampsTz`, bedragen in centen als `bigInteger`, geen
   `float`/`decimal`, geen `morphs`, geen `softDeletes`. CHECK-constraints in de migratie zelf.
-- **Migraties**: één bestand per migratie met het eerstvolgende nummer, bestandsnaam ook in
-  `database/laatste-migratie.txt` (geeft met opzet een conflict). Een migratie op `main` verandert nooit meer;
+- **Migraties**: één bestand per migratie met het eerstvolgende nummer **binnen het blok van je domein**
+  (`docs/omzetting/migratienummers.md`; gaten mogen, nooit "volgende vrije" nemen), bestandsnaam ook in
+  `database/laatste-migratie.txt` (altijd het hoogste nummer). Een migratie op `main` verandert nooit meer;
   eerst toevoegen, weghalen of verplicht maken pas in een latere release. Skill `/nieuwe-migratie`.
+- **Parallel werken** (Daniël 12-12): ADR-blokken per thread geeft de coördinator bij de start. Conflict in
+  `laatste-migratie.txt` of de ADR-index: hoogste waarde houden, eigen nummer nooit verschuiven. Gedeelde lijsten (menu,
+  routes, `spa-paths.conf`, inventaris): beide regels houden. Rebase op `main` vlak voor de merge. Een migratie met
+  data of op gedeelde tabellen: die thread draait alleen. Eén domein per map (`app/Domains/<X>`,
+  `frontend/src/views/<x>`); twee threads nooit in hetzelfde bestand.
 - **Routes**: alleen in `app/Domains/<Onderwerp>/<onderwerp>-routes.php`. Elke routegroep een eigen limiet
   (`RateLimiter::for` in de service provider van het domein of `AppServiceProvider`) en `auth:sanctum` tenzij hij
   bewust openbaar is. Antwoorden als JSON; invoer via een Form Request of `Validator`. Skill `/nieuwe-route`.
