@@ -185,7 +185,8 @@ function createApp(options) {
       if ((analytics.measurementId || analytics.clarityId) && !inCrm) res.set('Content-Security-Policy', cspWith(BASE_CSP, analytics.measurementId, analytics.clarityId));
       // Captcha: de sitesleutel voor de pagina, en alleen op de formulierpagina's de adressen van Google in de CSP.
       // Alleen op de formulierpagina's: daar laadt de layout het script en krijgt de CSP de Google-adressen.
-      res.locals.site.captchaSiteKey = !inCrm && isFormPath(req.path) ? captcha.siteKey() : '';
+      // Met de API-bron komt de sleutel van de captcha uit de API (Beheer van de nieuwe stack), anders uit de eigen instellingen.
+      res.locals.site.captchaSiteKey = !inCrm && isFormPath(req.path) ? (publicSite ? publicSite.captchaSiteKey() : captcha.siteKey()) : '';
       if (res.locals.site.captchaSiteKey) res.set('Content-Security-Policy', captchaCspWith(res.get('Content-Security-Policy')));
       return next();
     } catch (error) {
@@ -264,9 +265,12 @@ function createApp(options) {
   // vult bij een ingelogde reiziger de gewone gegevens van de vorige aanmelding alvast in (J4).
   const accountRouter = createAccountRouter({ db: options.db, masterKey: options.masterKey, formKey, mailer, settings, captcha, accounts, passwordCheck, secureCookies: options.secureCookies, now: options.now });
   app.use(createOnlinePaymentRoutes({ db: options.db, onlinePayments, settings, now: options.now }));
-  app.use(createBookingRouter({ db: options.db, vault, formKey, notifications, captcha, now: options.now, listHeaders, prefill: accountRouter.prefillFor, customerFor: accountRouter.customerFor }));
+  // Met de API-bron gaan de formulieren naar de API (die de captcha controleert en kantoor mailt); het reizigersaccount
+  // hoort dan bij de nieuwe stack, dus de aanmelding vult niets vooraf in en koppelt niet aan een account.
+  const formCaptcha = publicSite ? { siteKey: () => publicSite.captchaSiteKey() } : captcha;
+  app.use(createBookingRouter({ db: options.db, vault, formKey, notifications, captcha: formCaptcha, now: options.now, listHeaders, prefill: publicSite ? undefined : accountRouter.prefillFor, customerFor: publicSite ? undefined : accountRouter.customerFor, publicSite: publicSite || undefined }));
   app.use(accountRouter);
-  const contactForm = createContactForm({ db: options.db, formKey, notifications, captcha, now: options.now });
+  const contactForm = createContactForm({ db: options.db, formKey, notifications, captcha: formCaptcha, now: options.now, publicSite: publicSite || undefined });
   app.use(createSiteRouter({ db: options.db, contactForm, listHeaders, content: publicSite ? publicSite.content : undefined }));
 
   // 404: telt mee in de 404-lijst van Beheer; altijd noindex (kop en renderPage zonder indexable), met een canonical

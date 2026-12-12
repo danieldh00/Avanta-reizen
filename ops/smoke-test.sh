@@ -74,9 +74,6 @@ fetch /app/inloggen/
 expect "/app/inloggen/ -> existing CRM" [ "$status" = 200 ]
 expect "/app/inloggen/ -> not the SPA shell" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
-fetch /app/aanmeldingen/
-expect "/app/aanmeldingen/ -> still the existing CRM (screen not moved)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
-
 fetch /nieuw/
 expect "/nieuw/ -> SPA shell" body_has 'id="app"'
 expect "/nieuw/ -> SPA content security policy" header_has Content-Security-Policy "script-src 'self'"
@@ -85,7 +82,7 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
-for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/deelnemerslijsten /app/deelnemerslijsten/ /app/blog/00000000-0000-4000-8000-000000000000; do
+for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/deelnemerslijsten /app/deelnemerslijsten/ /app/blog/00000000-0000-4000-8000-000000000000 /app/aanmeldingen /app/aanmeldingen/ /app/aanmeldingen/00000000-0000-4000-8000-000000000000 /app/berichten /app/betalingen /app/reizen /app/reizen/nieuw /app/faq /app/faq/categorieen /app/menus /app/lijstpaginas /app/doorverwijzingen /app/zoeken /app/infobrief /app/infobrief/00000000-0000-4000-8000-000000000000 /app/beheer/wachtrij /app/beheer/systeem /app/beheer/logboek /app/blog/categorieen-en-tags /app/blog/categorieen-en-tags/; do
   fetch "$path"
   expect "$path -> SPA shell" body_has 'id="app"'
 done
@@ -97,9 +94,6 @@ done
 
 fetch /app/paginas/12/
 expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
-
-fetch /app/blog/categorieen-en-tags/
-expect "/app/blog/categorieen-en-tags/ -> still the existing CRM (screen not moved)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /sw.js
 expect "/sw.js -> service worker of the SPA" body_has 'avanta-shell-'

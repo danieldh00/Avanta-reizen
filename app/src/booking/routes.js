@@ -48,16 +48,18 @@ function renderFormControl(field, { id, value, error, common }) {
 
 /**
  * Bouwt de router voor aanmeldingen.
- * @param {{db: AvantaDb, vault: any, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number, listHeaders?: {get: (key: string) => any}, prefill?: Function, customerFor?: Function}} options
+ * @param {{db: AvantaDb, vault: any, formKey: Buffer, notifications?: any, captcha?: any, now?: () => number, listHeaders?: {get: (key: string) => any}, prefill?: Function, customerFor?: Function, publicSite?: any}} options
  *   Database, kluis, sleutel voor het formuliertoken, de meldingen aan kantoor, de captcha, een functie die bij een
  *   ingelogde reiziger de gewone gegevens van de vorige aanmelding geeft (`req => Promise<waarden>`, reizigersaccount
  *   J4), een functie die de ingelogde reiziger geeft (`req => Promise<{accountId, email}|null>`) en de koppen van de
- *   lijstpagina's (`cms/list-headers.js`, kop van de pagina). Het basisadres voor de canonical en de overige site-instellingen komen uit `res.locals.site`.
+ *   lijstpagina's (`cms/list-headers.js`, kop van de pagina). Met `publicSite` (de API-bron, `site/api/public-source.js`) komt de
+ *   reis uit de API en gaat de aanmelding naar de API (`site/api/api-forms.js`): die controleert de captcha, slaat op
+ *   en mailt kantoor en de reiziger; het reizigersaccount hoort dan bij de nieuwe stack en vult niets vooraf in. Het basisadres voor de canonical en de overige site-instellingen komen uit `res.locals.site`.
  * @returns {express.Router} De router.
  */
 function createBookingRouter(options) {
   const router = express.Router({ strict: true });
-  const content = createContent(options.db);
+  const content = options.publicSite ? options.publicSite.content : createContent(options.db);
   const persons = createPersons({ vault: options.vault });
   const saver = createBookingSaver({ db: options.db, persons, now: options.now });
   const now = options.now || Date.now;
@@ -198,6 +200,23 @@ function createBookingRouter(options) {
     </div>`;
   };
 
+  /**
+   * Stuurt een geldige aanmelding naar de API en toont de uitkomst. De API controleert de captcha, slaat de aanmelding op en
+   * mailt kantoor en de reiziger (ook de ouder onder de 16).
+   * @param {any} res Express-antwoord.
+   * @param {any} trip De reis uit de API.
+   * @param {any} values Gecontroleerde waarden van het formulier.
+   * @param {any} body Ingezonden velden (voor het captcha-token).
+   * @returns {Promise<any>} Het antwoord aan de bezoeker.
+   */
+  const submitToApi = async (res, trip, values, body) => {
+    const outcome = await options.publicSite.forms.booking(values, trip, body.captchaToken);
+    if (outcome.ok) return res.redirect(303, '/bedankt-voor-je-aanmelding/');
+    // Reis weg of volgeboekt: een melding in plaats van het formulier; anders het formulier met de fouten van de API.
+    if (outcome.status === 404 || outcome.status === 409) return send(res, { title: 'Aanmelden', header: header(), body: notice(outcome.message), trip }, outcome.status);
+    return send(res, { trip, title: `Aanmelden: ${trip.title}`, header: header(), body: renderForm(trip, values, outcome.formErrors) }, outcome.status);
+  };
+
   router.get('/aanmelden/', async (req, res, next) => {
     try {
       // Zonder reis: dezelfde melding als de huidige site.
@@ -234,6 +253,7 @@ function createBookingRouter(options) {
       if (Object.keys(errors).length) {
         return send(res, { trip, title: `Aanmelden: ${trip.title}`, header: header(), body: renderForm(trip, values, errors) }, 422);
       }
+      if (options.publicSite) return await submitToApi(res, trip, values, body);
       // De captcha als laatste: alleen een verder geldige aanmelding kost een controle bij Google.
       if (options.captcha) {
         const verdict = await options.captcha.check({ token: body.captchaToken, action: 'aanmelden', remoteIp: req.ip });

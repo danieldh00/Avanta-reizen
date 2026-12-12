@@ -34,4 +34,5 @@ Route::middleware(['throttle:public'])->prefix('public')->controller(PublicConte
     Route::get('/zoeken', 'search')->name('public.search');
     Route::get('/doorverwijzing', 'redirect')->name('public.redirect');
     Route::post('/doorverwijzing/treffer', 'redirectHit')->name('public.redirect.hit');
+    Route::post('/niet-gevonden', 'notFoundHit')->name('public.not-found.hit');
 });

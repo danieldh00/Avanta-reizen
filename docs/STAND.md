@@ -9,6 +9,10 @@ hier geen conflicten geven. Elke andere PR van de ombouw zet zijn stand in een e
 - Kern: structuurcheck M0 afgerond (op de punten na die met hun fase meekomen). Klaar: 1.1 rollen en rechten, 1.1b CRM-schil, 1.2 gebruikersbeheer, 1.3 wachtwoord en Mijn account, 1.4 auditlog, 3.6 tweestapsverificatie. De kluis voor gevoelige velden (cast `SealedJson`, sleutelrotatie) kwam met de mensen-thread in #203 (`docs/stand/2.B1-kluis.md`). Fase 0 klaar (0.1–0.8; 0.5 Docker en proxy in eigen PR). 0.1: skelet van `backend/` (Laravel 13, alleen `/api` en `/up`) en `frontend/`
   (Vue 3 + TypeScript strict + Vite), besluiten 0001–0010.
 - De bestaande app in `app/` draait ongewijzigd; de nieuwe stack is nog niet uitgerold.
+- Overstap testomgeving (Daniël 12-12, productie valt erbuiten): servertaak `004-testomgeving-overstappen` zet de testomgeving
+  in één keer volledig op de nieuwe stack (WordPress-import, gebruikers en instellingen één op één uit het oude CRM, de
+  publieke site op de API met de formulieren, alle klare schermen in `ops/web/spa-paths.conf`). Stand per onderdeel:
+  `docs/stand/overstap-*.md`; besluit: `docs/adr/0011`.
 
 ## Klaar
 Tot en met 1.1 in deze tabel (bevroren; kern-PR's blijven hier); daarna één bestand per PR in `docs/stand/`.
