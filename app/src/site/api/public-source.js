@@ -14,7 +14,7 @@ const { createApiContent } = require('./api-content');
 const { photoUrl } = require('./api-photos');
 const { sizedImageUrl } = require('../../media/formats');
 const { DEFAULT_LIST_HEADERS } = require('../../cms/list-headers');
-const { normalizePath } = require('../redirects');
+const { normalizePath, redirectTarget } = require('../redirects');
 
 /** Hoe lang menu's, koppen en instellingen uit het geheugen komen (ms); de API bewaart ze zelf een minuut. */
 const PARTS_TTL_MS = 30 * 1000;
@@ -120,9 +120,11 @@ function createPublicSource(options) {
     const candidates = normalized.length > 1 && normalized.endsWith('/') ? [normalized, normalized.slice(0, -1)] : [normalized];
     for (const candidate of candidates) {
       const found = await client.get('/doorverwijzing', { pad: candidate });
-      if (found) {
+      // Het doel is al in de API gecontroleerd; hier nog eens, zodat een verkeerd adres nooit een open doorverwijzing wordt.
+      const target = found ? redirectTarget(String(found.to_url || '')) : null;
+      if (target && target.url) {
         client.post('/doorverwijzing/treffer', { pad: candidate }).catch(() => {});
-        return { status: found.status === 302 ? 302 : 301, to: found.to_url };
+        return { status: found.status === 302 ? 302 : 301, to: target.url };
       }
     }
     return null;

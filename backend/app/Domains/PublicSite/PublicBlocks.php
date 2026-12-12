@@ -17,7 +17,7 @@ final class PublicBlocks
     /**
      * @param  list<array<mixed>>  $blocks
      * @param  string|null  $headerPhotoId  the photo of the page or post itself
-     * @return array{blocks: list<array<mixed>>, image: array<string, mixed>|null, photos: object}
+     * @return array{blocks: list<array<mixed>>, image: array<string, mixed>|null, photos: array<string, array<string, mixed>>}
      */
     public function present(array $blocks, ?string $headerPhotoId): array
     {
@@ -30,7 +30,8 @@ final class PublicBlocks
         return [
             'blocks' => $blocks,
             'image' => $headerPhotoId === null ? null : ($photos[$headerPhotoId] ?? null),
-            'photos' => (object) $photos,
+            // An array, not an object: the answer goes through the cache, which does not restore objects (cache.serializable_classes).
+            'photos' => $photos,
         ];
     }
 }

@@ -5,6 +5,9 @@ namespace Tests\Feature\PublicSite;
 use App\Domains\Blog\Post;
 use App\Domains\Cms\Faq;
 use App\Domains\Cms\FaqCategory;
+use App\Domains\Media\Media;
+use App\Domains\Media\MediaSource;
+use App\Domains\Media\MediaStatus;
 use App\Domains\Pages\Page;
 use App\Domains\Redirects\Redirect;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,6 +68,29 @@ class PublicContentApiTest extends TestCase
         $this->getJson(self::URL.'/paginas')->assertUnprocessable();
     }
 
+    public function test_photos_of_a_page_survive_the_cache(): void
+    {
+        $media = new Media(['title' => 'Berg', 'alt_text' => 'Een berg']);
+        $media->source = MediaSource::Upload;
+        $media->status = MediaStatus::Ready;
+        $media->variants = [800 => 'ab/berg-800.webp', 400 => 'ab/berg-400.webp'];
+        $media->save();
+        $page = $this->makePage('/met-foto/', 'Met foto');
+        $page->forceFill(['blocks' => [['id' => 'b0123456789a', 'type' => 'afbeelding', 'data' => ['foto' => $media->id, 'bijschrift' => ''], 'style' => []]]]);
+        $page->save();
+
+        // The file store serializes like production does (the array store used in tests keeps objects as they are).
+        config(['cache.default' => 'file']);
+        Cache::flush();
+        $url = self::URL.'/paginas?pad='.urlencode('/met-foto/');
+        $first = $this->getJson($url)->assertOk()->json('photos');
+        $second = $this->getJson($url)->assertOk()->json('photos');
+        Cache::flush();
+        $this->assertSame($first, $second, 'a cached answer is the same as a fresh one');
+        $this->assertIsArray($second);
+        $this->assertSame('Een berg', data_get($second, $media->id.'.alt'));
+    }
+
     public function test_homepage_is_served_on_the_root_path(): void
     {
         $this->makePage('/', 'Home');
@@ -98,13 +124,14 @@ class PublicContentApiTest extends TestCase
         $short->forceFill(['published' => true, 'published_at' => '2027-05-01 08:00:00', 'excerpt' => '', 'managed_in_crm' => false, 'body_html' => '<p>Eén zin.</p>']);
         $short->save();
 
-        $items = collect((array) $this->getJson(self::URL.'/blog')->assertOk()->json('items'))->keyBy('slug');
-        $summary = (string) $items['import']['summary'];
+        $summaries = array_column((array) $this->getJson(self::URL.'/blog')->assertOk()->json('items'), 'summary', 'slug');
+        $summary = $summaries['import'] ?? '';
+        $this->assertIsString($summary);
         $this->assertStringStartsWith('Kijk & luister nu lange tekst', $summary);
         $this->assertStringEndsWith(' ...', $summary);
         $this->assertLessThanOrEqual(197 + 4, strlen($summary));
         $this->assertStringNotContainsString('Bekijk de video', $summary);
-        $this->assertSame('Eén zin. ...', $items['kort']['summary']);
+        $this->assertSame('Eén zin. ...', $summaries['kort'] ?? null);
     }
 
     public function test_scheduled_post_becomes_visible_when_its_time_has_come(): void

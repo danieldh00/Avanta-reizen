@@ -270,6 +270,7 @@ test('bron: menu\'s, koppen, instellingen en doorverwijzingen', async () => {
     '/site': { site_url: 'https://www.avantareizen.nl/', site_name: 'Avanta Reizen', home_title: 'Home', default_description: 'D', social_image: '', org_postal_code: '1234ab', seo_indexing: true, contact_email: 'info@example.com', blog_archive_url: '', analytics_enabled: false, dev_banner_enabled: true, dev_banner_text: 'In ontwikkeling' },
     '/doorverwijzing?pad=%2Foud%2F': { to_url: '/nieuw/', status: 301 },
     '/doorverwijzing/treffer': 204,
+    '/doorverwijzing?pad=%2Fkwaad%2F': { to_url: '//evil.example/', status: 301 },
   });
   const source = createPublicSource({ client: createPublicApiClient({ baseUrl: BASE, token: 't', fetch: api.fetch }) });
   assert.equal(source.menus.current(), null, 'voor het laden: geen menu');
@@ -291,6 +292,7 @@ test('bron: menu\'s, koppen, instellingen en doorverwijzingen', async () => {
   assert.equal(site.devBanner, 'In ontwikkeling');
   assert.deepEqual(await source.redirectFor('/oud/'), { status: 301, to: '/nieuw/' });
   assert.equal(await source.redirectFor('/onbekend/'), null);
+  assert.equal(await source.redirectFor('/kwaad/'), null, 'een doel buiten de regels wordt niet gevolgd');
   assert.equal(await source.redirectFor('//evil.example/'), null, 'geen geldig pad: geen aanroep');
   const hit = api.calls.find((call) => call.url === '/doorverwijzing/treffer');
   assert.equal(hit.method, 'POST');
