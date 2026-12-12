@@ -6,6 +6,7 @@ use App\Domains\Guides\Guide;
 use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
+use App\Domains\PublicSite\PublicCache;
 use App\Domains\PublicSite\PublicSiteServiceProvider;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
@@ -203,6 +204,11 @@ class PublicTripsApiTest extends TestCase
         }
 
         $this->assertSame([], $queries);
+
+        // A "not found" is only kept for a short time, so scanners cannot fill the cache with it.
+        Carbon::setTestNow(now()->addSeconds(PublicCache::SECONDS_NOT_FOUND + 1));
+        $this->getJson(self::URL.'/reizen/bestaat-niet')->assertNotFound();
+        $this->assertNotSame([], $queries);
     }
 
     public function test_answers_are_cached_for_a_minute_and_the_api_has_a_limit(): void
