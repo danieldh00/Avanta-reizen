@@ -50,7 +50,7 @@ class PublicHttp
             throw new PublicUrlRejected('Het adres is niet te vinden.');
         }
         foreach ($addresses as $address) {
-            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (! PublicAddress::isPublic($address)) {
                 throw new PublicUrlRejected('Het adres wijst naar een intern netwerk.');
             }
         }
