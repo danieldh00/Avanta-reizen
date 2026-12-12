@@ -7,6 +7,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -124,6 +125,44 @@ final class SettingsService
         $this->forget();
 
         return $changed;
+    }
+
+    /**
+     * Takes over one stored value from another installation (the move from the previous CRM, docs/adr/0011): checks it
+     * against the rules of the setting, then saves it exactly like an administrator's change would, without an audit
+     * entry of its own (the caller records one for the whole move). With `$apply` false nothing is written, so the
+     * caller can report counts first. A secret arrives in plain text and is stored encrypted.
+     */
+    public function restore(string $key, mixed $input, bool $apply): SettingRestore
+    {
+        $field = $this->registry->field($key);
+        if ($field === null || $this->registry->isInternal($key)) {
+            return SettingRestore::Unknown;
+        }
+        if (Validator::make(['value' => $input], ['value' => $field->rules()])->fails()) {
+            return SettingRestore::Invalid;
+        }
+        $value = $field->normalise($input);
+        if ($field->type === SettingType::Secret && $value === '') {
+            return SettingRestore::Invalid;
+        }
+        if ($value === $this->fresh($key)) {
+            return SettingRestore::Unchanged;
+        }
+        if ($apply) {
+            DB::transaction(function () use ($field, $value): void {
+                if ($field->type === SettingType::Secret) {
+                    $this->write($field->key, Crypt::encryptString((string) $value), null);
+                } elseif ($value === $field->default) {
+                    Setting::query()->where('key', $field->key)->delete();
+                } else {
+                    $this->write($field->key, $value, null);
+                }
+            });
+            $this->forget();
+        }
+
+        return SettingRestore::Saved;
     }
 
     private function fieldOf(SettingSection $section, string $key): SettingField

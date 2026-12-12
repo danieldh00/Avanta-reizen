@@ -25,6 +25,8 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Bcrypt as always, but also able to check a hash taken over from the previous CRM (docs/adr/0011).
+        Hash::extend('bcrypt', fn (): LegacyScryptHasher => new LegacyScryptHasher(config()->array('hashing.bcrypt', [])));
         $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
             ->add('Toegang en beveiliging', 20, fn (): array => $this->app->make(TwoFactorGoLiveChecks::class)()));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
@@ -115,6 +117,11 @@ class IdentityServiceProvider extends ServiceProvider
         // A blocked user gets the same answer as a wrong password; the check comes after the hash, so the time is equal.
         if (! Hash::check($password, $user->password) || $user->isBlocked()) {
             return null;
+        }
+
+        // A hash taken over from the previous CRM was just accepted: store a bcrypt hash of the same password now.
+        if (Hash::needsRehash($user->password)) {
+            $user->forceFill(['password' => $password])->save();
         }
 
         $request->merge(['remember' => $request->boolean('remember') && $user->mayStayLoggedIn()]);

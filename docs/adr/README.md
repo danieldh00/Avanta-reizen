@@ -14,4 +14,5 @@ herschreven: een nieuw besluit vervangt een oud en verwijst ernaar (status *verv
 | [0007](0007-sessies-ingelogd-blijven-en-2fa.md) | Sessies, ingelogd blijven en 2FA | Aangenomen |
 | [0008](0008-default-branch-en-versies.md) | Default branch `main`, versies als git-tags | Aangenomen |
 | [0009](0009-eigen-componentenbibliotheek.md) | Eigen herbruikbare componentenbibliotheek | Aangenomen |
-| [0010](0010-geen-datamigratie-uit-het-huidige-crm.md) | Geen datamigratie uit het huidige CRM | Aangenomen |
+| [0010](0010-geen-datamigratie-uit-het-huidige-crm.md) | Geen datamigratie uit het huidige CRM | Vervangen door 0011 |
+| [0011](0011-gebruikers-en-instellingen-een-op-een-over.md) | Gebruikers, wachtwoorden en instellingen één op één over uit het huidige CRM | Aangenomen |
