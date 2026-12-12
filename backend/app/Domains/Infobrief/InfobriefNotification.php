@@ -2,6 +2,8 @@
 
 namespace App\Domains\Infobrief;
 
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
@@ -9,10 +11,13 @@ use Illuminate\Support\HtmlString;
 /**
  * The mail of one infobrief to one recipient: the greeting (participant by call name, parent or guardian with the name
  * of the participant), the trip and the formatted text, in the mail layout of the app. Sent by SendInfobriefMail,
- * which is already a queue job, so this is not queued again.
+ * which is already a queue job and sends it directly (`sendNow`), so it is not queued a second time; it implements
+ * ShouldQueue because all mail of the app goes through the queue (QueuedMailTest).
  */
-class InfobriefNotification extends Notification
+class InfobriefNotification extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     public function __construct(
         public readonly string $subject,
         public readonly string $bodyHtml,
