@@ -86,7 +86,7 @@ class RedirectsApiTest extends TestCase
             'backslash' => [['from_path' => '/x/', 'to_url' => '/\\evil.example', 'status' => 301], 'to_url'],
             // A trailing newline is trimmed by the framework before it gets here; NUL and inner line breaks are refused.
             'inner newline' => [['from_path' => '/x/', 'to_url' => "/y/\n/z", 'status' => 301], 'to_url'],
-            'nul target' => [['from_path' => '/x/', 'to_url' => "/y\0", 'status' => 301], 'to_url'],
+            'nul target' => [['from_path' => '/x/', 'to_url' => "/y\0z", 'status' => 301], 'to_url'],
             'status' => [['from_path' => '/x/', 'to_url' => '/y/', 'status' => 307], 'status'],
             'self' => [['from_path' => '/x/', 'to_url' => '/x/', 'status' => 301], 'to_url'],
             'loop back' => [['from_path' => '/b/', 'to_url' => '/a/', 'status' => 301], 'to_url'],
