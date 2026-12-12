@@ -227,6 +227,7 @@ class PaymentRemindersTest extends BookingsTestCase
             $this->fail('The failure must reach the caller.');
         } catch (\RuntimeException) {
             $this->assertSame(0, PaymentReminder::query()->where('booking_id', $booking->id)->count());
+            $this->assertSame(0, AuditEntry::query()->where('action', 'payment.reminder_sent')->count());
         }
     }
 

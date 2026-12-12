@@ -78,10 +78,6 @@ class PaymentReminders
                 return 'te-snel';
             }
             $line = PaymentReminder::query()->create(['booking_id' => $booking->id, 'kind' => $state['kind'], 'trigger' => $trigger, 'created_by' => $actorId]);
-            if ($actorId !== null) {
-                // In the same transaction as the line, so a reminder by hand never exists without its audit.
-                $this->audit->record('payment.reminder_sent', $actorId, $booking, ['trigger' => $trigger]);
-            }
 
             return ['booking' => $booking, 'state' => $state, 'person' => $person, 'line' => $line];
         });
@@ -96,6 +92,10 @@ class PaymentReminders
             $prepared['line']->delete();
 
             throw $failure;
+        }
+        // After the queue accepted the mail, so the log never claims a reminder that was not sent.
+        if ($actorId !== null) {
+            $this->audit->record('payment.reminder_sent', $actorId, $prepared['booking'], ['trigger' => $trigger]);
         }
 
         return 'ok';
