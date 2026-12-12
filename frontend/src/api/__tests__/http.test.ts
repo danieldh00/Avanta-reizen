@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiContractError, ApiError, ApiValidationError } from '../errors';
+import { forgetPrefetched, startFirstLoadPrefetch } from '../first-load-prefetch';
 import { api, onUnauthorized, readCookie } from '../http';
 
 const okSchema = z.object({ ok: z.boolean() });
@@ -28,6 +29,7 @@ describe('api.request', () => {
     fetchMock.mockReset();
     vi.unstubAllGlobals();
     onUnauthorized(undefined);
+    forgetPrefetched();
   });
 
   it('returns the parsed answer of a GET without CSRF header', async () => {
@@ -156,23 +158,45 @@ describe('api.request', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
   });
 
-  it('uses an already sent request instead of sending again, with the same checks', async () => {
-    await expect(
-      api.request('/api/user', { schema: okSchema, sentRequest: Promise.resolve(json(200, { ok: true })) }),
-    ).resolves.toEqual({ ok: true });
-    expect(fetchMock).not.toHaveBeenCalled();
+  it('takes a GET that the first load already started, once, with the same checks', async () => {
+    fetchMock.mockImplementation((path) =>
+      Promise.resolve(path === '/api/user' ? json(401, { message: 'Unauthenticated.' }) : json(200, { ok: true })),
+    );
+    startFirstLoadPrefetch({ pathname: '/app/gebruikers', search: '' }, performance.now());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: false })));
 
-    const unauthorized = vi.fn();
-    onUnauthorized(unauthorized);
-    await expect(
-      api.request('/api/user', {
-        schema: okSchema,
-        handleUnauthorized: false,
-        sentRequest: Promise.resolve(json(401, { message: 'Unauthenticated.' })),
-      }),
-    ).rejects.toMatchObject({ status: 401 });
-    expect(unauthorized).not.toHaveBeenCalled();
-    onUnauthorized(undefined);
+    // The 401 comes from the answer that was already started.
+    await expect(api.request('/api/user', { schema: okSchema, handleUnauthorized: false })).rejects.toMatchObject({
+      status: 401,
+    });
+    await expect(api.request('/api/gebruikers', { schema: okSchema })).resolves.toEqual({ ok: true });
+    // A second request for the same path goes over the network.
+    await expect(api.request('/api/gebruikers', { schema: okSchema })).resolves.toEqual({ ok: false });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('drops started answers after a request that changes data, such as logging in', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json(401, { message: 'Unauthenticated.' })));
+    startFirstLoadPrefetch({ pathname: '/app/reisleiders', search: '' }, performance.now());
+    document.cookie = 'XSRF-TOKEN=t';
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true })));
+
+    await api.request('/login', { method: 'POST', body: {}, schema: okSchema });
+    // The 401 started before logging in is gone: the screen asks again and gets the real answer.
+    await expect(api.request('/api/reisleiders', { schema: okSchema })).resolves.toEqual({ ok: true });
+  });
+
+  it('never serves another method from a started answer, and forgets the answer after it', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: true })));
+    startFirstLoadPrefetch({ pathname: '/app/reisleiders', search: '' }, performance.now());
+    document.cookie = 'XSRF-TOKEN=t';
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, { ok: false })));
+
+    await expect(api.request('/api/reisleiders', { method: 'POST', schema: okSchema })).resolves.toEqual({
+      ok: false,
+    });
+    await expect(api.request('/api/reisleiders', { schema: okSchema })).resolves.toEqual({ ok: false });
   });
 });
 

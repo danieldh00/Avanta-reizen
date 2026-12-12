@@ -2,7 +2,7 @@ import { ref, type Ref } from 'vue';
 import { z } from 'zod';
 import { ApiError } from './api/errors';
 import { api } from './api/http';
-import { SESSION_PATH, takeSessionPrefetch } from './api/session-prefetch';
+import { SESSION_PATH } from './api/first-load-prefetch';
 
 /**
  * The logged-in user as GET /api/user returns it. `permissions` holds the right keys (see permissions.ts);
@@ -27,8 +27,8 @@ const user: Ref<SessionUser | null> = ref(null);
 let loaded = false;
 
 /**
- * The current user, loaded once per page load; null when not logged in (401). The first check uses the request that
- * src/prefetch.ts started when the page loaded (CRM paths only).
+ * The current user, loaded once per page load; null when not logged in (401). On the first load of a CRM page the
+ * request is already on its way (api/first-load-prefetch.ts; api.request takes it).
  */
 export async function ensureSession(): Promise<SessionUser | null> {
   if (loaded) return user.value;
@@ -36,7 +36,6 @@ export async function ensureSession(): Promise<SessionUser | null> {
     user.value = await api.request(SESSION_PATH, {
       schema: sessionUserSchema,
       handleUnauthorized: false,
-      sentRequest: takeSessionPrefetch(),
     });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;

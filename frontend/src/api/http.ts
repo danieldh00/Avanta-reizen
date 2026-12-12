@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApiContractError, ApiError, ApiValidationError } from './errors';
-import { API_HEADERS } from './session-prefetch';
+import { API_HEADERS, forgetPrefetched, takePrefetched } from './first-load-prefetch';
 
 /**
  * The only place that calls fetch. Every request goes same-origin with the session cookie; mutating requests send
@@ -20,11 +20,6 @@ export interface RequestOptions<Schema extends z.ZodType> {
    * router guard, which makes its own redirect with the right return path.
    */
   handleUnauthorized?: boolean;
-  /**
-   * The answer of a GET that was already sent (the session check from api/session-prefetch.ts); used instead of
-   * sending the request. Every other step (401, errors, schema) is the same.
-   */
-  sentRequest?: Promise<Response> | undefined;
 }
 
 const SAFE_METHODS: ReadonlySet<Method> = new Set(['GET']);
@@ -101,7 +96,12 @@ export async function request<Schema extends z.ZodType>(
   options: RequestOptions<Schema>,
 ): Promise<z.infer<Schema>> {
   const method = options.method ?? 'GET';
-  let response = await (options.sentRequest ?? send(path, method, options.body, options.signal));
+  // A GET of the first screen may already be on its way (api/first-load-prefetch.ts); every other step is the same.
+  // Any other method (logging in, saving) can change what a GET answers, so it drops every answer not yet taken: after
+  // logging in, the screen must not get the 401 that was started while the visitor was still logged out.
+  if (method !== 'GET') forgetPrefetched();
+  const prefetched = method === 'GET' ? takePrefetched(path, performance.now()) : undefined;
+  let response = await (prefetched ?? send(path, method, options.body, options.signal));
   if (response.status === 419) {
     await refreshCsrfCookie();
     response = await send(path, method, options.body, options.signal);
