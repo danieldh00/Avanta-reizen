@@ -2,6 +2,7 @@
  * The component library (ADR 0009). Views import from '@/components' only; that also loads the design tokens and the
  * font once. Screens are built from these parts plus an API client, never from bare tables, inputs or dialogs.
  */
+import { defineAsyncComponent } from 'vue';
 import './styles/tokens.css';
 
 export { default as ActionBar } from './ActionBar.vue';
@@ -38,6 +39,9 @@ export { default as StatusBadge } from './StatusBadge.vue';
 export { default as SubNav } from './SubNav.vue';
 export { default as TextArea } from './TextArea.vue';
 export { default as TextInput } from './TextInput.vue';
+
+/** The text editor brings TipTap (about 100 kB); it loads only on the screens that show it. */
+export const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));
 export type {
   BadgeTone,
   DataColumn,
