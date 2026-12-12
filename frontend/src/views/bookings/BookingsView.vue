@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  BOOKINGS_PAGE_SIZE,
+  bookingStatuses,
+  listBookings,
+  type BookingPage,
+  type BookingStatus,
+  type BookingSummary,
+} from '@/api/bookings';
+import {
+  DataList,
+  FilterBar,
+  FilterChips,
+  formatDate,
+  ListPagination,
+  PageHeader,
+  SplitView,
+  StatusBadge,
+  type DataColumn,
+} from '@/components';
+import BookingPanel from './BookingPanel.vue';
+import { STATUS_TONE } from './status';
+
+// Aanmeldingen (right `aanmeldingen`): search by name, e-mail address, city or reference, a quick filter per status
+// with the counts, the selected booking in the side panel. A trip leader gets only the own departures from the server.
+const route = useRoute();
+const router = useRouter();
+const BASE = '/app/aanmeldingen';
+
+const result = ref<BookingPage | null>(null);
+const loading = ref(true);
+const loadError = ref<unknown>(null);
+const search = ref('');
+const status = ref('alle');
+const page = ref(1);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let ticket = 0;
+
+const columns: DataColumn<BookingSummary>[] = [
+  { key: 'person', label: 'Deelnemer' },
+  { key: 'trip', label: 'Reis' },
+  { key: 'status', label: 'Status' },
+  { key: 'created_at', label: 'Aangemeld', priority: 'low', value: (row) => formatDate(row.created_at) },
+];
+
+const openId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null));
+const chips = computed(() => [
+  { value: 'alle', label: 'Alle' },
+  ...(result.value?.counts ?? []).map((count) => ({ value: count.value, label: count.label, count: count.total })),
+]);
+const subtitle = computed(() => (result.value ? `${String(result.value.total)} aanmeldingen` : undefined));
+
+function chosenStatus(): BookingStatus | '' {
+  return (bookingStatuses as readonly string[]).includes(status.value) ? (status.value as BookingStatus) : '';
+}
+
+async function load(): Promise<void> {
+  const current = ++ticket;
+  loading.value = true;
+  loadError.value = null;
+  try {
+    const loaded = await listBookings({ status: chosenStatus(), trip: '', search: search.value, page: page.value });
+    if (current === ticket) result.value = loaded;
+  } catch (caught) {
+    if (current === ticket) loadError.value = caught;
+  } finally {
+    if (current === ticket) loading.value = false;
+  }
+}
+
+function firstPage(): void {
+  if (page.value === 1) void load();
+  else page.value = 1;
+}
+
+watch(page, load, { immediate: true });
+watch(status, firstPage);
+watch(search, () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(firstPage, 300);
+});
+onUnmounted(() => {
+  clearTimeout(searchTimer);
+});
+
+const open = (id: string) => router.push(`${BASE}/${id}`);
+const close = () => router.push(BASE);
+</script>
+
+<template>
+  <SplitView :panel-open="openId !== null">
+    <PageHeader title="Aanmeldingen" :subtitle="subtitle" />
+    <FilterBar
+      v-model:search="search"
+      search-label="Zoek op naam, e-mail of kenmerk"
+      :collapsed="openId !== null"
+    />
+    <FilterChips v-model="status" :chips="chips" label="Status" />
+    <DataList
+      :columns="columns"
+      :rows="result?.items ?? []"
+      :row-key="(booking) => booking.id"
+      caption="Aanmeldingen"
+      :selected-key="openId"
+      :loading="loading && !result"
+      :error="loadError"
+      :compact="openId !== null"
+      empty-text="Geen aanmeldingen gevonden"
+      @select="open($event.id)"
+      @retry="load"
+    >
+      <template #cell-person="{ row }">
+        <strong class="bookings-name">{{ row.person?.name ?? 'Onbekende deelnemer' }}</strong>
+        <span class="bookings-sub">{{ row.reference }}</span>
+      </template>
+      <template #cell-trip="{ row }">
+        <span class="bookings-trip">{{ row.trip?.title ?? 'Onbekende reis' }}</span>
+        <span v-if="row.trip" class="bookings-sub">{{ formatDate(row.trip.departure_date) }}</span>
+      </template>
+      <template #cell-status="{ row }">
+        <StatusBadge :tone="STATUS_TONE[row.status]">{{ row.status_label }}</StatusBadge>
+      </template>
+      <template #card="{ row }">
+        <span class="bookings-card">
+          <strong class="bookings-name">{{ row.person?.name ?? 'Onbekende deelnemer' }}</strong>
+          <StatusBadge :tone="STATUS_TONE[row.status]">{{ row.status_label }}</StatusBadge>
+          <span class="bookings-sub"
+            >{{ row.trip?.title ?? 'Onbekende reis'
+            }}<template v-if="row.trip"> · {{ formatDate(row.trip.departure_date) }}</template> ·
+            {{ row.reference }}</span
+          >
+        </span>
+      </template>
+      <template #footer>
+        <ListPagination v-if="result" v-model:page="page" :total="result.total" :page-size="BOOKINGS_PAGE_SIZE" />
+      </template>
+    </DataList>
+    <template #panel>
+      <BookingPanel v-if="openId" :id="openId" :key="openId" @close="close" @changed="load" />
+    </template>
+  </SplitView>
+</template>
+
+<style scoped>
+.bookings-name {
+  display: block;
+  color: var(--av-ink);
+  font-weight: 600;
+}
+.bookings-trip {
+  display: block;
+}
+.bookings-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--av-muted);
+  overflow-wrap: anywhere;
+}
+.bookings-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.15rem 0.75rem;
+}
+.bookings-card .bookings-sub {
+  grid-column: 1 / -1;
+}
+</style>
