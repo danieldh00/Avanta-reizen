@@ -2,6 +2,7 @@
 
 namespace App\Domains\Blog;
 
+use App\Domains\Redirects\OwnsPublicPath;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -35,6 +36,7 @@ use Illuminate\Support\Carbon;
 class Post extends Model
 {
     use HasUuids;
+    use OwnsPublicPath;
 
     protected $table = 'posts';
 
@@ -77,5 +79,10 @@ class Post extends Model
     public function isScheduled(): bool
     {
         return $this->published && $this->published_at !== null && $this->published_at->isFuture();
+    }
+
+    public function ownPublicPath(): string
+    {
+        return self::publicPath($this->slug);
     }
 }

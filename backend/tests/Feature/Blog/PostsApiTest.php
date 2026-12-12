@@ -195,6 +195,11 @@ class PostsApiTest extends TestCase
         $as->deleteJson(self::URL.'/'.$id)->assertNoContent();
         $this->assertSame(['/noorwegen-2027/' => '/blog/', '/noorwegen/' => '/blog/', '/terug-van-noorwegen/' => '/blog/'],
             Redirect::query()->orderBy('from_path')->pluck('to_url', 'from_path')->all());
+
+        // A new post on one of those addresses takes it back: its redirect goes, the rest stays.
+        $this->createId($editor, 'noorwegen');
+        $this->assertSame(['/noorwegen-2027/' => '/blog/', '/terug-van-noorwegen/' => '/blog/'],
+            Redirect::query()->orderBy('from_path')->pluck('to_url', 'from_path')->all());
         $this->assertSame('zweden', Post::query()->findOrFail($other)->slug);
         $this->assertSame(2, AuditEntry::query()->where('action', 'post.moved')->count());
     }

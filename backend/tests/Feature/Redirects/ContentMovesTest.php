@@ -51,6 +51,10 @@ class ContentMovesTest extends TestCase
         $as->deleteJson('/api/reisleiders/'.$guide->id)->assertNoContent();
         $this->assertSame(['/reisleider/martijn-jansen/' => '/reisleider/', '/reisleider/martijn/' => '/reisleider/'], self::redirects());
         $this->assertSame(301, Redirect::query()->value('status'));
+
+        // A new guide on an old address takes it back.
+        Guide::query()->create(['name' => 'Martijn', 'slug' => 'martijn']);
+        $this->assertSame(['/reisleider/martijn-jansen/' => '/reisleider/'], self::redirects());
     }
 
     public function test_a_trip_and_a_category_with_a_new_slug_or_merged_leave_a_301(): void

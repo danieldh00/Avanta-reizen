@@ -2,6 +2,7 @@
 
 namespace App\Domains\Pages;
 
+use App\Domains\Redirects\OwnsPublicPath;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
 class Page extends Model
 {
     use HasUuids;
+    use OwnsPublicPath;
 
     /** The path of the homepage. */
     public const HOME = '/';
@@ -63,5 +65,10 @@ class Page extends Model
     public function hasPublication(): bool
     {
         return $this->managed_in_crm || $this->blocks !== [] || $this->body_html !== '';
+    }
+
+    public function ownPublicPath(): string
+    {
+        return $this->path;
     }
 }

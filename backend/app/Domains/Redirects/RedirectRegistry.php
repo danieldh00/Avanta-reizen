@@ -43,6 +43,14 @@ final class RedirectRegistry
     }
 
     /**
+     * Removes the redirect from `$path`, because content now lives on that address itself (see OwnsPublicPath).
+     */
+    public function forgetPath(string $path): void
+    {
+        Redirect::query()->where('from_path', $path)->delete();
+    }
+
+    /**
      * Records that everything under the path prefix `$fromPrefix` moved to `$toPrefix`, one redirect per given path
      * (for a page with subpages that moves together).
      *
