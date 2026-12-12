@@ -220,5 +220,11 @@ class PublicTripsApiTest extends TestCase
             $this->getJson(self::URL.'/reisleiders');
         }
         $this->getJson(self::URL.'/reisleiders')->assertTooManyRequests();
+
+        // With the shared site token every visitor has a limit of their own; without it the header counts for nothing.
+        config(['services.public_site.token' => 'site-token']);
+        $site = ['X-Avanta-Site-Token' => 'site-token', 'X-Avanta-Visitor-Ip' => '203.0.113.7'];
+        $this->getJson(self::URL.'/reisleiders', $site)->assertOk();
+        $this->getJson(self::URL.'/reisleiders', ['X-Avanta-Visitor-Ip' => '203.0.113.8'])->assertTooManyRequests();
     }
 }
