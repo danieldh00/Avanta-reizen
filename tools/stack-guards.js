@@ -6,7 +6,8 @@
  * Gebruik: node tools/stack-guards.js   (meldt elke overtreding als `pad:regel  regel`, exitcode 1 bij een vondst)
  *
  * Regels:
- * - frontend: alleen src/api/http.ts roept `fetch(` aan; geen axios (één API-client, ADR 0001).
+ * - frontend: alleen src/api/http.ts roept `fetch(` aan (plus src/api/session-prefetch.ts: de sessiecontrole die al
+ *   start voordat de hoofdbundel er is); geen axios (één API-client, ADR 0001).
  * - backend: geen routes/web.php (pure JSON-API); `env(` alleen in config/ (anders werkt config:cache niet).
  * - backend en frontend: geen IPv4-adressen behalve loopback en 0.0.0.0 (geen hostnamen of IP's in de repo).
  * - nieuwe stack en de bijbehorende docs: geen namen of ID's van taalmodellen.
@@ -18,6 +19,9 @@ const { execFileSync } = require('node:child_process');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const BINARY_FILE = /\.(png|jpe?g|webp|gif|ico|svg|woff2?|ttf|otf|pdf|xlsx|zip|lock)$/i;
 const TEST_FILE = /(^|\/)(__tests__|tests)\//;
+
+/** De enige bestanden van de SPA die `fetch(` aanroepen: de API-client en de vroege sessiecontrole. */
+const FETCH_ALLOWED = new Set(['frontend/src/api/http.ts', 'frontend/src/api/session-prefetch.ts']);
 
 /** IPv4-adres; loopback (127.x) en 0.0.0.0 zijn toegestaan. Versienummers met vier delen worden uitgesloten via de context. */
 const IPV4 = /(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w.])/g;
@@ -34,7 +38,7 @@ const RULES = [
   {
     id: 'frontend-fetch',
     message: 'roep fetch alleen aan in frontend/src/api/http.ts (gebruik api.request)',
-    appliesTo: (file) => file.startsWith('frontend/src/') && file !== 'frontend/src/api/http.ts' && !TEST_FILE.test(file),
+    appliesTo: (file) => file.startsWith('frontend/src/') && !FETCH_ALLOWED.has(file) && !TEST_FILE.test(file),
     check: (line) => /(?<![\w$.])fetch\(|\b(?:window|globalThis|self)\.fetch\(/.test(line),
   },
   {
