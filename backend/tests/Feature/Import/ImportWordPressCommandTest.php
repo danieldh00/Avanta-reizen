@@ -14,6 +14,7 @@ use App\Domains\Redirects\Redirect;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -232,14 +233,22 @@ class ImportWordPressCommandTest extends TestCase
 
     public function test_a_failing_run_releases_the_lock(): void
     {
-        Http::fake(['*' => Http::response('', 500)]);
+        Http::fake(['*' => fn () => throw new \LogicException('boom')]);
 
+        $thrown = null;
+        $output = '';
         try {
-            $this->import(['--without-photos' => true])->run();
-        } catch (\Throwable) {
-            // The failure itself is not the point here.
+            $this->withoutMockingConsoleOutput();
+            Artisan::call('avanta:import-wordpress', ['--site' => FakeWordPressSite::BASE, '--cache' => $this->cache, '--delay' => 0, '--without-photos' => true]);
+        } catch (\Throwable $error) {
+            $thrown = $error;
+        } finally {
+            $output = Artisan::output();
         }
 
+        // The run started (so it held the lock) and then failed on the unreachable site.
+        $this->assertStringContainsString('Import gestart.', $output);
+        $this->assertNotNull($thrown);
         $lock = Cache::lock('wordpress-import', 60);
         $this->assertTrue($lock->get());
         $lock->release();
