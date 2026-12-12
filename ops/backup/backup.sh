@@ -199,6 +199,12 @@ restore_test() {
     write_restore_result mislukt "" "$started" 0 0 "" "geen back-up op het volume"
     return 1
   fi
+  # Start from an empty scratch database: a run that was cut off (restart during pg_restore) leaves tables behind,
+  # which would otherwise stay until a later run and count as differences.
+  if ! empty_restore_test_db; then
+    write_restore_result mislukt "$stamp" "$started" 0 0 "" "wegwerpdatabase $restore_test_db niet leeggemaakt voor het terugzetten"
+    return 1
+  fi
   work="$(mktemp -d)"
   log "hersteltest $stamp: database terugzetten in $restore_test_db"
   if ! decrypt "$backup_dir/api-$stamp.dump.gpg" \
