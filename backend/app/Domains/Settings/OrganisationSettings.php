@@ -8,6 +8,8 @@ namespace App\Domains\Settings;
  */
 final class OrganisationSettings
 {
+    public const DEV_BANNER = 'dev_banner_enabled';
+
     public static function group(): SettingGroup
     {
         return new SettingGroup('organisatie', 'Organisatie', 20, [
@@ -31,7 +33,7 @@ final class OrganisationSettings
                 'Balk "in ontwikkeling"',
                 'Een opvallende balk bovenaan de publieke site die bezoekers laat weten dat de website nog in ontwikkeling is. Wijzigingen gelden meteen.',
                 [
-                    new SettingField('dev_banner_enabled', SettingType::Boolean, 'Balk "Deze website is in ontwikkeling" tonen', true, 'Een balk bovenaan elke pagina van de publieke site (niet in het CRM). Zet hem uit bij go-live.'),
+                    new SettingField(self::DEV_BANNER, SettingType::Boolean, 'Balk "Deze website is in ontwikkeling" tonen', true, 'Een balk bovenaan elke pagina van de publieke site (niet in het CRM). Zet hem uit bij go-live.'),
                     new SettingField('dev_banner_text', SettingType::Text, 'Tekst van de balk', 'Deze website is nog in ontwikkeling. Aan de inhoud kunnen nog geen rechten worden ontleend.', 'Eén regel, zonder opmaak.', required: true, max: 200),
                 ],
             ),
