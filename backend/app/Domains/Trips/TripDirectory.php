@@ -45,13 +45,13 @@ final class TripDirectory
      * Trips that depart today or later (date in Amsterdam), earliest first, for choosing a trip when entering a
      * booking. Published or not: office may book a departure that is not on the site (yet).
      *
-     * @return list<array{id: string, title: string, code: string|null, departure_date: string, capacity: int|null, fully_booked: bool}>
+     * @return list<array{id: string, title: string, code: string|null, departure_date: string, capacity: int|null, fully_booked: bool, published: bool}>
      */
     public function upcoming(int $limit = 300): array
     {
         $today = now('Europe/Amsterdam')->format('Y-m-d');
         $trips = Trip::query()->where('departure_date', '>=', $today)->orderBy('departure_date')->orderBy('title')
-            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked']);
+            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked', 'published']);
 
         return array_values($trips->map(fn (Trip $trip): array => [
             'id' => $trip->id,
@@ -60,7 +60,14 @@ final class TripDirectory
             'departure_date' => $trip->departure_date->format('Y-m-d'),
             'capacity' => $trip->capacity,
             'fully_booked' => $trip->fully_booked,
+            'published' => $trip->published,
         ])->all());
+    }
+
+    /** The number of trips that are not published (for the overview). */
+    public function draftCount(): int
+    {
+        return Trip::query()->where('published', false)->count();
     }
 
     /**

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { logout } from '@/api/auth';
-import { AppButton, AppShell, NoticeMessage, type Crumb } from '@/components';
+import { AppButton, AppShell, NoticeMessage, SearchField, type Crumb } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { buildNav, visibleNav, type DomainNav } from '@/permissions';
 import { domainNav } from '@/router/domains';
@@ -45,6 +45,7 @@ const signOut = useSubmit(async () => {
 
 <template>
   <AppShell v-if="user" :groups="groups" :crumbs="crumbs" :user="shellUser" site-href="/">
+    <template #search><SearchField /></template>
     <template #user-menu>
       <NoticeMessage v-if="signOut.error.value" tone="error">{{ signOut.error.value }}</NoticeMessage>
       <RouterLink class="crm-layout__account" to="/app/account">Mijn account</RouterLink>

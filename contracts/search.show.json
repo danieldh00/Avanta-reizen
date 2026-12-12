@@ -1,0 +1,13 @@
+{
+  "q": "voorbeeld",
+  "too_short": false,
+  "searchable": true,
+  "groups": [
+    {
+      "key": "reizen",
+      "title": "Reizen",
+      "more": false,
+      "items": [{ "id": "01a26938-0000-7000-8000-000000000002", "label": "Voorbeeldreis (VR27)", "detail": "01-07-2027", "href": "/app/reizen/01a26938-0000-7000-8000-000000000002" }]
+    }
+  ]
+}

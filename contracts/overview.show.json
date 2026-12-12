@@ -1,0 +1,43 @@
+{
+  "todo": [{ "key": "new-bookings", "label": "Nieuwe aanmeldingen", "href": "/app/aanmeldingen", "count": 2, "at_least": false }],
+  "departures": [
+    {
+      "id": "01a26938-0000-7000-8000-000000000002",
+      "title": "Voorbeeldreis",
+      "code": "VR27",
+      "departure_date": "2027-07-01",
+      "capacity": 15,
+      "fully_booked": false,
+      "published": true,
+      "booked": 3
+    }
+  ],
+  "activity": [
+    {
+      "booking_id": "01a26938-0000-7000-8000-000000000003",
+      "reference": "AV-2027-ABCD1234",
+      "description": "van nieuw naar bevestigd",
+      "actor_name": "Kantoor Een",
+      "created_at": "2027-01-02T10:00:00+00:00"
+    }
+  ],
+  "guide": {
+    "guide_name": "Jan",
+    "window": "vanaf 14 dagen vóór vertrek tot en met de terugkomstdag",
+    "trips": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000002",
+        "title": "Voorbeeldreis",
+        "code": "VR27",
+        "departure_date": "2027-07-01",
+        "return_date": "2027-07-08",
+        "opens_on": "2027-06-17",
+        "closes_on": "2027-07-08",
+        "in_window": false,
+        "departs_soon": false,
+        "participant_count": 12
+      }
+    ]
+  },
+  "failed": ["departures"]
+}

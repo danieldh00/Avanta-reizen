@@ -55,4 +55,17 @@ test('office opens a booking, filters on a status and opens the entry form', asy
   );
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Overview and search in the same session as well.
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: 'Te doen' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Komende vertrekken' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.goto('/app/zoeken?q=Testboeking');
+  await expect(page.getByRole('heading', { name: 'Aanmeldingen', level: 2 })).toBeVisible();
+  await expect(page.getByText('Henk Testboeking').filter({ visible: true }).first()).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });

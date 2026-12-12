@@ -64,4 +64,35 @@ final class BookingDirectory
 
         return $rows;
     }
+
+    /** The number of bookings with this status (for the overview). */
+    public function countWithStatus(BookingStatus $status): int
+    {
+        return Booking::query()->where('status', $status->value)->count();
+    }
+
+    /**
+     * The latest changes to bookings (status changes and notes), newest first.
+     *
+     * @return list<array{booking_id: string, reference: string, from_status: BookingStatus|null, to_status: BookingStatus|null, actor_id: string|null, created_at: \DateTimeInterface}>
+     */
+    public function recentEvents(int $limit): array
+    {
+        $rows = [];
+        foreach (BookingEvent::query()->join('bookings', 'bookings.id', '=', 'booking_events.booking_id')
+            ->orderByDesc('booking_events.created_at')->orderByDesc('booking_events.id')->limit($limit)
+            ->get(['booking_events.booking_id', 'bookings.reference', 'booking_events.from_status', 'booking_events.to_status',
+                'booking_events.actor_id', 'booking_events.created_at']) as $event) {
+            $rows[] = [
+                'booking_id' => $event->booking_id,
+                'reference' => is_string($event->getAttribute('reference')) ? $event->getAttribute('reference') : '',
+                'from_status' => $event->from_status,
+                'to_status' => $event->to_status,
+                'actor_id' => $event->actor_id,
+                'created_at' => $event->created_at,
+            ];
+        }
+
+        return $rows;
+    }
 }
