@@ -73,8 +73,8 @@ class LegacyPasswordLoginTest extends TestCase
         $otherHash = str_replace('MDEyMzQ1Njc4OWFiY2RlZg', 'YWJjZGVmZ2hpamtsbW5vcA', $otherHash);
         $clear = function () use ($otherHash): void {
             RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY);
-            RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY.':'.sha1(self::OLD_HASH));
-            RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY.':'.sha1($otherHash));
+            RateLimiter::clear(LegacyScryptHasher::userKey(self::OLD_HASH, '127.0.0.1'));
+            RateLimiter::clear(LegacyScryptHasher::userKey($otherHash, '127.0.0.1'));
         };
         $clear();
         for ($attempt = 0; $attempt < LegacyScryptHasher::SLOW_CHECKS_PER_USER_PER_MINUTE; $attempt++) {
@@ -84,8 +84,14 @@ class LegacyPasswordLoginTest extends TestCase
         // Past the per-user ceiling even the right password fails for that user, but another user is not affected.
         $this->assertFalse(Hash::check('Wachtwoord-1', self::OLD_HASH));
         $this->assertFalse(Hash::check('verkeerd', $otherHash));
-        $this->assertSame(3, RateLimiter::remaining(LegacyScryptHasher::LIMIT_KEY.':'.sha1($otherHash), 4));
+        $this->assertSame(3, RateLimiter::remaining(LegacyScryptHasher::userKey($otherHash, '127.0.0.1'), 4));
 
+        // The same user from another address is not locked out by the attacker's attempts.
+        $this->assertFalse(Hash::check('Wachtwoord-1', self::OLD_HASH));
+        $this->app['request']->server->set('REMOTE_ADDR', '203.0.113.9');
+        $this->assertTrue(Hash::check('Wachtwoord-1', self::OLD_HASH));
+
+        $this->app['request']->server->set('REMOTE_ADDR', '127.0.0.1');
         $clear();
         $this->assertTrue(Hash::check('Wachtwoord-1', self::OLD_HASH));
     }
@@ -93,13 +99,13 @@ class LegacyPasswordLoginTest extends TestCase
     public function test_the_server_wide_ceiling_stops_slow_checks(): void
     {
         RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY);
-        RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY.':'.sha1(self::OLD_HASH));
+        RateLimiter::clear(LegacyScryptHasher::userKey(self::OLD_HASH, '127.0.0.1'));
         for ($attempt = 0; $attempt < LegacyScryptHasher::SLOW_CHECKS_PER_MINUTE; $attempt++) {
             RateLimiter::hit(LegacyScryptHasher::LIMIT_KEY, 60);
         }
 
         $this->assertFalse(Hash::check('Wachtwoord-1', self::OLD_HASH));
         RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY);
-        RateLimiter::clear(LegacyScryptHasher::LIMIT_KEY.':'.sha1(self::OLD_HASH));
+        RateLimiter::clear(LegacyScryptHasher::userKey(self::OLD_HASH, '127.0.0.1'));
     }
 }
