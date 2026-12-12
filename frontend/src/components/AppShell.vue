@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { COMPACT_NAV_KEY } from '@/boot-shell';
 import AppHeader from './AppHeader.vue';
 import AppNav from './AppNav.vue';
 import ToastHost from './ToastHost.vue';
@@ -16,7 +17,7 @@ const { footer = [] } = defineProps<{
   siteHref?: string | undefined;
 }>();
 
-const COMPACT_KEY = 'avanta.nav.compact';
+const COMPACT_KEY = COMPACT_NAV_KEY;
 const compact = ref(localStorage.getItem(COMPACT_KEY) === '1');
 const menuOpen = ref(false);
 

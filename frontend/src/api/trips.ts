@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 import { CATEGORY_KINDS } from './categories';
 
@@ -11,39 +11,39 @@ const photoSchema = z.object({
   id: z.string(),
   title: z.string(),
   alt_text: z.string(),
-  thumbnail_url: z.string().nullable(),
+  thumbnail_url: z.nullable(z.string()),
 });
 
 const tripSummarySchema = z.object({
   id: z.string(),
   slug: z.string(),
   title: z.string(),
-  trip_code: z.string().nullable(),
+  trip_code: z.nullable(z.string()),
   departure_date: z.string(),
-  price_cents: z.number().int().nullable(),
-  capacity: z.number().int().nullable(),
+  price_cents: z.nullable(z.int()),
+  capacity: z.nullable(z.int()),
   fully_booked: z.boolean(),
   published: z.boolean(),
-  guide: z.object({ id: z.string(), name: z.string() }).nullable(),
+  guide: z.nullable(z.object({ id: z.string(), name: z.string() })),
 });
 
-const tripDetailSchema = tripSummarySchema.extend({
+const tripDetailSchema = z.extend(tripSummarySchema, {
   tagline: z.string(),
   summary: z.string(),
   body_html: z.string(),
   duration_label: z.string(),
-  duration_days: z.number().int().nullable(),
-  old_price_cents: z.number().int().nullable(),
-  offer_until: z.string().nullable(),
-  extra_costs_cents: z.number().int().nullable(),
-  deposit_cents: z.number().int().nullable(),
+  duration_days: z.nullable(z.int()),
+  old_price_cents: z.nullable(z.int()),
+  offer_until: z.nullable(z.string()),
+  extra_costs_cents: z.nullable(z.int()),
+  deposit_cents: z.nullable(z.int()),
   price_note: z.string(),
   status_label: z.string(),
   guaranteed: z.boolean(),
   is_new: z.boolean(),
   categories: z.array(z.object({ id: z.string(), name: z.string(), kind: z.enum(CATEGORY_KINDS) })),
-  hero: photoSchema.nullable(),
-  card: photoSchema.nullable(),
+  hero: z.nullable(photoSchema),
+  card: z.nullable(photoSchema),
   gallery_title: z.string(),
   gallery_subtitle: z.string(),
   gallery: z.array(photoSchema),
@@ -51,17 +51,17 @@ const tripDetailSchema = tripSummarySchema.extend({
 });
 
 const countsSchema = z.object({
-  komend: z.number().int(),
-  voorbij: z.number().int(),
-  concept: z.number().int(),
-  alle: z.number().int(),
+  komend: z.int(),
+  voorbij: z.int(),
+  concept: z.int(),
+  alle: z.int(),
 });
 
 const tripPageSchema = z.object({
   items: z.array(tripSummarySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  total: z.number().int(),
+  page: z.int(),
+  pages: z.int(),
+  total: z.int(),
   counts: countsSchema,
 });
 

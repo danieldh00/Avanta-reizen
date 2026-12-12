@@ -1,0 +1,44 @@
+/*
+ * Skeleton of the CRM shell, shown from the first paint until Vue mounts and replaces the content of #app. Only on CRM
+ * paths: src/prefetch.ts sets data-boot on <html> ("crm" or "crm-compact" for the narrow menu). Colours and sizes
+ * follow the tokens of the component library (components/styles/tokens.css: --av-nav, --av-ground, --av-line,
+ * --av-nav-width, --av-header-height); this file is loaded before those tokens, so it repeats the values.
+ */
+.boot-shell {
+  display: none;
+}
+html[data-boot] body {
+  margin: 0;
+  background: #f5f5f6;
+}
+html[data-boot] .boot-shell {
+  display: block;
+  min-height: 100vh;
+  padding-left: 240px;
+}
+html[data-boot='crm-compact'] .boot-shell {
+  padding-left: 64px;
+}
+.boot-shell__nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 240px;
+  background: #434248;
+}
+html[data-boot='crm-compact'] .boot-shell__nav {
+  width: 64px;
+}
+.boot-shell__header {
+  height: 56px;
+  border-bottom: 1px solid #e3e2e5;
+  background: #fff;
+}
+@media (max-width: 719px) {
+  html[data-boot] .boot-shell,
+  html[data-boot='crm-compact'] .boot-shell {
+    padding-left: 0;
+  }
+  .boot-shell__nav {
+    display: none;
+  }
+}

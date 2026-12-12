@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -11,13 +11,13 @@ export const managedUserSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   email: z.email(),
-  role: z.string().nullable(),
-  role_label: z.string().nullable(),
-  guide_id: z.uuid().nullable(),
+  role: z.nullable(z.string()),
+  role_label: z.nullable(z.string()),
+  guide_id: z.nullable(z.uuid()),
   blocked: z.boolean(),
   invite_pending: z.boolean(),
   two_factor_enabled: z.boolean(),
-  last_login_at: z.string().nullable(),
+  last_login_at: z.nullable(z.string()),
   created_at: z.string(),
 });
 

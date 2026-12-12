@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -15,17 +15,17 @@ const categorySummarySchema = z.object({
   slug: z.string(),
   name: z.string(),
   kind: kindSchema,
-  iso_code: z.string().nullable(),
-  sort_order: z.number().int(),
+  iso_code: z.nullable(z.string()),
+  sort_order: z.int(),
   show_on_home: z.boolean(),
-  photo_count: z.number().int(),
+  photo_count: z.int(),
 });
 
-const categoryDetailSchema = categorySummarySchema.extend({
+const categoryDetailSchema = z.extend(categorySummarySchema, {
   icon: z.string(),
   intro: z.string(),
   body_html: z.string(),
-  image: z.object({ id: z.string(), title: z.string(), thumbnail_url: z.string().nullable() }).nullable(),
+  image: z.nullable(z.object({ id: z.string(), title: z.string(), thumbnail_url: z.nullable(z.string()) })),
   updated_at: z.string(),
 });
 

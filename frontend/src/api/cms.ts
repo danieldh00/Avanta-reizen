@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -8,9 +8,9 @@ import { api } from './http';
  */
 
 const idPath = (base: string, id: string, suffix = '') => `${base}/${encodeURIComponent(id)}${suffix}`;
-const photoSchema = z
-  .object({ id: z.string(), title: z.string(), alt_text: z.string(), thumbnail_url: z.string().nullable() })
-  .nullable();
+const photoSchema = z.nullable(
+  z.object({ id: z.string(), title: z.string(), alt_text: z.string(), thumbnail_url: z.nullable(z.string()) }),
+);
 
 /** A sort order is a number, or the raw text so the server can name the error. */
 export type SortInput = number | string;
@@ -26,17 +26,17 @@ export function sortInput(text: string): SortInput {
 const faqCategorySchema = z.object({
   id: z.string(),
   name: z.string(),
-  sort_order: z.number().int(),
-  question_count: z.number().int(),
+  sort_order: z.int(),
+  question_count: z.int(),
 });
 const faqSummarySchema = z.object({
   id: z.string(),
   slug: z.string(),
   question: z.string(),
   category_id: z.string(),
-  sort_order: z.number().int(),
+  sort_order: z.int(),
 });
-export const faqDetailSchema = faqSummarySchema.extend({ answer_html: z.string(), updated_at: z.string() });
+export const faqDetailSchema = z.extend(faqSummarySchema, { answer_html: z.string(), updated_at: z.string() });
 export const faqOverviewSchema = z.object({
   categories: z.array(faqCategorySchema),
   questions: z.array(faqSummarySchema),
@@ -93,15 +93,15 @@ const menuNameSchema = z.enum(MENU_NAMES);
 const menuItemSchema = z.object({
   id: z.string(),
   menu: menuNameSchema,
-  parent_id: z.string().nullable(),
+  parent_id: z.nullable(z.string()),
   label: z.string(),
   href: z.string(),
-  sort_order: z.number().int(),
+  sort_order: z.int(),
 });
-const menuTopItemSchema = menuItemSchema.extend({ children: z.array(menuItemSchema) });
+const menuTopItemSchema = z.extend(menuItemSchema, { children: z.array(menuItemSchema) });
 export const menusSchema = z.object({
   menus: z.array(z.object({ key: menuNameSchema, label: z.string(), items: z.array(menuTopItemSchema) })),
-  max_items: z.number().int(),
+  max_items: z.int(),
 });
 
 export type MenuName = z.infer<typeof menuNameSchema>;
@@ -183,10 +183,10 @@ const postTermSummarySchema = z.object({
   kind: postTermKindSchema,
   slug: z.string(),
   name: z.string(),
-  sort_order: z.number().int(),
+  sort_order: z.int(),
   path: z.string(),
 });
-export const postTermDetailSchema = postTermSummarySchema.extend({
+export const postTermDetailSchema = z.extend(postTermSummarySchema, {
   intro: z.string(),
   image: photoSchema,
   updated_at: z.string(),
@@ -206,7 +206,7 @@ export interface PostTermInput {
 export const POST_TERM_LABELS: Record<PostTermKind, string> = { categorie: 'Categorie', tag: 'Tag' };
 const POST_TERMS = '/api/blog/categorieen-en-tags';
 
-export const postTermListSchema = z.object({ data: z.array(postTermSummarySchema), max_per_kind: z.number().int() });
+export const postTermListSchema = z.object({ data: z.array(postTermSummarySchema), max_per_kind: z.int() });
 
 export async function listPostTerms(): Promise<PostTermSummary[]> {
   return (await api.request(POST_TERMS, { schema: postTermListSchema })).data;

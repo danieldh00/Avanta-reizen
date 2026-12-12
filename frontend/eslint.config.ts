@@ -49,6 +49,12 @@ export default defineConfig(
     },
   },
   {
+    // The service worker is plain JavaScript served as-is (public/sw.js): no TypeScript project, worker globals.
+    files: ['public/**/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
     files: ['*.config.ts'],
     languageOptions: { globals: { ...globals.node } },
   },

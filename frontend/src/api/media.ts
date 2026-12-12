@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -13,27 +13,27 @@ const mediaSummarySchema = z.object({
   status: mediaStatusSchema,
   title: z.string(),
   alt_text: z.string(),
-  width: z.number().int().nullable(),
-  height: z.number().int().nullable(),
-  thumbnail_url: z.string().nullable(),
+  width: z.nullable(z.int()),
+  height: z.nullable(z.int()),
+  thumbnail_url: z.nullable(z.string()),
   created_at: z.string(),
 });
 
-const mediaDetailSchema = mediaSummarySchema.extend({
+const mediaDetailSchema = z.extend(mediaSummarySchema, {
   source: z.enum(['upload', 'import']),
   caption: z.string(),
   photographer: z.string(),
-  bytes: z.number().int().nullable(),
-  variants: z.array(z.object({ width: z.number().int(), url: z.string() })),
+  bytes: z.nullable(z.int()),
+  variants: z.array(z.object({ width: z.int(), url: z.string() })),
   countries: z.array(z.object({ id: z.string(), name: z.string() })),
   updated_at: z.string(),
 });
 
 const mediaPageSchema = z.object({
   items: z.array(mediaSummarySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  total: z.number().int(),
+  page: z.int(),
+  pages: z.int(),
+  total: z.int(),
 });
 
 export type MediaStatus = z.infer<typeof mediaStatusSchema>;

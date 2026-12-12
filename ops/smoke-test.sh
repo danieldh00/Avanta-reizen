@@ -90,6 +90,10 @@ for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /a
   expect "$path -> SPA shell" body_has 'id="app"'
 done
 
+fetch /sw.js
+expect "/sw.js -> service worker of the SPA" body_has 'avanta-shell-'
+expect "/sw.js -> not cached by the browser" header_has Cache-Control no-cache
+
 fetch /nieuw/
 asset=$(sed -n 's/.*src="\(\/spa-assets\/[^"]*\.js\)".*/\1/p' "$tmp/body" | head -n 1)
 if [ -n "$asset" ]; then

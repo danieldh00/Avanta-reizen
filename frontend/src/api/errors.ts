@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import type { z } from 'zod/mini';
 
 /** Any non-successful API answer that is not one of the more specific errors below. */
 export class ApiError extends Error {

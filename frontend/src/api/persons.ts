@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -17,7 +17,7 @@ export const personSummarySchema = z.object({
   email: z.string(),
   mobile: z.string(),
   city: z.string(),
-  duplicate_of: z.uuid().nullable(),
+  duplicate_of: z.nullable(z.uuid()),
   anonymized: z.boolean(),
   last_activity_at: z.string(),
 });
@@ -26,10 +26,10 @@ export type PersonSummary = z.infer<typeof personSummarySchema>;
 
 const pageSchema = z.object({
   items: z.array(personSummarySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  total: z.number().int(),
-  duplicates: z.number().int(),
+  page: z.int(),
+  pages: z.int(),
+  total: z.int(),
+  duplicates: z.int(),
 });
 
 export type PersonPage = z.infer<typeof pageSchema>;
@@ -56,7 +56,7 @@ const consentSchema = z.object({
   given_by: z.string(),
   text_version: z.string(),
   given_at: z.string(),
-  withdrawn_at: z.string().nullable(),
+  withdrawn_at: z.nullable(z.string()),
   withdrawable: z.boolean(),
 });
 
@@ -79,11 +79,11 @@ export const plainFieldsSchema = z.object({
 
 export type PlainFields = z.infer<typeof plainFieldsSchema>;
 
-export const personSchema = plainFieldsSchema.extend({
+export const personSchema = z.extend(plainFieldsSchema, {
   id: z.uuid(),
   name: z.string(),
-  duplicate_of: z.uuid().nullable(),
-  anonymized_at: z.string().nullable(),
+  duplicate_of: z.nullable(z.uuid()),
+  anonymized_at: z.nullable(z.string()),
   last_activity_at: z.string(),
   created_at: z.string(),
   can_edit: z.boolean(),
@@ -135,7 +135,7 @@ const mergeSideSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   created_at: z.string(),
-  consents: z.number().int(),
+  consents: z.int(),
 });
 
 const mergePreviewSchema = z.object({

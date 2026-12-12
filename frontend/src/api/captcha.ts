@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -14,7 +14,7 @@ export const captchaStatusSchema = z.object({
       form: z.string(),
       outcome: z.string(),
       label: z.string(),
-      score: z.number().nullable(),
+      score: z.nullable(z.number()),
     }),
   ),
 });

@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue';
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { ApiError } from './api/errors';
 import { api } from './api/http';
 import { SESSION_PATH } from './api/first-load-prefetch';
@@ -12,8 +12,8 @@ export const sessionUserSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   email: z.email(),
-  role: z.string().nullable(),
-  role_label: z.string().nullable(),
+  role: z.nullable(z.string()),
+  role_label: z.nullable(z.string()),
   permissions: z.array(z.string()),
   trip_scoped: z.boolean(),
   two_factor_enabled: z.boolean(),
