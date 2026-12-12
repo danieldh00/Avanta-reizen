@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.9 — 2026-12-12 — Deelnemerslijsten openen in het nieuwe CRM
+
+- Het scherm Deelnemerslijsten opent nu in het nieuwe CRM.
+
+- `ops/web/spa-paths.conf`: `/app/deelnemerslijsten` (met en zonder slash) naar de SPA; smoke-test uitgebreid.
+
 ## 1.5.8 — 2026-12-12 — Overzicht met kengetallen en zoeken in het nieuwe CRM
 
 - Het overzicht toont wat vandaag aandacht vraagt, de komende vertrekken met bezetting en de laatste wijzigingen aan aanmeldingen. Een reisleider ziet zijn eigen vertrekken met het venster voor bijzondere gegevens.
