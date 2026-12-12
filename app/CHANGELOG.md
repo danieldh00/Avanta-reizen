@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.5.3 — 2026-12-12 — WordPress-import neemt de homepage over
+
+`avanta:import-wordpress` importeert nu ook de vaste delen van de homepage van de huidige site: de slider (met de
+stilstaande afbeelding van een videodia), de titels van de secties, de inspiratie-dia's en het blok "Voor Avanta
+Reizen is geen bestemming te ver". Ze worden de homepageblokken van pagina `/`, gepubliceerd; links met de oude filters
+(`trip_destination`) krijgen de slug van het reistype of land. Een homepage met blokken, of een die in het CRM is
+beheerd of een concept heeft, blijft ongemoeid tenzij `--update` (en dan nog niet bij beheer in het CRM of een concept).
+De stilstaande afbeelding van een video komt van `i.ytimg.com`; dat is de enige plek buiten de site waar de import
+een foto ophaalt.
+
+## 1.5.2 — 2026-12-12 — Betalingen in het nieuwe CRM
+
+- In het nieuwe CRM staat het scherm Betalingen: wie nog moet betalen, te laat is of te veel betaalde, met een Excel-bestand van hetzelfde overzicht. Per aanmelding betalingen registreren en bedragen (korting, annulering, overig) toevoegen of weghalen; de status van de aanmelding schuift mee.
+- Online betalen met iDEAL via Mollie (standaard uit): elke aanmelding krijgt een vaste, niet te raden betaallink; een geslaagde betaling komt vanzelf bij de aanmelding te staan en de status schuift mee. In het betalingenscherm staat de betaallink met de pogingen.
+
+- Nieuwe stack: domein Payments met tabel `payments` (migratie 0020), `/api/betalingen` (recht `betalingen`, versie-
+  controle tegen dubbel verzenden, `.xlsx`-export) en scherm `/app/betalingen`; instellingen Betalingen (termijnen).
+- Nieuwe stack 2.B7: tabel `online_payments` (migratie 0021), `MollieClient`, `OnlinePayments`, `PayLink` (HMAC uit de kluis,
+  doel `betaallink`), openbare routes `/api/public/betalen/{link}` (pagina, `/start`, `/status`) en `/api/public/betalen/webhook`;
+  instellingen `mollie_enabled` en `mollie_api_key` (geheim).
+
+## 1.5.1 — 2026-12-12 — Nummerblokken voor migraties en ADR's, Pagina's en Blog naar de SPA
+
+- In het nieuwe CRM openen Pagina's en Blog nu in de nieuwe omgeving.
+
+- `MigrationConventionsTest`: gaten in de migratienummering mogen; elk nummer is uniek, oplopend en valt in een blok uit `docs/omzetting/migratienummers.md`; `laatste-migratie.txt` noemt het hoogste nummer.
+- Nieuw `docs/omzetting/migratienummers.md` met blokken per domein voor migraties en ADR's; regels voor parallel werken in `backend/CLAUDE.md` en de skill `nieuwe-migratie`.
+- `ops/web/spa-paths.conf`: `/app/paginas` en `/app/blog` (lijst, uuid en `nieuw`) naar de SPA; `/app/blog/categorieen-en-tags` blijft bij de bestaande app. Smoke-test uitgebreid.
+
 ## 1.5.0 — 2026-12-12 — WordPress-import voor de nieuwe stack
 
 Nieuw artisan-commando `avanta:import-wordpress` in de nieuwe stack (`backend/app/Domains/Import`). Het leest de

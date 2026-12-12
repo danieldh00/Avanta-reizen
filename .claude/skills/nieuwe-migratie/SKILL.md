@@ -46,7 +46,7 @@ Een andere PR nam hetzelfde nummer. Rebase op `origin/main`, hernoem je bestand 
 
 Zelfde principes, andere vorm (`backend/CLAUDE.md`, *Regels*):
 
-1. Nummer: `cat backend/database/laatste-migratie.txt`; het nieuwe bestand heet `backend/database/migrations/NNNN_korte_naam.php`
+1. Nummer: het volgende nummer in het blok van je domein (`docs/omzetting/migratienummers.md`, nooit "volgende vrije"); `backend/database/laatste-migratie.txt` bevat het hoogste nummer van allemaal. Het nieuwe bestand heet `backend/database/migrations/NNNN_korte_naam.php`
    (vier cijfers, snake_case, Engels) en komt ook in `laatste-migratie.txt`.
 2. Anonieme klasse `return new class extends Migration` met `up()` en `down()`; een PHPDoc boven de klasse zegt wat en
    waarom.

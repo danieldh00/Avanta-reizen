@@ -130,6 +130,11 @@ jobs:
           echo "AVANTA_E2E_MESSAGES_PASSWORD=$messages_password" >> "$GITHUB_ENV"
           echo "AVANTA_E2E_MESSAGES_EMAIL=e2e-berichten@example.com" >> "$GITHUB_ENV"
           printf '%s\n' "$messages_password" | php artisan user:create e2e-berichten@example.com --name="E2E Berichten" --role=kantoor --password-stdin
+          payments_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$payments_password"
+          echo "AVANTA_E2E_PAYMENTS_PASSWORD=$payments_password" >> "$GITHUB_ENV"
+          echo "AVANTA_E2E_PAYMENTS_EMAIL=e2e-betalingen@example.com" >> "$GITHUB_ENV"
+          printf '%s\n' "$payments_password" | php artisan user:create e2e-betalingen@example.com --name="E2E Betalingen" --role=boekhouding --password-stdin
           php artisan contact:demo
           php artisan bookings:demo
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &

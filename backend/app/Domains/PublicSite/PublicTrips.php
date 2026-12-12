@@ -228,7 +228,7 @@ final class PublicTrips
         return DB::table('trips as t')->where('t.published', true)->where('t.departure_date', '>=', self::today());
     }
 
-    private static function today(): string
+    public static function today(): string
     {
         return now('Europe/Amsterdam')->toDateString();
     }

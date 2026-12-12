@@ -3,6 +3,7 @@
 namespace App\Domains\Blog;
 
 use App\Domains\Redirects\OwnsPublicPath;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -63,6 +64,18 @@ class Post extends Model
     public static function publicPath(string $slug): string
     {
         return '/'.$slug.'/';
+    }
+
+    /**
+     * The posts visitors can see: published and the post date reached (a later date is scheduled).
+     *
+     * @param  Builder<Post>  $query
+     * @return Builder<Post>
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->where('published', true)
+            ->where(fn (Builder $when) => $when->whereNull('published_at')->orWhere('published_at', '<=', now()));
     }
 
     /**

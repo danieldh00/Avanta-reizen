@@ -29,6 +29,7 @@ aan voor `backend/`. Code, identifiers en codecommentaar in het **Engels**; docs
 | `app/Domains/Search/` | zoeken `/api/zoeken?q=` (elke ingelogde gebruiker): bronnen uit het register `SearchSources` (`add(sleutel, titel, Permission, global, fn (woorden, limiet) => [SearchHit])`; elk woord moet voorkomen, `SearchLike::everyWord`, wildcards als letterlijke tekst), per bron hoogstens 5 treffers plus `more`; ingebouwd: aanmeldingen, deelnemers (geen gevoelige blokken), reizen, reisleiders, pagina's, blog, FAQ, gebruikers; een domein met eigen regels (berichten, betalingen) registreert zijn bron zelf |
 | `app/Domains/Bookings/` | aanmeldingen `/api/aanmeldingen` (recht `aanmeldingen`; reisleider alleen eigen vertrekken via `BookingScope` en `users.guide_id`; wijzigen alleen globaal): `Booking` (`BookingStatus` met overgangen, `BookingSource`), historie `BookingEvent`, kosten `BookingCharge` (`ChargeKind`), handmatig invoeren `BookingWriter` (advisory lock per reis, capaciteit, `PersonRegistry`, `ConsentLedger`), te kiezen vertrekken `/api/aanmeldingen/reizen`, testdata `bookings:demo` (draait `trips:demo`); openbaar formulier `POST /api/public/aanmelden` (`PublicBookingController`, veldregels gedeeld in `BookingFormRequest`, mails via de wachtrij in `BookingMails`, opmaak met `App\Domains\Mail\MailText`); luistert naar `PersonsMerged`/`PersonErased`, bindt `OngoingBookings` (`BookingsUntilTripEnd`), blad in `InspectionSheets`. Deelnemers lezen via `PersonDirectory` |
 | `app/Domains/Contact/` | berichten via het contactformulier: tabel `contact_messages`, openbaar `POST /api/public/contact` (limiet, honeypot, captcha, melding via de wachtrij), CRM `/api/berichten` (recht `berichten`: lijst, afhandelen, heropenen, verwijderen, audit `contact_message.*`), testdata `contact:demo` |
+| `app/Domains/Payments/` | betalingen: tabel `payments` (nooit wijzigen of weghalen, correctieregel), `/api/betalingen` (recht `betalingen`: overzicht met weergaven, `.xlsx`, pagina per aanmelding, betaling registreren, bedragen toevoegen of weghalen), saldo en status altijd berekend (`PaymentSummary`), wijzigingen met `version` + vergrendeling (`PaymentLedger`), instellingen Betalingen; online betalen via Mollie (`MollieClient`, `OnlinePayments`: regel reserveren vóór de aanroep, webhook vraagt de betaling zelf op, betaling één keer in `payments` via unieke `provider_ref`; `PayLink` = HMAC-betaallink; openbare routes `/api/public/betalen/*`) |
 | `app/Support/PublicForms/` | openbare formulieren: `IgnoreHoneypot` (middleware, veld `website`, zelfde antwoord als gelukt), `VisitorAddress` (adres van de bezoeker; uit `X-Avanta-Visitor-Ip` alleen met het gedeelde sitetoken `services.public_site`) |
 | `app/Support/DomainProviders.php` | laadt elke `app/Domains/*/*ServiceProvider.php` vanzelf (`bootstrap/providers.php`) |
 | `app/Domains/Audit/` | append-only `audit_log` (`AuditLog::record`), bewaartermijn 24 maanden (`audit:purge`); scherm-API `/api/auditlog`, `/keuzes` en `/api/auditlog.xlsx` (recht `gebruikers`); `AuditLabels`: omschrijving per actie en soort record, elk domein registreert de zijne met `callAfterResolving(AuditLabels::class, …)` in zijn provider; Excel via OpenSpout (`AuditWorkbook`) |
@@ -58,9 +59,15 @@ Weigert de sandbox de downloads van `composer install`, haal dan de pakketten ui
 - **Datamodel** (`docs/adr/0005`, `tests/Unit/MigrationConventionsTest.php`): primaire sleutel `uuid` (`HasUuids`),
   verwijzingen `foreignUuid`, tijden `timestampTz`/`timestampsTz`, bedragen in centen als `bigInteger`, geen
   `float`/`decimal`, geen `morphs`, geen `softDeletes`. CHECK-constraints in de migratie zelf.
-- **Migraties**: één bestand per migratie met het eerstvolgende nummer, bestandsnaam ook in
-  `database/laatste-migratie.txt` (geeft met opzet een conflict). Een migratie op `main` verandert nooit meer;
+- **Migraties**: één bestand per migratie met het eerstvolgende nummer **binnen het blok van je domein**
+  (`docs/omzetting/migratienummers.md`; gaten mogen, nooit "volgende vrije" nemen), bestandsnaam ook in
+  `database/laatste-migratie.txt` (altijd het hoogste nummer). Een migratie op `main` verandert nooit meer;
   eerst toevoegen, weghalen of verplicht maken pas in een latere release. Skill `/nieuwe-migratie`.
+- **Parallel werken** (Daniël 12-12): ADR-blokken per thread geeft de coördinator bij de start. Conflict in
+  `laatste-migratie.txt` of de ADR-index: hoogste waarde houden, eigen nummer nooit verschuiven. Gedeelde lijsten (menu,
+  routes, `spa-paths.conf`, inventaris): beide regels houden. Rebase op `main` vlak voor de merge. Een migratie met
+  data of op gedeelde tabellen: die thread draait alleen. Eén domein per map (`app/Domains/<X>`,
+  `frontend/src/views/<x>`); twee threads nooit in hetzelfde bestand.
 - **Routes**: alleen in `app/Domains/<Onderwerp>/<onderwerp>-routes.php`. Elke routegroep een eigen limiet
   (`RateLimiter::for` in de service provider van het domein of `AppServiceProvider`) en `auth:sanctum` tenzij hij
   bewust openbaar is. Antwoorden als JSON; invoer via een Form Request of `Validator`. Skill `/nieuwe-route`.

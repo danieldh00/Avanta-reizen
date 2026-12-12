@@ -22,6 +22,7 @@ import { participantListsSchema } from '../participant-lists';
 import { postListSchema } from '../posts';
 import { searchSchema } from '../search';
 import { messagePageSchema, messageResponseSchema } from '../messages';
+import { bookingPaymentsResponseSchema, paymentPageSchema } from '../payments';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -52,6 +53,8 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'search.show': searchSchema,
   'messages.index': messagePageSchema,
   'messages.show': messageResponseSchema,
+  'payments.index': paymentPageSchema,
+  'payments.show': bookingPaymentsResponseSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };
