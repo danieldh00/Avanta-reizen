@@ -16,8 +16,13 @@ use Illuminate\Support\ServiceProvider;
  */
 class PersonsServiceProvider extends ServiceProvider
 {
-    /** @var array<class-string, class-string> */
-    public array $bindings = [OngoingBookings::class => NoBookingsYet::class];
+    /**
+     * Fallback only: the bookings domain binds the real OngoingBookings, whatever order the providers register in.
+     */
+    public function register(): void
+    {
+        $this->app->bindIf(OngoingBookings::class, NoBookingsYet::class);
+    }
 
     public function boot(SealedColumns $sealed): void
     {

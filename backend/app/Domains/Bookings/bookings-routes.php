@@ -1,0 +1,25 @@
+<?php
+
+use App\Domains\Bookings\AddBookingNoteController;
+use App\Domains\Bookings\ChangeBookingStatusController;
+use App\Domains\Bookings\ListBookingsController;
+use App\Domains\Bookings\ShowBookingController;
+use App\Domains\Bookings\StoreBookingController;
+use App\Domains\Persons\EnsureGlobalPermission;
+use Illuminate\Support\Facades\Route;
+
+// Bookings: right "aanmeldingen"; a trip leader sees only the bookings of their own departures (BookingScope).
+// Entering and changing need the right for all trips.
+Route::middleware(['auth:sanctum', 'can:aanmeldingen', 'throttle:bookings'])
+    ->prefix('aanmeldingen')
+    ->name('bookings.')
+    ->group(function (): void {
+        Route::get('/', ListBookingsController::class)->name('index');
+        Route::get('/{booking}', ShowBookingController::class)->whereUuid('booking')->name('show');
+
+        Route::middleware(EnsureGlobalPermission::class.':aanmeldingen')->group(function (): void {
+            Route::post('/', StoreBookingController::class)->name('store');
+            Route::post('/{booking}/status', ChangeBookingStatusController::class)->whereUuid('booking')->name('status');
+            Route::post('/{booking}/notities', AddBookingNoteController::class)->whereUuid('booking')->name('note');
+        });
+    });
