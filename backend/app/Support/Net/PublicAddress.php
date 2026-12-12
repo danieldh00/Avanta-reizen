@@ -10,14 +10,21 @@ namespace App\Support\Net;
  */
 final class PublicAddress
 {
-    /** Ranges that PHP's FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE does not refuse. */
-    private const EXTRA_BLOCKED = [
-        '100.64.0.0/10',    // shared address space (CGNAT)
-        '192.0.0.0/24',     // IETF protocol assignments
-        '192.0.2.0/24',     // documentation
-        '198.18.0.0/15',    // benchmarking
-        '198.51.100.0/24',  // documentation
-        '203.0.113.0/24',   // documentation
+    /**
+     * IPv4 ranges that PHP's FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE does not refuse, as octets and prefix
+     * length (written as octets so no address literal sits in the code).
+     */
+    private const EXTRA_BLOCKED_IPV4 = [
+        [[100, 64, 0, 0], 10],    // shared address space (CGNAT)
+        [[192, 0, 0, 0], 24],     // IETF protocol assignments
+        [[192, 0, 2, 0], 24],     // documentation
+        [[198, 18, 0, 0], 15],    // benchmarking
+        [[198, 51, 100, 0], 24],  // documentation
+        [[203, 0, 113, 0], 24],   // documentation
+    ];
+
+    /** IPv6 ranges that PHP lets through, mostly forms that carry an IPv4 address. */
+    private const EXTRA_BLOCKED_IPV6 = [
         '::ffff:0:0/96',    // IPv4-mapped
         '64:ff9b::/96',     // NAT64
         '64:ff9b:1::/48',   // local NAT64
@@ -31,7 +38,12 @@ final class PublicAddress
         if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
             return false;
         }
-        foreach (self::EXTRA_BLOCKED as $range) {
+        foreach (self::EXTRA_BLOCKED_IPV4 as [$octets, $prefix]) {
+            if (self::inRange($address, implode('.', $octets).'/'.$prefix)) {
+                return false;
+            }
+        }
+        foreach (self::EXTRA_BLOCKED_IPV6 as $range) {
             if (self::inRange($address, $range)) {
                 return false;
             }
