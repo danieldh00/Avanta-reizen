@@ -10,6 +10,7 @@ use App\Domains\Identity\User;
 use App\Domains\Persons\Consent;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonBlock;
+use Tests\Support\ApiContract;
 
 /**
  * Bookings over the API: rights and the trip leader's scope, the list with search and counts, status changes along
@@ -63,6 +64,7 @@ class BookingsApiTest extends BookingsTestCase
         $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
 
         $all = $as->getJson(self::URL)->assertOk()->assertJsonPath('total', 3)->assertJsonFragment(['value' => 'geannuleerd', 'label' => BookingStatus::Cancelled->label(), 'total' => 1]);
+        ApiContract::assertMatches($all, 'bookings.index');
         $as->getJson(self::URL.'?zoek=vries')->assertJsonPath('total', 1)->assertJsonPath('items.0.person.name', 'Anne de Vries');
         $as->getJson(self::URL.'?zoek='.strtolower($annes->reference))->assertJsonPath('total', 1);
         $as->getJson(self::URL.'?status=nieuw')->assertJsonPath('total', 1)->assertJsonPath('items.0.person.name', 'Pieter Bakker');
@@ -116,6 +118,7 @@ class BookingsApiTest extends BookingsTestCase
             // Office has no right on religion: the church is ignored, even with consent.
             'church' => 'PKN', 'consent_religion' => true,
         ]))->assertCreated();
+        ApiContract::assertMatches($response, 'bookings.show');
 
         $response->assertJsonPath('data.status', 'nieuw')->assertJsonPath('data.source', 'telefoon')
             ->assertJsonPath('data.price_cents', 129500)->assertJsonPath('data.deposit_cents', 30000)

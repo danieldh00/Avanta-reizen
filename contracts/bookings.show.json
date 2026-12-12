@@ -1,0 +1,86 @@
+{
+  "data": {
+    "id": "01a26938-0000-7000-8000-000000000003",
+    "reference": "AV-2026-0A1B2C3D",
+    "status": "nieuw",
+    "status_label": "Nieuw",
+    "created_at": "2026-12-12T08:00:00+01:00",
+    "person": {
+      "id": "01a26938-0000-7000-8000-000000000001",
+      "name": "Voorbeeld Deelnemer",
+      "email": "deelnemer@example.com",
+      "mobile": "0600000000",
+      "city": "Voorbeeldstad",
+      "anonymized": false
+    },
+    "trip": {
+      "id": "01a26938-0000-7000-8000-000000000002",
+      "title": "Voorbeeldreis",
+      "code": "VR27",
+      "departure_date": "2027-07-01"
+    },
+    "source": "telefoon",
+    "source_label": "Telefonisch",
+    "travel_with": "",
+    "earlier_trip": false,
+    "credit_card": true,
+    "driver_interest": false,
+    "driver_before": false,
+    "driver_when": "",
+    "payment_choice": "aanbetaling",
+    "price_cents": 129500,
+    "deposit_cents": 30000,
+    "consent_at": "2026-12-12T08:00:00+01:00",
+    "confirmed_at": null,
+    "cancelled_at": null,
+    "cancel_reason": null,
+    "anonymized": false,
+    "can_edit": true,
+    "next_statuses": [
+      {
+        "value": "bevestigd",
+        "label": "Bevestigd"
+      },
+      {
+        "value": "geannuleerd",
+        "label": "Geannuleerd"
+      }
+    ],
+    "events": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000004",
+        "from_status": null,
+        "to_status": "nieuw",
+        "note": "Handmatig ingevoerd (telefonisch): belde zelf",
+        "actor_name": "Medewerker Kantoor",
+        "created_at": "2026-12-12T08:00:00+01:00"
+      }
+    ],
+    "charges": [
+      {
+        "id": "01a26938-0000-7000-8000-000000000010",
+        "kind": "reissom",
+        "label": "Reissom",
+        "description": "",
+        "amount_cents": 129500,
+        "removed": false
+      },
+      {
+        "id": "01a26938-0000-7000-8000-000000000011",
+        "kind": "sgr",
+        "label": "SGR-garantie",
+        "description": "",
+        "amount_cents": 500,
+        "removed": false
+      },
+      {
+        "id": "01a26938-0000-7000-8000-000000000012",
+        "kind": "boekingskosten",
+        "label": "Boekingskosten",
+        "description": "",
+        "amount_cents": 1500,
+        "removed": false
+      }
+    ]
+  }
+}

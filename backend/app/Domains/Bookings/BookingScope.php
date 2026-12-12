@@ -4,6 +4,7 @@ namespace App\Domains\Bookings;
 
 use App\Domains\Identity\Permission;
 use App\Domains\Identity\User;
+use App\Domains\Identity\UserDirectory;
 use App\Domains\Trips\TripDirectory;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class BookingScope
 {
-    public function __construct(private readonly TripDirectory $trips) {}
+    public function __construct(private readonly TripDirectory $trips, private readonly UserDirectory $users) {}
 
     /**
      * @param  Builder<Booking>  $query
@@ -24,11 +25,8 @@ final class BookingScope
         if ($viewer->hasGlobalPermission(Permission::Bookings)) {
             return $query;
         }
-        // Read the link fresh: the model in the session may predate it or lack the column.
-        $guideId = $viewer->hasPermission(Permission::Bookings)
-            ? User::query()->whereKey($viewer->getKey())->value('guide_id')
-            : null;
-        $trips = is_string($guideId) ? $this->trips->idsGuidedBy($guideId) : [];
+        $guideId = $viewer->hasPermission(Permission::Bookings) ? $this->users->guideIdOf($viewer->id) : null;
+        $trips = $guideId !== null ? $this->trips->idsGuidedBy($guideId) : [];
 
         return $trips === [] ? $query->whereRaw('false') : $query->whereIn('trip_id', $trips);
     }
