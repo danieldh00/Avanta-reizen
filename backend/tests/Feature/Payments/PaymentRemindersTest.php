@@ -194,6 +194,19 @@ class PaymentRemindersTest extends BookingsTestCase
         Notification::assertSentTimes(PaymentReminderNotification::class, 2);
     }
 
+    public function test_skipped_bookings_do_not_starve_the_ones_behind_them(): void
+    {
+        $this->configureMailServer();
+        $this->auto();
+        for ($index = 0; $index < PaymentReminders::MAX_PER_RUN; $index++) {
+            $this->overdue(BookingStatus::New)->forceFill(['created_at' => now()->subDays(31)])->save();
+        }
+        $last = $this->overdue();
+
+        $this->assertSame(['sent' => 1, 'skipped' => PaymentReminders::MAX_PER_RUN], app(PaymentReminders::class)->runDaily());
+        $this->assertSame(1, PaymentReminder::query()->where('booking_id', $last->id)->count());
+    }
+
     public function test_the_command_runs_the_round(): void
     {
         $this->configureMailServer();

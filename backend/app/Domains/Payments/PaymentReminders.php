@@ -98,10 +98,15 @@ class PaymentReminders
         if ($this->settings->get(PaymentSettings::REMINDER_AUTO) !== true || ! $this->canSend()) {
             return $counts;
         }
-        $rows = $this->overview->load('te-laat', null, self::MAX_PER_RUN)['rows'];
+        // Every late booking, not only the first MAX_PER_RUN: skipped ones (new, maximum reached) must not fill the
+        // window and starve the bookings behind them. The cap counts mails, not rows.
+        $rows = $this->overview->load('te-laat', null, PaymentOverview::MAX_ROWS)['rows'];
         $history = $this->history(array_map(fn (array $row): string => $row['id'], $rows));
         $max = (int) $this->settings->get(PaymentSettings::REMINDER_MAX);
         foreach ($rows as $row) {
+            if ($counts['sent'] >= self::MAX_PER_RUN) {
+                break;
+            }
             $kind = $row['summary']['overdue'];
             $past = $history[$row['id'].':'.$kind] ?? 0;
             if ($row['status'] === BookingStatus::New->value || $past >= $max) {
