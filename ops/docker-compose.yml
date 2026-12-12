@@ -33,10 +33,10 @@ x-api: &api
     DB_DATABASE: avanta_api
     DB_USERNAME: avanta_api
     DB_PASSWORD_FILE: /run/secrets/api_db_password
-    # Sessions live in the database (migration 0002); cache and queue follow later in phase 0.7.
+    # Sessions (migration 0002) and the queue (migration 0015, every mail goes through it) live in the database.
     SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
     CACHE_STORE: ${API_CACHE_STORE:-file}
-    QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-sync}
+    QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-database}
     # Photo variants of the media library: own volume (served by nginx, in the back-up); uploads waiting for the
     # worker stay in storage/app/media-incoming on the shared storage volume.
     MEDIA_ROOT: /var/www/html/storage/app/media
