@@ -25,6 +25,7 @@ import { searchSchema } from '../search';
 import { messagePageSchema, messageResponseSchema } from '../messages';
 import { bookingPaymentsResponseSchema, paymentPageSchema } from '../payments';
 import { statusSchema } from '../system';
+import { travellerMeSchema, travellerTripsSchema } from '../traveller';
 import { userListSchema } from '../users';
 
 /**
@@ -34,6 +35,8 @@ import { userListSchema } from '../users';
  */
 const CONTRACTS: Record<string, z.core.$ZodType> = {
   'blocks.catalog': blockCatalogSchema,
+  'traveller.me': travellerMeSchema,
+  'traveller.trips': travellerTripsSchema,
   'bookings.index': bookingPageSchema,
   'bookings.show': bookingResponseSchema,
   'bookings.trips': bookableTripsSchema,

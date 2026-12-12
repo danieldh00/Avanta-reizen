@@ -11,7 +11,7 @@ final class TripDirectory
      * Short descriptions of the given trips, keyed by id; an unknown id is left out.
      *
      * @param  list<string>  $ids
-     * @return array<string, array{id: string, title: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null, guide_id: string|null, published: bool}>
+     * @return array<string, array{id: string, title: string, slug: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null, guide_id: string|null, published: bool}>
      */
     public function summariesFor(array $ids): array
     {
@@ -19,12 +19,13 @@ final class TripDirectory
             return [];
         }
         $summaries = [];
-        $trips = Trip::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'title', 'trip_code', 'departure_date',
+        $trips = Trip::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'title', 'slug', 'trip_code', 'departure_date',
             'duration_days', 'capacity', 'fully_booked', 'price_cents', 'deposit_cents', 'extra_costs_cents', 'guide_id', 'published']);
         foreach ($trips as $trip) {
             $summaries[$trip->id] = [
                 'id' => $trip->id,
                 'title' => $trip->title,
+                'slug' => $trip->slug,
                 'code' => $trip->trip_code,
                 'departure_date' => $trip->departure_date->format('Y-m-d'),
                 'duration_days' => $trip->duration_days,
@@ -51,7 +52,7 @@ final class TripDirectory
     {
         $today = now('Europe/Amsterdam')->format('Y-m-d');
         $trips = Trip::query()->where('departure_date', '>=', $today)->orderBy('departure_date')->orderBy('title')
-            ->limit($limit)->get(['id', 'title', 'trip_code', 'departure_date', 'capacity', 'fully_booked', 'published']);
+            ->limit($limit)->get(['id', 'title', 'slug', 'trip_code', 'departure_date', 'capacity', 'fully_booked', 'published']);
 
         return array_values($trips->map(fn (Trip $trip): array => [
             'id' => $trip->id,

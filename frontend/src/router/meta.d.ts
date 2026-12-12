@@ -9,6 +9,8 @@ declare module 'vue-router' {
     permission?: Permission;
     /** Name of the screen in the breadcrumb trail of the CRM shell. */
     title?: string;
+    /** Traveller account screens (/account): 'private' needs a traveller session, 'guest' is for visitors only. */
+    traveller?: 'private' | 'guest';
   }
 }
 

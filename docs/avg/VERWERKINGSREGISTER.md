@@ -37,7 +37,7 @@ Opzet, stand 23-11-2026. Avanta Reizen stelt het register vast en houdt het bij.
 | Doel | Reiziger ziet eigen aanmeldingen en gegevens, boekt opnieuw met vooraf ingevulde gegevens |
 | Grondslag | Uitvoering van de overeenkomst (art. 6.1b), op verzoek van de reiziger |
 | Gegevens | E-mailadres, wachtwoord (alleen als scrypt-hash), sessies en eenmalige links; toont alleen gewone gegevens, nooit bijzondere |
-| Bewaartermijn | Onbevestigde accounts en verlopen links: dagelijks opgeruimd. Ongebruikt account: 24 maanden. Wissen van een persoon in het CRM verwijdert ook het account met hetzelfde adres |
+| Bewaartermijn | Onbevestigde accounts en verlopen links: dagelijks opgeruimd. Ongebruikt account: 24 maanden. Wissen van een persoon in het CRM verwijdert ook het account met hetzelfde adres. Nieuwe stack (`backend/`, 2.B10): tabellen `customer_accounts` (e-mail in kleine letters, wachtwoord-hash, tijdstip van bevestigen, laatste login), `customer_sessions` (alleen de hash van het token, rustig verlopen na 8 uur, hard na 7 dagen) en `customer_tokens` (gehashte links en codes, 10 tot 60 minuten geldig); `traveller:purge` ruimt dagelijks verlopen sessies en tokens en onbevestigde accounts op. Mijn reizen toont alleen kenmerk, reis, status en betaling; de export van het account vraagt een code per e-mail en komt in het auditlog |
 
 ### 3. Contactformulier
 
