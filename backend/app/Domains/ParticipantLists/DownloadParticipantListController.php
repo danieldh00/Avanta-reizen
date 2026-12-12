@@ -9,6 +9,7 @@ use App\Domains\Persons\PersonExportReader;
 use App\Domains\Trips\TripDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -56,12 +57,15 @@ class DownloadParticipantListController
         $now = CarbonImmutable::now();
         $path = $workbook->write($summary, $rows, $persons, $requested, $viewer->name, $access->isScoped($viewer), $now);
         try {
-            $audit->record('participant_list.exported', $viewer->id, null, ['trip_id' => $trip]);
-            foreach ($requested as $category) {
-                $audit->record('participant_list.exported.'.$category->value, $viewer->id, null, ['trip_id' => $trip]);
-            }
+            // All audit lines or none: a failed line must not leave a line for an export that is never delivered.
+            DB::transaction(function () use ($audit, $viewer, $trip, $requested): void {
+                $audit->record('participant_list.exported', $viewer->id, null, ['trip_id' => $trip]);
+                foreach ($requested as $category) {
+                    $audit->record('participant_list.exported.'.$category->value, $viewer->id, null, ['trip_id' => $trip]);
+                }
+            });
         } catch (\Throwable $failure) {
-            // No audit line, no file with personal data left behind.
+            // No file with personal data left behind.
             @unlink($path);
 
             throw $failure;
