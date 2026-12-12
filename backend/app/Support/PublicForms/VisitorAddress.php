@@ -16,12 +16,19 @@ final class VisitorAddress
 
     public const ADDRESS_HEADER = 'X-Avanta-Visitor-Ip';
 
+    /** Whether the request carries the shared site token (the server-rendered public site itself). */
+    public static function isSite(Request $request): bool
+    {
+        $expected = self::siteToken();
+        $given = $request->header(self::TOKEN_HEADER);
+
+        return $expected !== '' && is_string($given) && hash_equals($expected, $given);
+    }
+
     public static function of(Request $request): string
     {
         $own = (string) $request->ip();
-        $expected = self::siteToken();
-        $given = $request->header(self::TOKEN_HEADER);
-        if ($expected === '' || ! is_string($given) || ! hash_equals($expected, $given)) {
+        if (! self::isSite($request)) {
             return $own;
         }
         $visitor = trim((string) $request->header(self::ADDRESS_HEADER));
