@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1 — 2026-12-12 — Scherm Deelnemers in de nieuwe stack
+
+- Nieuwe stack, fase 2.B1: scherm Deelnemers (`/app/deelnemers`, recht `deelnemers`) met zoeken, filter op mogelijke
+  dubbelen en paginering; zijpaneel met Gegevens (NAW wijzigen met `deelnemers.wijzigen`), Bijzondere gegevens (per
+  blok afgeschermd, *Toon* vraagt de server en komt in het auditlog, wijzigen of invullen met het recht van het blok;
+  art. 9 alleen met geldige toestemming) en Toestemmingen (art. 9 intrekken met bevestiging, wist het blok).
+  Nieuw component `SensitiveBlock` en icoon `lock`. Artisan-commando `persons:demo` (verzonnen deelnemers, niet in
+  productie) voor e2e en testomgeving; e2e `e2e/persons.spec.ts` op 1440 en 375 px met axe.
+
 ## 1.2.0 — 2026-12-11 — Tweestapsverificatie in de nieuwe stack (fase 3.6)
 
 - Tweestapsverificatie in het nieuwe CRM: onder Mijn account zet je het aan met een authenticator-app (QR-code en eerste code) en krijg je herstelcodes. Daarna vraagt het inloggen na het wachtwoord om een code of een herstelcode.
