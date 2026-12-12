@@ -190,8 +190,13 @@ class OnlinePayments
         if ($line === null) {
             // Also one ceiling for all unknown ids together: new ids never hit the cache. Real unknown ids (a payment lost in
             // a time-out) are rare, so thirty lookups a minute is plenty.
-            if (Cache::has($unknownKey) || RateLimiter::tooManyAttempts(self::UNKNOWN_LOOKUPS_KEY, self::UNKNOWN_LOOKUPS_PER_MINUTE)) {
+            if (Cache::has($unknownKey)) {
                 return ['status' => 'onbekend'];
+            }
+            // At the ceiling: answer 'mislukt' (503), not 'onbekend' (200), so Mollie tries again later and a real payment
+            // lost in a time-out is not dropped because someone keeps the counter full.
+            if (RateLimiter::tooManyAttempts(self::UNKNOWN_LOOKUPS_KEY, self::UNKNOWN_LOOKUPS_PER_MINUTE)) {
+                return ['status' => 'mislukt'];
             }
             RateLimiter::hit(self::UNKNOWN_LOOKUPS_KEY, 60);
         }

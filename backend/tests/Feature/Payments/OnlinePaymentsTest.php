@@ -229,14 +229,16 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid4'])->assertStatus(503);
     }
 
-    public function test_new_unknown_ids_stop_reaching_mollie_after_thirty_a_minute(): void
+    public function test_new_unknown_ids_stop_reaching_mollie_after_thirty_a_minute_and_mollie_is_told_to_retry(): void
     {
         $this->enableMollie();
         RateLimiter::clear('mollie-unknown-lookups');
         $this->fake(['api.mollie.com/*' => Http::response([], 404)]);
-        foreach (range(1, 35) as $number) {
+        foreach (range(1, 30) as $number) {
             $this->post('/api/public/betalen/webhook', ['id' => 'tr_fresh'.$number.'abc'])->assertOk();
         }
+        // At the ceiling Mollie gets a 503 and tries again later, so a payment lost in a time-out is not dropped.
+        $this->post('/api/public/betalen/webhook', ['id' => 'tr_fresh31abc'])->assertStatus(503);
         Http::assertSentCount(30);
         RateLimiter::clear('mollie-unknown-lookups');
     }
