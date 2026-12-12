@@ -90,6 +90,11 @@ for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /a
   expect "$path -> SPA shell" body_has 'id="app"'
 done
 
+for path in /betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv /betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv/klaar; do
+  fetch "$path"
+  expect "$path -> SPA shell (payment page of the visitor)" body_has 'id="app"'
+done
+
 fetch /app/paginas/12/
 expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 

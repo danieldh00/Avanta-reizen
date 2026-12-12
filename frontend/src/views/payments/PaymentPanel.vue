@@ -8,6 +8,7 @@ import {
   paymentMethods,
   registerPayment,
   removeCharge,
+  sendPaymentReminder,
   type BookingPayments,
   type ManualChargeKind,
   type PaymentMethod,
@@ -148,7 +149,16 @@ const removeSubmit = useSubmit(async () => {
   await change((version) => removeCharge(id, chargeId, version), 'Bedrag weggehaald');
 });
 
-const failure = computed(() => registerSubmit.error.value ?? chargeSubmit.error.value ?? removeSubmit.error.value);
+const reminderSubmit = useSubmit(async () => {
+  data.value = await sendPaymentReminder(id);
+  showToast('Herinnering verstuurd');
+  emit('changed');
+});
+
+const failure = computed(
+  () =>
+    registerSubmit.error.value ?? chargeSubmit.error.value ?? removeSubmit.error.value ?? reminderSubmit.error.value,
+);
 </script>
 
 <template>
@@ -270,6 +280,35 @@ const failure = computed(() => registerSubmit.error.value ?? chargeSubmit.error.
             <span class="payment-line__amount">{{ formatEuro(line.amount_cents) }}</span>
           </li>
         </ul>
+      </section>
+
+      <section aria-labelledby="payment-reminders">
+        <h3 id="payment-reminders" class="payment-title">Herinneringen</h3>
+        <p v-if="data.reminders.items.length === 0" class="payment-empty">Nog geen herinnering gestuurd.</p>
+        <ul v-else class="payment-lines">
+          <li v-for="line in data.reminders.items" :key="line.id" class="payment-line">
+            <span class="payment-line__text">
+              {{ formatDateTime(line.created_at) }} · {{ line.kind }}
+              <small>{{
+                line.trigger === 'automatisch' ? 'automatisch' : `door ${line.created_by_name ?? 'onbekend'}`
+              }}</small>
+            </span>
+          </li>
+        </ul>
+        <ActionBar v-if="summary.balance_cents > 0 && data.booking.status !== 'geannuleerd'">
+          <AppButton
+            type="button"
+            icon="mail"
+            :disabled="!data.reminders.can_send"
+            :busy="reminderSubmit.busy.value"
+            @click="reminderSubmit.submit"
+          >
+            Herinnering sturen
+          </AppButton>
+        </ActionBar>
+        <p v-if="!data.reminders.can_send" class="payment-empty">
+          Er is geen mailserver ingesteld (Instellingen > E-mail).
+        </p>
       </section>
 
       <section aria-labelledby="payment-received">
