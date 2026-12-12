@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\ApiContract;
 use Tests\TestCase;
 
 /**
@@ -148,6 +149,7 @@ class PagesApiTest extends TestCase
     public function test_the_block_catalog_lists_types_fields_and_ordered_choices(): void
     {
         $response = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->getJson('/api/blokken')->assertOk();
+        ApiContract::assertMatches($response, 'blocks.catalog');
         $types = array_column(self::jsonArray($response, 'types'), 'type');
         $index = fn (string $type): int => (int) array_search($type, $types, true);
         $response->assertJsonPath('types.'.$index('tekst').'.fields.0.kind', 'richtext')
@@ -156,6 +158,8 @@ class PagesApiTest extends TestCase
             ->assertJsonPath('limits.blocks', 60);
         $choices = self::jsonArray($response, 'types.'.$index('reizen').'.fields.2.choices');
         $this->assertSame(['6', '3', '9', '12', '24', '60'], array_column($choices, 'value'));
+        $response->assertJsonPath('sources.faq', [])->assertJsonPath('sources.types', []);
+        $this->assertContains('nederland', array_column(self::jsonArray($response, 'sources.countries'), 'value'));
     }
 
     public function test_a_page_is_created_offline_under_a_parent_and_reserved_or_taken_addresses_are_refused(): void
@@ -177,8 +181,9 @@ class PagesApiTest extends TestCase
         $this->create($editor, ['title' => 'Home', 'homepage' => true])->assertCreated()->assertJsonPath('path', '/')->assertJsonPath('homepage', true);
         $this->create($editor, ['title' => 'Home', 'homepage' => true])->assertUnprocessable()->assertJsonValidationErrors('homepage');
 
-        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'?zoek=voorpret')->assertOk()
+        $found = $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'?zoek=voorpret')->assertOk()
             ->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', 'Voorpret');
+        ApiContract::assertMatches($found, 'pages.index');
     }
 
     public function test_the_concept_is_checked_cleaned_and_guarded_by_its_version(): void
@@ -189,7 +194,7 @@ class PagesApiTest extends TestCase
         $photo = $this->photo();
         $as = $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN);
 
-        $response = $as->putJson($url, self::draft(0, ['title' => ' Over ons ', 'image_media_id' => $photo->id, 'blocks' => [
+        $response = $as->putJson($url, self::draft(0, ['title' => ' Over ons ', 'intro' => "Regel\r\ntwee", 'image_media_id' => $photo->id, 'blocks' => [
             ['id' => 'b0123456789ab', 'type' => 'tekst', 'data' => ['html' => '<p onclick="x()">Hallo</p><script>x</script>'], 'style' => ['breedte' => 'vol', 'achtergrond' => 'paars']],
             ['type' => 'video', 'data' => ['youtube' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3']],
             ['type' => 'knoppen', 'data' => ['knoppen' => [['tekst' => 'Mee', 'link' => '/reis/', 'stijl' => 'raar'], ['tekst' => '', 'link' => '']]]],
@@ -197,6 +202,7 @@ class PagesApiTest extends TestCase
         ]]))->assertOk();
         $response->assertJsonPath('draft_version', 1)
             ->assertJsonPath('state.title', 'Over ons')
+            ->assertJsonPath('state.intro', "Regel\ntwee")
             ->assertJsonPath('state.blocks.0.id', 'b0123456789ab')
             ->assertJsonPath('state.blocks.0.data.html', '<p>Hallo</p>')
             ->assertJsonPath('state.blocks.0.style.breedte', 'vol')

@@ -1,0 +1,92 @@
+/* Block editor (BlockEditor, BlockFieldInput): the blocks of a page or blog post with their fields. */
+.block-editor,
+.block-editor__list,
+.block-editor__body {
+  display: grid;
+  gap: 0.75rem;
+}
+.block-editor__title {
+  font-size: 1rem;
+}
+.block-editor__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.block-editor__block {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--av-line);
+  border-radius: var(--av-radius);
+  background: var(--av-surface);
+}
+.block-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.block-editor__summary {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--av-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.block-editor__actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.block-editor__style {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--av-line);
+  border-radius: var(--av-radius);
+}
+.block-editor__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.block-editor__help,
+.block-editor__none {
+  color: var(--av-muted);
+  font-size: 14px;
+}
+.block-editor__error {
+  color: var(--av-danger);
+  font-size: 14px;
+}
+.block-field__repeat {
+  display: grid;
+  gap: 0.75rem;
+}
+.block-field__repeat-title {
+  font-size: 0.95rem;
+}
+.block-field__row {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--av-line);
+  border-radius: var(--av-radius);
+}
+.block-field__row-legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+.block-field__row-actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.block-field__error {
+  color: var(--av-danger);
+  font-size: 14px;
+}
