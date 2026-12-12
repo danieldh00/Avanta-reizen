@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.9 — 2026-12-12 — Gedeelde API-contracten voor backend en SPA
+
+- `contracts/<onderwerp>.<actie>.json`: één voorbeeldantwoord per endpoint (nu `/api/status`, `/api/user`,
+  `/api/gebruikers`). De backend controleert met `Tests\Support\ApiContract::assertMatches` dat het echte antwoord
+  dezelfde vorm heeft; de SPA parseert hetzelfde bestand met zijn Zod-schema
+  (`frontend/src/api/__tests__/contracts.test.ts`). Zo valt afwijking tussen API en SPA in de tests op in plaats van
+  als `ApiContractError` in de browser (structuurcheck M0-05). CI draait backend en frontend ook bij een wijziging in
+  `contracts/`; skills `/nieuwe-route` en `/nieuw-scherm` bijgewerkt.
+
 ## 1.2.8 — 2026-12-12 — Reizen in de nieuwe stack (backend)
 
 - Migratie `0012_create_trips_tables`: `trips` (één rij = één vertrek; bedragen in centen, nooit negatief; datums
