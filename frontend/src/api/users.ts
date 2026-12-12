@@ -13,6 +13,7 @@ export const managedUserSchema = z.object({
   email: z.email(),
   role: z.string().nullable(),
   role_label: z.string().nullable(),
+  guide_id: z.uuid().nullable(),
   blocked: z.boolean(),
   invite_pending: z.boolean(),
   two_factor_enabled: z.boolean(),
@@ -25,11 +26,15 @@ export type ManagedUser = z.infer<typeof managedUserSchema>;
 export const userListSchema = z.object({ data: z.array(managedUserSchema) });
 const oneSchema = z.object({ data: managedUserSchema });
 
-/** The values of the user form; an empty role means no rights. */
+/**
+ * The values of the user form; an empty role means no rights. `guide` links a trip leader to a guide profile (empty:
+ * none); left out, the server keeps the current link.
+ */
 export interface UserInput {
   name: string;
   email: string;
   role: string;
+  guide?: string;
 }
 
 /** The roles of the CRM, in the order of the role list in the old CRM. */
@@ -54,7 +59,13 @@ export async function inviteUser(input: UserInput): Promise<ManagedUser> {
 }
 
 export async function updateUser(id: string, input: UserInput): Promise<ManagedUser> {
-  const body = { name: input.name.trim(), role: roleOrNull(input.role) };
+  const body = {
+    name: input.name.trim(),
+    role: roleOrNull(input.role),
+    ...(input.guide === undefined
+      ? {}
+      : { guide_id: input.role === 'reisleider' && input.guide !== '' ? input.guide : null }),
+  };
   return (await api.request(`/api/gebruikers/${id}`, { method: 'PATCH', body, schema: oneSchema })).data;
 }
 

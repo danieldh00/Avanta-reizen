@@ -19,6 +19,8 @@ het **Nederlands**.
 | `src/views/CrmLayout.vue`      | CRM-schil op `/app`: AppShell, menu per recht (`buildNav` + `visibleNav`), kruimelpad uit `meta.title`, uitloggen |
 | `src/permissions.ts`           | rechten (`PERMISSIONS`, `can`), menu-onderdelen per domein (`DomainNav`, `buildNav`, `visibleNav`) |
 | `src/session.ts`               | huidige gebruiker (`ensureSession`, `clearSession`, `useSession`)                                                                                                   |
+| `src/prefetch.ts`, `src/api/session-prefetch.ts` | klein tweede instappunt (alleen in de build, via `vite.config.ts`): start `GET /api/user` op `/app`-paden al vóór de hoofdbundel; `ensureSession` neemt het antwoord één keer over (`sentRequest`). Naast `http.ts` de enige plek met `fetch` |
+| `src/router/preload.ts` | `preloadRouteComponents`: start de code van het scherm vóór de inlogcontrole, zodat die tegelijk met `/api/user` laadt |
 | `src/views/`                   | schermen, alleen opgebouwd uit componenten en een API-client                                                                                                        |
 | `e2e/`                         | Playwright op 1440 en 375 px met axe (`a11y.ts`) tegen Laravel en de gebouwde SPA                                                                                   |
 
@@ -49,6 +51,9 @@ veel logins een eigen gebruiker (in `.github/workflows/e2e.yml`).
   leidend; de SPA verbergt alleen.
 - **Routes zijn privé** tenzij `meta.public: true`. Een scherm dat een recht vraagt krijgt `meta.permission: '<recht>'`
   (anders scherm "Geen toegang"); menu-items met `permission` en `visibleNav` (`src/permissions.ts`), knoppen met `can()`. Terugkeren na inloggen alleen via `safeRedirect`.
+- **Snelheid van de eerste lading**: `vite.config.ts` zet de CRM-schil met zijn chunks als `modulepreload` in
+  `index.html`, en `index.html` laadt de lettertypes vooraf. Een nieuw scherm hoeft daar niets voor te doen. Komt er een
+  groot pakket in de schil, laad het dan los (`defineAsyncComponent`), anders laadt elke pagina het vooraf.
 - **TypeScript strict** en `strictTypeChecked`: geen `any`, geen onnodige type-asserties.
 - Bedragen in centen (`MoneyInput`, `formatEuro`), tijden in Europe/Amsterdam (`formatDate`), exports alleen .xlsx.
 - Netjes op 1440 en 375 px; een nieuw scherm krijgt een e2e-test met `expectNoAxeViolations` en

@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "key": "faq",
+      "label": "Veelgestelde vragen",
+      "path": "/faq/",
+      "pretitle": "Handig om te weten!",
+      "title": "Veelgestelde vragen",
+      "introduction": "",
+      "image": {
+        "id": "0193a5b2-7c4d-7e8f-9a0b-1c2d3e4f5a05",
+        "title": "Kampvuur",
+        "alt_text": "Kampvuur bij de tenten",
+        "thumbnail_url": "/media/ab/kampvuur-400.webp"
+      },
+      "updated_at": "2026-12-12T08:15:00+01:00"
+    }
+  ]
+}

@@ -23,13 +23,19 @@ import {
   TextInput,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import UserGuideField from './UserGuideField.vue';
 
 // Side panel of Gebruikers: invite a new user (user = null) or change name and role, block, unblock and send a new
 // invitation. The address of an existing user is fixed: it is the login name.
 const { user } = defineProps<{ user: ManagedUser | null }>();
 const emit = defineEmits<{ saved: [user: ManagedUser]; close: [] }>();
 
-const form = ref<UserInput>({ name: user?.name ?? '', email: user?.email ?? '', role: user?.role ?? '' });
+const form = ref<UserInput>({
+  name: user?.name ?? '',
+  email: user?.email ?? '',
+  role: user?.role ?? '',
+  ...(user === null ? {} : { guide: user.guide_id ?? '' }),
+});
 const confirmBlock = ref(false);
 const confirmReset = ref(false);
 
@@ -90,6 +96,12 @@ const blockError = computed(() => block.fieldError('user'));
         :options="ROLE_OPTIONS"
         help="De rol bepaalt de rechten, net als in het huidige CRM."
         :error="roleError"
+      />
+      <UserGuideField
+        v-if="user !== null && form.role === 'reisleider'"
+        :model-value="form.guide ?? ''"
+        :error="save.fieldError('guide_id')"
+        @update:model-value="form.guide = $event"
       />
       <div v-if="user?.invite_pending && !user.blocked" class="user-form__invite">
         <p>

@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue';
 import { z } from 'zod';
 import { ApiError } from './api/errors';
 import { api } from './api/http';
+import { SESSION_PATH, takeSessionPrefetch } from './api/session-prefetch';
 
 /**
  * The logged-in user as GET /api/user returns it. `permissions` holds the right keys (see permissions.ts);
@@ -25,11 +26,18 @@ export type SessionUser = z.infer<typeof sessionUserSchema>;
 const user: Ref<SessionUser | null> = ref(null);
 let loaded = false;
 
-/** The current user, loaded once per page load; null when not logged in (401). */
+/**
+ * The current user, loaded once per page load; null when not logged in (401). The first check uses the request that
+ * src/prefetch.ts started when the page loaded (CRM paths only).
+ */
 export async function ensureSession(): Promise<SessionUser | null> {
   if (loaded) return user.value;
   try {
-    user.value = await api.request('/api/user', { schema: sessionUserSchema, handleUnauthorized: false });
+    user.value = await api.request(SESSION_PATH, {
+      schema: sessionUserSchema,
+      handleUnauthorized: false,
+      sentRequest: takeSessionPrefetch(),
+    });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     user.value = null;
