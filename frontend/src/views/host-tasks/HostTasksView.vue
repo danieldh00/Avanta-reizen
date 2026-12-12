@@ -87,6 +87,11 @@ onMounted(load);
       Alleen kijken (verandert niets): vervang <code>openstaand</code> aan het eind door <code>status</code>. Laatste
       melding van de server: {{ result.checked_at === null ? 'nog geen' : formatDateTime(result.checked_at) }}.
     </p>
+    <p class="host-tasks__help">
+      Iemand beheerder maken in dit CRM (of weer toegang geven): vervang <code>openstaand</code> door
+      <code>nieuw-crm-beheerder</code> gevolgd door het e-mailadres. Het tijdelijke wachtwoord staat alleen in de
+      terminal; tweestapsverificatie en sessies van dat account gaan uit.
+    </p>
     <h2 class="host-tasks__title">Taken</h2>
     <DataList
       :columns="columns"

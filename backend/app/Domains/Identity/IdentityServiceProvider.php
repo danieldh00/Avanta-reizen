@@ -38,10 +38,11 @@ class IdentityServiceProvider extends ServiceProvider
                 'user.two_factor_enabled' => 'Tweestapsverificatie aangezet',
                 'user.two_factor_disabled' => 'Tweestapsverificatie uitgezet',
                 'user.recovery_codes_generated' => 'Nieuwe herstelcodes gemaakt',
+                'user.admin_access' => 'Beheerderstoegang gegeven via servertaak',
             ])
             ->subject(User::class, 'Gebruiker'));
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class]);
+            $this->commands([CreateUserCommand::class, AdminAccessCommand::class]);
         }
 
         Fortify::authenticateUsing(fn (Request $request): ?User => $this->authenticate($request));
