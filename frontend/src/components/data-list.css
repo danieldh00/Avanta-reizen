@@ -40,6 +40,12 @@
 .data-list__table tbody tr {
   cursor: pointer;
 }
+.data-list__table tbody tr.data-list__row--static {
+  cursor: default;
+}
+.data-list__table tbody tr.data-list__row--static:hover {
+  background: none;
+}
 .data-list__table tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -92,6 +98,22 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.data-list__card--static {
+  cursor: default;
+}
+.data-list__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+.data-list__fields dt {
+  color: var(--av-muted);
+}
+.data-list__fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 719px) {
   .data-list__scroll,

@@ -20,6 +20,7 @@ final readonly class SettingField
      * @param  string|bool|int  $default  value when nothing is stored (a secret's default is always empty)
      * @param  array<string, string>  $choices  value => label, for SettingType::Choice
      * @param  string|null  $pattern  extra regular expression for a text value, with $patternMessage as its error
+     * @param  bool  $confirmOn  turning this yes/no setting on asks for the user's password (a step with big effect)
      */
     public function __construct(
         public string $key,
@@ -33,6 +34,7 @@ final readonly class SettingField
         public array $choices = [],
         public ?string $pattern = null,
         public string $patternMessage = 'Deze waarde klopt niet.',
+        public bool $confirmOn = false,
     ) {}
 
     /**

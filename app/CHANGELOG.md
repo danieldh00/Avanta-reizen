@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 — 2026-12-12 — Vindbaarheid en captcha in de nieuwe stack
+
+- Beheer > Instellingen in het nieuwe CRM heeft nu de groep Vindbaarheid (zoekmachines, titels, robots en sitemap, statistieken) en onder Toegang en beveiliging de captcha op formulieren, met een controle van de geheime sleutel.
+
+- Nieuwe stack (pakket 3.7, deel 1): instellingengroep Vindbaarheid (`Domains/Seo`) met dezelfde velden en
+  standaardwaarden als de huidige app; zoekmachines toelaten vraagt het eigen wachtwoord (`confirmOn` op een
+  instelling, `password` met `current_password`).
+- Captcha (`Domains/Captcha`): sectie in Toegang en beveiliging, `CaptchaVerifier` voor openbare formulieren
+  (uitkomsten ok, geen token, mislukt, ander formulier, score te laag, Google onbereikbaar, sleutel fout; laatste 20
+  zonder tokens of adressen), `GET /api/beheer/captcha` en `POST /api/beheer/captcha/controleren` (recht `systeem`,
+  limiet 10 per 10 minuten). Contract `contracts/captcha.status.json`.
+- SPA: wachtwoordvraag in het instellingenscherm, statuspaneel onder de captchasectie, `DataList` met `readonly` voor
+  overzichten zonder details.
+
 ## 1.3.0 — 2026-12-12 — Scherm Reizen in de nieuwe stack
 
 - Nieuw scherm Reizen onder Reizen: vertrekken per status (komend, voorbij, offline, alle) met zoeken op titel en reiscode, een nieuwe reis, alle gegevens van een vertrek (reistypes en landen, reisleider, prijs, plaatsen), kopfoto, foto in overzichten, galerij, en een reis kopiëren naar een nieuwe vertrekdatum.

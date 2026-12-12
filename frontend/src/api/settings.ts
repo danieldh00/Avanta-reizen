@@ -19,6 +19,8 @@ const settingFieldSchema = z.object({
   choices: z.array(z.object({ value: z.string(), label: z.string() })),
   value: z.union([z.string(), z.boolean(), z.number().int()]).nullable(),
   is_set: z.boolean().nullable(),
+  // Turning this yes/no setting on asks for the user's own password (e.g. letting search engines in).
+  confirm_on: z.boolean().optional(),
 });
 
 const settingSectionSchema = z.object({
@@ -57,17 +59,22 @@ export async function getSettingSection(group: string, section: string): Promise
 
 /**
  * Save the given values of one section (keys not sent stay as they are) and remove the secrets in `clear`. Field
- * errors come back as ApiValidationError with keys like `values.<key>`.
+ * errors come back as ApiValidationError with keys like `values.<key>`; a wrong or missing `password` (needed when a
+ * setting with `confirm_on` is turned on) as the key `password`.
  */
 export async function saveSettingSection(
   group: string,
   section: string,
   values: Record<string, SettingValue>,
   clear: string[] = [],
+  password?: string,
 ): Promise<SettingSection> {
+  const body: Record<string, unknown> = { values };
+  if (clear.length > 0) body.clear = clear;
+  if (password !== undefined) body.password = password;
   return api.request(`/api/instellingen/${encodeURIComponent(group)}/${encodeURIComponent(section)}`, {
     method: 'PATCH',
-    body: clear.length > 0 ? { values, clear } : { values },
+    body,
     schema: settingSectionSchema,
   });
 }

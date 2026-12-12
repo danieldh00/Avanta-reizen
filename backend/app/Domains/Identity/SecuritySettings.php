@@ -2,14 +2,16 @@
 
 namespace App\Domains\Identity;
 
+use App\Domains\Captcha\CaptchaSettings;
 use App\Domains\Settings\SettingField;
 use App\Domains\Settings\SettingGroup;
 use App\Domains\Settings\SettingSection;
 use App\Domains\Settings\SettingType;
 
 /**
- * Instellingen > Toegang en beveiliging: who must use two-factor authentication. The same setting and choices as the
- * current app (app/src/beheer/instellingen/toegang-en-beveiliging.js); the default stays "niemand" until the go-live.
+ * Instellingen > Toegang en beveiliging: who must use two-factor authentication, and the captcha on public forms (its
+ * section comes from the Captcha domain). The same settings and choices as the current app
+ * (app/src/beheer/instellingen/toegang-en-beveiliging.js); two-factor stays "niemand" until the go-live.
  */
 final class SecuritySettings
 {
@@ -37,6 +39,7 @@ final class SecuritySettings
                     ),
                 ],
             ),
+            CaptchaSettings::section(),
         ]);
     }
 }

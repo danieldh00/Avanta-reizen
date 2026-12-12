@@ -60,7 +60,7 @@ class SettingsApiTest extends TestCase
 
         $field = $response->json('fields.1');
         $this->assertIsArray($field);
-        $this->assertSame(['key', 'type', 'label', 'help', 'required', 'min', 'max', 'choices', 'value', 'is_set'], array_keys($field));
+        $this->assertSame(['key', 'type', 'label', 'help', 'required', 'min', 'max', 'choices', 'value', 'is_set', 'confirm_on'], array_keys($field));
     }
 
     public function test_an_unknown_group_or_section_answers_404(): void

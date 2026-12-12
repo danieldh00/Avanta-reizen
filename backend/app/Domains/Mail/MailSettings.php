@@ -43,7 +43,7 @@ final class MailSettings
 
     public static function group(): SettingGroup
     {
-        return new SettingGroup('e-mail', 'E-mail', 50, [
+        return new SettingGroup('e-mail', 'E-mail', 60, [
             new SettingSection(
                 self::SERVER_SECTION,
                 'Mailserver',

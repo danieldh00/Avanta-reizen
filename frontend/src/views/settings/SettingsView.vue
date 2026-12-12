@@ -11,13 +11,16 @@ import {
 } from '@/api/settings';
 import { ApiValidationError } from '@/api/errors';
 import TestMailForm from './TestMailForm.vue';
+import CaptchaPanel from './CaptchaPanel.vue';
 import {
+  ConfirmDialog,
   ErrorState,
   LoadingState,
   NoticeMessage,
   PageHeader,
   SettingsForm,
   SubNav,
+  TextInput,
   showToast,
   type SubNavGroup,
 } from '@/components';
@@ -33,6 +36,10 @@ const loadError = ref<unknown>(null);
 const saving = ref(false);
 const saveError = ref<string | null>(null);
 const fieldErrors = ref<Record<string, string[]>>({});
+// A setting with confirm_on that is being switched on (search engines): the save waits for the user's password.
+const pending = ref<{ values: Record<string, SettingValue>; clear: string[] } | null>(null);
+const password = ref('');
+const passwordError = ref<string | undefined>(undefined);
 
 const BASE = '/app/beheer/instellingen';
 // Counts section changes: an answer that arrives after the user opened another section belongs to the old one and is
@@ -85,23 +92,67 @@ async function load(): Promise<void> {
 
 watch(() => [route.params.group, route.params.section], load, { immediate: true });
 
-async function save(values: Record<string, SettingValue>, clear: string[]): Promise<void> {
+const isCaptcha = computed(() => section.value?.group.id === 'toegang' && section.value.section.id === 'captcha');
+
+/** Whether this save switches on a setting that asks for the password first. */
+function needsPassword(values: Record<string, SettingValue>): boolean {
+  return (section.value?.fields ?? []).some(
+    (field) => field.confirm_on === true && values[field.key] === true && field.value !== true,
+  );
+}
+
+function requestSave(values: Record<string, SettingValue>, clear: string[]): void {
+  if (needsPassword(values)) {
+    pending.value = { values, clear };
+    password.value = '';
+    passwordError.value = undefined;
+    return;
+  }
+  void save(values, clear);
+}
+
+function confirmSave(): void {
+  if (pending.value === null) return;
+  if (password.value === '') {
+    passwordError.value = 'Vul je wachtwoord in.';
+    return;
+  }
+  const { values, clear } = pending.value;
+  pending.value = null;
+  void save(values, clear, password.value);
+}
+
+async function save(values: Record<string, SettingValue>, clear: string[], confirmPassword?: string): Promise<void> {
   if (section.value === null || saving.value) return;
   const ticket = sectionTicket;
   saving.value = true;
   saveError.value = null;
   fieldErrors.value = {};
   try {
-    const saved = await saveSettingSection(section.value.group.id, section.value.section.id, values, clear);
+    const saved = await saveSettingSection(
+      section.value.group.id,
+      section.value.section.id,
+      values,
+      clear,
+      confirmPassword,
+    );
     showToast('Instellingen opgeslagen.');
     if (ticket === sectionTicket) section.value = saved;
   } catch (caught) {
     if (ticket !== sectionTicket) {
       showToast('Opslaan is niet gelukt.', 'error');
     } else if (caught instanceof ApiValidationError) {
-      // The message of a 422 repeats the first field error; the fields show their own messages.
+      // The message of a 422 repeats the first field error; the fields show their own messages. A wrong password
+      // opens the question again, with the message under the password field.
       fieldErrors.value = { ...caught.fieldErrors };
-      saveError.value = 'Controleer de gemarkeerde velden.';
+      const wrongPassword = caught.fieldErrors.password?.[0];
+      if (wrongPassword !== undefined && confirmPassword !== undefined) {
+        pending.value = { values, clear };
+        password.value = '';
+        passwordError.value = wrongPassword;
+      } else {
+        saveError.value = 'Controleer de gemarkeerde velden.';
+      }
     } else {
       saveError.value = caught instanceof Error ? caught.message : 'Opslaan is niet gelukt.';
     }
@@ -122,11 +173,31 @@ async function save(values: Record<string, SettingValue>, clear: string[]): Prom
         <h2 class="settings__title">{{ section.group.title }}: {{ section.section.label }}</h2>
         <p v-if="section.section.intro" class="settings__intro">{{ section.section.intro }}</p>
         <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
-        <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="save" />
+        <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
         <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
+        <CaptchaPanel v-if="isCaptcha" />
       </template>
     </section>
   </div>
+  <ConfirmDialog
+    :open="pending !== null"
+    title="Bevestig met je wachtwoord"
+    confirm-label="Opslaan"
+    @confirm="confirmSave"
+    @cancel="pending = null"
+  >
+    <p class="settings__confirm-text">
+      Dit heeft grote gevolgen (bijv. zoekmachines nemen de site op). Vul je wachtwoord in om door te gaan.
+    </p>
+    <TextInput
+      v-model="password"
+      type="password"
+      autocomplete="current-password"
+      label="Wachtwoord"
+      :error="passwordError"
+      required
+    />
+  </ConfirmDialog>
 </template>
 
 <style scoped>
@@ -147,7 +218,8 @@ async function save(values: Record<string, SettingValue>, clear: string[]): Prom
   font-size: 18px;
   color: var(--av-ink);
 }
-.settings__intro {
+.settings__intro,
+.settings__confirm-text {
   margin: 0;
   color: var(--av-text);
 }
