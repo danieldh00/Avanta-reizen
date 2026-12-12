@@ -117,6 +117,11 @@ if $containers; then
       sh -c "! docker compose exec -T $service sh -c 'touch /smoke-test' >/dev/null 2>&1"
   done
 
+  # A one-off artisan command in the running api container (as the host tasks do) only reaches the database through
+  # avanta-entrypoint, which turns the *_FILE secrets into environment variables; plain `exec` skips it.
+  expect "api: artisan via exec + avanta-entrypoint reaches the database" \
+    sh -c "docker compose exec -T api avanta-entrypoint php artisan migrate:status >/dev/null 2>&1"
+
   # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart
   # from the real variants.
   docker compose exec -T api sh -c 'mkdir -p "$MEDIA_ROOT/_smoke-test" && printf "RIFF0000WEBP" > "$MEDIA_ROOT/_smoke-test/smoke-320.webp" \
