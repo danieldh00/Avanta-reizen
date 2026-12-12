@@ -29,9 +29,9 @@ class PaymentsServiceProvider extends ServiceProvider
             ->timezone('Europe/Amsterdam')
             ->withoutOverlapping());
         RateLimiter::for('payments', fn (Request $request): Limit => Limit::perMinute(120)->by($this->userKey($request)));
-        // An export reads up to 5,000 bookings: ten per ten minutes per user.
         // A reminder sends a mail: at most twenty per ten minutes per user.
         RateLimiter::for('payments-remind', fn (Request $request): Limit => Limit::perMinutes(10, 20)->by($this->userKey($request)));
+        // An export reads up to 5,000 bookings: ten per ten minutes per user.
         RateLimiter::for('payments-export', fn (Request $request): Limit => Limit::perMinutes(10, 10)->by($this->userKey($request)));
         // Public payment pages: per visitor (the real address through the site token, see VisitorAddress).
         RateLimiter::for('public-pay', fn (Request $request): Limit => Limit::perMinute(60)->by(VisitorAddress::of($request)));
