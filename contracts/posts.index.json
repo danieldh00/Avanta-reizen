@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "3c2d1e0f-5a4b-4c3d-8e2f-1a0b9c8d7e6f",
+      "slug": "terug-van-noorwegen",
+      "title": "Terug van Noorwegen",
+      "published": true,
+      "scheduled": false,
+      "featured": false,
+      "has_draft": false,
+      "post_date": "2026-12-01T09:30:00+00:00",
+      "updated_at": "2026-12-12T09:00:00+00:00"
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "total": 1
+}

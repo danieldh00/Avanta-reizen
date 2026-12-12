@@ -17,6 +17,7 @@ import {
   postTermListSchema,
 } from '../cms';
 import { pageListSchema } from '../pages';
+import { postListSchema } from '../posts';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -41,6 +42,7 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'cms.post-terms.show': postTermDetailSchema,
   'identity.user': sessionUserSchema,
   'pages.index': pageListSchema,
+  'posts.index': postListSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };
