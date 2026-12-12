@@ -131,7 +131,7 @@ class MigrationConventionsTest extends TestCase
     {
         $file = dirname(__DIR__, 3).'/docs/omzetting/migratienummers.md';
         $text = is_file($file) ? (string) file_get_contents($file) : '';
-        preg_match_all('/^\|\s*(\d{4})\s*[–-]\s*(\d{4})\s*\|/m', $text, $matches, PREG_SET_ORDER);
+        preg_match_all('/^\|\s*(\d{4})\s*(?:–|-)\s*(\d{4})\s*\|/m', $text, $matches, PREG_SET_ORDER);
 
         return array_map(fn (array $match): array => [(int) $match[1], (int) $match[2]], $matches);
     }
