@@ -33,10 +33,7 @@ test('accounting sees who has to pay and opens the payments of a booking', async
   await expectNoHorizontalScroll(page);
 
   await page.goto('/app/betalingen');
-  await page
-    .getByRole('group', { name: 'Weergave' })
-    .getByRole('button', { name: 'Alle aanmeldingen' })
-    .click();
+  await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Alle aanmeldingen' }).click();
   await expect(page.getByText('Sanne Testboeking').filter({ visible: true }).first()).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
