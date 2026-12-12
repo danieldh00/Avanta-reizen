@@ -85,4 +85,13 @@ class Post extends Model
     {
         return self::publicPath($this->slug);
     }
+
+    /**
+     * A scheduled post is not visible before its date, so an old redirect on its address keeps working until then;
+     * from that date the site serves the post itself before looking at redirects (public routes, 2.A9).
+     */
+    public function isOnPublicSite(): bool
+    {
+        return $this->published && ! $this->isScheduled();
+    }
 }

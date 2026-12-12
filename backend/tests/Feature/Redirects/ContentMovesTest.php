@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Redirects;
 
+use App\Domains\Blog\Post;
 use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
@@ -93,6 +94,23 @@ class ContentMovesTest extends TestCase
         $again->published = true;
         $again->save();
         $this->assertSame(['/reis-categorie/kampeerreis/' => '/reis-categorie/kampeerreizen/'], self::redirects());
+    }
+
+    public function test_a_scheduled_post_keeps_the_redirect_of_its_address_until_it_is_visible(): void
+    {
+        app(RedirectRegistry::class)->recordMove('/zomerkamp/', '/blog/', 'Blogbericht verwijderd', null);
+        $scheduled = new Post(['slug' => 'zomerkamp', 'title' => 'Zomerkamp']);
+        $scheduled->published = true;
+        $scheduled->published_at = now()->addWeek();
+        $scheduled->save();
+        $this->assertSame(['/zomerkamp/' => '/blog/'], self::redirects());
+
+        $scheduled->published_at = now()->subMinute();
+        $scheduled->published = false;
+        $scheduled->save();
+        $scheduled->published = true;
+        $scheduled->save();
+        $this->assertSame([], self::redirects());
     }
 
     public function test_chains_stay_short_and_a_move_back_never_loops(): void
