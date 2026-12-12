@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.1 — 2026-12-12 — Bewaartermijnen en nachtelijke opschoonronde in de nieuwe stack (fase 3.2)
+
+- Instellingen > Bewaartermijnen in het nieuwe CRM: de AVG-termijnen, wat een ronde nu zou opruimen, de laatste rondes en een knop "Nu opschonen".
+
+- `backend/app/Domains/Retention`: `RetentionRule` en `RetentionRules` (domeinen registreren hun regels),
+  `RetentionRunner` (cache-lock, aantallen per regel, laatste 100 rondes), `retention:run --if-enabled` elke nacht om
+  03:15; regels voor verlopen sessies, verlopen account-links en het auditlog; `Domains/Queue/FailedJobsRule`
+  vervangt de losse `queue:prune-failed`. API `GET /api/bewaartermijnen` en `POST /api/bewaartermijnen/opschonen`
+  (recht `systeem`, audit). Instellingengroep `bewaartermijnen` met de AVG-termijnen van de huidige app.
+- Migratie `0016_create_retention_runs_table`.
+- `frontend`: `RetentionPanel` onder Instellingen > Bewaartermijnen.
+
 ## 1.4.0 — 2026-12-12 — Nieuw CRM haalt de gegevens van het scherm al op tijdens het laden
 
 - Bij openen of verversen (F5) van een scherm in het nieuwe CRM komen de gegevens eerder binnen. Op een telefoon is verversen ongeveer een kwart sneller.
