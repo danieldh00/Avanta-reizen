@@ -17,7 +17,6 @@ Route::middleware(['auth:sanctum', 'can:infobrief'])
             Route::get('/{infobrief}', [InfobriefController::class, 'show'])->whereUuid('infobrief')->name('show');
             Route::patch('/{infobrief}', [InfobriefController::class, 'update'])->whereUuid('infobrief')->name('update');
             Route::delete('/{infobrief}', [InfobriefController::class, 'destroy'])->whereUuid('infobrief')->name('destroy');
-            Route::get('/{infobrief}/voorbeeld', [InfobriefActionsController::class, 'preview'])->whereUuid('infobrief')->name('preview');
             Route::post('/{infobrief}/opnieuw', [InfobriefActionsController::class, 'retry'])->whereUuid('infobrief')->name('retry');
         });
         Route::middleware('throttle:infobrief-mail')->group(function (): void {

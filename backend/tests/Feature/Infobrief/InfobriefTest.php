@@ -12,6 +12,7 @@ use App\Domains\Infobrief\InfobriefNotification;
 use App\Domains\Infobrief\InfobriefRecipient;
 use App\Domains\Infobrief\InfobriefSender;
 use App\Domains\Infobrief\InfobriefStatus;
+use App\Domains\Infobrief\RecipientRole;
 use App\Domains\Infobrief\RecipientStatus;
 use App\Domains\Infobrief\SendInfobriefMail;
 use App\Domains\Persons\PersonBlock;
@@ -229,17 +230,18 @@ class InfobriefTest extends BookingsTestCase
         Notification::assertNothingSent();
     }
 
-    public function test_the_preview_shows_the_mail_with_the_formatted_text(): void
+    public function test_the_mail_holds_the_formatted_text_with_absolute_links(): void
     {
         $trip = $this->trip('Noorwegen', '2999-07-01');
         $infobrief = $this->draft($trip, ['body_html' => '<p>Neem een <strong>slaapzak</strong> mee.</p><p><a href="/reis/noorwegen/">Meer</a></p>']);
-        $html = $this->api($this->office(), 'GET', '/api/infobrieven/'.$infobrief->id.'/voorbeeld')->assertOk()
-            ->assertJsonPath('subject', 'Praktische informatie')->getContent();
-        $decoded = json_decode((string) $html, true);
-        $this->assertIsArray($decoded);
-        $html = is_string($decoded['html'] ?? null) ? $decoded['html'] : '';
+        $mail = app(InfobriefSender::class)->notification($infobrief, RecipientRole::Guardian, 'Anne')->toMail(new AnonymousNotifiable);
+        $html = (string) $mail->render();
+
+        $this->assertSame('Praktische informatie', $mail->subject);
         $this->assertMatchesRegularExpression('#<strong[^>]*>slaapzak</strong>#', $html);
         $this->assertStringContainsString('Noorwegen', $html);
+        $this->assertStringContainsString('1 juli 2999', $html);
+        $this->assertStringContainsString('ouder of voogd van Anne', $html);
         $this->assertStringContainsString('href="https://www.avantareizen.nl/reis/noorwegen/"', $html);
         $this->assertStringNotContainsString('&lt;p&gt;', $html);
     }

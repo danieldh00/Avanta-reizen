@@ -16,6 +16,7 @@ import {
   postTermDetailSchema,
   postTermListSchema,
 } from '../cms';
+import { infobriefListSchema, infobriefSchema } from '../infobrief';
 import { overviewSchema } from '../overview';
 import { pageListSchema } from '../pages';
 import { participantListsSchema } from '../participant-lists';
@@ -46,6 +47,8 @@ const CONTRACTS: Record<string, z.core.$ZodType> = {
   'cms.post-terms.index': postTermListSchema,
   'cms.post-terms.show': postTermDetailSchema,
   'identity.user': sessionUserSchema,
+  'infobrief.index': infobriefListSchema,
+  'infobrief.show': infobriefSchema,
   'overview.show': overviewSchema,
   'pages.index': pageListSchema,
   'participant-lists.index': participantListsSchema,

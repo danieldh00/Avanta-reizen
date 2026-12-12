@@ -8,28 +8,15 @@ use App\Domains\Mail\MailHostRejected;
 use App\Domains\Mail\SettingsTransport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Notifications\AnonymousNotifiable;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * The actions on one infobrief: preview, test mail to yourself, send and retry. Sending asks for `confirm=true`, so
+ * The actions on one infobrief: test mail to yourself, send and retry. Sending asks for `confirm=true`, so
  * a stray request cannot mail a hundred people; it works once (a second send is a 409).
  */
 class InfobriefActionsController
 {
     public function __construct(private readonly InfobriefSender $sender, private readonly AuditLog $audit) {}
-
-    /**
-     * GET /api/infobrieven/{infobrief}/voorbeeld: the mail as a participant gets it (subject and HTML for a frame).
-     */
-    public function preview(string $infobrief): JsonResponse
-    {
-        $model = Infobrief::query()->findOrFail($infobrief);
-        $notification = $this->sender->notification($model, RecipientRole::Participant, 'Anna', false);
-        $mail = $notification->toMail(new AnonymousNotifiable);
-
-        return response()->json(['subject' => $model->subject, 'html' => (string) $mail->render()]);
-    }
 
     /**
      * POST /api/infobrieven/{infobrief}/testmail: to the address of the user only, with "[Test]" in the subject.
