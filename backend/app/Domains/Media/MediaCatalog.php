@@ -70,4 +70,27 @@ final class MediaCatalog
 
         return $tiles;
     }
+
+    /**
+     * The photos for the public site, keyed by id: alt text, caption, size and the URL per width (for srcset). Only
+     * processed photos; a missing or unfinished photo is left out, so the site shows no broken image.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{alt: string, caption: string, width: int|null, height: int|null, variants: array<int, string>}>
+     */
+    public function publicImages(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, fn (string $id): bool => $id !== '')));
+        if ($ids === []) {
+            return [];
+        }
+        $images = [];
+        foreach (Media::query()->whereKey($ids)->where('status', MediaStatus::Ready->value)
+            ->get(['id', 'alt_text', 'caption', 'width', 'height', 'variants']) as $photo) {
+            $images[$photo->id] = ['alt' => $photo->alt_text, 'caption' => $photo->caption, 'width' => $photo->width,
+                'height' => $photo->height, 'variants' => $photo->variantUrls()];
+        }
+
+        return $images;
+    }
 }
