@@ -42,4 +42,21 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expect(page.getByText('Vul een Nederlandse postcode in, bijvoorbeeld 4331 AB.')).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Same login: E-mail > Mailserver with the test mail, then Beheer > Wachtrij. Without a mail server the test mail
+  // says what to fill in; nothing is sent.
+  await page.goto('/app/beheer/instellingen/e-mail/mailserver');
+  await expect(page.getByRole('heading', { name: 'E-mail: Mailserver' })).toBeVisible();
+  await page.getByRole('button', { name: 'Testmail versturen' }).click();
+  await expect(
+    page.getByText('Vul eerst de mailserver en het e-mailadres van de afzender in en sla ze op.'),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  await page.goto('/app/beheer/wachtrij');
+  await expect(page.getByRole('heading', { name: 'Wachtrij' })).toBeVisible();
+  await expect(page.getByText(/wachtend · \d+ mislukt/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });

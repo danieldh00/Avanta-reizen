@@ -10,6 +10,7 @@ import {
   type SettingValue,
 } from '@/api/settings';
 import { ApiValidationError } from '@/api/errors';
+import TestMailForm from './TestMailForm.vue';
 import {
   ErrorState,
   LoadingState,
@@ -122,6 +123,7 @@ async function save(values: Record<string, SettingValue>, clear: string[]): Prom
         <p v-if="section.section.intro" class="settings__intro">{{ section.section.intro }}</p>
         <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
         <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="save" />
+        <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
       </template>
     </section>
   </div>
