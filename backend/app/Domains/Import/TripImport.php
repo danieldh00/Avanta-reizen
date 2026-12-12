@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Domains\Import;
+
+use App\Domains\Trips\Trip;
+use App\Domains\Trips\TripGallery;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Trips (reizen) from the old site: facts, prices, text, guide, trip types and countries, header and card photo and
+ * the gallery. A trip without a departure date is skipped (the new table demands one); a trip is published only when
+ * its guide is known (every published trip has exactly one guide).
+ */
+final class TripImport
+{
+    private const KIND = 'reis';
+
+    private const MAX_GALLERY = 40;
+
+    private const MAX_CENTS = 100_000_000;
+
+    public function __construct(private readonly ImportContext $context) {}
+
+    /**
+     * @param  list<array<string, mixed>>  $trips  parsed trips (WordPressPages::trip)
+     * @param  array<int|string, string>  $guideIds  new guide id per old slug or old post id
+     * @param  array<string, string>  $categoryIds  new category id per old slug
+     * @param  array<string, array{slug: string, is_new: bool, image: string|null}>  $teasers  teaser per trip slug
+     */
+    public function run(array $trips, array $guideIds, array $categoryIds, array $teasers): void
+    {
+        foreach ($trips as $trip) {
+            /** @var array{legacy_id: int|null, slug: string, title: string, tagline: string, header_image: string|null, og_image: string|null, body_html: string, trip_code: string|null, departure_date: string|null, duration_label: string, duration_days: int|null, price_cents: int|null, old_price_cents: int|null, offer_until: string|null, extra_costs_cents: int|null, destinations: list<string>, types: list<string>, guide_slug: string|null, guaranteed: bool, fully_booked: bool, status_label: string, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}} $trip */
+            $this->store($trip, $guideIds, $categoryIds, $teasers[$trip['slug']] ?? null);
+        }
+    }
+
+    /**
+     * @param  array{legacy_id: int|null, slug: string, title: string, tagline: string, header_image: string|null, og_image: string|null, body_html: string, trip_code: string|null, departure_date: string|null, duration_label: string, duration_days: int|null, price_cents: int|null, old_price_cents: int|null, offer_until: string|null, extra_costs_cents: int|null, destinations: list<string>, types: list<string>, guide_slug: string|null, guaranteed: bool, fully_booked: bool, status_label: string, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}}  $trip
+     * @param  array<int|string, string>  $guideIds
+     * @param  array<string, string>  $categoryIds
+     * @param  array{slug: string, is_new: bool, image: string|null}|null  $teaser
+     */
+    private function store(array $trip, array $guideIds, array $categoryIds, ?array $teaser): void
+    {
+        $slug = ImportText::slug($trip['slug']);
+        if ($slug === '' || $trip['title'] === '' || $trip['departure_date'] === null) {
+            $this->context->report->count(self::KIND, 'overgeslagen');
+            $this->context->report->warn("Reis zonder titel of vertrekdatum overgeslagen: {$trip['slug']}");
+
+            return;
+        }
+        if ($trip['guide_slug'] !== null && ! isset($guideIds[$trip['guide_slug']])) {
+            $this->context->report->warn("Reisleider van reis {$trip['slug']} niet gevonden ({$trip['guide_slug']}); de reis blijft offline.");
+        }
+        $existing = $this->context->find(Trip::query(), 'legacy_post', $trip['legacy_id'], 'slug', $slug);
+        $outcome = $this->context->outcome($existing, $existing?->legacy_post !== null);
+        $this->context->report->count(self::KIND, $outcome);
+        if ($outcome === 'bestaat al') {
+            return;
+        }
+        // Photos and HTML first (also in a dry run, so it counts the photos); the rows are written in one go.
+        $guideId = $trip['guide_slug'] === null ? null : ($guideIds[$trip['guide_slug']] ?? null);
+        $values = [
+            'legacy_post' => $trip['legacy_id'],
+            'slug' => $existing === null ? $slug : $existing->slug,
+            'title' => mb_substr($trip['title'], 0, 200),
+            'trip_code' => $trip['trip_code'] === null ? null : mb_substr($trip['trip_code'], 0, 40),
+            'tagline' => mb_substr($trip['tagline'], 0, 300),
+            'summary' => ImportText::summary($trip['body_html']),
+            'body_html' => $this->context->html->clean($trip['body_html']),
+            'departure_date' => $trip['departure_date'],
+            'duration_label' => mb_substr($trip['duration_label'], 0, 60),
+            'duration_days' => $trip['duration_days'] !== null && $trip['duration_days'] >= 1 && $trip['duration_days'] <= 366 ? $trip['duration_days'] : null,
+            'price_cents' => self::cents($trip['price_cents']),
+            'old_price_cents' => self::cents($trip['old_price_cents']),
+            'offer_until' => $trip['offer_until'],
+            'extra_costs_cents' => self::cents($trip['extra_costs_cents']),
+            'status_label' => $trip['status_label'],
+            'guaranteed' => $trip['guaranteed'],
+            'fully_booked' => $trip['fully_booked'],
+            'is_new' => $teaser['is_new'] ?? false,
+            'guide_id' => $guideId,
+            'hero_media_id' => $this->context->photos->id($trip['header_image']),
+            'card_media_id' => $this->context->photos->id($teaser['image'] ?? $trip['gallery']['images'][0]['url'] ?? $trip['og_image']),
+            'gallery_title' => mb_substr($trip['gallery']['title'], 0, 120),
+            'gallery_subtitle' => mb_substr($trip['gallery']['subtitle'], 0, 200),
+            'published' => $guideId !== null,
+        ];
+        $categories = array_values(array_unique(array_filter(array_map(
+            fn (string $slug): ?string => $categoryIds[$slug] ?? null, [...$trip['destinations'], ...$trip['types']]))));
+        $gallery = [];
+        foreach (array_slice($trip['gallery']['images'], 0, self::MAX_GALLERY) as $image) {
+            $id = $this->context->photos->id($image['url'], $image['alt']);
+            if ($id !== null && ! in_array($id, $gallery, true)) {
+                $gallery[] = $id;
+            }
+        }
+        if ($this->context->dryRun) {
+            return;
+        }
+
+        DB::transaction(function () use ($existing, $values, $categories, $gallery): void {
+            $row = $existing ?? new Trip;
+            $row->forceFill($values)->save();
+            $this->replaceCategories($row->id, $categories);
+            TripGallery::replace($row->id, $gallery);
+        });
+    }
+
+    /**
+     * @param  list<string>  $categoryIds
+     */
+    private function replaceCategories(string $tripId, array $categoryIds): void
+    {
+        DB::table('trip_category_links')->where('trip_id', $tripId)->delete();
+        DB::table('trip_category_links')->insert(array_map(fn (string $id): array => ['trip_id' => $tripId, 'category_id' => $id], $categoryIds));
+    }
+
+    private static function cents(?int $cents): ?int
+    {
+        return $cents !== null && $cents >= 0 && $cents <= self::MAX_CENTS ? $cents : null;
+    }
+}

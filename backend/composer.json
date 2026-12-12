@@ -11,6 +11,8 @@
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.5",
         "openspout/openspout": "^5.3",
+        "symfony/css-selector": "^7.4",
+        "symfony/dom-crawler": "^7.4",
         "symfony/html-sanitizer": "^7.4"
     },
     "require-dev": {

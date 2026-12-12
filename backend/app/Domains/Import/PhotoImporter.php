@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Domains\Import;
+
+use App\Domains\Media\Media;
+use App\Domains\Media\MediaSource;
+use App\Domains\Media\MediaStatus;
+use App\Domains\Media\ProcessUploadJob;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Brings the photos of the old site into the photo library: a photo already imported (same legacy_url) is reused, a
+ * new one is downloaded and gets its WebP variants right away (the upload job, run in this process). In a dry run
+ * nothing is downloaded; the photos are only counted. With --without-photos new photos are skipped.
+ */
+class PhotoImporter
+{
+    /** @var array<string, string|null> media id (or null) per address, for this run */
+    private array $seen = [];
+
+    /**
+     * @param  bool  $skipNew  only reuse photos imported before; download nothing (--without-photos)
+     */
+    public function __construct(
+        private readonly WordPressSite $site,
+        private readonly ImportReport $report,
+        private readonly bool $dryRun,
+        private readonly bool $skipNew = false,
+    ) {}
+
+    /**
+     * The library id for a photo of the old site, or null (no photo of the site, not usable, or a dry run).
+     */
+    public function id(?string $url, string $alt = ''): ?string
+    {
+        $url = $this->absolute($url);
+        if ($url === null) {
+            return null;
+        }
+        if (array_key_exists($url, $this->seen)) {
+            return $this->seen[$url];
+        }
+        $existing = Media::query()->where('legacy_url', $url)->first(['id', 'status']);
+        if ($existing !== null) {
+            $this->report->count('foto', 'bestaat al');
+
+            return $this->seen[$url] = $existing->status === MediaStatus::Ready ? $existing->id : null;
+        }
+        if ($this->dryRun || $this->skipNew) {
+            $this->report->count('foto', $this->dryRun ? 'nieuw' : 'overgeslagen');
+
+            return $this->seen[$url] = null;
+        }
+
+        return $this->seen[$url] = $this->download($url, $alt);
+    }
+
+    /**
+     * The address of a photo for use inside imported HTML (the largest variant up to 1600 px), or null.
+     */
+    public function inlineUrl(?string $url, string $alt = ''): ?string
+    {
+        $id = $this->id($url, $alt);
+        $media = $id === null ? null : Media::query()->find($id, ['id', 'variants']);
+        if ($media === null) {
+            return null;
+        }
+        $chosen = null;
+        foreach ($media->variantUrls() as $width => $variantUrl) {
+            if ($chosen === null || $width <= 1600) {
+                $chosen = $variantUrl;
+            }
+        }
+
+        return $chosen;
+    }
+
+    /** The absolute address of a photo in the uploads of the site, or null for anything else. */
+    private function absolute(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            $url = $this->site->url($url);
+        }
+
+        return $this->site->owns($url) && str_starts_with((string) parse_url($url, PHP_URL_PATH), '/app/uploads/') ? $url : null;
+    }
+
+    private function download(string $url, string $alt): ?string
+    {
+        $bytes = $this->site->photo($url);
+        if ($bytes === null) {
+            $this->report->count('foto', 'mislukt');
+            $this->report->warn("Foto niet op te halen: {$url}");
+
+            return null;
+        }
+        $media = new Media([
+            'title' => Str::limit(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_FILENAME), 120, ''),
+            'alt_text' => Str::limit($alt, 300, ''),
+        ]);
+        $media->id = (string) Str::uuid7();
+        $media->source = MediaSource::Import;
+        $media->status = MediaStatus::Processing;
+        $media->legacy_url = $url;
+        $media->save();
+        Storage::disk(Media::INCOMING_DISK)->put($media->id, $bytes);
+        ProcessUploadJob::dispatchSync($media->id, $media->id);
+
+        if ($media->refresh()->status !== MediaStatus::Ready) {
+            $this->report->count('foto', 'mislukt');
+            $this->report->warn("Foto niet bruikbaar (te klein of geen jpg/png/webp): {$url}");
+
+            return null;
+        }
+        $this->report->count('foto', 'nieuw');
+
+        return $media->id;
+    }
+}
