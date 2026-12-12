@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Domains\Trips;
+
+/**
+ * Read-only overview of trips for other domains (bookings, participants): chosen fields only, never the model.
+ */
+final class TripDirectory
+{
+    /**
+     * Short descriptions of the given trips, keyed by id; an unknown id is left out.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{id: string, title: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, guide_id: string|null}>
+     */
+    public function summariesFor(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $summaries = [];
+        $trips = Trip::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'title', 'trip_code', 'departure_date',
+            'duration_days', 'capacity', 'fully_booked', 'price_cents', 'deposit_cents', 'guide_id']);
+        foreach ($trips as $trip) {
+            $summaries[$trip->id] = [
+                'id' => $trip->id,
+                'title' => $trip->title,
+                'code' => $trip->trip_code,
+                'departure_date' => $trip->departure_date->format('Y-m-d'),
+                'duration_days' => $trip->duration_days,
+                'capacity' => $trip->capacity,
+                'fully_booked' => $trip->fully_booked,
+                'price_cents' => $trip->price_cents,
+                'deposit_cents' => $trip->deposit_cents,
+                'guide_id' => $trip->guide_id,
+            ];
+        }
+
+        return $summaries;
+    }
+
+    /**
+     * The ids of the trips led by this guide, for the scope of a guide's own trips.
+     *
+     * @return list<string>
+     */
+    public function idsGuidedBy(string $guideId): array
+    {
+        $ids = [];
+        foreach (Trip::query()->where('guide_id', $guideId)->orderBy('departure_date')->pluck('id') as $id) {
+            if (is_string($id)) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+}

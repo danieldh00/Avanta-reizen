@@ -10,9 +10,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * POST /api/reistypes-en-landen/{category}/samenvoegen ({"target_id": uuid}): merges a duplicate into another
- * category of the same kind. The photos of the source move to the target and the source is deleted. Another kind
- * is refused, so photos of a country never end up on a travel type. Trips and the 301 from the old address follow
- * once those tables exist (packages 2.A5 and 2.A7).
+ * category of the same kind. The photos and trips of the source move to the target and the source is deleted.
+ * Another kind is refused, so photos of a country never end up on a travel type. The 301 from the old address
+ * follows in 2.A7.
  */
 class MergeCategoryController
 {
@@ -43,6 +43,11 @@ class MergeCategoryController
                 'INSERT INTO media_countries (media_id, category_id) SELECT media_id, ? FROM media_countries WHERE category_id = ? ON CONFLICT DO NOTHING',
                 [$target->id, $source->id],
             );
+            DB::statement(
+                'INSERT INTO trip_category_links (trip_id, category_id) SELECT trip_id, ? FROM trip_category_links WHERE category_id = ? ON CONFLICT DO NOTHING',
+                [$target->id, $source->id],
+            );
+            DB::table('trip_category_links')->where('category_id', $source->id)->delete();
             $audit->record('trip_category.merged', is_string($userId) ? $userId : null, $target, ['source' => $source->slug]);
             $source->delete();
 
