@@ -5,10 +5,12 @@ namespace App\Domains\Blog;
 use App\Domains\Identity\UserDirectory;
 use App\Domains\Media\MediaCatalog;
 use App\Domains\Pages\Blocks\BlockValidator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The JSON shape of a blog post for the CRM: the editable state, status, categories and tags, versions and small
- * tiles of every photo the state uses.
+ * tiles of every photo the state uses. `term_choices` lists every category and tag (a few dozen), so the screen can
+ * offer them without a call to the categories screen.
  */
 final class PostPresenter
 {
@@ -62,6 +64,24 @@ final class PostPresenter
                 'published_by' => $names[$revision->published_by ?? ''] ?? null,
                 'published_at' => $revision->published_at->toIso8601String(),
             ])->all(),
+            'term_choices' => self::termChoices(),
         ];
+    }
+
+    /**
+     * All blog categories and tags: categories first, each in the order of the site.
+     *
+     * @return list<array{id: string, kind: string, name: string}>
+     */
+    private static function termChoices(): array
+    {
+        $choices = [];
+        foreach (DB::table('post_terms')->orderBy('kind')->orderBy('sort_order')->orderBy('name')->get(['id', 'kind', 'name']) as $term) {
+            if (is_string($term->id ?? null) && is_string($term->kind ?? null) && is_string($term->name ?? null)) {
+                $choices[] = ['id' => $term->id, 'kind' => $term->kind, 'name' => $term->name];
+            }
+        }
+
+        return $choices;
     }
 }

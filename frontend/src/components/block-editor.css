@@ -6,6 +6,7 @@
   gap: 0.75rem;
 }
 .block-editor__title {
+  margin: 0;
   font-size: 1rem;
 }
 .block-editor__list {
@@ -55,8 +56,13 @@
 }
 .block-editor__help,
 .block-editor__none {
+  margin: 0;
   color: var(--av-muted);
   font-size: 14px;
+}
+.block-editor__error,
+.block-field__error {
+  margin: 0;
 }
 .block-editor__error {
   color: var(--av-danger);
@@ -67,6 +73,7 @@
   gap: 0.75rem;
 }
 .block-field__repeat-title {
+  margin: 0;
   font-size: 0.95rem;
 }
 .block-field__row {

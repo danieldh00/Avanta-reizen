@@ -8,6 +8,7 @@ import { captchaStatusSchema } from '../captcha';
 import { goLiveSchema } from '../golive';
 import { hostTasksSchema } from '../host-tasks';
 import { pageListSchema } from '../pages';
+import { postListSchema } from '../posts';
 import { statusSchema } from '../system';
 import { userListSchema } from '../users';
 
@@ -23,6 +24,7 @@ const CONTRACTS: Record<string, z.ZodType> = {
   'host-tasks.index': hostTasksSchema,
   'identity.user': sessionUserSchema,
   'pages.index': pageListSchema,
+  'posts.index': postListSchema,
   'system.status': statusSchema,
   'users.index': userListSchema,
 };

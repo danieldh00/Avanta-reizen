@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\ApiContract;
 use Tests\TestCase;
 
 /**
@@ -202,7 +203,10 @@ class PostsApiTest extends TestCase
         $as = $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN);
 
         $as->patchJson(self::URL.'/'.$first.'/kenmerken', ['term_ids' => [$category, $tag]])->assertOk()
-            ->assertJsonCount(2, 'term_ids');
+            ->assertJsonCount(2, 'term_ids')->assertJsonPath('term_choices', [
+                ['id' => $category, 'kind' => 'categorie', 'name' => 'Reisverslagen'],
+                ['id' => $tag, 'kind' => 'tag', 'name' => 'Kamperen'],
+            ]);
         $as->patchJson(self::URL.'/'.$first.'/kenmerken', ['term_ids' => [$tag, $category]])->assertOk();
         $as->patchJson(self::URL.'/'.$first.'/kenmerken', ['term_ids' => [(string) Str::uuid()]])->assertUnprocessable()->assertJsonValidationErrors('term_ids');
         $as->patchJson(self::URL.'/'.$first.'/kenmerken', ['term_ids' => ['geen-id']])->assertUnprocessable();
@@ -237,7 +241,7 @@ class PostsApiTest extends TestCase
         $as->getJson(self::URL.'/'.$imported->id)->assertOk()->assertJsonPath('state.blocks.0.data.html', '<p>Uit de import</p>');
         $as->patchJson(self::URL.'/'.$imported->id.'/online', ['online' => true])->assertOk()->assertJsonPath('published', true);
         $as->getJson(self::URL.'?status=offline')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.slug', 'noorwegen');
-        $as->getJson(self::URL.'?zoek=oud')->assertOk()->assertJsonCount(1, 'items');
+        ApiContract::assertMatches($as->getJson(self::URL.'?zoek=oud')->assertOk()->assertJsonCount(1, 'items'), 'posts.index');
 
         $as->patchJson(self::URL.'/'.$id.'/kenmerken', ['term_ids' => [self::term('tag', 'kamperen')]])->assertOk();
         $as->deleteJson(self::URL.'/'.$id)->assertNoContent();
