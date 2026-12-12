@@ -39,10 +39,10 @@ Structuurcheck M0: klaar zijn M0-01 hersteltest (#213; de kopie buiten de server
 Daniël 12-12), M0-02 (1.1), M0-03 (3.6), M0-04 (#203), M0-05 API-contract (voorbeeldantwoorden in `contracts/`,
 gecontroleerd door backend en SPA; verplicht voor nieuwe routes via `/nieuwe-route`), M0-07 foutregistratie in de SPA
 (#215), M0-10, M0-11, M0-12 en M0-14 (#211). Nog: M0-06 (e2e per scherm), M0-08 (bewaking, fase 3.3) en M0-09
-(wachtrijtabellen, migratie 0015 in fase 3.1) gaan mee met de pakketten die ze brengen. 
+(wachtrijtabellen, migratie 0013 in fase 3.1) gaan mee met de pakketten die ze brengen.
 
-Migraties: 0001–0011 staan op main. Uitgegeven: 0012 reizen (inhoud-thread), 0013 aanmeldingen en `users.guide_id`
-(mensen-thread), 0014 FAQ, menu's en lijstpagina's (CMS-thread), 0015 wachtrijtabellen (achtergrondtaken-thread). Eén
+Migraties: 0001–0011 staan op main. Uitgegeven: 0012 reizen (inhoud-thread), 0013 wachtrijtabellen (achtergrondtaken-thread),
+0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en lijstpagina's (CMS-thread). Eén
 migratie-PR tegelijk, in die volgorde; een nummer altijd via de kernthread.
 
 ## Snelheid (gemeten per fase)
