@@ -328,4 +328,83 @@ final class WordPressPages
 
         return $tags;
     }
+
+    /**
+     * The fixed parts of the homepage: slider, section titles, inspiration slides and the "over Avanta" block. Links and
+     * photos keep the addresses of the old site; the import turns them into paths and library photos.
+     *
+     * @return array{slides: list<array{pretitle: string, title: string, button: string, href: string, image: string|null, video: string}>,
+     *     sections: array{lastMinutes: array{title: string, subtitle: string, button: string}, types: array{title: string, subtitle: string, button: string}, destinations: array{title: string, subtitle: string, button: string}, blog: array{title: string, subtitle: string, button: string}},
+     *     inspiration: list<array{title: string, text: string, image: string|null}>,
+     *     about: array{title: string, text: string, linkLabel: string, href: string, image: string|null}}
+     */
+    public static function home(string $html): array
+    {
+        $page = new WordPressPage($html);
+        $section = function (string $selector) use ($page): array {
+            $node = $page->root->filter($selector);
+            if ($node->count() === 0) {
+                return ['title' => '', 'subtitle' => '', 'button' => ''];
+            }
+            $within = $node->first();
+
+            return [
+                'title' => $page->text('.section__title', $within),
+                'subtitle' => $page->text('.section__subtitle', $within),
+                'button' => $page->text('.section__footer .btn', $within),
+            ];
+        };
+        $slides = [];
+        foreach ($page->root->filter('.homepage__slides .slide') as $element) {
+            $slide = new Crawler($element);
+            $frame = $page->attr('.slide__video iframe', 'src', $slide) ?? '';
+            $slides[] = [
+                'pretitle' => $page->text('.slide__pretitle', $slide),
+                'title' => $page->text('.slide__title', $slide),
+                'button' => $page->text('.slide__btn', $slide),
+                'href' => $page->attr('.slide__btn', 'href', $slide) ?? '',
+                'image' => ImportText::backgroundUrl($page->attr('.slide__image', 'style', $slide)),
+                'video' => preg_match('~/embed/([A-Za-z0-9_-]{11})~', $frame, $match) === 1 ? $match[1] : '',
+            ];
+        }
+        $inspiration = [];
+        foreach ($page->root->filter('.homepage__inspiration .slide') as $element) {
+            $slide = new Crawler($element);
+            $inspiration[] = [
+                'title' => $page->text('.slide__title', $slide),
+                'text' => $page->text('.slide__text', $slide),
+                'image' => ImportText::backgroundUrl($page->attr('.slide__figure', 'style', $slide)),
+            ];
+        }
+        $about = $page->root->filter('.homepage__about');
+        $within = $about->count() === 0 ? null : $about->first();
+        $link = $within?->filter('.readon');
+        $content = $within?->filter('.section__content');
+        $text = '';
+        if ($content !== null && $content->count() > 0) {
+            $node = $content->first();
+            foreach ($node->filter('.readon') as $readon) {
+                $readon->parentNode?->removeChild($readon);
+            }
+            $text = ImportText::line($node->text('', false));
+        }
+
+        return [
+            'slides' => $slides,
+            'sections' => [
+                'lastMinutes' => $section('.homepage__last-minutes'),
+                'types' => $section('.homepage__trip-types'),
+                'destinations' => $section('.homepage__popular'),
+                'blog' => $section('.homepage__blog'),
+            ],
+            'inspiration' => $inspiration,
+            'about' => [
+                'title' => $within === null ? '' : $page->text('.section__title', $within),
+                'text' => $text,
+                'linkLabel' => $link !== null && $link->count() > 0 ? ImportText::line($link->first()->text('', false)) : '',
+                'href' => $link !== null && $link->count() > 0 ? trim((string) $link->first()->attr('href')) : '',
+                'image' => $within === null ? null : $page->attr('.about__image img', 'src', $within),
+            ],
+        ];
+    }
 }

@@ -113,4 +113,17 @@ class WordPressSiteRedirectTest extends TestCase
 
         $this->assertSame('ok', $site->page('https://www.example.test/a/pagina/'));
     }
+
+    #[Test]
+    public function only_a_youtube_still_image_may_be_fetched_outside_the_site(): void
+    {
+        Http::fake(['*' => Http::response('x', 200, ['Content-Type' => 'image/jpeg'])]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->assertSame([], $site->posterUrls('te/kort'));
+        $this->assertCount(2, $site->posterUrls('Cs45NTbOzqg'));
+        $this->assertNotNull($site->photo('https://i.ytimg.com/vi/Cs45NTbOzqg/hqdefault.jpg'));
+        $this->assertNull($site->photo('https://i.ytimg.com/andere/pad.jpg'));
+        $this->assertNull($site->photo('https://evil.test/vi/Cs45NTbOzqg/hqdefault.jpg'));
+    }
 }

@@ -44,6 +44,31 @@ class WordPressSite
         return parse_url($url, PHP_URL_SCHEME) === 'https' && strtolower((string) parse_url($url, PHP_URL_HOST)) === $this->host;
     }
 
+    /** Host of the still images of YouTube videos, the only place outside the site a photo is fetched from. */
+    private const POSTER_HOST = 'i.ytimg.com';
+
+    /**
+     * The still image addresses of a YouTube video, best first (empty for anything that is no video id). The slider of
+     * the old homepage has no photo of its own for a video slide.
+     *
+     * @return list<string>
+     */
+    public function posterUrls(string $videoId): array
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{11}$/', $videoId) !== 1) {
+            return [];
+        }
+
+        return array_map(fn (string $name): string => 'https://'.self::POSTER_HOST."/vi/{$videoId}/{$name}.jpg", ['maxresdefault', 'hqdefault']);
+    }
+
+    /** Whether an address may be fetched: on the site itself, or a YouTube still image. */
+    private function mayFetch(string $url): bool
+    {
+        return $this->owns($url) || (parse_url($url, PHP_URL_SCHEME) === 'https' && strtolower((string) parse_url($url, PHP_URL_HOST)) === self::POSTER_HOST
+            && preg_match('~^/vi/[A-Za-z0-9_-]{11}/[a-z]+\.jpg$~', (string) parse_url($url, PHP_URL_PATH)) === 1);
+    }
+
     /** Whether a link points at the site, with or without www and over http or https (for rewriting links). */
     public function linksHere(string $url): bool
     {
@@ -109,7 +134,7 @@ class WordPressSite
      */
     public function photo(string $url): ?string
     {
-        if (! $this->owns($url)) {
+        if (! $this->mayFetch($url)) {
             return null;
         }
         $this->pause();
@@ -160,7 +185,7 @@ class WordPressSite
                 return $response;
             }
             $url = $this->resolve($url, $location);
-            if (! $this->owns($url)) {
+            if (! $this->mayFetch($url)) {
                 throw new RuntimeException('Doorverwijzing buiten de site geweigerd.');
             }
         }

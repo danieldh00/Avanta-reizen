@@ -25,6 +25,8 @@ class BookingCharge extends Model
 
     public const UPDATED_AT = null;
 
+    public const DESCRIPTION_MAX = 200;
+
     protected $table = 'booking_charges';
 
     /** @var list<string> */
