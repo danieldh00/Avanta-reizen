@@ -13,11 +13,11 @@ een PR die alleen dit bestand (en de test) raakt. Regels van de tabel hebben de 
 | Blok | Domein (map in `backend/app/Domains/`) | Stand |
 |---|---|---|
 | 0001–0018 | Kern en alle domeinen tot 12-12 (Identity, Settings, Media, Trips, Guides, Persons, Bookings, Cms, Queue, Retention, Monitoring, Pages/Blog/Redirects) | gebruikt, gesloten |
-| 0019–0029 | Contact en berichten (`Contact`) | vrij; 0019 is voor 2.B5 |
-| 0030–0049 | Kern: Identity, Settings, Audit, System, Users, Account | vrij |
+| 0019–0029 | Contact, berichten en aanmelden, betalingen en Mollie (2.B5–2.B7); 0019 contact_messages, 0020 payments, 0021 online_payments | in gebruik |
+| 0030–0049 | Kern: Identity, Settings, Audit, System, Users, Account; 0030 cache | in gebruik |
 | 0050–0069 | Publieke site en publieke API (`PublicSite`, reisaanbod, zoeken) | vrij |
 | 0070–0089 | WordPress-import (`Import`) | vrij |
-| 0090–0109 | Betalingen en Mollie (`Payments`) | vrij |
+| 0090–0109 | Betalingen en Mollie, vervolg als 0019–0029 vol zit (`Payments`) | vrij |
 | 0110–0129 | Infobrief (`Infobrief`) | vrij |
 | 0130–0149 | Deelnemerslijsten en dashboard (`Lists`, `Dashboard`) | vrij |
 | 0150–0169 | Reizigersaccount (`Traveller`) | vrij |

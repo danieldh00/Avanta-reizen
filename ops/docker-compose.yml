@@ -35,7 +35,7 @@ x-api: &api
     DB_PASSWORD_FILE: /run/secrets/api_db_password
     # Sessions (migration 0002) and the queue (migration 0013, every mail goes through it) live in the database.
     SESSION_DRIVER: ${API_SESSION_DRIVER:-database}
-    CACHE_STORE: ${API_CACHE_STORE:-file}
+    CACHE_STORE: ${API_CACHE_STORE:-database}
     QUEUE_CONNECTION: ${API_QUEUE_CONNECTION:-database}
     # Photo variants of the media library: own volume (served by nginx, in the back-up); uploads waiting for the
     # worker stay in storage/app/media-incoming on the shared storage volume.
