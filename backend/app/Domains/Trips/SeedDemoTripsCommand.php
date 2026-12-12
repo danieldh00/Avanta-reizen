@@ -40,7 +40,7 @@ class SeedDemoTripsCommand extends Command
      */
     private static function trips(): array
     {
-        $today = now('Europe/Amsterdam')->startOfDay();
+        $today = now('Europe/Amsterdam')->startOfDay()->toImmutable();
 
         return [
             ['slug' => 'test-noorwegen', 'title' => 'Testreis Noorwegen', 'trip_code' => 'TEST-NO',

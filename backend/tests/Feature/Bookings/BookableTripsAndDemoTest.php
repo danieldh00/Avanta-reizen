@@ -73,6 +73,8 @@ class BookableTripsAndDemoTest extends BookingsTestCase
         $this->command('trips:demo')->expectsOutput('Reizen aangemaakt: 0')->assertSuccessful();
 
         $this->assertSame(2, Trip::query()->where('slug', 'like', 'test-%')->where('published', false)->count());
+        $today = now('Europe/Amsterdam')->startOfDay()->toImmutable();
+        $this->assertSame($today->addDays(150)->format('Y-m-d'), Trip::query()->where('slug', 'test-schotland')->sole()->departure_date->format('Y-m-d'));
         $this->assertSame(3, Booking::query()->count());
         $confirmed = Booking::query()->where('status', BookingStatus::Confirmed->value)->sole();
         $this->assertNotNull($confirmed->confirmed_at);
