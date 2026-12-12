@@ -53,13 +53,19 @@ class DownloadParticipantListController
         }
         $persons = $reader->read(array_values(array_unique(array_column($rows, 'person_id'))), array_values(array_unique($blocks, SORT_REGULAR)));
 
-        $audit->record('participant_list.exported', $viewer->id, null, ['trip_id' => $trip]);
-        foreach ($requested as $category) {
-            $audit->record('participant_list.exported.'.$category->value, $viewer->id, null, ['trip_id' => $trip]);
-        }
-
         $now = CarbonImmutable::now();
         $path = $workbook->write($summary, $rows, $persons, $requested, $viewer->name, $access->isScoped($viewer), $now);
+        try {
+            $audit->record('participant_list.exported', $viewer->id, null, ['trip_id' => $trip]);
+            foreach ($requested as $category) {
+                $audit->record('participant_list.exported.'.$category->value, $viewer->id, null, ['trip_id' => $trip]);
+            }
+        } catch (\Throwable $failure) {
+            // No audit line, no file with personal data left behind.
+            @unlink($path);
+
+            throw $failure;
+        }
         $base = Str::slug($summary['code'] ?? $summary['title']) ?: 'reis';
 
         return response()->download($path, 'deelnemerslijst-'.Str::limit($base, 60, '').'-'.$now->setTimezone('Europe/Amsterdam')->format('Y-m-d').'.xlsx', [

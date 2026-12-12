@@ -58,7 +58,7 @@ class SearchServiceProvider extends ServiceProvider
         $query->where(function ($where) use ($words): void {
             app(PersonDirectory::class)->whereMatches($where, 'person_id', implode(' ', $words));
             // References are stored in capitals (unique index).
-            $where->orWhere('reference', mb_strtoupper(implode(' ', $words)));
+            $where->orWhereIn('reference', array_map(mb_strtoupper(...), $words));
         });
         $bookings = $query->orderByDesc('created_at')->orderByDesc('id')->limit($limit)->get(['id', 'reference', 'person_id', 'trip_id']);
         $persons = app(PersonDirectory::class)->summariesFor(array_values(array_map(fn (Booking $booking): string => $booking->person_id, $bookings->all())));

@@ -23,7 +23,7 @@ final class BookingDirectory
         }
         $query = Booking::query()->toBase()->where('status', '!=', BookingStatus::Cancelled->value)
             ->whereNull('anonymized_at')
-            ->selectRaw('trip_id, count(*) AS total')->groupBy('trip_id')->limit($limit);
+            ->selectRaw('trip_id, count(*) AS total')->groupBy('trip_id')->orderByRaw('max(created_at) desc')->limit($limit);
         if ($tripIds !== null) {
             $query->whereIn('trip_id', $tripIds);
         }

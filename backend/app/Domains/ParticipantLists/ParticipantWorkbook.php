@@ -14,8 +14,7 @@ use OpenSpout\Writer\XLSX\Writer;
  * The Excel file (.xlsx) of a participant list: sheet "Deelnemers" (one row per booking that is not cancelled, sorted
  * by name) and sheet "Over deze lijst" (trip, moment, maker, included categories, confidentiality note). A trip
  * leader gets the limited list: name, mobile and e-mail (plus categories they may choose).
- */
-/**
+ *
  * @phpstan-import-type BookingRow from BookingDirectory
  */
 final class ParticipantWorkbook
@@ -46,35 +45,43 @@ final class ParticipantWorkbook
         if ($path === false) {
             throw new \RuntimeException('No temporary file for the export.');
         }
-        usort($rows, fn (array $left, array $right): int => $this->sortKey($left, $persons) <=> $this->sortKey($right, $persons));
+        try {
+            usort($rows, fn (array $left, array $right): int => $this->sortKey($left, $persons) <=> $this->sortKey($right, $persons));
 
-        $extra = array_merge(...array_map(fn (ParticipantCategory $category): array => $category->columns(), $categories));
-        $table = [];
-        foreach ($rows as $index => $row) {
-            $table[] = $this->row($index + 1, $row, $persons[$row['person_id']] ?? ['plain' => [], 'blocks' => []], $extra, $limited);
+            $extra = array_merge(...array_map(fn (ParticipantCategory $category): array => $category->columns(), $categories));
+            $table = [];
+            foreach ($rows as $index => $row) {
+                $table[] = $this->row($index + 1, $row, $persons[$row['person_id']] ?? ['plain' => [], 'blocks' => []], $extra, $limited);
+            }
+            $header = array_merge($limited ? self::LIMITED : self::ALL, array_map(fn (array $column): string => $column[0], $extra));
+
+            $bold = (new Style)->withFontBold(true);
+            $writer = new Writer;
+            $writer->openToFile($path);
+            $this->sheet($writer, 'Deelnemers', $bold, [$header, ...$table], true);
+            $this->sheet($writer, 'Over deze lijst', $bold, [
+                ['Onderdeel', 'Waarde'],
+                ['Reis', $trip['title']],
+                ['Reiscode', $trip['code'] ?? ''],
+                ['Vertrek', $this->date($trip['departure_date'])],
+                ['Aantal deelnemers', count($rows)],
+                ['Gemaakt op', $now->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i')],
+                ['Gemaakt door', $madeBy],
+                ['Soort lijst', $limited ? 'Reisleider (naam, mobiel en e-mail)' : 'Volledig'],
+                ['Bijzondere gegevens', $categories === [] ? 'geen' : implode('; ', array_map(fn (ParticipantCategory $category): string => $category->label(), $categories))],
+                ['Let op', $categories === []
+                    ? 'Vertrouwelijk: persoonsgegevens. Niet doorsturen en na de reis verwijderen.'
+                    : 'Vertrouwelijk: deze lijst bevat bijzondere of identiteitsgegevens. Niet doorsturen en na de reis verwijderen.'],
+                ['Niet in de lijst', 'Geannuleerde aanmeldingen'],
+            ], false);
+            $writer->close();
+
+        } catch (\Throwable $failure) {
+            // A half-written file with personal data must not stay in the temp folder.
+            @unlink($path);
+
+            throw $failure;
         }
-        $header = array_merge($limited ? self::LIMITED : self::ALL, array_map(fn (array $column): string => $column[0], $extra));
-
-        $bold = (new Style)->withFontBold(true);
-        $writer = new Writer;
-        $writer->openToFile($path);
-        $this->sheet($writer, 'Deelnemers', $bold, [$header, ...$table], true);
-        $this->sheet($writer, 'Over deze lijst', $bold, [
-            ['Onderdeel', 'Waarde'],
-            ['Reis', $trip['title']],
-            ['Reiscode', $trip['code'] ?? ''],
-            ['Vertrek', $this->date($trip['departure_date'])],
-            ['Aantal deelnemers', count($rows)],
-            ['Gemaakt op', $now->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i')],
-            ['Gemaakt door', $madeBy],
-            ['Soort lijst', $limited ? 'Reisleider (naam, mobiel en e-mail)' : 'Volledig'],
-            ['Bijzondere gegevens', $categories === [] ? 'geen' : implode('; ', array_map(fn (ParticipantCategory $category): string => $category->label(), $categories))],
-            ['Let op', $categories === []
-                ? 'Vertrouwelijk: persoonsgegevens. Niet doorsturen en na de reis verwijderen.'
-                : 'Vertrouwelijk: deze lijst bevat bijzondere of identiteitsgegevens. Niet doorsturen en na de reis verwijderen.'],
-            ['Niet in de lijst', 'Geannuleerde aanmeldingen'],
-        ], false);
-        $writer->close();
 
         return $path;
     }

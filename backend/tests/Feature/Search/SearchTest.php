@@ -44,6 +44,8 @@ class SearchTest extends BookingsTestCase
 
         $this->search($office, 'no27')->assertJsonPath('groups.*.key', ['reizen'])->assertJsonPath('groups.0.items.0.label', 'Noorwegen (NO27)');
         $this->search($office, $booking->reference)->assertJsonPath('groups.0.key', 'aanmeldingen');
+        // A reference together with another word still finds the booking.
+        $this->search($office, $booking->reference.' zoeknaam')->assertJsonFragment(['href' => '/app/aanmeldingen/'.$booking->id]);
     }
 
     public function test_every_word_must_occur_and_wildcards_are_literal(): void
