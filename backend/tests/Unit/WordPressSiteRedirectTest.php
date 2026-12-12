@@ -101,4 +101,16 @@ class WordPressSiteRedirectTest extends TestCase
         $this->expectExceptionMessage('HTTP 302');
         $site->page('https://www.example.test/leeg/');
     }
+
+    #[Test]
+    public function a_location_with_only_a_query_keeps_the_path(): void
+    {
+        Http::fake([
+            'https://www.example.test/a/pagina/' => Http::response('', 301, ['Location' => '?p=12']),
+            'https://www.example.test/a/pagina/?p=12' => Http::response('ok'),
+        ]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->assertSame('ok', $site->page('https://www.example.test/a/pagina/'));
+    }
 }

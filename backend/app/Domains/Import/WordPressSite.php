@@ -124,10 +124,14 @@ class WordPressSite
             return null;
         }
         // Read at most one byte over the limit, so a photo without a (true) Content-Length cannot fill the memory.
-        $stream = $response->toPsrResponse()->getBody();
         $body = '';
-        while (! $stream->eof() && strlen($body) <= self::MAX_PHOTO_BYTES) {
-            $body .= $stream->read(65536);
+        try {
+            $stream = $response->toPsrResponse()->getBody();
+            while (! $stream->eof() && strlen($body) <= self::MAX_PHOTO_BYTES) {
+                $body .= $stream->read(65536);
+            }
+        } catch (RuntimeException) {
+            return null;
         }
         if (strlen($body) > self::MAX_PHOTO_BYTES) {
             return null;
@@ -174,6 +178,9 @@ class WordPressSite
             return $this->origin.$location;
         }
         $path = (string) parse_url($from, PHP_URL_PATH);
+        if (str_starts_with($location, '?')) {
+            return $this->origin.$path.$location;
+        }
 
         return $this->origin.substr($path, 0, (int) strrpos($path, '/') + 1).$location;
     }
