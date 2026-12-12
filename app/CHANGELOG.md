@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.2 — 2026-12-12 — Doorverwijzingen en 404-logboek in het nieuwe CRM
+
+- Onder Website staat nu Doorverwijzingen: het kantoor beheert de doorverwijzingen van de site en ziet welke adressen bezoekers niet vonden, zodat een oud adres met één klik een doorverwijzing krijgt.
+
+- API: `/api/doorverwijzingen` (lijst, aanmaken, wijzigen, verwijderen; oud adres uniek, nieuw adres een pad of
+  https-adres, geen lus) en `/api/niet-gevonden` (logboek, negeren), voor het recht `content`; alles met auditlog.
+- `POST /api/public/niet-gevonden` voor de website zelf (alleen met het site-token): telt een adres dat niet gevonden is,
+  zonder querystring en met alleen de host van de verwijzende site; hoogstens 5000 adressen.
+- Migratie 0050 (`not_found_log`).
+
 ## 1.6.1 — 2026-12-12 — Infobrief aan de deelnemers in het nieuwe CRM
 
 - Infobrief opstellen per vertrek, een testmail naar jezelf sturen en de brief in de achtergrond versturen aan deelnemers en (bij minderjarigen) hun ouder of voogd. Mislukte mails kunnen opnieuw, het verzendoverzicht is een Excel-bestand.
