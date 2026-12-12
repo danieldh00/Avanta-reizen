@@ -49,6 +49,7 @@ export function anne(overrides: Partial<Person> = {}): Person {
     last_activity_at: '2026-12-01T09:00:00+01:00',
     created_at: '2026-11-01T09:00:00+01:00',
     can_edit: true,
+    can_privacy: true,
     blocks: [
       blockState('identiteit', 'Identiteit en paspoort', { filled: true }),
       blockState('religie', 'Kerkgenootschap', {

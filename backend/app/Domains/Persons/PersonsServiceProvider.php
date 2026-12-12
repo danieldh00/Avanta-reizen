@@ -2,6 +2,7 @@
 
 namespace App\Domains\Persons;
 
+use App\Domains\Audit\AuditLabels;
 use App\Support\Vault\RotateVaultKeysCommand;
 use App\Support\Vault\SealedColumns;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -10,16 +11,34 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Participants: throttles, the sealed columns for the key rotation (with the match keys), `vault:rotate` and
+ * Participants: throttles, audit labels, the sealed columns for the key rotation (with the match keys), `vault:rotate` and
  * `persons:demo` (test data).
  */
 class PersonsServiceProvider extends ServiceProvider
 {
+    /** @var array<class-string, class-string> */
+    public array $bindings = [OngoingBookings::class => NoBookingsYet::class];
+
     public function boot(SealedColumns $sealed): void
     {
         RateLimiter::for('persons', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));
         // Viewing special data: generous for normal work, low enough to make bulk harvesting stand out.
         RateLimiter::for('persons-reveal', fn (Request $request): Limit => Limit::perMinute(30)->by($this->key($request)));
+
+        // An inspection export opens every block: few per user, so a mistake or misuse stands out.
+        RateLimiter::for('persons-inspection', fn (Request $request): Limit => Limit::perMinutes(10, 20)->by($this->key($request)));
+        $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
+            ->actions([
+                'person.updated' => 'Deelnemer gewijzigd',
+                'person.block_viewed' => 'Bijzondere gegevens van deelnemer bekeken',
+                'person.block_updated' => 'Bijzondere gegevens van deelnemer gewijzigd',
+                'person.consent_withdrawn' => 'Toestemming van deelnemer ingetrokken (gegevens gewist)',
+                'person.merged' => 'Deelnemers samengevoegd (dubbel verwijderd)',
+                'person.not_duplicate' => 'Deelnemer: markering mogelijk dubbel weggehaald',
+                'person.inspection_exported' => 'Deelnemer: gegevens geëxporteerd (inzageverzoek)',
+                'person.erased' => 'Deelnemer gewist (geanonimiseerd op verzoek)',
+            ])
+            ->subject(Person::class, 'Deelnemer'));
 
         $sealed->register('persons', array_map(fn (PersonBlock $block): string => $block->value, PersonBlock::cases()));
         $sealed->registerRecompute('persons.match_key', fn (): int => app(PersonMatchKey::class)->recomputeAll());

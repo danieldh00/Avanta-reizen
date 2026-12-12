@@ -5,11 +5,14 @@ import { ErrorState, LoadingState, PanelTabs, SidePanel, StatusBadge, type Panel
 import PersonBlockItem from './PersonBlockItem.vue';
 import PersonConsents from './PersonConsents.vue';
 import PersonDetailsForm from './PersonDetailsForm.vue';
+import PersonMerge from './PersonMerge.vue';
+import PersonPrivacy from './PersonPrivacy.vue';
 
 // Side panel of Deelnemers: name, address and contact; the shielded blocks (each opened separately, audited); the
-// consents. After every change the panel shows the person as the server returned it and tells the list to reload.
+// consents; for a possible duplicate the merge, and with the right avg the inspection export and erasure. After every
+// change the panel shows the person as the server returned it and tells the list to reload.
 const { id } = defineProps<{ id: string }>();
-const emit = defineEmits<{ close: []; changed: [] }>();
+const emit = defineEmits<{ close: []; changed: []; merged: [keptId: string] }>();
 
 const person = ref<Person | null>(null);
 const loadError = ref<unknown>(null);
@@ -23,6 +26,8 @@ const tabs = computed<PanelTab[]>(() => [
     count: person.value?.blocks.filter((block) => block.filled).length ?? 0,
   },
   { key: 'toestemmingen', label: 'Toestemmingen', count: person.value?.consents.length ?? 0 },
+  ...(person.value?.duplicate_of && person.value.can_edit ? [{ key: 'dubbel', label: 'Dubbel' }] : []),
+  ...(person.value?.can_privacy ? [{ key: 'avg', label: 'AVG' }] : []),
 ]);
 
 async function load(): Promise<void> {
@@ -38,6 +43,8 @@ onMounted(load);
 
 function updated(next: Person): void {
   person.value = next;
+  // The tab may no longer exist (no duplicate anymore, erased): fall back to the details.
+  if (!tabs.value.some((item) => item.key === tab.value)) tab.value = 'gegevens';
   emit('changed');
 }
 </script>
@@ -68,7 +75,9 @@ function updated(next: Person): void {
         @saved="updated"
       />
     </div>
-    <PersonConsents v-else :person="person" @changed="updated" />
+    <PersonConsents v-else-if="tab === 'toestemmingen'" :person="person" @changed="updated" />
+    <PersonMerge v-else-if="tab === 'dubbel'" :person="person" @changed="updated" @merged="emit('merged', $event.id)" />
+    <PersonPrivacy v-else-if="tab === 'avg'" :person="person" @changed="updated" />
   </SidePanel>
 </template>
 

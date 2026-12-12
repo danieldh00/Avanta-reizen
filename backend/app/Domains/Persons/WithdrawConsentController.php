@@ -19,11 +19,11 @@ class WithdrawConsentController
     {
         $viewer = $request->user();
         abort_unless($viewer instanceof User, 401);
-        abort_if($person->anonymized_at !== null, 409, 'Deze deelnemer is gewist.');
 
         DB::transaction(function () use ($person, $consent, $viewer, $audit): void {
             // The same lock as UpdatePersonBlockController: filling and withdrawing never interleave.
             $person = Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail();
+            abort_if($person->anonymized_at !== null, 409, 'Deze deelnemer is gewist.');
             $found = $person->consents()->whereKey($consent)->whereNull('withdrawn_at')->lockForUpdate()->first();
             $block = $found?->kind->block();
             abort_if($found === null || $block === null, 404);

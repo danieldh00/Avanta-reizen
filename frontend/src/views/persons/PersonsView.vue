@@ -84,6 +84,12 @@ onUnmounted(() => {
 
 const open = (id: string) => router.push(`${BASE}/${id}`);
 const close = () => router.push(BASE);
+
+/** After a merge the duplicate is gone: show the person that stays and reload the list. */
+async function merged(keptId: string): Promise<void> {
+  await open(keptId);
+  await load();
+}
 </script>
 
 <template>
@@ -126,7 +132,7 @@ const close = () => router.push(BASE);
       </template>
     </DataList>
     <template #panel>
-      <PersonPanel v-if="openId" :id="openId" :key="openId" @close="close" @changed="load" />
+      <PersonPanel v-if="openId" :id="openId" :key="openId" @close="close" @changed="load" @merged="merged" />
     </template>
   </SplitView>
 </template>

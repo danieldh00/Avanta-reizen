@@ -22,8 +22,6 @@ class UpdatePersonBlockController
         $sealed = PersonBlock::fromSlug($block);
         abort_if($sealed === null, 404);
         abort_unless($viewer->hasGlobalPermission($sealed->permission()), 403);
-        abort_if($person->anonymized_at !== null, 409, 'Deze deelnemer is gewist.');
-
         $rules = ['fields' => ['present', 'array:'.implode(',', $sealed->fields())]];
         foreach ($sealed->rules() as $name => $fieldRules) {
             $rules['fields.'.$name] = $fieldRules;
@@ -36,6 +34,8 @@ class UpdatePersonBlockController
         // a withdrawal in between can never leave a filled art. 9 block behind.
         $person = DB::transaction(function () use ($person, $sealed, $fields, $viewer, $audit): Person {
             $locked = Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail();
+            // Checked on the locked row: an erasure that just finished is never undone by this write.
+            abort_if($locked->anonymized_at !== null, 409, 'Deze deelnemer is gewist.');
             $filled = array_filter($fields, fn (?string $value): bool => trim((string) $value) !== '');
             $consent = $sealed->consent();
             if ($filled !== [] && $consent !== null && ! $locked->hasActiveConsent($consent)) {

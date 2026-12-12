@@ -122,6 +122,14 @@ class Person extends Model
         $this->setAttribute($block->value, $filled === [] ? null : $filled);
     }
 
+    /** One readable field (PLAIN_FIELDS) as text, '' when empty. */
+    public function plain(string $name): string
+    {
+        $value = $this->getAttribute($name);
+
+        return is_string($value) ? $value : '';
+    }
+
     /** Whether a block holds data, without opening it. */
     public function hasBlock(PersonBlock $block): bool
     {

@@ -1,7 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anne } from '@/views/persons/__tests__/fixtures';
 import { api } from '../http';
-import { getPerson, listPersons, revealBlock, updateBlock, updatePerson, withdrawConsent } from '../persons';
+import {
+  erasePerson,
+  getMergePreview,
+  getPerson,
+  inspectionUrl,
+  listPersons,
+  markNotDuplicate,
+  mergePersons,
+  revealBlock,
+  updateBlock,
+  updatePerson,
+  withdrawConsent,
+} from '../persons';
 
 const ID = anne().id;
 
@@ -69,5 +81,36 @@ describe('persons api', () => {
       `/api/deelnemers/${ID}/toestemmingen/c0ffee00-0000-4000-8000-000000000000/intrekken`,
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('merges, removes the marking and erases with the right paths', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValue({ data: anne() });
+    await mergePersons(ID, { with: ID, fields: { city: 'remove' }, blocks: { gezondheid: 'fill' } });
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/deelnemers/${ID}/samenvoegen`,
+      expect.objectContaining({
+        method: 'POST',
+        body: { with: ID, fields: { city: 'remove' }, blocks: { gezondheid: 'fill' } },
+      }),
+    );
+    await markNotDuplicate(ID);
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/deelnemers/${ID}/niet-dubbel`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+    await erasePerson(ID, { confirmation: 'WISSEN', ongoing: false });
+    expect(request).toHaveBeenLastCalledWith(
+      `/api/deelnemers/${ID}/wissen`,
+      expect.objectContaining({ method: 'POST', body: { confirmation: 'WISSEN', ongoing: false } }),
+    );
+    expect(inspectionUrl(ID)).toBe(`/api/deelnemers/${ID}/inzage.xlsx`);
+  });
+
+  it('reads the merge preview', async () => {
+    const side = { id: ID, name: 'Anne', created_at: '2026-12-01T09:00:00+01:00', consents: 0 };
+    const preview = { original: side, duplicate: side, fields: [], blocks: [] };
+    const request = vi.spyOn(api, 'request').mockResolvedValue({ data: preview });
+    await expect(getMergePreview(ID)).resolves.toEqual(preview);
+    expect(request).toHaveBeenLastCalledWith(`/api/deelnemers/${ID}/samenvoegen`, expect.anything());
   });
 });
