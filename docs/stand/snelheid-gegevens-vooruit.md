@@ -1,7 +1,9 @@
 # Snelheid: gegevens van het scherm vooruit ophalen
 
 - **Wat**: bij de eerste lading en bij F5 start de SPA de gegevens van het scherm al naast de sessiecontrole, terwijl
-  de code nog laadt (`src/api/first-load-prefetch.ts`). `api.request` neemt zo'n antwoord één keer over.
+  de code nog laadt (`src/api/first-load-prefetch.ts`). `api.request` neemt zo'n antwoord één keer over, binnen 10 s. Elk verzoek dat gegevens verandert
+  (inloggen, opslaan) wist de nog niet gebruikte antwoorden. Zonder dat kreeg een bezoeker na het inloggen de 401 die
+  vóór het inloggen was gestart.
   Vervolg op `snelheid-eerste-lading.md`.
 - **Thread**: losse thread (meting oud tegenover nieuw CRM, 12-12-2026)
 - **Migraties**: geen
