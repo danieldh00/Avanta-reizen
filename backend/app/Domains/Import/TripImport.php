@@ -63,7 +63,11 @@ final class TripImport
         $guideId = $trip['guide_slug'] === null ? null : ($guideIds[$trip['guide_slug']] ?? null);
         $values = [
             'legacy_post' => $trip['legacy_id'],
+<<<<<<< HEAD
             'slug' => $existing === null ? $this->context->freeSlug(Trip::query(), 'slug', $slug, '/reis/'.$trip['slug'].'/') : $existing->slug,
+=======
+            'slug' => $existing === null ? $slug : $existing->slug,
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             'title' => mb_substr($trip['title'], 0, 200),
             'trip_code' => $trip['trip_code'] === null ? null : mb_substr($trip['trip_code'], 0, 40),
             'tagline' => mb_substr($trip['tagline'], 0, 300),
@@ -100,10 +104,16 @@ final class TripImport
             return;
         }
 
+<<<<<<< HEAD
         DB::transaction(function () use ($existing, $values, $categories, $gallery, $trip): void {
             $row = $existing ?? new Trip;
             $row->forceFill($values)->save();
             $this->context->moved('/reis/'.$trip['slug'].'/', '/reis/'.$row->slug.'/');
+=======
+        DB::transaction(function () use ($existing, $values, $categories, $gallery): void {
+            $row = $existing ?? new Trip;
+            $row->forceFill($values)->save();
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             $this->replaceCategories($row->id, $categories);
             TripGallery::replace($row->id, $gallery);
         });

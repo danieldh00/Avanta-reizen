@@ -48,7 +48,11 @@ final class WordPressPage
     {
         $class = $this->attr('body', 'class') ?? '';
 
+<<<<<<< HEAD
         return preg_match('/\b(?:postid|page-id|term|category|tag)-(\d+)\b/', $class, $match) === 1 ? (int) $match[1] : null;
+=======
+        return preg_match('/\b(?:postid|page-id|term)-(\d+)\b/', $class, $match) === 1 ? (int) $match[1] : null;
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
     }
 
     /** The page title: the header title, else the first h1. */

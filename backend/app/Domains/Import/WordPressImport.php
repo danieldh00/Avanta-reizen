@@ -3,12 +3,20 @@
 namespace App\Domains\Import;
 
 use App\Domains\Cms\PostTermKind;
+<<<<<<< HEAD
 use App\Domains\Pages\Blocks\BlockValidator;
+=======
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
 use Throwable;
 
 /**
  * One run of the WordPress import: reads the sitemaps and the pages of the old site, then imports in dependency order
+<<<<<<< HEAD
  * (trip types and countries, guides, trips, FAQ, list headers, blog categories and tags, pages, blog posts).
+=======
+ * (trip types and countries, guides, trips, FAQ, list headers, blog categories and tags). Pages and blog posts follow
+ * in a later step of the conversion.
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
  */
 final class WordPressImport
 {
@@ -20,7 +28,11 @@ final class WordPressImport
     public function run(): void
     {
         $groups = $this->context->site->sitemaps();
+<<<<<<< HEAD
         foreach (['journey-category' => 'reistype of land', 'guide' => 'reisleider', 'journey' => 'reis', 'faq-category' => 'faq-categorie', 'faq' => 'faq-vraag', 'category' => 'blogcategorie', 'post_tag' => 'blogtag', 'page' => 'pagina', 'post' => 'blogbericht'] as $group => $kind) {
+=======
+        foreach (['journey-category' => 'reistype of land', 'guide' => 'reisleider', 'journey' => 'reis', 'faq-category' => 'faq-categorie', 'faq' => 'faq-vraag', 'category' => 'blogcategorie', 'post_tag' => 'blogtag'] as $group => $kind) {
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             $this->context->report->count($kind, 'op de site', count($groups[$group] ?? []));
         }
 
@@ -55,6 +67,7 @@ final class WordPressImport
         $cms->listHeaders($this->listHeaders());
         $cms->terms(PostTermKind::Category, array_column($this->context->readAll($groups['category'] ?? [], WordPressPages::term(...)), 'item'));
         $cms->terms(PostTermKind::Tag, array_column($this->context->readAll($groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
+<<<<<<< HEAD
 
         $content = new ContentImport($this->context, app(BlockValidator::class));
         $content->pages(array_column($this->context->readAll($groups['page'] ?? [], WordPressPages::page(...)), 'item'));
@@ -95,6 +108,8 @@ final class WordPressImport
         } catch (Throwable) {
             return '';
         }
+=======
+>>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
     }
 
     /**
