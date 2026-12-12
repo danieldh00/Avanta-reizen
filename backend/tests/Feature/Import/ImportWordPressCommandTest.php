@@ -14,6 +14,7 @@ use App\Domains\Redirects\Redirect;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -206,5 +207,16 @@ class ImportWordPressCommandTest extends TestCase
     public function test_an_address_outside_the_site_is_refused(): void
     {
         $this->import(['--site' => 'http://www.example-reizen.test'])->assertFailed()->expectsOutputToContain('https://');
+    }
+
+    public function test_a_second_real_run_at_the_same_time_is_refused(): void
+    {
+        $lock = Cache::lock('wordpress-import', 60);
+        $this->assertTrue($lock->get());
+
+        $this->import()->expectsOutputToContain('Er loopt al een import')->assertFailed();
+
+        $lock->release();
+        $this->import(['--dry-run' => true])->assertSuccessful();
     }
 }

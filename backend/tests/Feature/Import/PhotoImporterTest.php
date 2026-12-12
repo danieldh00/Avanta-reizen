@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\FakeWordPressSite;
 use Tests\TestCase;
 
@@ -33,7 +34,8 @@ class PhotoImporterTest extends TestCase
         $this->assertSame([], Storage::disk(Media::INCOMING_DISK)->allFiles());
     }
 
-    public function test_a_row_left_in_processing_is_downloaded_again(): void
+    #[DataProvider('staleStatuses')]
+    public function test_a_row_left_in_processing_or_failed_is_downloaded_again(MediaStatus $status): void
     {
         Storage::fake(Media::DISK);
         Storage::fake(Media::INCOMING_DISK);
@@ -42,7 +44,7 @@ class PhotoImporterTest extends TestCase
         $stale = new Media(['title' => 'oud', 'alt_text' => '']);
         $stale->id = (string) Str::uuid7();
         $stale->source = MediaSource::Import;
-        $stale->status = MediaStatus::Processing;
+        $stale->status = $status;
         $stale->legacy_url = $url;
         $stale->save();
         $importer = new PhotoImporter(new WordPressSite('https://www.example.test', '', 0), new ImportReport, false);
@@ -52,5 +54,13 @@ class PhotoImporterTest extends TestCase
         $this->assertNotNull($id);
         $this->assertNotSame($stale->id, $id);
         $this->assertSame(1, Media::query()->count());
+    }
+
+    /**
+     * @return array<string, array{MediaStatus}>
+     */
+    public static function staleStatuses(): array
+    {
+        return ['processing' => [MediaStatus::Processing], 'failed' => [MediaStatus::Failed]];
     }
 }

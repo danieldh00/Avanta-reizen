@@ -4,6 +4,7 @@ namespace App\Domains\Import;
 
 use App\Support\Html\HtmlSanitizer;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
@@ -42,8 +43,19 @@ class ImportWordPressCommand extends Command
         $photos = new PhotoImporter($site, $report, $dryRun, (bool) $this->option('without-photos'));
         $context = new ImportContext($site, $photos, new ImportedHtml($site, $photos, $sanitizer), $report, $dryRun, (bool) $this->option('update'));
 
-        $this->info($dryRun ? 'Droogloop: er wordt niets opgeslagen.' : 'Import gestart.');
-        (new WordPressImport($context))->run();
+        // Two real runs at once would clean up each other's half-finished photos.
+        $lock = $dryRun ? null : Cache::lock('wordpress-import', 6 * 3600);
+        if ($lock !== null && ! $lock->get()) {
+            $this->error('Er loopt al een import. Wacht tot die klaar is.');
+
+            return self::FAILURE;
+        }
+        try {
+            $this->info($dryRun ? 'Droogloop: er wordt niets opgeslagen.' : 'Import gestart.');
+            (new WordPressImport($context))->run();
+        } finally {
+            $lock?->release();
+        }
         $this->printReport($report);
 
         return self::SUCCESS;

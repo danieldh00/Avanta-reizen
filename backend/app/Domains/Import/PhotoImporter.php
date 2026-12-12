@@ -43,7 +43,8 @@ class PhotoImporter
         }
         $existing = Media::query()->where('legacy_url', $url)->first(['id', 'status']);
         if ($existing !== null && $existing->status !== MediaStatus::Ready && ! $this->dryRun && ! $this->skipNew) {
-            // Left behind by an interrupted run: start this photo over.
+            // Left behind by an interrupted run (still processing, or failed): start this photo over. Real runs are
+            // serialised by a lock in the command, so this is never another run's work in progress.
             Media::query()->whereKey($existing->id)->delete();
             Storage::disk(Media::INCOMING_DISK)->delete($existing->id);
             $existing = null;
