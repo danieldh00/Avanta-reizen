@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1 — 2026-12-12 — Nummerblokken voor migraties en ADR's, Pagina's en Blog naar de SPA
+
+- In het nieuwe CRM openen Pagina's en Blog nu in de nieuwe omgeving.
+
+- `MigrationConventionsTest`: gaten in de migratienummering mogen; elk nummer is uniek, oplopend en valt in een blok uit `docs/omzetting/migratienummers.md`; `laatste-migratie.txt` noemt het hoogste nummer.
+- Nieuw `docs/omzetting/migratienummers.md` met blokken per domein voor migraties en ADR's; regels voor parallel werken in `backend/CLAUDE.md` en de skill `nieuwe-migratie`.
+- `ops/web/spa-paths.conf`: `/app/paginas` en `/app/blog` (lijst, uuid en `nieuw`) naar de SPA; `/app/blog/categorieen-en-tags` blijft bij de bestaande app. Smoke-test uitgebreid.
+
 ## 1.5.0 — 2026-12-12 — WordPress-import voor de nieuwe stack
 
 Nieuw artisan-commando `avanta:import-wordpress` in de nieuwe stack (`backend/app/Domains/Import`). Het leest de
