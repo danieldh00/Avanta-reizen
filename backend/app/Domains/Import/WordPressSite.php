@@ -2,6 +2,7 @@
 
 namespace App\Domains\Import;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -111,7 +112,7 @@ class WordPressSite
         $this->pause();
         try {
             $response = $this->fetch($url, 60);
-        } catch (RuntimeException) {
+        } catch (RuntimeException|ConnectionException) {
             return null;
         }
         $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));

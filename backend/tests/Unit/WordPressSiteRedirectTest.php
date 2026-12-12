@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Domains\Import\WordPressSite;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -54,5 +55,16 @@ class WordPressSiteRedirectTest extends TestCase
         $site = new WordPressSite('https://www.example.test', '', 0);
 
         $this->assertNull($site->photo('https://www.example.test/groot.jpg'));
+    }
+
+    #[Test]
+    public function a_photo_that_times_out_is_skipped(): void
+    {
+        Http::fake([
+            'https://www.example.test/traag.jpg' => fn () => throw new ConnectionException('timeout'),
+        ]);
+        $site = new WordPressSite('https://www.example.test', '', 0);
+
+        $this->assertNull($site->photo('https://www.example.test/traag.jpg'));
     }
 }
