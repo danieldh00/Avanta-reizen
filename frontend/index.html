@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Avanta Reizen</title>
+    <!-- Marks this page as the SPA shell for the service worker (public/sw.js). -->
+    <meta name="avanta-spa" content="1" />
+    <link rel="stylesheet" href="/src/boot-shell.css" />
     <!-- The three weights of Open Sans; otherwise the browser only finds them after the screen's CSS has loaded. -->
     <link
       rel="preload"
@@ -29,7 +32,13 @@
     />
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Skeleton of the CRM shell until Vue mounts (only on /app paths, see src/boot-shell.css). -->
+    <div id="app">
+      <div class="boot-shell" aria-hidden="true">
+        <div class="boot-shell__nav"></div>
+        <div class="boot-shell__header"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -11,21 +11,21 @@ export const auditEntrySchema = z.object({
   occurred_at: z.string(),
   action: z.string(),
   action_label: z.string(),
-  actor_id: z.string().nullable(),
-  actor_name: z.string().nullable(),
-  subject_type: z.string().nullable(),
-  subject_label: z.string().nullable(),
-  subject_id: z.string().nullable(),
-  ip: z.string().nullable(),
+  actor_id: z.nullable(z.string()),
+  actor_name: z.nullable(z.string()),
+  subject_type: z.nullable(z.string()),
+  subject_label: z.nullable(z.string()),
+  subject_id: z.nullable(z.string()),
+  ip: z.nullable(z.string()),
   details: z.string(),
 });
 
 const auditPageSchema = z.object({
   items: z.array(auditEntrySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  page_size: z.number().int(),
-  total: z.number().int(),
+  page: z.int(),
+  pages: z.int(),
+  page_size: z.int(),
+  total: z.int(),
 });
 
 const choiceSchema = z.object({ value: z.string(), label: z.string() });

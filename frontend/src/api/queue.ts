@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -15,8 +15,8 @@ export const failedJobSchema = z.object({
 });
 
 const queueSchema = z.object({
-  waiting: z.number().int(),
-  failed: z.number().int(),
+  waiting: z.int(),
+  failed: z.int(),
   failed_jobs: z.array(failedJobSchema),
 });
 

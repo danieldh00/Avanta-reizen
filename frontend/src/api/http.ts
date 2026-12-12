@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { ApiContractError, ApiError, ApiValidationError } from './errors';
 import { API_HEADERS, forgetPrefetched, takePrefetched } from './first-load-prefetch';
 
@@ -10,7 +10,7 @@ import { API_HEADERS, forgetPrefetched, takePrefetched } from './first-load-pref
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export interface RequestOptions<Schema extends z.ZodType> {
+export interface RequestOptions<Schema extends z.core.$ZodType> {
   method?: Method;
   body?: unknown;
   schema: Schema;
@@ -62,8 +62,8 @@ async function send(path: string, method: Method, body: unknown, signal: AbortSi
 }
 
 const laravelErrorSchema = z.object({
-  message: z.string().optional(),
-  errors: z.record(z.string(), z.array(z.string())).optional(),
+  message: z.optional(z.string()),
+  errors: z.optional(z.record(z.string(), z.array(z.string()))),
 });
 
 async function readJson(response: Response): Promise<unknown> {
@@ -81,7 +81,7 @@ const TOO_MANY_REQUESTS = 'Te veel pogingen. Wacht een minuut en probeer het opn
 async function failure(response: Response): Promise<ApiError> {
   // The rate limiter answers in English without a field; the SPA shows its own Dutch sentence.
   if (response.status === 429) return new ApiError(429, TOO_MANY_REQUESTS);
-  const parsed = laravelErrorSchema.safeParse(await readJson(response));
+  const parsed = z.safeParse(laravelErrorSchema, await readJson(response));
   const message =
     parsed.success && parsed.data.message !== undefined ? parsed.data.message : `Fout ${String(response.status)}`;
   if (response.status === 422) {
@@ -91,7 +91,7 @@ async function failure(response: Response): Promise<ApiError> {
 }
 
 /** Send a request and return the answer validated by its Zod schema. */
-export async function request<Schema extends z.ZodType>(
+export async function request<Schema extends z.core.$ZodType>(
   path: string,
   options: RequestOptions<Schema>,
 ): Promise<z.infer<Schema>> {
@@ -109,7 +109,7 @@ export async function request<Schema extends z.ZodType>(
   if (response.status === 401 && options.handleUnauthorized !== false) unauthorizedHandler?.();
   if (!response.ok) throw await failure(response);
 
-  const parsed = options.schema.safeParse(response.status === 204 ? undefined : await readJson(response));
+  const parsed = z.safeParse(options.schema, response.status === 204 ? undefined : await readJson(response));
   if (!parsed.success) throw new ApiContractError(path, parsed.error.issues);
   return parsed.data;
 }

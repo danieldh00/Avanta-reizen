@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -10,7 +10,7 @@ const photoSchema = z.object({
   id: z.string(),
   title: z.string(),
   alt_text: z.string(),
-  thumbnail_url: z.string().nullable(),
+  thumbnail_url: z.nullable(z.string()),
 });
 
 const guideSummarySchema = z.object({
@@ -19,17 +19,17 @@ const guideSummarySchema = z.object({
   name: z.string(),
   surname: z.string(),
   published: z.boolean(),
-  sort_order: z.number().int(),
-  portrait: photoSchema.nullable(),
+  sort_order: z.int(),
+  portrait: z.nullable(photoSchema),
 });
 
-const guideDetailSchema = guideSummarySchema.extend({
+const guideDetailSchema = z.extend(guideSummarySchema, {
   city: z.string(),
   since: z.string(),
   quote: z.string(),
   intro: z.string(),
   body_html: z.string(),
-  header: photoSchema.nullable(),
+  header: z.nullable(photoSchema),
   gallery_title: z.string(),
   gallery_subtitle: z.string(),
   gallery: z.array(photoSchema),

@@ -5,6 +5,7 @@ import { devRoutes } from './dev-routes';
 import { domainRoutes } from './domains';
 import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
 import { preloadRouteComponents } from './preload';
+import { isChunkLoadError, reloadForNewRelease } from '@/service-worker';
 
 // Routes are private by default; a public route sets meta.public (see guard.ts).
 const routes: RouteRecordRaw[] = [
@@ -77,4 +78,13 @@ onUnauthorized(() => {
   clearSession();
   const current = router.currentRoute.value;
   if (current.name !== LOGIN_ROUTE) void router.push({ name: LOGIN_ROUTE, query: { terug: current.fullPath } });
+});
+
+// The code of a screen could not be loaded (a file of an older release, gone after an update): load the page again, so
+// it comes with the files of the new release. Once per path per minute; after that the error is reported as usual.
+router.onError((error: unknown, to) => {
+  if (!isChunkLoadError(error)) return;
+  reloadForNewRelease(to.fullPath, Date.now(), window.sessionStorage, (path) => {
+    window.location.assign(path);
+  });
 });

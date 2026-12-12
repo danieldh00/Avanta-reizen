@@ -20,6 +20,8 @@ het **Nederlands**.
 | `src/permissions.ts`           | rechten (`PERMISSIONS`, `can`), menu-onderdelen per domein (`DomainNav`, `buildNav`, `visibleNav`) |
 | `src/session.ts`               | huidige gebruiker (`ensureSession`, `clearSession`, `useSession`)                                                                                                   |
 | `src/prefetch.ts`, `src/api/first-load-prefetch.ts` | klein tweede instappunt (alleen in de build, via `vite.config.ts`): start op `/app`-paden zonder querystring al vóór de hoofdbundel `GET /api/user` en de eerste gegevens van het scherm (lijst `SCREEN_DATA`); `api.request` neemt een gestart antwoord voor precies dat pad één keer over (binnen 10 s); elk verzoek dat gegevens verandert (inloggen, opslaan) wist de nog niet gebruikte antwoorden. Naast `http.ts` de enige plek met `fetch` |
+| `src/boot-shell.ts`, `src/boot-shell.css` | skelet van de CRM-schil in `index.html` tot Vue start, alleen op `/app` (`data-boot` op `<html>`, gezet door `src/prefetch.ts`) |
+| `public/sw.js`, `src/service-worker.ts` | service worker (alleen in de build): bewaart alleen `index.html` en `/spa-assets/`, nooit API-antwoorden; antwoordt alleen op paden waarop de SPA echt geladen is; bij een ontbrekend bestand van een oude release laadt de router de pagina één keer opnieuw. Verandert de werking, verhoog dan `VERSION` in `sw.js` |
 | `src/router/preload.ts` | `preloadRouteComponents`: start de code van het scherm vóór de inlogcontrole, zodat die tegelijk met `/api/user` laadt |
 | `src/views/`                   | schermen, alleen opgebouwd uit componenten en een API-client                                                                                                        |
 | `e2e/`                         | Playwright op 1440 en 375 px met axe (`a11y.ts`) tegen Laravel en de gebouwde SPA                                                                                   |
@@ -45,7 +47,7 @@ veel logins een eigen gebruiker (in `.github/workflows/e2e.yml`).
 - **Schermen uit componenten**: geen kale `<table>`, `<input>`, `<select>`, `<textarea>`, `<dialog>` of `<button>`
   in `src/views/` (ESLint + `conventions.test.ts`). Ontbreekt er iets, maak dan een component (onder 200 regels,
   export in `index.ts`, test met `expectNoAxeViolations`). Skill `/nieuw-scherm`.
-- **API alleen via `api.request`** met een Zod-schema; nooit `fetch` of `axios` elders (`tools/stack-guards.js`).
+- **API alleen via `api.request`** met een Zod-schema uit `zod/mini` (`z.nullable(x)`, `z.int()`, `z.extend(a, {...})`; de klassieke `zod` met methodeketens alleen in tests, anders groeit de hoofdbundel); nooit `fetch` of `axios` elders (`tools/stack-guards.js`).
   Een antwoord dat niet past is een `ApiContractError`, geen stille fout.
 - **Formulieren** via `useSubmit`; veldfouten met `fieldError('<veld>')` naast het veld. Controle op de server is
   leidend; de SPA verbergt alleen.

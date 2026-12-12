@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod/mini';
 import { sessionUserSchema } from '../../session';
 import { bookableTripsSchema, bookingPageSchema, bookingResponseSchema } from '../bookings';
 import { captchaStatusSchema } from '../captcha';
@@ -23,7 +23,7 @@ import { userListSchema } from '../users';
  * files against its real answers (backend/tests/Support/ApiContract.php, structuurcheck M0-05). Add a line here for
  * every new file in contracts/.
  */
-const CONTRACTS: Record<string, z.ZodType> = {
+const CONTRACTS: Record<string, z.core.$ZodType> = {
   'bookings.index': bookingPageSchema,
   'bookings.show': bookingResponseSchema,
   'bookings.trips': bookableTripsSchema,
@@ -57,7 +57,7 @@ describe('API contracts', () => {
   });
 
   it.each(Object.entries(CONTRACTS))('%s matches its Zod schema', (name, schema) => {
-    const parsed = schema.safeParse(example(name));
+    const parsed = z.safeParse(schema, example(name));
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
   });
 });

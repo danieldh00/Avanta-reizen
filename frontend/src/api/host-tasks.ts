@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -8,8 +8,8 @@ import { api } from './http';
 
 export const hostTasksSchema = z.object({
   command: z.string(),
-  checked_at: z.string().nullable(),
-  pending: z.number().int(),
+  checked_at: z.nullable(z.string()),
+  pending: z.int(),
   tasks: z.array(
     z.object({
       id: z.string(),
@@ -17,8 +17,8 @@ export const hostTasksSchema = z.object({
       description: z.string(),
       added_at: z.string(),
       done: z.boolean(),
-      done_by: z.enum(['server', 'handmatig']).nullable(),
-      done_at: z.string().nullable(),
+      done_by: z.nullable(z.enum(['server', 'handmatig'])),
+      done_at: z.nullable(z.string()),
     }),
   ),
 });

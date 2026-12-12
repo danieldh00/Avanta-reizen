@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -26,7 +26,7 @@ const bookingPersonSchema = z.object({
 const bookingTripSchema = z.object({
   id: z.uuid(),
   title: z.string(),
-  code: z.string().nullable(),
+  code: z.nullable(z.string()),
   departure_date: z.string(),
 });
 
@@ -36,28 +36,28 @@ export const bookingSummarySchema = z.object({
   status: z.enum(bookingStatuses),
   status_label: z.string(),
   created_at: z.string(),
-  person: bookingPersonSchema.nullable(),
-  trip: bookingTripSchema.nullable(),
+  person: z.nullable(bookingPersonSchema),
+  trip: z.nullable(bookingTripSchema),
 });
 
 export type BookingSummary = z.infer<typeof bookingSummarySchema>;
 
 export const bookingPageSchema = z.object({
   items: z.array(bookingSummarySchema),
-  page: z.number().int(),
-  pages: z.number().int(),
-  total: z.number().int(),
-  counts: z.array(statusOptionSchema.extend({ total: z.number().int() })),
+  page: z.int(),
+  pages: z.int(),
+  total: z.int(),
+  counts: z.array(z.extend(statusOptionSchema, { total: z.int() })),
 });
 
 export type BookingPage = z.infer<typeof bookingPageSchema>;
 
 const bookingEventSchema = z.object({
   id: z.uuid(),
-  from_status: z.enum(bookingStatuses).nullable(),
-  to_status: z.enum(bookingStatuses).nullable(),
+  from_status: z.nullable(z.enum(bookingStatuses)),
+  to_status: z.nullable(z.enum(bookingStatuses)),
   note: z.string(),
-  actor_name: z.string().nullable(),
+  actor_name: z.nullable(z.string()),
   created_at: z.string(),
 });
 
@@ -66,11 +66,11 @@ const bookingChargeSchema = z.object({
   kind: z.string(),
   label: z.string(),
   description: z.string(),
-  amount_cents: z.number().int(),
+  amount_cents: z.int(),
   removed: z.boolean(),
 });
 
-export const bookingSchema = bookingSummarySchema.extend({
+export const bookingSchema = z.extend(bookingSummarySchema, {
   source: z.string(),
   source_label: z.string(),
   travel_with: z.string(),
@@ -80,12 +80,12 @@ export const bookingSchema = bookingSummarySchema.extend({
   driver_before: z.boolean(),
   driver_when: z.string(),
   payment_choice: z.string(),
-  price_cents: z.number().int(),
-  deposit_cents: z.number().int(),
+  price_cents: z.int(),
+  deposit_cents: z.int(),
   consent_at: z.string(),
-  confirmed_at: z.string().nullable(),
-  cancelled_at: z.string().nullable(),
-  cancel_reason: z.string().nullable(),
+  confirmed_at: z.nullable(z.string()),
+  cancelled_at: z.nullable(z.string()),
+  cancel_reason: z.nullable(z.string()),
   anonymized: z.boolean(),
   /** Office data (history, costs, payment choice) is in the answer; false for a trip leader. */
   internal: z.boolean(),
@@ -136,10 +136,10 @@ export async function addBookingNote(id: string, note: string): Promise<Booking>
 export const bookableTripSchema = z.object({
   id: z.uuid(),
   title: z.string(),
-  code: z.string().nullable(),
+  code: z.nullable(z.string()),
   departure_date: z.string(),
-  booked: z.number().int(),
-  places_left: z.number().int().nullable(),
+  booked: z.int(),
+  places_left: z.nullable(z.int()),
   full: z.boolean(),
 });
 

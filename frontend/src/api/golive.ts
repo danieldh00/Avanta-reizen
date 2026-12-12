@@ -1,10 +1,10 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /** Beheer > Livegang-controle (right "systeem"): what the application can check itself before the go-live. */
 
 export const goLiveSchema = z.object({
-  open: z.number().int(),
+  open: z.int(),
   groups: z.array(
     z.object({
       title: z.string(),
@@ -14,7 +14,7 @@ export const goLiveSchema = z.object({
           state: z.enum(['klaar', 'open', 'handmatig', 'later']),
           state_label: z.string(),
           detail: z.string(),
-          href: z.string().nullable(),
+          href: z.nullable(z.string()),
         }),
       ),
     }),

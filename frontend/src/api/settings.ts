@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import { api } from './http';
 
 /**
@@ -14,13 +14,13 @@ const settingFieldSchema = z.object({
   label: z.string(),
   help: z.string(),
   required: z.boolean(),
-  min: z.number().int().nullable(),
-  max: z.number().int().nullable(),
+  min: z.nullable(z.int()),
+  max: z.nullable(z.int()),
   choices: z.array(z.object({ value: z.string(), label: z.string() })),
-  value: z.union([z.string(), z.boolean(), z.number().int()]).nullable(),
-  is_set: z.boolean().nullable(),
+  value: z.nullable(z.union([z.string(), z.boolean(), z.int()])),
+  is_set: z.nullable(z.boolean()),
   // Turning this yes/no setting on asks for the user's own password (e.g. letting search engines in).
-  confirm_on: z.boolean().optional(),
+  confirm_on: z.optional(z.boolean()),
 });
 
 const settingSectionSchema = z.object({
