@@ -5,6 +5,8 @@ titel: Servertaken in de nieuwe stack
 ## Nieuws
 - Het nieuwe CRM toont onder Beheer de Servertaken: het vaste commando voor de server en welke taken nog open staan;
   een taak kun je ook met de hand afvinken.
+- Op de testomgeving openen het overzicht en de klare schermen (gebruikers, auditlog, fotobibliotheek, reistypes en
+  landen, reisleiders, deelnemers, instellingen) nu het nieuwe CRM; inloggen daarvoor gaat via /inloggen.
 
 ## Changelog
 - Nieuwe stack (pakket 3.7, deel 3): `Domains/HostTasks`, lijst in `backend/config/host-tasks.php` (test bewaakt
@@ -16,3 +18,5 @@ titel: Servertaken in de nieuwe stack
 - Instellingen: interne instelling zonder scherm (`SettingsRegistry::addInternal`, `SettingsService::updateInternal`
   met eigen auditactie).
 - SPA: scherm `/app/beheer/servertaken`; skill `/servertaak` en `CLAUDE.md` noemen de tweede lijst.
+- Proxy: `/app`, `/app/account` en de klare CRM-schermen van de nieuwe stack gaan naar de SPA (`ops/web/spa-paths.conf`);
+  de overige `/app/`-paden, ook `/app/inloggen/`, blijven bij de huidige app. Rooktest uitgebreid.
