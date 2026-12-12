@@ -7,6 +7,7 @@ use App\Domains\Bookings\BookingStatus;
 use App\Domains\Trips\TripDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -178,10 +179,20 @@ class OnlinePayments
             return ['status' => 'onbekend'];
         }
         $line = OnlinePayment::query()->where('provider_ref', $providerRef)->first();
+        // An id Mollie just said it does not know is not asked again for a minute: the webhook is public and must not be
+        // a pass-through to Mollie's quota.
+        $unknownKey = 'mollie-unknown:'.$providerRef;
+        if ($line === null && Cache::has($unknownKey)) {
+            return ['status' => 'onbekend'];
+        }
         try {
             $remote = $this->mollie->getPayment($providerRef);
         } catch (MollieException $exception) {
             Log::warning('Mollie: betaling opvragen mislukt ('.$exception->reason.').', ['booking_id' => $line?->booking_id]);
+
+            if ($line === null && str_starts_with($exception->reason, 'http_4')) {
+                Cache::put($unknownKey, true, 60);
+            }
 
             return ['status' => $line === null && $exception->reason !== 'network' && ! str_starts_with($exception->reason, 'http_5') ? 'onbekend' : 'mislukt'];
         }

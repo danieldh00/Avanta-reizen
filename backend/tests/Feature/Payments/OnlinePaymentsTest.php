@@ -214,6 +214,36 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertOk();
     }
 
+    public function test_an_unknown_id_is_asked_once_a_minute_and_a_failing_lookup_asks_for_a_retry(): void
+    {
+        $this->enableMollie();
+        $this->fake(['api.mollie.com/*' => Http::response([], 404)]);
+        $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid2'])->assertOk();
+        $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid2'])->assertOk();
+        Http::assertSentCount(1);
+
+        $this->fake(['api.mollie.com/*' => Http::response([], 503)]);
+        $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid3'])->assertStatus(503);
+        $this->fake(['api.mollie.com/*' => fn () => throw new ConnectionException('timeout')]);
+        $this->post('/api/public/betalen/webhook', ['id' => 'tr_unknownid4'])->assertStatus(503);
+    }
+
+    public function test_a_payment_with_another_amount_is_not_linked_to_the_line(): void
+    {
+        $booking = $this->payable();
+        $this->enableMollie();
+        $line = OnlinePayment::query()->create(['booking_id' => $booking->id, 'kind' => 'aanbetaling', 'amount_cents' => 27000]);
+        $this->fake(['api.mollie.com/v2/payments/*' => Http::response([
+            'id' => self::REF, 'status' => 'paid', 'amount' => ['currency' => 'EUR', 'value' => '10.00'],
+            'metadata' => ['bookingId' => $booking->id, 'lineId' => $line->id],
+        ])]);
+
+        $this->post('/api/public/betalen/webhook', ['id' => self::REF])->assertOk();
+
+        $this->assertNull($line->refresh()->provider_ref);
+        $this->assertSame(0, Payment::query()->count());
+    }
+
     public function test_a_payment_lost_in_a_time_out_is_linked_by_the_line_id_when_it_is_paid(): void
     {
         $booking = $this->payable();
