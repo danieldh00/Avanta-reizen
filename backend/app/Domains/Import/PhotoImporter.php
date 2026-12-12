@@ -42,6 +42,12 @@ class PhotoImporter
             return $this->seen[$url];
         }
         $existing = Media::query()->where('legacy_url', $url)->first(['id', 'status']);
+        if ($existing !== null && $existing->status !== MediaStatus::Ready && ! $this->dryRun && ! $this->skipNew) {
+            // Left behind by an interrupted run: start this photo over.
+            Media::query()->whereKey($existing->id)->delete();
+            Storage::disk(Media::INCOMING_DISK)->delete($existing->id);
+            $existing = null;
+        }
         if ($existing !== null) {
             $this->report->count('foto', 'bestaat al');
 
