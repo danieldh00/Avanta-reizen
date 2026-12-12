@@ -115,7 +115,7 @@ class PagesApiTest extends TestCase
     private static function redirects(): array
     {
         $result = [];
-        foreach (Redirect::query()->orderBy('from_path')->get(['from_path', 'to_url']) as $redirect) {
+        foreach (Redirect::query()->orderByRaw('from_path COLLATE "C"')->get(['from_path', 'to_url']) as $redirect) {
             $result[$redirect->from_path] = $redirect->to_url;
         }
 
