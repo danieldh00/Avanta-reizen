@@ -5,12 +5,16 @@ namespace Tests\Feature\Contact;
 use App\Domains\Audit\AuditEntry;
 use App\Domains\Contact\ContactMessage;
 use App\Domains\Contact\ContactMessageNotification;
+use App\Domains\Contact\ContactMessagesRule;
 use App\Domains\Contact\MessageStatus;
 use App\Domains\Contact\PublicContactController;
 use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Domains\Retention\RetentionRule;
+use App\Domains\Retention\RetentionRules;
 use App\Domains\Trips\Trip;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -104,6 +108,21 @@ class ContactTest extends TestCase
         }
         $this->postJson(self::PUBLIC_URL, $this->form())->assertStatus(429)
             ->assertJsonPath('message', 'Te veel berichten in korte tijd. Probeer het over tien minuten opnieuw.');
+    }
+
+    public function test_old_messages_are_removed_by_the_retention_round(): void
+    {
+        $old = $this->message(['name' => 'Oud']);
+        $old->forceFill(['created_at' => now()->subMonths(13)])->save();
+        $recent = $this->message(['name' => 'Recent']);
+        $recent->forceFill(['created_at' => now()->subMonths(11)])->save();
+
+        $rule = $this->app->make(ContactMessagesRule::class);
+        $this->assertContains('contact_messages', array_map(fn (RetentionRule $each): string => $each->key(), $this->app->make(RetentionRules::class)->all()));
+        $this->assertFalse($rule->alwaysRuns());
+        $this->assertSame(1, $rule->count(CarbonImmutable::now()));
+        $this->assertSame(1, $rule->purge(CarbonImmutable::now()));
+        $this->assertSame(['Recent'], ContactMessage::query()->pluck('name')->all());
     }
 
     public function test_the_overall_ceiling_counts_only_valid_messages(): void

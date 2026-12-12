@@ -3,6 +3,7 @@
 namespace App\Domains\Contact;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Retention\RetentionRules;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class ContactServiceProvider extends ServiceProvider
                 'contact_message.deleted' => 'Bericht verwijderd',
             ])
             ->subject(ContactMessage::class, 'Bericht'));
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ContactMessagesRule::class)));
         if ($this->app->runningInConsole()) {
             $this->commands([SeedDemoMessagesCommand::class]);
         }
