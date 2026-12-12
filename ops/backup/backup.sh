@@ -131,8 +131,11 @@ newest_stamp() { # stamp of the newest complete back-up, empty when there is non
     | sed -n 's/^api-\([0-9]\{8\}-[0-9]\{6\}\)-media\.tar\.gpg$/\1/p' | sort | tail -n 1
 }
 
-restore_test_due() { # true when the last restore test is older than RESTORE_TEST_EVERY_DAYS (or never ran)
-  [ -z "$(find "$restore_test_file" -mmin -$((restore_test_every_days * 1440 - 60)) -print 2>/dev/null)" ]
+# True when the last restore test failed (try again at the next daily run), is older than RESTORE_TEST_EVERY_DAYS or
+# never ran.
+restore_test_due() {
+  grep -q '"state":"mislukt"' "$restore_test_file" 2>/dev/null \
+    || [ -z "$(find "$restore_test_file" -mmin -$((restore_test_every_days * 1440 - 60)) -print 2>/dev/null)" ]
 }
 
 row_counts() { # row_counts DATABASE: "table count" per line for every table in schema public, sorted by table
@@ -187,7 +190,11 @@ restore_test() {
   local stamp started work restored live differences tables media_files live_files state message
   started="$(date -Iseconds)"
   stamp="$(newest_stamp)"
-  [ "$restore_test_db" != "$PGDATABASE" ] || die "RESTORE_TEST_DB mag niet de echte database zijn"
+  # Never die here: in the scheduler that would also stop the daily back-ups.
+  if [ "$restore_test_db" = "$PGDATABASE" ]; then
+    write_restore_result mislukt "" "$started" 0 0 "" "RESTORE_TEST_DB mag niet de echte database zijn"
+    return 1
+  fi
   if [ -z "$stamp" ]; then
     write_restore_result mislukt "" "$started" 0 0 "" "geen back-up op het volume"
     return 1
