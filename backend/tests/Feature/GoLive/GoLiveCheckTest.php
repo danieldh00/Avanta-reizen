@@ -26,6 +26,13 @@ class GoLiveCheckTest extends TestCase
 
     private const SPA_ORIGIN = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Server tasks have their own test; without any, their line is ready.
+        config(['host-tasks.tasks' => []]);
+    }
+
     /**
      * @param  array<string, mixed>  $values
      */
@@ -65,14 +72,16 @@ class GoLiveCheckTest extends TestCase
         $response = $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertOk()
             ->assertJsonPath('open', 5)
-            ->assertJsonPath('groups.0.title', 'Toegang en beveiliging')
-            ->assertJsonPath('groups.1.title', 'Website')
-            ->assertJsonPath('groups.2.title', 'Vindbaarheid')
-            ->assertJsonPath('groups.0.checks.1.detail', '1 actieve gebruiker met rol beheerder, kantoor of reisleider heeft geen tweestapsverificatie.')
-            ->assertJsonPath('groups.0.checks.1.href', '/app/gebruikers')
-            ->assertJsonPath('groups.0.checks.0.state_label', 'Open');
+            ->assertJsonPath('groups.0.title', 'Server')
+            ->assertJsonPath('groups.1.title', 'Toegang en beveiliging')
+            ->assertJsonPath('groups.2.title', 'Website')
+            ->assertJsonPath('groups.3.title', 'Vindbaarheid')
+            ->assertJsonPath('groups.1.checks.1.detail', '1 actieve gebruiker met rol beheerder, kantoor of reisleider heeft geen tweestapsverificatie.')
+            ->assertJsonPath('groups.1.checks.1.href', '/app/gebruikers')
+            ->assertJsonPath('groups.1.checks.0.state_label', 'Open');
         ApiContract::assertMatches($response, 'golive.show');
         $this->assertSame([
+            'Servertaken gedaan' => 'klaar',
             'Captcha op de formulieren' => 'open',
             'Iedereen met bijzondere gegevens heeft tweestapsverificatie' => 'open',
             'Tweestapsverificatie verplicht' => 'open',
@@ -91,7 +100,7 @@ class GoLiveCheckTest extends TestCase
         User::factory()->role(Role::TripLeader)->count(2)->create();
         $this->assertSame('open', $this->states($admin)['Iedereen met bijzondere gegevens heeft tweestapsverificatie']);
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
-            ->assertJsonPath('groups.0.checks.1.detail', '2 actieve gebruikers met rol beheerder, kantoor of reisleider hebben geen tweestapsverificatie.');
+            ->assertJsonPath('groups.1.checks.1.detail', '2 actieve gebruikers met rol beheerder, kantoor of reisleider hebben geen tweestapsverificatie.');
         User::query()->where('role', Role::TripLeader->value)->update(['blocked_at' => now()]);
 
         $this->set('toegang', 'tweestaps', [SecuritySettings::TWO_FACTOR_REQUIRED_FOR => 'gegevens']);
@@ -107,14 +116,14 @@ class GoLiveCheckTest extends TestCase
         $this->assertSame(['klaar'], array_values(array_unique($states)));
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertJsonPath('open', 0)
-            ->assertJsonPath('groups.0.checks.2.detail', 'Verplicht voor rollen met toegang tot bijzondere gegevens.');
+            ->assertJsonPath('groups.1.checks.2.detail', 'Verplicht voor rollen met toegang tot bijzondere gegevens.');
 
         $this->set('toegang', 'tweestaps', [SecuritySettings::TWO_FACTOR_REQUIRED_FOR => 'iedereen']);
         $this->set('vindbaarheid', 'zoekmachines', [SeoSettings::SITE_URL => 'https://test.example.com']);
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/beheer/livegang')
             ->assertJsonPath('open', 1)
-            ->assertJsonPath('groups.0.checks.2.detail', 'Verplicht voor iedereen.')
-            ->assertJsonPath('groups.2.checks.0.detail', 'Nu test.example.com; zet het op de dag van de overstap op https://www.avantareizen.nl.');
+            ->assertJsonPath('groups.1.checks.2.detail', 'Verplicht voor iedereen.')
+            ->assertJsonPath('groups.3.checks.0.detail', 'Nu test.example.com; zet het op de dag van de overstap op https://www.avantareizen.nl.');
     }
 
     public function test_other_domains_add_lines_and_groups_with_the_same_title_are_joined(): void

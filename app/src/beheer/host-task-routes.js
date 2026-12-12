@@ -42,6 +42,7 @@ function createHostTaskRoutes(options) {
         <pre class="beheer-command"><code>${view.command}</code></pre>
         <p class="field__help">Alleen kijken (verandert niets): vervang <code>openstaand</code> aan het eind door <code>status</code>. Laatste melding van de server: ${formatDateTime(view.checkedAt)}.</p>
         <p class="field__help">Schijf bijna vol: vervang <code>openstaand</code> door <code>schijf</code>. Dat toont waar de ruimte zit (Docker, back-ups, foto's, database, logs) en ruimt na bevestiging de Docker-buildcache ouder dan 7 dagen op (van de hele server, ook andere stacks; een volgende build is daardoor eenmalig trager).</p>
+        <p class="field__help">Inloggen in het nieuwe CRM (<code>/inloggen</code>, eigen gebruikers): vervang <code>openstaand</code> door <code>nieuw-crm-beheerder</code> gevolgd door je e-mailadres. Je krijgt daar een tijdelijk wachtwoord; kies daarna een eigen wachtwoord onder Mijn account.</p>
         <h2>Taken</h2>
         <div class="crm-table-wrap"><table class="crm-table">
           <thead><tr><th scope="col">Taak</th><th scope="col">Stand</th><th scope="col"><span class="visually-hidden">Actie</span></th></tr></thead>

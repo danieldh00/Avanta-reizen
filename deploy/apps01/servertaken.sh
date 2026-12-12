@@ -10,6 +10,10 @@
 #   bash servertaken.sh beheerder-herstel <e-mailadres>
 #                                        weer toegang voor een beheerder die er niet meer in komt: tijdelijk wachtwoord,
 #                                        tweestapsverificatie uit + activatiecode, sessies weg (app/src/crm/cli.js)
+#   bash servertaken.sh nieuw-crm-beheerder <e-mailadres>
+#                                        toegang tot het nieuwe CRM (/inloggen): nieuwe of bestaande gebruiker wordt
+#                                        beheerder met een tijdelijk wachtwoord, tweestapsverificatie uit, sessies weg
+#                                        (backend: php artisan user:admin-access)
 #   bash servertaken.sh testdata [vullen|opnieuw|verwijderen]
 #                                        verzonnen testdata in de database (standaard vullen; app/src/dev/seed/cli.js);
 #                                        weigert op het productiedomein en als zoekmachines de site mogen indexeren
@@ -177,6 +181,14 @@ remote_beheerder_herstel() {
   local email="${1:-}"
   [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || { echo "FOUT: geef het e-mailadres van de beheerder (beheerder-herstel naam@voorbeeld.nl)." >&2; return 2; }
   (cd "$STACK_DIR" && docker compose exec -T app node src/crm/cli.js beheerder-herstel "$email")
+}
+
+# ---------- nieuw-crm-beheerder ----------
+# Toegang tot het nieuwe CRM (eigen database, eigen gebruikers): het tijdelijke wachtwoord staat alleen in deze terminal.
+remote_nieuw_crm_beheerder() {
+  local email="${1:-}"
+  [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || { echo "FOUT: geef het e-mailadres van de beheerder (nieuw-crm-beheerder naam@voorbeeld.nl)." >&2; return 2; }
+  (cd "$STACK_DIR" && docker compose exec -T api php artisan user:admin-access "$email")
 }
 
 # ---------- testdata ----------
@@ -458,6 +470,7 @@ remote_main() {
     openstaand-check) remote_openstaand_check ;;
     openstaand-run) remote_openstaand_run ;;
     beheerder-herstel) remote_beheerder_herstel "$@" ;;
+    nieuw-crm-beheerder) remote_nieuw_crm_beheerder "$@" ;;
     testdata) remote_testdata "$@" ;;
     sleutel-roteren) remote_sleutel_roteren ;;
     schijf-check) remote_schijf_check ;;
@@ -488,7 +501,7 @@ for argument in "$@"; do
 done
 ACTION="${ARGS[0]:-status}"
 case "$ACTION" in
-  status | logs | update | openstaand | beheerder-herstel | testdata | sleutel-roteren | schijf) ;;
+  status | logs | update | openstaand | beheerder-herstel | nieuw-crm-beheerder | testdata | sleutel-roteren | schijf) ;;
   *) usage ;;
 esac
 [[ $(id -u) -eq 0 ]] || die "Draai dit als root op de Proxmox-host."
@@ -548,6 +561,10 @@ case "$ACTION" in
     [[ "${ARGS[1]:-}" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "Geef het e-mailadres van de beheerder: beheerder-herstel naam@voorbeeld.nl"
     confirm "Beheerder ${ARGS[1]} krijgt een nieuw tijdelijk wachtwoord; de tweestapsverificatie gaat uit (met een nieuwe activatiecode) en alle sessies van deze beheerder worden beëindigd."
     remote beheerder-herstel "${ARGS[1]}" ;;
+  nieuw-crm-beheerder)
+    [[ "${ARGS[1]:-}" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "Geef het e-mailadres van de beheerder: nieuw-crm-beheerder naam@voorbeeld.nl"
+    confirm "${ARGS[1]} wordt beheerder in het nieuwe CRM (/inloggen) met een tijdelijk wachtwoord; bestaat het account al, dan gaan de tweestapsverificatie en alle sessies ervan uit. Het oude CRM verandert niet."
+    remote nieuw-crm-beheerder "${ARGS[1]}" ;;
   testdata)
     TESTDATA_MODE="${ARGS[1]:-vullen}"
     [[ "$TESTDATA_MODE" =~ ^(vullen|opnieuw|verwijderen)$ ]] || die "Kies: testdata vullen, testdata opnieuw of testdata verwijderen."

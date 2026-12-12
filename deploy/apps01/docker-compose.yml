@@ -35,6 +35,11 @@ services:
   api:
     extends: { <<: *ops, service: api }
     build: *build-label
+    environment:
+      # Beheer > Servertaken in the new stack reads host-tasks.json that servertaken.sh writes (read only).
+      HOST_STATUS_DIR: /host-status
+    volumes:
+      - ${UPDATE_DIR:-/opt/apps/avanta/update}/status:/host-status:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

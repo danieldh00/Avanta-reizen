@@ -72,6 +72,10 @@ expect "/ -> nginx version hidden" sh -c "! grep -qi '^server: nginx/' '$tmp/hea
 
 fetch /app/inloggen/
 expect "/app/inloggen/ -> existing CRM" [ "$status" = 200 ]
+expect "/app/inloggen/ -> not the SPA shell" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+
+fetch /app/aanmeldingen/
+expect "/app/aanmeldingen/ -> still the existing CRM (screen not moved)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /nieuw/
 expect "/nieuw/ -> SPA shell" body_has 'id="app"'
@@ -81,7 +85,7 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
-for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten; do
+for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact; do
   fetch "$path"
   expect "$path -> SPA shell" body_has 'id="app"'
 done

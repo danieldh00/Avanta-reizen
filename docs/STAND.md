@@ -41,9 +41,14 @@ gecontroleerd door backend en SPA; verplicht voor nieuwe routes via `/nieuwe-rou
 (#215), M0-10, M0-11, M0-12 en M0-14 (#211). Nog: M0-06 (e2e per scherm), M0-08 (bewaking, fase 3.3) en M0-09
 (wachtrijtabellen, migratie 0013 in fase 3.1) gaan mee met de pakketten die ze brengen.
 
-Migraties: 0001–0011 staan op main. Uitgegeven: 0012 reizen (inhoud-thread), 0013 wachtrijtabellen (achtergrondtaken-thread),
-0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en lijstpagina's (CMS-thread). Eén
-migratie-PR tegelijk, in die volgorde; een nummer altijd via de kernthread.
+Pakket 3.7 (overige Beheer-schermen, kern): vindbaarheid en captcha (#220), livegang-controle en servertaken
+(`docs/stand/3.7-*.md`); de "Nu updaten"-knoppen van de huidige app komen niet terug. Regels in de livegang-controle
+voor mail, bewaking, reisleidervenster, HSTS en homepage komen met hun eigen pakket (`GoLiveChecklist` per domein).
+
+Migraties: 0001–0012 staan op main. Uitgegeven: 0013 wachtrijtabellen, 0016 opschoonrondes en 0017 logboek en
+bewaking (achtergrondtaken-thread), 0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en
+lijstpagina's (CMS-thread), 0018 pagina's, berichten en doorverwijzingen (inhoud-thread, 2.A7). Volgende vrij: 0019.
+Eén migratie-PR tegelijk, wie klaar is eerst; een nummer altijd via de kernthread.
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).
