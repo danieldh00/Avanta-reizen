@@ -28,6 +28,7 @@ const guideDetailSchema = guideSummarySchema.extend({
   since: z.string(),
   quote: z.string(),
   intro: z.string(),
+  body_html: z.string(),
   header: photoSchema.nullable(),
   gallery_title: z.string(),
   gallery_subtitle: z.string(),
@@ -50,6 +51,8 @@ export interface GuideInput {
   since: string;
   quote: string;
   intro: string;
+  /** Formatted text (HTML from the RichTextEditor); the server cleans it. */
+  body_html: string;
   gallery_title: string;
   gallery_subtitle: string;
   published: boolean;

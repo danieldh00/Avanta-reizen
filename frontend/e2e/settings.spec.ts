@@ -61,6 +61,21 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await dialog.getByRole('button', { name: 'Annuleren' }).click();
   await expect(dialog).toBeHidden();
 
+  // Beheer > Livegang-controle with the same login: a fresh installation still has open steps.
+  await page.goto('/app/beheer/livegang');
+  await expect(page.getByRole('heading', { name: 'Livegang-controle', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Toegang en beveiliging' })).toBeVisible();
+  await expect(page.getByText(/stappen? open voor de livegang/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
+  // Beheer > Servertaken with the same login: the command and the list (nothing changed here).
+  await page.goto('/app/beheer/servertaken');
+  await expect(page.getByRole('heading', { name: 'Het vaste commando' })).toBeVisible();
+  await expect(page.getByText('TASKS_REF=')).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
+
   // Same login: E-mail > Mailserver with the test mail, then Beheer > Wachtrij. Without a mail server the test mail
   // says what to fill in; nothing is sent.
   await page.goto('/app/beheer/instellingen/e-mail/mailserver');

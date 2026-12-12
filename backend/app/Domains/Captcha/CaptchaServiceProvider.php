@@ -2,6 +2,7 @@
 
 namespace App\Domains\Captcha;
 
+use App\Domains\GoLive\GoLiveChecklist;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -20,6 +21,8 @@ class CaptchaServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Toegang en beveiliging', 20, fn (): array => $this->app->make(CaptchaGoLiveChecks::class)()));
         RateLimiter::for('captcha-check', function (Request $request): Limit {
             $id = $request->user()?->getAuthIdentifier();
 

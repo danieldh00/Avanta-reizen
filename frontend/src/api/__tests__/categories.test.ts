@@ -30,6 +30,7 @@ describe('categories api', () => {
       kind: 'type' as const,
       icon: '',
       intro: '',
+      body_html: '',
       sort_order: 0,
       show_on_home: false,
     };

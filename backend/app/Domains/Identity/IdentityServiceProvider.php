@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Settings\SettingsRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -24,6 +25,8 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Toegang en beveiliging', 20, fn (): array => $this->app->make(TwoFactorGoLiveChecks::class)()));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions([
                 'auth.login' => 'Ingelogd',
@@ -35,10 +38,11 @@ class IdentityServiceProvider extends ServiceProvider
                 'user.two_factor_enabled' => 'Tweestapsverificatie aangezet',
                 'user.two_factor_disabled' => 'Tweestapsverificatie uitgezet',
                 'user.recovery_codes_generated' => 'Nieuwe herstelcodes gemaakt',
+                'user.admin_access' => 'Beheerderstoegang gegeven via servertaak',
             ])
             ->subject(User::class, 'Gebruiker'));
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class]);
+            $this->commands([CreateUserCommand::class, AdminAccessCommand::class]);
         }
 
         Fortify::authenticateUsing(fn (Request $request): ?User => $this->authenticate($request));

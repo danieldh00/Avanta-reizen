@@ -101,10 +101,12 @@ class TripCategoriesApiTest extends TestCase
         $office = $this->office();
         $response = $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, [
             'name' => '  Verre reizen ', 'kind' => 'type', 'icon' => 'verre-reizen', 'intro' => 'Ver weg', 'sort_order' => 3,
+            'body_html' => '<p>Ver <em>weg</em></p><img src="javascript:x">',
         ])->assertCreated();
 
         $response->assertJsonPath('slug', 'verre-reizen')->assertJsonPath('name', 'Verre reizen')
-            ->assertJsonPath('icon', 'verre-reizen')->assertJsonPath('photo_count', 0)->assertJsonPath('image', null);
+            ->assertJsonPath('icon', 'verre-reizen')->assertJsonPath('photo_count', 0)->assertJsonPath('image', null)
+            ->assertJsonPath('body_html', '<p>Ver <em>weg</em></p>');
         $this->assertTrue(AuditEntry::query()->where('action', 'trip_category.created')->exists());
 
         // The same name again: the derived slug is taken.
@@ -119,7 +121,8 @@ class TripCategoriesApiTest extends TestCase
     {
         $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, [
             'kind' => 'land', 'slug' => 'Met Spaties', 'icon' => 'raket', 'sort_order' => 10_000,
-        ])->assertUnprocessable()->assertJsonValidationErrors(['name', 'kind', 'slug', 'icon', 'sort_order']);
+            'body_html' => str_repeat('a', 100_001),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['name', 'kind', 'slug', 'icon', 'sort_order', 'body_html']);
     }
 
     public function test_a_change_saves_only_what_changed(): void

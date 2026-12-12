@@ -35,12 +35,33 @@ final class SettingsService
     public function get(string $key): string|bool|int
     {
         $field = $this->registry->field($key) ?? throw new InvalidArgumentException("Unknown setting {$key}.");
-        $stored = $this->stored();
-        if (! array_key_exists($key, $stored)) {
+
+        return $this->valueOf($field, $this->stored());
+    }
+
+    /**
+     * The value of a setting straight from the database, past every cache: for a read-modify-write under a lock,
+     * where a stale cached value would undo another request's change.
+     */
+    public function fresh(string $key): string|bool|int
+    {
+        $field = $this->registry->field($key) ?? throw new InvalidArgumentException("Unknown setting {$key}.");
+        /** @var array<string, mixed> $stored */
+        $stored = Setting::query()->where('key', $key)->pluck('value', 'key')->all();
+
+        return $this->valueOf($field, $stored);
+    }
+
+    /**
+     * @param  array<string, mixed>  $stored
+     */
+    private function valueOf(SettingField $field, array $stored): string|bool|int
+    {
+        if (! array_key_exists($field->key, $stored)) {
             return $field->default;
         }
 
-        return $field->type === SettingType::Secret ? $this->decrypt($stored[$key]) : $field->coerce($stored[$key]);
+        return $field->type === SettingType::Secret ? $this->decrypt($stored[$field->key]) : $field->coerce($stored[$field->key]);
     }
 
     /**
@@ -74,6 +95,30 @@ final class SettingsService
                     'section' => $section->id,
                     'keys' => implode(',', $changed),
                 ]);
+            }
+        });
+        $this->forget();
+
+        return $changed;
+    }
+
+    /**
+     * Changes an internal setting (SettingsRegistry::addInternal) in one transaction with the domain's own audit entry,
+     * written only when the value really changes. Returns whether it changed.
+     *
+     * @param  array<string, bool|float|int|string|null>  $auditMetadata
+     */
+    public function updateInternal(string $key, string|bool|int $value, ?string $actorId, string $auditAction, array $auditMetadata = []): bool
+    {
+        $field = $this->registry->field($key);
+        if ($field === null || ! $this->registry->isInternal($key) || $field->type === SettingType::Secret) {
+            throw new InvalidArgumentException("Setting {$key} is not an internal setting.");
+        }
+        $changed = false;
+        DB::transaction(function () use ($field, $value, $actorId, $auditAction, $auditMetadata, &$changed): void {
+            $changed = $this->store($field, $value, $actorId);
+            if ($changed) {
+                $this->audit->record($auditAction, $actorId, null, $auditMetadata);
             }
         });
         $this->forget();

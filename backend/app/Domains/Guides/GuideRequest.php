@@ -2,6 +2,8 @@
 
 namespace App\Domains\Guides;
 
+use App\Support\Html\HtmlSanitizer;
+use App\Support\Html\RichText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -38,6 +40,7 @@ class GuideRequest extends FormRequest
             'since' => ['sometimes', 'nullable', 'string', 'regex:/^(19|20)\d{2}$/'],
             'quote' => $text(400),
             'intro' => ['sometimes', 'nullable', 'string', 'max:1000', 'not_regex:/[\x{0000}-\x{0009}\x{000B}-\x{001F}\x{007F}]/u', self::NO_TAGS],
+            'body_html' => RichText::field(50_000),
             'gallery_title' => $text(120),
             'gallery_subtitle' => $text(120),
             'published' => ['sometimes', 'boolean'],
@@ -51,7 +54,7 @@ class GuideRequest extends FormRequest
     public function attributes(): array
     {
         return ['name' => 'voornaam', 'surname' => 'achternaam', 'slug' => 'adres', 'city' => 'woonplaats',
-            'since' => 'reisleider sinds', 'quote' => 'citaat', 'intro' => 'inleiding', 'gallery_title' => 'titel van de galerij',
+            'since' => 'reisleider sinds', 'quote' => 'citaat', 'intro' => 'inleiding', 'body_html' => 'tekst', 'gallery_title' => 'titel van de galerij',
             'gallery_subtitle' => 'ondertitel van de galerij', 'published' => 'online', 'sort_order' => 'volgorde'];
     }
 
@@ -119,7 +122,8 @@ class GuideRequest extends FormRequest
     }
 
     /**
-     * The validated values as model attributes: texts trimmed, null as '', an empty slug made from the name.
+     * The validated values as model attributes: texts trimmed, the formatted text cleaned, null as '', an empty slug
+     * made from the name.
      *
      * @return array<string, mixed>
      */
@@ -127,7 +131,9 @@ class GuideRequest extends FormRequest
     {
         $values = $this->validated();
         foreach ($values as $key => $value) {
-            if (! in_array($key, ['published', 'sort_order'], true)) {
+            if ($key === 'body_html') {
+                $values[$key] = app(HtmlSanitizer::class)->clean(is_string($value) ? $value : null);
+            } elseif (! in_array($key, ['published', 'sort_order'], true)) {
                 $values[$key] = is_string($value) ? trim($value) : '';
             }
         }

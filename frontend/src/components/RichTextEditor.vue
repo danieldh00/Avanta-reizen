@@ -71,20 +71,12 @@ function applyLink(): void {
             type="button"
             class="rich-text__tool"
             :class="`rich-text__tool--${tool.key}`"
-            :title="tool.title"
-            :aria-label="tool.title"
             :aria-pressed="pressed(tool.active)"
             @click="tool.run()"
           >
-            {{ tool.text }}
+            {{ tool.title }}
           </button>
-          <button
-            type="button"
-            class="rich-text__tool"
-            title="Link"
-            :aria-pressed="pressed(linkActive)"
-            @click="openLink"
-          >
+          <button type="button" class="rich-text__tool" :aria-pressed="pressed(linkActive)" @click="openLink">
             Link
           </button>
         </div>
@@ -142,6 +134,9 @@ function applyLink(): void {
 .rich-text__tool[aria-pressed='true'] {
   border-color: var(--av-line-strong);
   background: var(--av-surface);
+}
+.rich-text__tool--bold {
+  font-weight: 800;
 }
 .rich-text__tool--italic {
   font-style: italic;

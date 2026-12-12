@@ -1,0 +1,16 @@
+{
+  "command": "bash servertaken.sh openstaand",
+  "checked_at": "2026-12-12T08:05:00Z",
+  "pending": 1,
+  "tasks": [
+    {
+      "id": "001-voorbeeld",
+      "title": "Voorbeeldtaak",
+      "description": "Wat de taak op de server doet.",
+      "added_at": "2026-11-20",
+      "done": true,
+      "done_by": "server",
+      "done_at": "2026-12-12T08:00:00Z"
+    }
+  ]
+}
