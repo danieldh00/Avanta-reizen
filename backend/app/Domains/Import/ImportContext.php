@@ -2,10 +2,7 @@
 
 namespace App\Domains\Import;
 
-<<<<<<< HEAD
 use App\Domains\Redirects\RedirectRegistry;
-=======
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -39,7 +36,6 @@ final class ImportContext
     }
 
     /**
-<<<<<<< HEAD
      * Notes that an old address now leads to a new one (a 301), when they differ (slug cleaned, doubled or renamed).
      * Nothing is written in a dry run.
      */
@@ -54,8 +50,6 @@ final class ImportContext
     }
 
     /**
-=======
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
      * The row for an old record: by its old WordPress id, else by slug when that row is not linked to another old
      * record (two old addresses can give the same slug, e.g. "±11-dagen-x" and "11-dagen-x").
      *

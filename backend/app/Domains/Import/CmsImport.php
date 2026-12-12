@@ -12,13 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The small CMS content of the old site: FAQ (per category page), the headers of the five list pages and the blog
-<<<<<<< HEAD
  * categories and tags. A question changed in the CRM (managed_in_crm) is never overwritten; a list header only gets
  * its photo (the seeded texts stay) unless --update is given.
-=======
- * categories and tags. A question changed in the CRM (managed_in_crm) is never overwritten; a list header is filled
- * only while it was never edited (or with --update).
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
  */
 final class CmsImport
 {
@@ -96,19 +91,13 @@ final class CmsImport
             if ($row === null || $header['title'] === '') {
                 continue;
             }
-<<<<<<< HEAD
             // The seeded header holds the texts; without --update only a missing photo is filled in.
             $imageId = $this->context->photos->id($header['image']);
             $outcome = $this->context->update ? 'bijwerken' : ($row->image_media_id === null && $imageId !== null ? 'bijwerken' : 'bestaat al');
-=======
-            $untouched = $row->updated_at->equalTo($row->created_at);
-            $outcome = $this->context->update || $untouched ? 'bijwerken' : 'bestaat al';
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             $this->context->report->count('lijstkop', $outcome);
             if ($outcome === 'bestaat al') {
                 continue;
             }
-<<<<<<< HEAD
             $values = ['image_media_id' => $imageId ?? $row->image_media_id];
             if ($this->context->update) {
                 $values += [
@@ -117,14 +106,6 @@ final class CmsImport
                     'introduction' => $page === ListPage::Booking ? '' : mb_substr($header['introduction'], 0, 400),
                 ];
             }
-=======
-            $values = [
-                'pretitle' => mb_substr($header['pretitle'], 0, 120),
-                'title' => mb_substr($header['title'], 0, 120),
-                'introduction' => $page === ListPage::Booking ? '' : mb_substr($header['introduction'], 0, 400),
-                'image_media_id' => $this->context->photos->id($header['image']) ?? $row->image_media_id,
-            ];
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             if (! $this->context->dryRun) {
                 $row->forceFill($values)->save();
             }
@@ -144,12 +125,7 @@ final class CmsImport
 
                 continue;
             }
-<<<<<<< HEAD
             $existing = $this->context->find(PostTerm::query()->where('kind', $kind->value), 'legacy_term', $term['legacy_id'], 'slug', $slug);
-=======
-            $existing = $term['legacy_id'] === null ? null : PostTerm::query()->where('legacy_term', $term['legacy_id'])->first();
-            $existing ??= PostTerm::query()->where('kind', $kind->value)->where('slug', $slug)->first();
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             $outcome = $this->context->outcome($existing, $existing?->legacy_term !== null);
             $this->context->report->count($label, $outcome);
             if ($outcome === 'bestaat al') {
@@ -165,11 +141,7 @@ final class CmsImport
                 continue;
             }
             DB::transaction(function () use ($existing, $kind, $slug, $term, $position, $imageId): void {
-<<<<<<< HEAD
                 $row = $existing ?? new PostTerm(['kind' => $kind, 'slug' => $this->context->freeSlug(PostTerm::query()->where('kind', $kind->value), 'slug', $slug, $kind->prefix().$term['slug'].'/')]);
-=======
-                $row = $existing ?? new PostTerm(['kind' => $kind, 'slug' => $slug]);
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
                 $row->forceFill([
                     'legacy_term' => $term['legacy_id'],
                     'name' => mb_substr($term['name'], 0, 100),
@@ -177,10 +149,7 @@ final class CmsImport
                     'image_media_id' => $imageId ?? $row->image_media_id,
                     'sort_order' => $position * 10,
                 ])->save();
-<<<<<<< HEAD
                 $this->context->moved($kind->prefix().$term['slug'].'/', $kind->prefix().$row->slug.'/');
-=======
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             });
         }
     }

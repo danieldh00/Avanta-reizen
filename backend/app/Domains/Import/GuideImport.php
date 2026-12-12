@@ -54,12 +54,7 @@ final class GuideImport
 
             return null;
         }
-<<<<<<< HEAD
         $existing = $this->context->find(Guide::query(), 'legacy_post', $guide['legacy_id'], 'slug', $slug);
-=======
-        $existing = $guide['legacy_id'] === null ? null : Guide::query()->where('legacy_post', $guide['legacy_id'])->first();
-        $existing ??= Guide::query()->where('slug', $slug)->first();
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
         $outcome = $this->context->outcome($existing, $existing?->legacy_post !== null);
         $this->context->report->count(self::KIND, $outcome);
         if ($outcome === 'bestaat al') {
@@ -69,11 +64,7 @@ final class GuideImport
         $gallery = $this->gallery($guide['gallery']['images']);
         $values = [
             'legacy_post' => $guide['legacy_id'],
-<<<<<<< HEAD
             'slug' => $existing === null ? $this->context->freeSlug(Guide::query(), 'slug', $slug, '/reisleider/'.$guide['slug'].'/') : $existing->slug,
-=======
-            'slug' => $existing === null ? $slug : $existing->slug,
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             'name' => mb_substr($guide['name'], 0, 120),
             'surname' => mb_substr($guide['surname'], 0, 80),
             'city' => mb_substr($guide['city'], 0, 80),
@@ -92,16 +83,10 @@ final class GuideImport
             return $existing === null ? 'droogloop:'.$slug : $existing->id;
         }
 
-<<<<<<< HEAD
         return DB::transaction(function () use ($existing, $values, $gallery, $guide): string {
             $row = $existing ?? new Guide;
             $row->forceFill($values)->save();
             $this->context->moved('/reisleider/'.$guide['slug'].'/', '/reisleider/'.$row->slug.'/');
-=======
-        return DB::transaction(function () use ($existing, $values, $gallery): string {
-            $row = $existing ?? new Guide;
-            $row->forceFill($values)->save();
->>>>>>> d6fc1b6affce09f6c19dc143b39ccfb89eeb04af
             GalleryItem::query()->where('guide_id', $row->id)->delete();
             GalleryItem::query()->insert(array_map(
                 fn (string $id, int $position): array => ['guide_id' => $row->id, 'media_id' => $id, 'position' => $position],
