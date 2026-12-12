@@ -43,6 +43,11 @@ class PublicTripsController
             'limit' => $request->filled('limiet') ? $request->integer('limiet') : null,
         ], fn (mixed $value): bool => $value !== null);
 
+        // A free-text search is not cached: the number of cache items must not follow what a visitor types.
+        if (isset($filter['search'])) {
+            return response()->json(['items' => $this->trips->cards($filter)]);
+        }
+
         return response()->json(['items' => $this->cache->remember('trips', $filter, fn (): array => $this->trips->cards($filter))]);
     }
 
