@@ -43,4 +43,15 @@ class UserDirectory
 
         return array_values(array_map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name], $users));
     }
+
+    /**
+     * The guide profile a user is linked to (a trip leader sees only the departures of that guide), read fresh from the
+     * database so a link made during the session counts at once.
+     */
+    public function guideIdOf(string $userId): ?string
+    {
+        $guideId = User::query()->whereKey($userId)->value('guide_id');
+
+        return is_string($guideId) ? $guideId : null;
+    }
 }

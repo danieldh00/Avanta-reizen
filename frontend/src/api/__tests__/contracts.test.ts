@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { sessionUserSchema } from '../../session';
+import { bookingPageSchema, bookingResponseSchema } from '../bookings';
 import { captchaStatusSchema } from '../captcha';
 import { goLiveSchema } from '../golive';
 import { hostTasksSchema } from '../host-tasks';
@@ -15,6 +16,8 @@ import { userListSchema } from '../users';
  * every new file in contracts/.
  */
 const CONTRACTS: Record<string, z.ZodType> = {
+  'bookings.index': bookingPageSchema,
+  'bookings.show': bookingResponseSchema,
   'captcha.status': captchaStatusSchema,
   'golive.show': goLiveSchema,
   'host-tasks.index': hostTasksSchema,

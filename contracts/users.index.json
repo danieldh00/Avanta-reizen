@@ -6,6 +6,7 @@
       "email": "beheerder@example.com",
       "role": "beheerder",
       "role_label": "Beheerder",
+      "guide_id": null,
       "blocked": false,
       "invite_pending": false,
       "two_factor_enabled": true,
