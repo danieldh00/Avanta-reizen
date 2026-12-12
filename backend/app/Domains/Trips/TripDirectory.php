@@ -64,6 +64,22 @@ final class TripDirectory
         ])->all());
     }
 
+    /**
+     * Ids of the trips that depart on or after the given date (Y-m-d), earliest first, at most `$limit`: the trips
+     * a list of departures needs, so old trips cannot crowd out the coming ones.
+     *
+     * @return list<string>
+     */
+    public function idsDepartingFrom(string $date, int $limit = 300): array
+    {
+        $ids = [];
+        foreach (Trip::query()->where('departure_date', '>=', $date)->orderBy('departure_date')->orderBy('id')->limit($limit)->get(['id']) as $trip) {
+            $ids[] = $trip->id;
+        }
+
+        return $ids;
+    }
+
     /** The number of trips that are not published (for the overview). */
     public function draftCount(): int
     {

@@ -71,7 +71,7 @@ class ParticipantListsTest extends BookingsTestCase
 
     public function test_the_overview_lists_trips_with_active_bookings_upcoming_first(): void
     {
-        $past = $this->trip('Oud', '2020-05-01');
+        $past = $this->trip('Oud', now('Europe/Amsterdam')->subDays(10)->format('Y-m-d'));
         $soon = $this->trip('Binnenkort', '2999-07-01');
         $empty = $this->trip('Leeg', '2999-08-01');
         $this->booking($past);
@@ -88,6 +88,16 @@ class ParticipantListsTest extends BookingsTestCase
             ->assertJsonPath('categories.*.slug', ['identiteit', 'gezondheid', 'religie'])
             ->assertJsonPath('limited', false)
             ->assertJsonPath('window', null);
+    }
+
+    public function test_old_trips_never_push_out_coming_ones(): void
+    {
+        foreach (range(1, 301) as $number) {
+            $this->booking($this->trip('Oud '.$number, '2019-01-01'));
+        }
+        $this->booking($this->trip('Morgen', now('Europe/Amsterdam')->addDay()->format('Y-m-d')));
+
+        $this->fetch($this->office(), '/api/deelnemerslijsten')->assertOk()->assertJsonPath('items.*.title', ['Morgen']);
     }
 
     public function test_the_file_holds_the_booking_data_and_sorts_by_name(): void
