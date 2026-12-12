@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.5.5 — 2026-12-12 — Cache die opruimt, livegang-regel en blok voor aanmelden en betalingen
+
+- Migratie 0030 maakt de cache-tabellen; de compose-stack en `.env.example` gebruiken `database` als cache-store (het file-stuurprogramma ruimt verlopen items niet op).
+- Livegang-controle, groep Server: regel Cache, open zolang `CACHE_STORE` op `file` staat.
+- `docs/omzetting/migratienummers.md`: blok 0019-0029 is voor contact, aanmelden, betalingen en Mollie.
+- Smoke-test: de controles op de oude app falen nu ook bij een mislukte aanvraag.
+
+## 1.5.4 — 2026-12-12 — Publieke lees-API voor pagina's, blog, FAQ en doorverwijzingen
+
+- De openbare lees-API van de nieuwe stack bevat nu ook pagina's, blog, veelgestelde vragen, menu's, koppen van lijstpagina's, de sitemap, zoeken en de doorverwijzingen. De website kan hiermee straks al zijn inhoud uit de nieuwe stack halen.
+
+- `/api/public/paginas?pad=`, `/blog`, `/blog/kenmerken`, `/blog/selectie?slugs=`, `/blog/bericht/{adres}`,
+  `/blog/term/{categorie|tag}/{adres}`, `/faq`, `/menus`, `/lijstkoppen`, `/site`, `/sitemap`, `/zoeken?q=`,
+  `/doorverwijzing?pad=` en `POST /doorverwijzing/treffer`.
+- Alleen gepubliceerde inhoud in de gepubliceerde stand (nooit het concept); een gepland blogbericht blijft verborgen tot
+  zijn datum. Instellingen alleen uit een vaste lijst zonder geheimen. Zelfde limiet en cache als het reisaanbod.
+
+## 1.5.3 — 2026-12-12 — WordPress-import neemt de homepage over
+
+`avanta:import-wordpress` importeert nu ook de vaste delen van de homepage van de huidige site: de slider (met de
+stilstaande afbeelding van een videodia), de titels van de secties, de inspiratie-dia's en het blok "Voor Avanta
+Reizen is geen bestemming te ver". Ze worden de homepageblokken van pagina `/`, gepubliceerd; links met de oude filters
+(`trip_destination`) krijgen de slug van het reistype of land. Een homepage met blokken, of een die in het CRM is
+beheerd of een concept heeft, blijft ongemoeid tenzij `--update` (en dan nog niet bij beheer in het CRM of een concept).
+De stilstaande afbeelding van een video komt van `i.ytimg.com`; dat is de enige plek buiten de site waar de import
+een foto ophaalt.
+
+## 1.5.2 — 2026-12-12 — Betalingen in het nieuwe CRM
+
+- In het nieuwe CRM staat het scherm Betalingen: wie nog moet betalen, te laat is of te veel betaalde, met een Excel-bestand van hetzelfde overzicht. Per aanmelding betalingen registreren en bedragen (korting, annulering, overig) toevoegen of weghalen; de status van de aanmelding schuift mee.
+- Online betalen met iDEAL via Mollie (standaard uit): elke aanmelding krijgt een vaste, niet te raden betaallink; een geslaagde betaling komt vanzelf bij de aanmelding te staan en de status schuift mee. In het betalingenscherm staat de betaallink met de pogingen.
+
+- Nieuwe stack: domein Payments met tabel `payments` (migratie 0020), `/api/betalingen` (recht `betalingen`, versie-
+  controle tegen dubbel verzenden, `.xlsx`-export) en scherm `/app/betalingen`; instellingen Betalingen (termijnen).
+- Nieuwe stack 2.B7: tabel `online_payments` (migratie 0021), `MollieClient`, `OnlinePayments`, `PayLink` (HMAC uit de kluis,
+  doel `betaallink`), openbare routes `/api/public/betalen/{link}` (pagina, `/start`, `/status`) en `/api/public/betalen/webhook`;
+  instellingen `mollie_enabled` en `mollie_api_key` (geheim).
+
 ## 1.5.1 — 2026-12-12 — Nummerblokken voor migraties en ADR's, Pagina's en Blog naar de SPA
 
 - In het nieuwe CRM openen Pagina's en Blog nu in de nieuwe omgeving.

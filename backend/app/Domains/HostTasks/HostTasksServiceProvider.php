@@ -32,13 +32,22 @@ class HostTasksServiceProvider extends ServiceProvider
             ->add('Server', 10, function (): array {
                 $pending = $this->app->make(HostTaskList::class)->view()['pending'];
 
-                return [GoLiveCheck::when(
-                    $pending === 0,
-                    'Servertaken gedaan',
-                    'Alle servertaken zijn gedaan.',
-                    $pending === 1 ? 'Er staat 1 servertaak open.' : "Er staan {$pending} servertaken open.",
-                    '/app/beheer/servertaken',
-                )];
+                return [
+                    GoLiveCheck::when(
+                        $pending === 0,
+                        'Servertaken gedaan',
+                        'Alle servertaken zijn gedaan.',
+                        $pending === 1 ? 'Er staat 1 servertaak open.' : "Er staan {$pending} servertaken open.",
+                        '/app/beheer/servertaken',
+                    ),
+                    // The file cache driver never removes expired items; the public API caches for 60 seconds.
+                    GoLiveCheck::when(
+                        config('cache.default') !== 'file',
+                        'Cache',
+                        'Cache staat op '.(is_string(config('cache.default')) ? config('cache.default') : 'een eigen stuurprogramma').'.',
+                        'CACHE_STORE staat op file, dat verlopen items niet opruimt. Zet API_CACHE_STORE op database of redis.',
+                    ),
+                ];
             }));
         RateLimiter::for('host-tasks', function (Request $request): Limit {
             $id = $request->user()?->getAuthIdentifier();

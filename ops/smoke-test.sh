@@ -72,10 +72,10 @@ expect "/ -> nginx version hidden" sh -c "! grep -qi '^server: nginx/' '$tmp/hea
 
 fetch /app/inloggen/
 expect "/app/inloggen/ -> existing CRM" [ "$status" = 200 ]
-expect "/app/inloggen/ -> not the SPA shell" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+expect "/app/inloggen/ -> not the SPA shell" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /app/aanmeldingen/
-expect "/app/aanmeldingen/ -> still the existing CRM (screen not moved)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+expect "/app/aanmeldingen/ -> still the existing CRM (screen not moved)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /nieuw/
 expect "/nieuw/ -> SPA shell" body_has 'id="app"'
@@ -96,10 +96,10 @@ for path in /betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv
 done
 
 fetch /app/paginas/12/
-expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+expect "/app/paginas/12/ -> still the existing CRM (numeric id of the old app)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /app/blog/categorieen-en-tags/
-expect "/app/blog/categorieen-en-tags/ -> still the existing CRM (screen not moved)" sh -c "! grep -q 'id=\"app\"' '$tmp/body'"
+expect "/app/blog/categorieen-en-tags/ -> still the existing CRM (screen not moved)" sh -c "[ \"$status\" != 000 ] && ! grep -q 'id=\"app\"' '$tmp/body'"
 
 fetch /sw.js
 expect "/sw.js -> service worker of the SPA" body_has 'avanta-shell-'

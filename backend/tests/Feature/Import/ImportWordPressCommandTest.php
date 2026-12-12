@@ -131,7 +131,7 @@ class ImportWordPressCommandTest extends TestCase
         $this->assertSame(['tekst', 'galerij'], array_column($page->blocks, 'type'));
         $this->assertTrue(Page::query()->where('path', '/over-ons/team/')->exists());
         $this->assertSame([], Page::query()->where('path', '/over-ons/team/')->firstOrFail()->blocks);
-        $this->assertFalse(Page::query()->where('path', '/')->exists(), 'the homepage and generated pages are not imported');
+        $this->assertSame(1, Page::query()->where('path', '/')->count(), 'the homepage comes from its own import, not from the page sitemap');
         $this->assertFalse(Page::query()->where('path', '/blog/')->exists());
 
         $post = Post::query()->where('slug', 'winter-fotochallenge')->firstOrFail();
@@ -252,5 +252,45 @@ class ImportWordPressCommandTest extends TestCase
         $lock = Cache::lock('wordpress-import', 60);
         $this->assertTrue($lock->get());
         $lock->release();
+    }
+
+    public function test_the_homepage_becomes_homepage_blocks(): void
+    {
+        $this->import()->assertSuccessful();
+
+        $home = Page::query()->where('path', '/')->firstOrFail();
+        $this->assertTrue($home->published);
+        $types = array_column($home->blocks, 'type');
+        $this->assertSame(['home-slider', 'home-zoekbalk', 'home-lastminutes', 'home-reistypes', 'home-inspiratie', 'home-bestemmingen', 'home-blog', 'home-over'], $types);
+        /** @var array{dias: list<array<string, string>>, fotos: list<string>} $slider */
+        $slider = $home->blocks[0]['data'];
+        $this->assertSame('chase the snow!', $slider['dias'][0]['bovenkop']);
+        $this->assertSame('Cs45NTbOzqg', $slider['dias'][1]['youtube']);
+        // The video slide has no photo of its own and gets the still image of its video (the best size is missing in
+        // this made-up site, the next one is used), so photos and slides stay aligned.
+        $this->assertCount(2, $slider['fotos']);
+        $this->assertNotSame($slider['fotos'][0], $slider['fotos'][1]);
+        $this->assertSame(1, Media::query()->where('legacy_url', 'https://i.ytimg.com/vi/Cs45NTbOzqg/hqdefault.jpg')->count());
+        // The old filter link got the slug of the destination instead of the old term id.
+        $this->assertSame('/reis/?bestemming=noorwegen&nieuw=1', $slider['dias'][0]['link']);
+        /** @var array<string, string> $about */
+        $about = $home->blocks[7]['data'];
+        $this->assertSame('Sinds 1986 op reis.', $about['tekst']);
+        $this->assertSame('Lees meer', $about['linktekst']);
+        $this->assertSame('/over-ons/', $about['link']);
+    }
+
+    public function test_a_homepage_with_blocks_is_not_overwritten_without_update(): void
+    {
+        $existing = new Page(['path' => '/', 'title' => 'Homepage']);
+        $existing->forceFill(['blocks' => [['id' => 'x', 'type' => 'home-zoekbalk', 'data' => [], 'style' => []]], 'published' => true])->save();
+
+        $this->import()->assertSuccessful();
+
+        $this->assertCount(1, Page::query()->where('path', '/')->firstOrFail()->blocks);
+
+        $this->import(['--update' => true])->assertSuccessful();
+
+        $this->assertCount(8, Page::query()->where('path', '/')->firstOrFail()->blocks);
     }
 }

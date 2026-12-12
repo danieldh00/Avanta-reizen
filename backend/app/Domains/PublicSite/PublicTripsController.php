@@ -43,7 +43,13 @@ class PublicTripsController
             'limit' => $request->filled('limiet') ? $request->integer('limiet') : null,
         ], fn (mixed $value): bool => $value !== null);
 
-        return response()->json(['items' => $this->cache->remember('trips', $filter, fn (): array => $this->trips->cards($filter))]);
+        // A free-text search is not cached and an empty answer is not either: the number of cache items must follow the
+        // real offer, not what a visitor types (dates and slugs are free input).
+        if (isset($filter['search'])) {
+            return response()->json(['items' => $this->trips->cards($filter)]);
+        }
+
+        return response()->json(['items' => $this->cache->rememberFound('trips', $filter, fn (): array => $this->trips->cards($filter))]);
     }
 
     /**
@@ -62,7 +68,7 @@ class PublicTripsController
      */
     public function show(string $slug): JsonResponse
     {
-        $trip = $this->cache->remember('trip', ['slug' => $slug], fn (): ?array => $this->trips->trip($slug));
+        $trip = $this->cache->rememberFound('trip', ['slug' => $slug], fn (): ?array => $this->trips->trip($slug));
 
         return $trip === null ? self::notFound() : response()->json($trip);
     }
@@ -90,7 +96,7 @@ class PublicTripsController
 
     public function category(string $slug): JsonResponse
     {
-        $category = $this->cache->remember('category', ['slug' => $slug], fn (): ?array => $this->trips->category($slug));
+        $category = $this->cache->rememberFound('category', ['slug' => $slug], fn (): ?array => $this->trips->category($slug));
 
         return $category === null ? self::notFound() : response()->json($category);
     }
@@ -108,7 +114,7 @@ class PublicTripsController
      */
     public function guide(string $reference): JsonResponse
     {
-        $guide = $this->cache->remember('guide', ['reference' => $reference], fn (): ?array => $this->trips->guide($reference));
+        $guide = $this->cache->rememberFound('guide', ['reference' => $reference], fn (): ?array => $this->trips->guide($reference));
 
         return $guide === null ? self::notFound() : response()->json($guide);
     }

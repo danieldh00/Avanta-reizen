@@ -23,6 +23,9 @@ final class FakeWordPressSite
         $pages = array_merge(self::pages(), $extra);
         Http::fake(function (Request $request) use ($pages) {
             $url = rawurldecode($request->url());
+            if (str_ends_with($url, '/maxresdefault.jpg')) {
+                return Http::response('', 404);
+            }
             if (str_ends_with($url, '.jpg')) {
                 return Http::response(self::jpeg(), 200, ['Content-Type' => 'image/jpeg']);
             }
@@ -63,6 +66,7 @@ final class FakeWordPressSite
             "{$b}/post_tag-sitemap.xml" => $sitemap(['/tag/citytrip/']),
             "{$b}/page-sitemap.xml" => $sitemap(['/', '/over-ons/', '/over-ons/team/', '/blog/']),
             "{$b}/post-sitemap.xml" => $sitemap(['/winter-fotochallenge/', '/Zonder Titel/']),
+            "{$b}/" => self::home(),
             "{$b}/over-ons/" => '<html><body class="page-id-77"><div class="page-header"><div class="page-header__pretitle">Wie</div><h1 class="page-header__title">Over ons</h1></div><div class="page-introduction"><p>Wij reizen.</p></div><div class="page-content"><div class="page-content__text"><p>Welkom <a href="'.$b.'/over-ons/team/">team</a></p></div></div><div class="page-gallery"><div class="section__title">Sfeer</div><img src="'.$b.'/app/uploads/2018/09/een.jpg"></div></body></html>',
             "{$b}/over-ons/team/" => '<html><body class="page-id-78"><h1 class="page-header__title">Team</h1><div class="page-content"><div class="page-content__text"><p>Het team</p></div></div></body></html>',
             "{$b}/winter-fotochallenge/" => '<html><head><meta property="article:published_time" content="2026-04-21T12:52:24+00:00"></head><body class="postid-500"><div class="page-header"><div class="page-header__image" style="background-image: url('.$b.'/app/uploads/2018/09/post.jpg)"></div><h1 class="page-header__title">Winter fotochallenge</h1></div><div class="page-introduction"><p>Doe mee</p></div><div class="page-content"><div class="page-content__text"><p>Maak mooie foto\'s.</p></div></div><a rel="category tag" href="'.$b.'/category/reisverslagen/">Reisverslagen</a></body></html>',
@@ -87,6 +91,24 @@ final class FakeWordPressSite
             "{$b}/category/reisverslagen/" => '<html><body class="category-127"><h1 class="page-header__title">Reisverslagen</h1><div class="page-introduction"><p>Verhalen</p></div></body></html>',
             "{$b}/tag/citytrip/" => '<html><body class="tag-23"><h1 class="page-header__title">Citytrip</h1><div class="archive--post"><a class="post-teaser" href="'.$b.'/winter-fotochallenge/"></a></div></body></html>',
         ];
+    }
+
+    /** The homepage: a photo slide, a video slide, section titles, one inspiration slide and the "over Avanta" block. */
+    private static function home(): string
+    {
+        $b = self::BASE;
+
+        return '<html><body class="home"><div class="homepage__slides">'
+            .'<div class="slide"><div class="slide__image" style="background-image: url('.$b.'/app/uploads/2026/08/slide.jpg); "></div><div class="slide__pretitle">chase the snow!</div><div class="slide__title">winters avontuur</div><a class="slide__btn" href="'.$b.'/reis/?trip_destination=479&amp;trip_new=1">alle winterreizen</a></div>'
+            .'<div class="slide"><div class="slide__video"><iframe src="https://www.youtube.com/embed/Cs45NTbOzqg?x=1"></iframe></div><div class="slide__pretitle">geen uithoek te ver</div><div class="slide__title">All over the world</div><a class="slide__btn" href="'.$b.'/blog/">laat je inspireren</a></div>'
+            .'</div>'
+            .'<section class="homepage__last-minutes"><h2 class="section__title">Inpakken en wegwezen!</h2><div class="section__subtitle">voor reiskriebels</div><div class="section__footer"><a class="btn">Meer last-minutes</a></div></section>'
+            .'<section class="homepage__trip-types"><h2 class="section__title">Met Avanta reis je zoals reizen bedoeld is</h2><div class="section__subtitle">voor verschillende leeftijden</div></section>'
+            .'<section class="homepage__inspiration"><div class="slide"><div class="slide__figure" style="background-image: url('.$b.'/app/uploads/2026/08/inspiratie.jpg)"></div><div class="slide__title">De Avanta way of life</div><div class="slide__text">Natuur en cultuur.</div></div></section>'
+            .'<section class="homepage__popular"><h2 class="section__title">Onze bestemmingen</h2><div class="section__subtitle">naar alle hoeken</div></section>'
+            .'<section class="homepage__blog"><h2 class="section__title">Blog</h2><div class="section__subtitle">Tips en verhalen</div><div class="section__footer"><a class="btn">Meer blogberichten</a></div></section>'
+            .'<section class="homepage__about"><h2 class="section__title">Voor Avanta Reizen is geen bestemming te ver</h2><div class="section__content">Sinds 1986 op reis. <a class="readon" href="'.$b.'/over-ons/">Lees meer</a></div><div class="about__image"><img src="'.$b.'/app/uploads/2018/10/over.jpg"></div></section>'
+            .'</body></html>';
     }
 
     private static function archive(string $title, string $introduction, string $extra = ''): string

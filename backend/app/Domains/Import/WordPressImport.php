@@ -56,8 +56,11 @@ final class WordPressImport
         $cms->terms(PostTermKind::Category, array_column($this->context->readAll($groups['category'] ?? [], WordPressPages::term(...)), 'item'));
         $cms->terms(PostTermKind::Tag, array_column($this->context->readAll($groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
 
-        $content = new ContentImport($this->context, app(BlockValidator::class));
+        $validator = app(BlockValidator::class);
+        $content = new ContentImport($this->context, $validator);
         $content->pages(array_column($this->context->readAll($groups['page'] ?? [], WordPressPages::page(...)), 'item'));
+
+        $this->homepage($validator);
 
         $content->posts(
             array_column($this->context->readAll($groups['post'] ?? [], WordPressPages::post(...)), 'item'),
@@ -86,6 +89,20 @@ final class WordPressImport
         }
 
         return $result;
+    }
+
+    private function homepage(BlockValidator $validator): void
+    {
+        $this->context->report->count('homepage', 'op de site', 1);
+        try {
+            $home = WordPressPages::home($this->context->site->page($this->context->site->url('/')));
+        } catch (Throwable $failure) {
+            $this->context->report->count('homepage', 'mislukt');
+            $this->context->report->warn("Homepage niet gelezen: {$failure->getMessage()}");
+
+            return;
+        }
+        (new HomeImport($this->context, $validator))->run($home);
     }
 
     private function featuredPost(): string
