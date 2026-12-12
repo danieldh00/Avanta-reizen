@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "01a26938-0000-7000-8000-000000000002",
+      "title": "Voorbeeldreis",
+      "code": "VR27",
+      "departure_date": "2027-07-01",
+      "booked": 3,
+      "places_left": 12,
+      "full": false
+    }
+  ]
+}

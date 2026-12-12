@@ -32,7 +32,8 @@ class ListBookingsController
         if ($search !== '') {
             $query->where(function ($where) use ($persons, $search): void {
                 $persons->whereMatches($where, 'person_id', $search);
-                $where->orWhereRaw('lower(reference) = ?', [mb_strtolower($search)]);
+                // References are stored in capitals (unique index on reference).
+                $where->orWhere('reference', mb_strtoupper($search));
             });
         }
 

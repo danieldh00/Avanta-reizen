@@ -131,3 +131,77 @@ export async function addBookingNote(id: string, note: string): Promise<Booking>
   const path = `/api/aanmeldingen/${id}/notities`;
   return (await api.request(path, { method: 'POST', body: { note }, schema: bookingResponseSchema })).data;
 }
+
+/** A departure to enter a booking for (today or later). `places_left` is null without a capacity. */
+export const bookableTripSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  code: z.string().nullable(),
+  departure_date: z.string(),
+  booked: z.number().int(),
+  places_left: z.number().int().nullable(),
+  full: z.boolean(),
+});
+
+export type BookableTrip = z.infer<typeof bookableTripSchema>;
+
+export const bookableTripsSchema = z.object({ items: z.array(bookableTripSchema) });
+
+export async function listBookableTrips(): Promise<BookableTrip[]> {
+  return (await api.request('/api/aanmeldingen/reizen', { schema: bookableTripsSchema })).items;
+}
+
+export const manualSources = [
+  { value: 'telefoon', label: 'Telefonisch' },
+  { value: 'papier', label: 'Papieren formulier' },
+  { value: 'mail', label: 'Per e-mail' },
+  { value: 'persoonlijk', label: 'Persoonlijk' },
+] as const;
+
+/** Body of POST /api/aanmeldingen: the fields of the booking form; the server checks every rule again. */
+export interface NewBooking {
+  trip_id: string;
+  source: string;
+  note: string;
+  allow_existing: boolean;
+  gender: string;
+  first_names: string;
+  call_name: string;
+  last_name: string;
+  email: string;
+  mobile: string;
+  phone: string;
+  street: string;
+  postal_code: string;
+  city: string;
+  occupation: string;
+  /** Sealed blocks: identity, emergency number, church, particulars, parent or guardian. */
+  blocks: Record<string, string>;
+  consent_religion: boolean;
+  consent_health: boolean;
+  consent_guardian: boolean;
+  travel_with: string;
+  earlier_trip: string;
+  credit_card: string;
+  driver_interest: string;
+  driver_before: string;
+  driver_when: string;
+  payment_choice: string;
+  consent: boolean;
+}
+
+const yes = (value: string): boolean => value === 'ja';
+
+/** Enters a booking by hand; 409 when the trip is full or the person already has a booking for it. */
+export async function createBooking(input: NewBooking): Promise<Booking> {
+  const { blocks, earlier_trip, credit_card, driver_interest, driver_before, ...rest } = input;
+  const body = {
+    ...rest,
+    ...blocks,
+    earlier_trip: yes(earlier_trip),
+    credit_card: yes(credit_card),
+    driver_interest: yes(driver_interest),
+    driver_before: yes(driver_before),
+  };
+  return (await api.request('/api/aanmeldingen', { method: 'POST', body, schema: bookingResponseSchema })).data;
+}

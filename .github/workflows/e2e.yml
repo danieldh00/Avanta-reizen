@@ -124,6 +124,7 @@ jobs:
           echo "AVANTA_E2E_PERSONS_EMAIL=e2e-deelnemers@example.com" >> "$GITHUB_ENV"
           printf '%s\n' "$persons_password" | php artisan user:create e2e-deelnemers@example.com --name="E2E Deelnemers" --role=kantoor --password-stdin
           php artisan persons:demo
+          php artisan bookings:demo
           php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/artisan.log" 2>&1 &
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/artisan.log"; exit 1
