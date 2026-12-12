@@ -57,7 +57,10 @@ export function installErrorReporting(app: App, router: Router): void {
     handleUncaughtError(error, 'vue', router);
   };
   window.addEventListener('error', (event) => {
-    handleUncaughtError(event.error ?? event.message, 'window', router);
+    // Without an error object it is browser noise (ResizeObserver loop, a cross-origin "Script error." from an
+    // extension), not a bug in the SPA: no toast and no report.
+    if (event.error === null || event.error === undefined) return;
+    handleUncaughtError(event.error, 'window', router);
   });
   window.addEventListener('unhandledrejection', (event) => {
     handleUncaughtError(event.reason, 'promise', router);

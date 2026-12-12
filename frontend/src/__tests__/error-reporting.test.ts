@@ -107,6 +107,10 @@ describe('error reporting', () => {
     const app = createApp(broken);
     installErrorReporting(app, router);
     app.mount(document.createElement('div'));
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }),
+    );
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.', error: null }));
     window.dispatchEvent(new ErrorEvent('error', { error: new SyntaxError('venster') }));
     const rejection = new Event('unhandledrejection') as Event & { reason: unknown };
     rejection.reason = new Error('belofte');
