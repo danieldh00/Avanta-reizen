@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Domains\Import;
+
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Reads the old WordPress site: pages through a cache on disk (a second run reads the cache, the site is spared), with
+ * a pause between requests, and the sitemaps grouped by kind. Only addresses on the site itself are fetched.
+ */
+class WordPressSite
+{
+    /** Largest photo the import downloads. */
+    public const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+
+    private const USER_AGENT = 'Mozilla/5.0 (compatible; AvantaSiteImport/2.0)';
+
+    private readonly string $host;
+
+    /**
+     * @param  string  $base  Address of the site, e.g. https://www.avantareizen.nl
+     * @param  string  $cache  Folder for the cached pages ('' for no cache)
+     * @param  int  $delayMs  Pause before every request to the site
+     */
+    public function __construct(public readonly string $base, private readonly string $cache, private readonly int $delayMs)
+    {
+        $host = parse_url($base, PHP_URL_HOST);
+        if (! is_string($host) || parse_url($base, PHP_URL_SCHEME) !== 'https') {
+            throw new RuntimeException('Het adres van de site moet met https:// beginnen.');
+        }
+        $this->host = strtolower($host);
+    }
+
+    /** Whether an address is on the site itself (https, same host). */
+    public function owns(string $url): bool
+    {
+        return parse_url($url, PHP_URL_SCHEME) === 'https' && strtolower((string) parse_url($url, PHP_URL_HOST)) === $this->host;
+    }
+
+    /** Whether a link points at the site, with or without www and over http or https (for rewriting links). */
+    public function linksHere(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true) && preg_replace('/^www\./', '', $host) === preg_replace('/^www\./', '', $this->host);
+    }
+
+    /** An address on the site for a path such as /blog/. */
+    public function url(string $path): string
+    {
+        return rtrim($this->base, '/').'/'.ltrim($path, '/');
+    }
+
+    /** The HTML (or XML) of a page on the site, from the cache when it is there. */
+    public function page(string $url): string
+    {
+        if (! $this->owns($url)) {
+            throw new RuntimeException('Adres buiten de site overgeslagen.');
+        }
+        $file = $this->cache === '' ? '' : $this->cache.'/'.sha1($url).'.html';
+        if ($file !== '' && File::exists($file) && File::size($file) > 0) {
+            return File::get($file);
+        }
+        $this->pause();
+        $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])->timeout(30)->get($url);
+        if (! $response->successful()) {
+            throw new RuntimeException("HTTP {$response->status()}");
+        }
+        $body = $response->body();
+        if ($file !== '') {
+            File::ensureDirectoryExists($this->cache);
+            File::put($file, $body);
+        }
+
+        return $body;
+    }
+
+    /**
+     * The addresses in the sitemaps per kind (post, page, guide, journey, journey-category, faq-category, ...);
+     * addresses of photos and of other sites are left out.
+     *
+     * @return array<string, list<string>>
+     */
+    public function sitemaps(): array
+    {
+        $groups = [];
+        foreach ($this->locations($this->page($this->url('/sitemap_index.xml'))) as $sitemap) {
+            $kind = preg_match('~/([a-z_-]+)-sitemap\d*\.xml$~', $sitemap, $match) === 1 ? $match[1] : 'overig';
+            foreach ($this->locations($this->page($sitemap)) as $url) {
+                if ($this->owns($url) && preg_match('/\.(jpe?g|png|webp|gif)$/i', $url) !== 1) {
+                    $groups[$kind][] = $url;
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Downloads a photo from the site (never from the cache): its bytes, or null when it is no photo or too big.
+     */
+    public function photo(string $url): ?string
+    {
+        if (! $this->owns($url)) {
+            return null;
+        }
+        $this->pause();
+        $response = Http::withHeaders(['User-Agent' => self::USER_AGENT])->timeout(60)->get($url);
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+        $body = $response->body();
+        if (! $response->successful() || ! in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) || strlen($body) > self::MAX_PHOTO_BYTES) {
+            return null;
+        }
+
+        return $body;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function locations(string $xml): array
+    {
+        preg_match_all('~<loc>\s*([^<\s]+)\s*</loc>~', $xml, $matches);
+
+        return array_map(fn (string $url): string => html_entity_decode($url, ENT_QUOTES | ENT_XML1), $matches[1]);
+    }
+
+    private function pause(): void
+    {
+        if ($this->delayMs > 0) {
+            usleep($this->delayMs * 1000);
+        }
+    }
+}
