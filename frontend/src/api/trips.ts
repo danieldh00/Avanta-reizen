@@ -30,6 +30,7 @@ const tripSummarySchema = z.object({
 const tripDetailSchema = tripSummarySchema.extend({
   tagline: z.string(),
   summary: z.string(),
+  body_html: z.string(),
   duration_label: z.string(),
   duration_days: z.number().int().nullable(),
   old_price_cents: z.number().int().nullable(),
@@ -76,6 +77,8 @@ export interface TripInput {
   trip_code: string;
   tagline: string;
   summary: string;
+  /** Formatted text (HTML from the RichTextEditor); the server cleans it. */
+  body_html: string;
   departure_date: string;
   offer_until: string | null;
   duration_label: string;

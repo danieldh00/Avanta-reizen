@@ -37,6 +37,7 @@ final class CategoryPresenter
         return self::summary($category) + [
             'icon' => $category->icon,
             'intro' => $category->intro,
+            'body_html' => $category->body_html,
             'image' => $image === null ? null : [
                 'id' => $image->id,
                 'title' => $image->title,

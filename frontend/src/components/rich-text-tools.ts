@@ -23,7 +23,7 @@ export const richTextExtensions = [
 
 export interface RichTextTool {
   key: string;
-  text: string;
+  /** Visible text and accessible name at once (axe: the name must contain the visible text). */
   title: string;
   active: () => boolean;
   run: () => void;
@@ -32,28 +32,21 @@ export interface RichTextTool {
 /** The toolbar buttons for one editor. */
 export function richTextTools(editor: Editor): RichTextTool[] {
   const chain = () => editor.chain().focus();
-  const tool = (
-    key: string,
-    text: string,
-    title: string,
-    mark: [string, Record<string, unknown>?],
-    run: () => void,
-  ) => ({
+  const tool = (key: string, title: string, mark: [string, Record<string, unknown>?], run: () => void) => ({
     key,
-    text,
     title,
     active: () => editor.isActive(mark[0], mark[1]),
     run,
   });
   return [
-    tool('h2', 'Kop', 'Kop', ['heading', { level: 2 }], () => chain().toggleHeading({ level: 2 }).run()),
-    tool('h3', 'Tussenkop', 'Tussenkop', ['heading', { level: 3 }], () => chain().toggleHeading({ level: 3 }).run()),
-    tool('bold', 'B', 'Vet', ['bold'], () => chain().toggleBold().run()),
-    tool('italic', 'I', 'Cursief', ['italic'], () => chain().toggleItalic().run()),
-    tool('underline', 'U', 'Onderstreept', ['underline'], () => chain().toggleUnderline().run()),
-    tool('bullets', '• Lijst', 'Opsomming', ['bulletList'], () => chain().toggleBulletList().run()),
-    tool('numbers', '1. Lijst', 'Genummerde lijst', ['orderedList'], () => chain().toggleOrderedList().run()),
-    tool('quote', '“ Citaat', 'Citaat', ['blockquote'], () => chain().toggleBlockquote().run()),
+    tool('h2', 'Kop', ['heading', { level: 2 }], () => chain().toggleHeading({ level: 2 }).run()),
+    tool('h3', 'Tussenkop', ['heading', { level: 3 }], () => chain().toggleHeading({ level: 3 }).run()),
+    tool('bold', 'Vet', ['bold'], () => chain().toggleBold().run()),
+    tool('italic', 'Cursief', ['italic'], () => chain().toggleItalic().run()),
+    tool('underline', 'Onderstreept', ['underline'], () => chain().toggleUnderline().run()),
+    tool('bullets', 'Opsomming', ['bulletList'], () => chain().toggleBulletList().run()),
+    tool('numbers', 'Genummerde lijst', ['orderedList'], () => chain().toggleOrderedList().run()),
+    tool('quote', 'Citaat', ['blockquote'], () => chain().toggleBlockquote().run()),
   ];
 }
 

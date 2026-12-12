@@ -9,6 +9,7 @@ import {
   ErrorState,
   LoadingState,
   NoticeMessage,
+  RichTextEditor,
   SidePanel,
   TextArea,
   TextInput,
@@ -32,6 +33,7 @@ const EMPTY: FormState = {
   since: '',
   quote: '',
   intro: '',
+  body_html: '',
   gallery_title: '',
   gallery_subtitle: '',
   published: false,
@@ -147,6 +149,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
           />
           <TextInput v-model="form.quote" label="Citaat" :maxlength="400" :error="save.fieldError('quote')" />
           <TextArea v-model="form.intro" label="Inleiding" :maxlength="1000" :error="save.fieldError('intro')" />
+          <RichTextEditor v-model="form.body_html" label="Tekst" :error="save.fieldError('body_html')" />
           <TextInput
             v-model="form.sort"
             label="Volgorde"

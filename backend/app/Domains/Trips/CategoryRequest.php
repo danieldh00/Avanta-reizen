@@ -2,6 +2,8 @@
 
 namespace App\Domains\Trips;
 
+use App\Support\Html\HtmlSanitizer;
+use App\Support\Html\RichText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -30,6 +32,7 @@ class CategoryRequest extends FormRequest
             'kind' => [$creating ? 'required' : 'sometimes', Rule::enum(CategoryKind::class)],
             'icon' => ['sometimes', 'nullable', Rule::in(CategoryIcon::CHOICES)],
             'intro' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'body_html' => RichText::field(100_000),
             'sort_order' => ['sometimes', 'integer', 'between:-9999,9999'],
             'show_on_home' => ['sometimes', 'boolean'],
         ];
@@ -40,7 +43,7 @@ class CategoryRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['name' => 'naam', 'slug' => 'slug', 'kind' => 'soort', 'icon' => 'icoon', 'intro' => 'inleiding',
+        return ['name' => 'naam', 'slug' => 'slug', 'kind' => 'soort', 'icon' => 'icoon', 'intro' => 'inleiding', 'body_html' => 'tekst',
             'sort_order' => 'volgorde', 'show_on_home' => 'tonen op de homepage'];
     }
 
@@ -108,7 +111,8 @@ class CategoryRequest extends FormRequest
     }
 
     /**
-     * The validated values as model attributes: texts trimmed, null as '', an empty slug made from the name.
+     * The validated values as model attributes: texts trimmed, the formatted text cleaned, null as '', an
+     * empty slug made from the name.
      *
      * @return array<string, mixed>
      */
@@ -119,6 +123,9 @@ class CategoryRequest extends FormRequest
             if (array_key_exists($text, $values)) {
                 $values[$text] = is_string($values[$text]) ? trim($values[$text]) : '';
             }
+        }
+        if (array_key_exists('body_html', $values)) {
+            $values['body_html'] = app(HtmlSanitizer::class)->clean(is_string($values['body_html']) ? $values['body_html'] : null);
         }
         if ($this->derivesSlug()) {
             $values['slug'] = $this->derivedSlug();

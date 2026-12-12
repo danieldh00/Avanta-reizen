@@ -51,6 +51,7 @@ function detail(overrides: Partial<CategoryDetail> = {}): CategoryDetail {
     ...summary(),
     icon: 'kamperen',
     intro: '',
+    body_html: '',
     image: null,
     updated_at: '2026-12-11T09:00:00+00:00',
     ...overrides,

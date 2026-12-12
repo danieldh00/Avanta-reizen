@@ -198,6 +198,27 @@ class TripsApiTest extends TestCase
             ->assertJsonPath('guide', null)->assertJsonPath('categories', []);
     }
 
+    public function test_the_trip_text_is_cleaned_before_it_is_saved(): void
+    {
+        $trip = $this->trip();
+        $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
+        $url = self::URL.'/'.$trip->id;
+
+        $as->patchJson($url, ['body_html' => '<p style="color:red">Dag 1</p><iframe src="https://example.com"></iframe><ul><li>Fjord</li></ul>'])
+            ->assertOk()
+            ->assertJsonPath('body_html', '<p>Dag 1</p><ul><li>Fjord</li></ul>');
+        $as->getJson($url)->assertOk()->assertJsonPath('body_html', '<p>Dag 1</p><ul><li>Fjord</li></ul>');
+
+        // A text in characters under the limit but over the byte limit of the sanitiser is refused, never cut.
+        $as->patchJson($url, ['body_html' => '<p>'.str_repeat('é', 100_000).'</p>'])->assertUnprocessable()
+            ->assertJsonPath('errors.body_html.0', 'De tekst is te lang.');
+        $as->getJson($url)->assertOk()->assertJsonPath('body_html', '<p>Dag 1</p><ul><li>Fjord</li></ul>');
+
+        // A new trip may get its text right away.
+        $as->postJson(self::URL, ['title' => 'Lapland', 'departure_date' => '2027-02-01', 'body_html' => '<p>Sneeuw</p><p>&nbsp;</p>'])
+            ->assertCreated()->assertJsonPath('body_html', '<p>Sneeuw</p>');
+    }
+
     public function test_photos_and_gallery_come_from_the_library(): void
     {
         $trip = $this->trip();

@@ -15,6 +15,7 @@ const TRIP: TripDetail = {
   guide: null,
   tagline: '',
   summary: '',
+  body_html: '<p>Dag 1</p>',
   duration_label: '',
   duration_days: 15,
   old_price_cents: null,
@@ -58,6 +59,12 @@ describe('tripForm', () => {
       offer_until: '2027-03-01',
       trip_code: 'IJS',
     });
+  });
+
+  it('sends the trip text only when it changed', () => {
+    const form = { ...tripForm(TRIP), body_html: '<p>Dag 1</p><p>Dag 2</p>\n' };
+    expect(changedFields(form, TRIP)).toEqual({ body_html: '<p>Dag 1</p><p>Dag 2</p>' });
+    expect(changedFields({ ...tripForm(TRIP), body_html: ' <p>Dag 1</p> ' }, TRIP)).toEqual({});
   });
 
   it('starts a new trip empty and offline', () => {

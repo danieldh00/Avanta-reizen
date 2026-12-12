@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { ApiError, ApiValidationError } from '@/api/errors';
 import type { CategorySummary } from '@/api/categories';
 import type { TripDetail, TripPage, TripSummary } from '@/api/trips';
+import { PhotoListField } from '@/components';
 import TripsView from '../trips/TripsView.vue';
 
 const listTrips = vi.hoisted(() => vi.fn());
@@ -59,6 +60,7 @@ function detail(overrides: Partial<TripDetail> = {}): TripDetail {
     ...summary(),
     tagline: 'Vuur en ijs',
     summary: '',
+    body_html: '',
     duration_label: '15 dagen',
     duration_days: 15,
     old_price_cents: null,
@@ -183,6 +185,25 @@ describe('TripsView', () => {
     finish(detail({ hero: null }));
     await flushPromises();
     expect(setTripPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a gallery change that arrives while a photo change is still saving', async () => {
+    let finish: (trip: TripDetail) => void = () => undefined;
+    setTripPhoto.mockReturnValueOnce(new Promise<TripDetail>((resolve) => (finish = resolve)));
+    const { wrapper } = await mountAt(`/app/reizen/${IJSLAND}`);
+
+    await button(wrapper, 'Geen foto').trigger('click');
+    // The button is disabled while busy; emit the change directly, so the guard in TripPhotos itself is tested.
+    wrapper.findComponent(PhotoListField).vm.$emit('change', ['m2']);
+    await flushPromises();
+    expect(setTripGallery).not.toHaveBeenCalled();
+
+    finish(detail({ hero: null }));
+    await flushPromises();
+    setTripGallery.mockResolvedValueOnce(detail({ hero: null }));
+    wrapper.findComponent(PhotoListField).vm.$emit('change', ['m2']);
+    await flushPromises();
+    expect(setTripGallery).toHaveBeenCalledWith(IJSLAND, ['m2']);
   });
 
   it('shows an error with a retry when the list fails', async () => {

@@ -28,8 +28,11 @@ final class HtmlSanitizer
     private const DROPPED = ['script', 'style', 'noscript', 'form', 'input', 'button', 'select', 'textarea', 'option',
         'object', 'embed', 'iframe', 'svg', 'math', 'link', 'meta', 'template', 'head', 'title'];
 
-    /** Longest input in characters; the form request of each field sets its own, smaller limit. */
-    private const MAX_INPUT = 200_000;
+    /**
+     * Longest input in bytes; a longer input would be cut. The form request of each field sets its own, smaller limit
+     * with the rule RichText, which also checks these bytes.
+     */
+    public const MAX_INPUT = 200_000;
 
     private SymfonySanitizer $sanitizer;
 

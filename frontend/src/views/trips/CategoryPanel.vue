@@ -22,6 +22,7 @@ import {
   NoticeMessage,
   SelectInput,
   SidePanel,
+  RichTextEditor,
   TextArea,
   TextInput,
   showToast,
@@ -43,10 +44,20 @@ interface FormState {
   kind: CategoryInput['kind'];
   icon: string;
   intro: string;
+  body_html: string;
   sort: string;
   home: boolean;
 }
-const form = ref<FormState>({ name: '', slug: '', kind: '', icon: '', intro: '', sort: '0', home: false });
+const form = ref<FormState>({
+  name: '',
+  slug: '',
+  kind: '',
+  icon: '',
+  intro: '',
+  body_html: '',
+  sort: '0',
+  home: false,
+});
 const confirmDelete = ref(false);
 
 const kindOptions = CATEGORY_KINDS.map((value) => ({ value, label: KIND_LABELS[value] }));
@@ -62,6 +73,7 @@ function show(loaded: CategoryDetail): void {
     kind: loaded.kind,
     icon: loaded.icon,
     intro: loaded.intro,
+    body_html: loaded.body_html,
     sort: String(loaded.sort_order),
     home: loaded.show_on_home,
   };
@@ -87,6 +99,7 @@ function input(): CategoryInput {
     kind: form.value.kind,
     icon: form.value.icon,
     intro: form.value.intro.trim(),
+    body_html: form.value.body_html.trim(),
     sort_order: /^-?\d+$/.test(sort) ? Number(sort) : sort,
     show_on_home: form.value.home,
   };
@@ -158,6 +171,7 @@ const error = computed(() => save.error.value ?? remove.fieldError('category') ?
           :error="save.fieldError('icon')"
         />
         <TextArea v-model="form.intro" label="Inleiding" :maxlength="2000" :error="save.fieldError('intro')" />
+        <RichTextEditor v-model="form.body_html" label="Tekst" :error="save.fieldError('body_html')" />
         <TextInput
           v-model="form.sort"
           label="Volgorde"
