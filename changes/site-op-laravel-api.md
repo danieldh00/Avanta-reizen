@@ -9,3 +9,6 @@ titel: Publieke site kan haar inhoud uit de Laravel-API lezen
 - Bij een API-fout toont de site een foutpagina (503, foutcode) zonder gegevens van de API.
 - Foto-adressen onder `/api-media/` zijn toegestaan in blokken; `media/formats.js` kent versies uit de API.
 - Compose: geheim `site_token` en `SITE_API_URL` (standaard leeg: uit).
+- Bewaard antwoord van de API blijft tot 2 minuten meteen beschikbaar terwijl op de achtergrond een nieuw komt; bij een storing tot 10 minuten.
+- API: de foto's van een pagina of bericht bleven niet heel na een cachetreffer (object in de cache, `cache.serializable_classes`); nu een array, met test op de bestandscache.
+- API: blogteaser zonder eigen samenvatting volgt de regels van de oude site (197 bytes, " ..."); reizen met dezelfde datum en titel staan op vaste volgorde (slug).
