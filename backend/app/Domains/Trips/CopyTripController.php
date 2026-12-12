@@ -3,6 +3,8 @@
 namespace App\Domains\Trips;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Guides\GuideDirectory;
+use App\Domains\Media\MediaCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,6 +22,8 @@ class CopyTripController
     private const NOT_COPIED = ['id', 'legacy_post', 'slug', 'departure_date', 'offer_until', 'fully_booked', 'published',
         'created_at', 'updated_at'];
 
+    public function __construct(private readonly GuideDirectory $guides, private readonly MediaCatalog $media) {}
+
     public function __invoke(Request $request, Trip $trip, AuditLog $audit, TripPresenter $presenter): JsonResponse
     {
         $request->validate(['departure_date' => ['required', 'date_format:Y-m-d']],
@@ -33,9 +37,18 @@ class CopyTripController
             $copy->forceFill(array_diff_key($source->getAttributes(), array_flip(self::NOT_COPIED)));
             $copy->departure_date = Carbon::createFromFormat('Y-m-d', $departure) ?: Carbon::now();
             $copy->slug = $this->freeSlug($source->title, substr($departure, 0, 4));
+            // The guide and photos are locked like on a save: a photo deleted in the meantime is left out of the
+            // copy instead of failing on its foreign key.
+            if (is_string($copy->guide_id) && ! $this->guides->lockExisting($copy->guide_id)) {
+                $copy->guide_id = null;
+            }
+            $galleryIds = $source->galleryIds();
+            $ready = $this->media->lockReadyIds(array_values(array_filter([$copy->hero_media_id, $copy->card_media_id, ...$galleryIds], is_string(...))));
+            $copy->hero_media_id = in_array($copy->hero_media_id, $ready, true) ? $copy->hero_media_id : null;
+            $copy->card_media_id = in_array($copy->card_media_id, $ready, true) ? $copy->card_media_id : null;
             $copy->save();
             $copy->categories()->sync($source->categories()->pluck('trip_categories.id')->all());
-            TripGallery::replace($copy->id, $source->galleryIds());
+            TripGallery::replace($copy->id, array_values(array_intersect($galleryIds, $ready)));
             $audit->record('trip.copied', is_string($userId) ? $userId : null, $copy, ['source' => $source->slug]);
 
             return $copy;

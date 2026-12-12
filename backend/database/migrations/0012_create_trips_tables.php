@@ -59,6 +59,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE trips ADD CONSTRAINT trips_money_not_negative CHECK ((price_cents IS NULL OR price_cents >= 0)
             AND (old_price_cents IS NULL OR old_price_cents >= 0) AND (extra_costs_cents IS NULL OR extra_costs_cents >= 0)
             AND (deposit_cents IS NULL OR deposit_cents >= 0))');
+        // Domain rule: a trip on the site has exactly one guide.
+        DB::statement('ALTER TABLE trips ADD CONSTRAINT trips_published_has_guide CHECK (NOT published OR guide_id IS NOT NULL)');
         DB::statement('ALTER TABLE trips ADD CONSTRAINT trips_capacity_range CHECK (capacity IS NULL OR capacity BETWEEN 0 AND 10000)');
         DB::statement('ALTER TABLE trips ADD CONSTRAINT trips_duration_range CHECK (duration_days IS NULL OR duration_days BETWEEN 1 AND 366)');
         DB::statement('CREATE INDEX trips_trip_code_lower ON trips (lower(trip_code))');

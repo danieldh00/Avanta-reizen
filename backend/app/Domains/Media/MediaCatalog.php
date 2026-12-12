@@ -26,6 +26,27 @@ final class MediaCatalog
     }
 
     /**
+     * Locks the given photos FOR SHARE and answers the ids among them that exist and are ready, in the given order.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    public function lockReadyIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $ready = [];
+        foreach (Media::query()->whereKey(array_values(array_unique($ids)))->where('status', MediaStatus::Ready->value)->sharedLock()->pluck('id') as $id) {
+            if (is_string($id)) {
+                $ready[$id] = true;
+            }
+        }
+
+        return array_values(array_filter($ids, fn (string $id): bool => isset($ready[$id])));
+    }
+
+    /**
      * Small descriptions of the given photos for a screen, keyed by id; a missing photo is left out.
      *
      * @param  list<string>  $ids

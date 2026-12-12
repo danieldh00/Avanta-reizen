@@ -15,6 +15,7 @@ use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
 use App\Domains\Trips\TripDirectory;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -245,6 +246,45 @@ class TripsApiTest extends TestCase
         $this->assertNotSame($trip->id, $copy->json('id'));
         $this->assertSame(1, AuditEntry::query()->where('action', 'trip.copied')->count());
         $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => 'morgen'])->assertUnprocessable();
+    }
+
+    public function test_a_copy_without_guide_leaves_out_photos_that_are_no_longer_ready(): void
+    {
+        $hero = $this->photo('Kop');
+        $kept = $this->photo('Blijft');
+        $gone = $this->photo('Weg');
+        $trip = $this->trip('IJsland', '2027-07-01');
+        $trip->forceFill(['hero_media_id' => $hero->id])->save();
+        DB::table('trip_gallery')->insert([
+            ['trip_id' => $trip->id, 'media_id' => $gone->id, 'position' => 0],
+            ['trip_id' => $trip->id, 'media_id' => $kept->id, 'position' => 1],
+        ]);
+        // Photos that stop being usable between loading and copying (here: back in processing) are left out.
+        Media::query()->whereKey([$hero->id, $gone->id])->update(['status' => MediaStatus::Processing->value]);
+
+        $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)
+            ->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => '2028-07-01'])->assertCreated()
+            ->assertJsonPath('slug', 'ijsland-2028')
+            ->assertJsonPath('guide', null)
+            ->assertJsonPath('hero', null)
+            ->assertJsonCount(1, 'gallery')
+            ->assertJsonPath('gallery.0.id', $kept->id);
+    }
+
+    public function test_rules_over_more_fields_are_checked_on_the_saved_trip(): void
+    {
+        $trip = $this->trip('Lapland', '2027-02-01', ['price_cents' => 150000]);
+        $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
+
+        $as->patchJson(self::URL.'/'.$trip->id, ['deposit_cents' => 150001, 'old_price_cents' => 150000])
+            ->assertUnprocessable()->assertJsonValidationErrors(['deposit_cents', 'old_price_cents']);
+        $as->patchJson(self::URL.'/'.$trip->id, ['deposit_cents' => 25000, 'old_price_cents' => 175000])->assertOk();
+        $as->patchJson(self::URL.'/'.$trip->id, ['price_cents' => 200000])
+            ->assertUnprocessable()->assertJsonValidationErrors(['old_price_cents'])->assertJsonMissingValidationErrors(['deposit_cents']);
+
+        // The database refuses an online trip without a guide as well, whatever path the change takes.
+        $this->expectException(QueryException::class);
+        DB::table('trips')->where('id', $trip->id)->update(['published' => true]);
     }
 
     public function test_delete_removes_the_trip_and_a_used_guide_or_category_cannot_be_deleted(): void

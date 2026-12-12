@@ -26,6 +26,7 @@ final class TripWriter
         if ($trip->isDirty('guide_id') && is_string($trip->guide_id) && ! $this->guides->lockExisting($trip->guide_id)) {
             throw ValidationException::withMessages(['guide_id' => 'Deze reisleider bestaat niet (meer).']);
         }
+        self::checkConsistency($trip);
         $changed = array_keys($trip->getDirty());
         if ($changed !== [] || ! $trip->exists) {
             $trip->save();
@@ -36,6 +37,27 @@ final class TripWriter
         }
 
         return $changed;
+    }
+
+    /**
+     * Rules over more fields, checked on the locked trip with the new values, so two requests that each pass the
+     * form check cannot together save an online trip without a guide (the database checks that one too).
+     */
+    private static function checkConsistency(Trip $trip): void
+    {
+        $errors = [];
+        if ($trip->published && $trip->guide_id === null) {
+            $errors['guide_id'] = 'Kies een reisleider voordat de reis online gaat.';
+        }
+        if ($trip->price_cents !== null && $trip->deposit_cents !== null && $trip->deposit_cents > $trip->price_cents) {
+            $errors['deposit_cents'] = 'De aanbetaling kan niet hoger zijn dan de prijs.';
+        }
+        if ($trip->price_cents !== null && $trip->old_price_cents !== null && $trip->old_price_cents <= $trip->price_cents) {
+            $errors['old_price_cents'] = 'De oude prijs moet hoger zijn dan de prijs.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**
