@@ -10,12 +10,26 @@
 #   list            the back-ups on the volume
 #   verify STAMP    decrypt back-up STAMP and check both archives without writing anything (prints the media files)
 #   restore STAMP   put back-up STAMP (JJJJMMDD-UUMMSS) back: database (--clean) and media; service backup-restore
+#   restore-test    put the newest back-up into the scratch database RESTORE_TEST_DB, compare the rows per table and
+#                   the number of media files with the live ones, empty the scratch database again and write the
+#                   outcome to /backups/restore-test.json; `schedule` runs it every RESTORE_TEST_EVERY_DAYS days
 set -euo pipefail
 
 backup_dir=/backups
 media_dir=/media
 keep_days="${BACKUP_KEEP_DAYS:-14}"
 backup_at="${BACKUP_AT:-03:15}"
+restore_test_db="${RESTORE_TEST_DB:-avanta_api_restoretest}"
+restore_test_every_days="${RESTORE_TEST_EVERY_DAYS:-7}"
+restore_test_file="$backup_dir/restore-test.json"
+# A table differs when its row count changed by more than both tolerances since the back-up (data keeps changing).
+row_tolerance_pct=25
+row_tolerance_min=20
+
+count_differs() { # count_differs A B: true when A and B differ by more than both tolerances
+  local difference=$(($1 > $2 ? $1 - $2 : $2 - $1)) largest=$(($1 > $2 ? $1 : $2))
+  [ "$difference" -gt "$row_tolerance_min" ] && [ $((difference * 100)) -gt $((largest * row_tolerance_pct)) ]
+}
 export TZ="${TZ:-Europe/Amsterdam}"
 export GNUPGHOME=/tmp/gnupg
 export PGHOST="${PGHOST:-db}" PGDATABASE="${PGDATABASE:-avanta_api}" PGUSER="${PGUSER:-avanta_api}"
@@ -84,6 +98,7 @@ schedule() {
     sleep "$(seconds_until_next_run)" &
     wait $!
     create_backup || log "FOUT: back-up mislukt; volgende poging morgen om $backup_at"
+    restore_test_due && { locked_restore_test || true; }
   done
 }
 
@@ -111,6 +126,147 @@ verify() {
   log "back-up $stamp leesbaar"
 }
 
+newest_stamp() { # stamp of the newest complete back-up, empty when there is none
+  find "$backup_dir" -maxdepth 1 -name 'api-*-media.tar.gpg' -type f -printf '%f\n' \
+    | sed -n 's/^api-\([0-9]\{8\}-[0-9]\{6\}\)-media\.tar\.gpg$/\1/p' | sort | tail -n 1
+}
+
+# True when the last restore test failed (try again at the next daily run), is older than RESTORE_TEST_EVERY_DAYS or
+# never ran.
+restore_test_due() {
+  grep -q '"state":"mislukt"' "$restore_test_file" 2>/dev/null \
+    || [ -z "$(find "$restore_test_file" -mmin -$((restore_test_every_days * 1440 - 60)) -print 2>/dev/null)" ]
+}
+
+row_counts() { # row_counts DATABASE: "table count" per line for every table in schema public, sorted by table
+  local query
+  query="$(psql --no-psqlrc -At -d "$1" -c "SELECT string_agg(format('SELECT %L, count(*) FROM public.%I', table_name, table_name), ' UNION ALL ') FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'")" || return 1
+  [ -n "$query" ] || return 0
+  psql --no-psqlrc -At -F ' ' -d "$1" -c "$query" | sort
+}
+
+# Compares two row-count lists ("table count" per line) and prints at most ten differences as JSON objects.
+row_differences() {
+  awk -v pct="$row_tolerance_pct" -v min="$row_tolerance_min" '
+    FNR == NR { if ($1 ~ /^[a-z0-9_]+$/) restored[$1] = $2 + 0; next }
+    { if ($1 ~ /^[a-z0-9_]+$/) live[$1] = $2 + 0 }
+    END {
+      for (table in live) names[table] = 1
+      for (table in restored) names[table] = 1
+      count = 0
+      for (table in names) {
+        r = (table in restored) ? restored[table] : "null"
+        l = (table in live) ? live[table] : "null"
+        if (r != "null" && l != "null") {
+          diff = r > l ? r - l : l - r
+          big = r > l ? r : l
+          if (diff <= min || diff * 100 <= big * pct) continue
+        }
+        if (count < 10) printf "%s{\"table\":\"%s\",\"restored\":%s,\"live\":%s}", (count ? "," : ""), table, r, l
+        count++
+      }
+    }' "$1" "$2"
+}
+
+write_restore_result() { # write_restore_result STATE STAMP STARTED TABLES MEDIA_FILES DIFFERENCES MESSAGE
+  umask 077
+  printf '{"state":"%s","backup":"%s","started":"%s","finished":"%s","tables":%s,"mediaFiles":%s,"differences":[%s],"message":"%s"}\n' \
+    "$1" "$2" "$3" "$(date -Iseconds)" "${4:-0}" "${5:-0}" "$6" "$7" > "$restore_test_file.part" \
+    && mv "$restore_test_file.part" "$restore_test_file"
+  if [ "$1" = mislukt ]; then
+    log "FOUT: hersteltest ${2:-zonder back-up} mislukt: $7"
+  else
+    log "hersteltest $2: $1${7:+ ($7)}"
+  fi
+}
+
+empty_restore_test_db() { # removes every restored table, so no copy of the data stays behind
+  psql --no-psqlrc --quiet -d "$restore_test_db" -c 'SET client_min_messages = warning; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;' >/dev/null
+}
+
+# The weekly restore test: the newest back-up goes into a scratch database (never the live one), which is emptied again
+# afterwards. Every failure is written to restore-test.json with state "mislukt" and returns 1.
+restore_test() {
+  local stamp started work restored live differences tables media_files live_files state message
+  started="$(date -Iseconds)"
+  stamp="$(newest_stamp)"
+  # Never die here: in the scheduler that would also stop the daily back-ups.
+  if [ "$restore_test_db" = "$PGDATABASE" ]; then
+    write_restore_result mislukt "" "$started" 0 0 "" "RESTORE_TEST_DB mag niet de echte database zijn"
+    return 1
+  fi
+  if [ -z "$stamp" ]; then
+    write_restore_result mislukt "" "$started" 0 0 "" "geen back-up op het volume"
+    return 1
+  fi
+  # Start from an empty scratch database: a run that was cut off (restart during pg_restore) leaves tables behind,
+  # which would otherwise stay until a later run and count as differences.
+  if ! empty_restore_test_db; then
+    write_restore_result mislukt "$stamp" "$started" 0 0 "" "wegwerpdatabase $restore_test_db niet leeggemaakt voor het terugzetten"
+    return 1
+  fi
+  work="$(mktemp -d)"
+  log "hersteltest $stamp: database terugzetten in $restore_test_db"
+  if ! decrypt "$backup_dir/api-$stamp.dump.gpg" \
+    | pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --dbname="$restore_test_db"; then
+    empty_restore_test_db || true
+    rm -rf "$work"
+    write_restore_result mislukt "$stamp" "$started" 0 0 "" "terugzetten van de database mislukt"
+    return 1
+  fi
+  restored="$work/restored"
+  live="$work/live"
+  if ! row_counts "$restore_test_db" > "$restored" || ! row_counts "$PGDATABASE" > "$live"; then
+    empty_restore_test_db || true
+    rm -rf "$work"
+    write_restore_result mislukt "$stamp" "$started" 0 0 "" "tellen van de rijen mislukt"
+    return 1
+  fi
+  if ! empty_restore_test_db || [ -n "$(row_counts "$restore_test_db")" ]; then
+    rm -rf "$work"
+    write_restore_result mislukt "$stamp" "$started" 0 0 "" "wegwerpdatabase $restore_test_db niet leeggemaakt"
+    return 1
+  fi
+  tables="$(wc -l < "$restored" | tr -d ' ')"
+  differences="$(row_differences "$restored" "$live")"
+  rm -rf "$work"
+  log "hersteltest $stamp: media controleren"
+  if ! media_files="$(decrypt "$backup_dir/api-$stamp-media.tar.gpg" | tar --list --file=- | { grep -v '/$' || true; } | wc -l | tr -d ' ')"; then
+    write_restore_result mislukt "$stamp" "$started" "$tables" 0 "$differences" "media-archief onleesbaar"
+    return 1
+  fi
+  live_files="$(find "$media_dir" -type f | wc -l | tr -d ' ')"
+  state=geslaagd
+  message=""
+  if [ "$tables" -eq 0 ]; then
+    state=mislukt
+    message="de teruggezette database heeft geen tabellen"
+  elif [ -n "$differences" ]; then
+    state=waarschuwing
+    message="aantal rijen wijkt sterk af van nu"
+  elif count_differs "$media_files" "$live_files"; then
+    state=waarschuwing
+    message="aantal mediabestanden ($media_files) wijkt sterk af van nu ($live_files)"
+  fi
+  write_restore_result "$state" "$stamp" "$started" "$tables" "$media_files" "$differences" "$message"
+  [ "$state" != mislukt ]
+}
+
+# One restore test at a time (the weekly one and a manual run share the scratch database).
+locked_restore_test() {
+  local lock_fd
+  exec {lock_fd}> "$backup_dir/restore-test.lock"
+  if ! flock -n "$lock_fd"; then
+    log "hersteltest loopt al; deze keer overgeslagen"
+    exec {lock_fd}>&-
+    return 1
+  fi
+  restore_test
+  local result=$?
+  exec {lock_fd}>&-
+  return "$result"
+}
+
 trap 'exit 0' TERM INT
 command="${1:-schedule}"
 case "$command" in
@@ -119,5 +275,6 @@ case "$command" in
   list) ls -l "$backup_dir" ;;
   verify) [ $# -eq 2 ] || die "gebruik: verify JJJJMMDD-UUMMSS"; load_secrets; verify "$2" ;;
   restore) [ $# -eq 2 ] || die "gebruik: restore JJJJMMDD-UUMMSS"; load_secrets; restore "$2" ;;
-  *) die "onbekend commando: $command (schedule, now, list, verify STAMP, restore STAMP)" ;;
+  restore-test) load_secrets; locked_restore_test ;;
+  *) die "onbekend commando: $command (schedule, now, list, verify STAMP, restore STAMP, restore-test)" ;;
 esac

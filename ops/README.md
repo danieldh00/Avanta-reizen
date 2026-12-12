@@ -77,7 +77,13 @@ De site staat dan op http://127.0.0.1:8080/. Stoppen: `docker compose down` (met
   - Controleren zonder iets terug te zetten: `… avanta-backup verify JJJJMMDD-UUMMSS` (de rooktest doet dit elke
     run). `./smoke-test.sh --containers --restore-test` zet ook terug, alleen voor een wegwerpstack.
   - Zonder `backup_key` is een back-up onleesbaar: bewaar een kopie in de wachtwoordkluis.
-  - Nog niet: een kopie buiten de server en een automatische hersteltest zoals bij de bestaande app.
+  - **Hersteltest** (`… avanta-backup restore-test`, en vanzelf elke `RESTORE_TEST_EVERY_DAYS` dagen, standaard 7,
+    na de dagelijkse back-up): de nieuwste back-up gaat in de wegwerpdatabase `avanta_api_restoretest` (nooit in
+    `avanta_api`; `db/api-role.sql` maakt hem aan), daarna worden de rijen per tabel en het aantal mediabestanden
+    vergeleken met nu en wordt de wegwerpdatabase weer leeggemaakt. Uitslag in `/backups/restore-test.json`
+    (`geslaagd`, `waarschuwing` bij een verschil van meer dan 25% en meer dan 20 rijen of bestanden, `mislukt`); een
+    mislukte test staat als `FOUT:` in het log. De rooktest draait hem elke run.
+  - Nog niet: een kopie buiten de server (keuze bij de hostingkeuze, besluit 12-12-2026) en de uitslag in Beheer.
 
 ## Testomgeving
 
