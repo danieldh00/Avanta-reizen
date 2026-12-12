@@ -95,4 +95,59 @@ final class BookingDirectory
 
         return $rows;
     }
+
+    /**
+     * The bookings an infobrief goes to: not cancelled, not anonymised, status "nieuw" only when asked for (nobody
+     * has checked that address yet). At most `$limit`; callers ask for one more than they accept.
+     *
+     * @return list<array{id: string, person_id: string}>
+     */
+    public function forMailing(string $tripId, bool $includeNew, int $limit): array
+    {
+        $rows = [];
+        $query = Booking::query()->where('trip_id', $tripId)->where('status', '!=', BookingStatus::Cancelled->value)
+            ->whereNull('anonymized_at')->orderBy('created_at')->orderBy('id')->limit($limit);
+        if (! $includeNew) {
+            $query->where('status', '!=', BookingStatus::New->value);
+        }
+        foreach ($query->get(['id', 'person_id']) as $booking) {
+            $rows[] = ['id' => $booking->id, 'person_id' => $booking->person_id];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * One booking as far as the infobrief needs it.
+     *
+     * @return array{id: string, person_id: string, trip_id: string, anonymized: bool}|null
+     */
+    public function find(string $id): ?array
+    {
+        $booking = Booking::query()->find($id, ['id', 'person_id', 'trip_id', 'anonymized_at']);
+
+        return $booking === null ? null : [
+            'id' => $booking->id, 'person_id' => $booking->person_id, 'trip_id' => $booking->trip_id,
+            'anonymized' => $booking->anonymized_at !== null,
+        ];
+    }
+
+    /**
+     * The person of each booking, keyed by booking id; an unknown booking is left out.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    public function personIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $result = [];
+        foreach (Booking::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'person_id']) as $booking) {
+            $result[$booking->id] = $booking->person_id;
+        }
+
+        return $result;
+    }
 }

@@ -68,4 +68,14 @@ test('office opens a booking, filters on a status and opens the entry form', asy
   await expect(page.getByText('Henk Testboeking').filter({ visible: true }).first()).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+
+  // Infobrief: the empty list and the form of a new draft.
+  await page.goto('/app/infobrief');
+  await expect(page.getByRole('heading', { name: 'Infobrief', level: 1 })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await page.getByRole('button', { name: 'Nieuwe infobrief' }).click();
+  await expect(page.getByRole('heading', { name: 'Nieuwe infobrief', level: 2 })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /Reis/ })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await expectNoHorizontalScroll(page);
 });
