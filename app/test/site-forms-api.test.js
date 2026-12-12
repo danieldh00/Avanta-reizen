@@ -187,3 +187,14 @@ test('de site op de API: contactformulier en aanmeldformulier gaan naar de API',
     down = false;
   });
 });
+
+test('het versturen van een formulier krijgt meer tijd dan een leesverzoek', async () => {
+  const { createPublicApiClient } = require('../src/site/api/public-api-client');
+  const slowFetch = (/** @type {string} */ _url, /** @type {any} */ init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new Error('afgebroken')));
+    setTimeout(() => resolve({ status: 202, ok: true, json: async () => ({}) }), 60);
+  });
+  const client = createPublicApiClient({ baseUrl: BASE, token: 't', fetch: slowFetch, timeoutMs: 20, submitTimeoutMs: 500 });
+  assert.equal((await client.submit('/contact', {})).status, 202, 'het formulier wacht op de trage API');
+  await assert.rejects(client.get('/reizen'), 'een leesverzoek breekt na de korte timeout af');
+});

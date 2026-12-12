@@ -11,3 +11,5 @@ titel: Contact- en aanmeldformulier gaan naar de API
 - De API geeft het id van een reis mee op de detailpagina (`/api/public/reizen/<slug>`; de formulieren sturen het als
   `trip_id`) en de sitesleutel van de captcha bij `/api/public/site` (`captcha_site_key`, leeg als de captcha niet in
   gebruik is), zodat de formulieren de captcha van de nieuwe Beheer gebruiken.
+
+Het versturen van het contact- en aanmeldformulier naar de API heeft een eigen, ruimere wachttijd (20 seconden), zodat een trage controle niet leidt tot een foutmelding bij een aanmelding die toch slaagt.

@@ -20,6 +20,9 @@ const DEFAULT_TTL_MS = 30 * 1000;
 /** Hoe lang een verzoek maximaal duurt (ms). */
 const DEFAULT_TIMEOUT_MS = 5 * 1000;
 
+/** Hoe lang het versturen van een formulier maximaal duurt (ms): de API controleert de captcha en zet de mail klaar, en een afgebroken verzoek zou een aanmelding toch laten slagen terwijl de bezoeker een fout ziet. */
+const SUBMIT_TIMEOUT_MS = 20 * 1000;
+
 /** Tot zo lang (ms) na het ophalen krijgt een bezoeker het bewaarde antwoord meteen, ook als het al verlopen is; op de achtergrond komt een nieuw. */
 const REFRESH_WINDOW_MS = 2 * 60 * 1000;
 
@@ -56,7 +59,7 @@ function queryString(query = {}) {
 
 /**
  * Maakt de client.
- * @param {{baseUrl: string, token?: string, fetch?: Function, ttlMs?: number, timeoutMs?: number, now?: () => number}} options
+ * @param {{baseUrl: string, token?: string, fetch?: Function, ttlMs?: number, timeoutMs?: number, submitTimeoutMs?: number, now?: () => number}} options
  *   `baseUrl` is het adres van `/api/public` (bijv. `http://web:8080/api/public`), `token` het site-token.
  * @returns {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>, post: (path: string, body: any) => Promise<void>, submit: (path: string, body: any) => Promise<{status: number, json: any}>, clear: () => void}} Client.
  */
@@ -65,6 +68,7 @@ function createPublicApiClient(options) {
   const doFetch = options.fetch || fetch;
   const ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const submitTimeoutMs = options.submitTimeoutMs ?? SUBMIT_TIMEOUT_MS;
   const now = options.now || Date.now;
   /** @type {Map<string, {at: number, value: any}>} */
   const cache = new Map();
@@ -97,7 +101,7 @@ function createPublicApiClient(options) {
    */
   const request = async (method, url, body, keepAnswers = false) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), keepAnswers ? submitTimeoutMs : timeoutMs);
     try {
       const response = await doFetch(url, {
         method,
