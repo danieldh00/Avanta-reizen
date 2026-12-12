@@ -37,10 +37,10 @@ class CopyTripController
             $copy->forceFill(array_diff_key($source->getAttributes(), array_flip(self::NOT_COPIED)));
             $copy->departure_date = Carbon::createFromFormat('Y-m-d', $departure) ?: Carbon::now();
             $copy->slug = $this->freeSlug($source->title, substr($departure, 0, 4));
-            // The guide and photos are locked like on a save: a photo deleted in the meantime is left out of the
-            // copy instead of failing on its foreign key.
-            if (is_string($copy->guide_id) && ! $this->guides->lockExisting($copy->guide_id)) {
-                $copy->guide_id = null;
+            // The guide cannot be gone (restrictOnDelete while the source uses it); it is locked like on a save.
+            // A photo that is no longer ready is left out of the copy.
+            if (is_string($copy->guide_id)) {
+                $this->guides->lockExisting($copy->guide_id);
             }
             $galleryIds = $source->galleryIds();
             $ready = $this->media->lockReadyIds(array_values(array_filter([$copy->hero_media_id, $copy->card_media_id, ...$galleryIds], is_string(...))));

@@ -282,9 +282,15 @@ class TripsApiTest extends TestCase
         $as->patchJson(self::URL.'/'.$trip->id, ['price_cents' => 200000])
             ->assertUnprocessable()->assertJsonValidationErrors(['old_price_cents'])->assertJsonMissingValidationErrors(['deposit_cents']);
 
+        $as->patchJson(self::URL.'/'.$trip->id, ['published' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors(['guide_id']);
+        $guide = $this->guide();
+        $as->patchJson(self::URL.'/'.$trip->id, ['published' => true, 'guide_id' => $guide->id, 'price_cents' => 150000])
+            ->assertOk()->assertJsonPath('published', true);
+
         // The database refuses an online trip without a guide as well, whatever path the change takes.
         $this->expectException(QueryException::class);
-        DB::table('trips')->where('id', $trip->id)->update(['published' => true]);
+        DB::table('trips')->where('id', $trip->id)->update(['published' => true, 'guide_id' => null]);
     }
 
     public function test_delete_removes_the_trip_and_a_used_guide_or_category_cannot_be_deleted(): void
