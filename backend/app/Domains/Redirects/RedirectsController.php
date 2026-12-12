@@ -36,10 +36,11 @@ class RedirectsController
     {
         $values = $request->values();
         $redirect = DB::transaction(function () use ($request, $values): Redirect {
-            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['redirects']);
+            $this->lock();
             if (Redirect::query()->count() >= self::MAX) {
                 throw ValidationException::withMessages(['from_path' => 'Er zijn hoogstens '.self::MAX.' doorverwijzingen.']);
             }
+            $this->guardLoop($values['from_path'] ?? '', $values['to_url'] ?? '', null);
             $redirect = new Redirect($values);
             $redirect->created_by = $this->actor($request);
             $redirect->save();
@@ -56,9 +57,12 @@ class RedirectsController
     {
         $values = $request->values();
         DB::transaction(function () use ($request, $redirect, $values): void {
+            $this->lock();
             $redirect->fill($values);
             if ($redirect->isDirty()) {
+                $this->guardLoop($redirect->from_path, $redirect->to_url, $redirect->id);
                 $redirect->save();
+                NotFoundEntry::query()->where('path', $redirect->from_path)->delete();
                 $this->audit->record('redirect.updated', $this->actor($request), $redirect, ['fields' => implode(',', array_keys($values))]);
             }
         });
@@ -119,6 +123,21 @@ class RedirectsController
             'last_hit_at' => $redirect->last_hit_at?->toIso8601String(),
             'updated_at' => $redirect->updated_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * One writer at a time: the loop check below and the save cannot be overtaken by a second request.
+     */
+    private function lock(): void
+    {
+        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['redirects']);
+    }
+
+    private function guardLoop(mixed $from, mixed $to, ?string $exceptId): void
+    {
+        if (is_string($from) && is_string($to) && Redirect::wouldLoop($from, $to, $exceptId)) {
+            throw ValidationException::withMessages(['to_url' => 'Dit zou een lus met een andere doorverwijzing maken. Pas die eerst aan.']);
+        }
     }
 
     private function actor(Request $request): ?string

@@ -24,6 +24,12 @@ class Redirect extends Model
 {
     use HasUuids;
 
+    /**
+     * A target is a site path (starting with a single /, so never `//host` or `/\host`, which browsers read as another
+     * host) or an https address.
+     */
+    public const TARGET_PATTERN = '#^(/(?![/\\\\])[^\s]*|https://[^\s/]+[^\s]*)$#';
+
     protected $table = 'redirects';
 
     /** @var list<string> */
@@ -31,6 +37,25 @@ class Redirect extends Model
 
     /** @var array<string, mixed> */
     protected $attributes = ['status' => 301, 'note' => '', 'hits' => 0];
+
+    /**
+     * Whether `$target` is allowed as a redirect target (see TARGET_PATTERN); rows from before the rule may not be.
+     */
+    public static function isSafeTarget(string $target): bool
+    {
+        return preg_match(self::TARGET_PATTERN, $target) === 1;
+    }
+
+    /**
+     * Whether a redirect from `$from` to `$to` would point to itself or form a loop with another redirect.
+     * `$exceptId` is the redirect being changed.
+     */
+    public static function wouldLoop(string $from, string $to, ?string $exceptId): bool
+    {
+        return $from === $to || self::query()
+            ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
+            ->where(fn ($query) => $query->where('from_path', $to)->orWhere('to_url', $from))->exists();
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -23,7 +23,7 @@ class RedirectRequest extends FormRequest
         return [
             'from_path' => [$needed, 'string', 'max:500', 'regex:#^/[^\s?\#]*$#',
                 Rule::unique('redirects', 'from_path')->ignore($current?->id)],
-            'to_url' => [$needed, 'string', 'max:1000', 'regex:#^(/[^\s]*|https://[^\s/]+[^\s]*)$#'],
+            'to_url' => [$needed, 'string', 'max:1000', 'regex:'.Redirect::TARGET_PATTERN],
             'status' => [$needed, 'integer', Rule::in([301, 302])],
             'note' => ['sometimes', 'nullable', 'string', 'max:200', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u'],
         ];
@@ -41,7 +41,7 @@ class RedirectRequest extends FormRequest
         return [
             'from_path.regex' => 'Een oud adres begint met / en bevat geen spaties, ? of #.',
             'from_path.unique' => 'Dit adres verwijst al door.',
-            'to_url.regex' => 'Een nieuw adres is een pad dat met / begint of een https-adres.',
+            'to_url.regex' => 'Een nieuw adres is een pad dat met één / begint (niet // of /\\) of een https-adres.',
         ];
     }
 
@@ -63,10 +63,8 @@ class RedirectRequest extends FormRequest
 
                 return;
             }
-            $loops = Redirect::query()
-                ->when($current !== null, fn ($query) => $query->whereKeyNot($current->id ?? ''))
-                ->where(fn ($query) => $query->where('from_path', $to)->orWhere('to_url', $from))->exists();
-            if ($loops) {
+            // Checked again under the lock when saving (RedirectsController), where two requests cannot overtake each other.
+            if (Redirect::wouldLoop($from, $to, $current?->id)) {
                 $validator->errors()->add('to_url', 'Dit zou een lus met een andere doorverwijzing maken. Pas die eerst aan.');
             }
         }];

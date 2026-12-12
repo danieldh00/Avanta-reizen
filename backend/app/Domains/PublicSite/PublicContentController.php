@@ -154,7 +154,7 @@ class PublicContentController
      */
     public function redirect(Request $request): JsonResponse
     {
-        $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/']]);
+        $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u']]);
         $path = $request->string('pad')->value();
         $found = $this->cache->rememberFound('redirect', ['path' => $path], fn (): ?array => $this->redirectOf($path));
 
@@ -170,7 +170,7 @@ class PublicContentController
         if (! VisitorAddress::isSite($request)) {
             return response()->json(['message' => 'Alleen de website zelf mag treffers tellen.'], 403);
         }
-        $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/']]);
+        $request->validate(['pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u']]);
         Redirect::query()->where('from_path', $request->string('pad')->value())
             ->update(['hits' => DB::raw('hits + 1'), 'last_hit_at' => now()]);
 
@@ -187,8 +187,8 @@ class PublicContentController
             return response()->json(['message' => 'Alleen de website zelf mag het logboek aanvullen.'], 403);
         }
         $request->validate([
-            'pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/'],
-            'herkomst' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'pad' => ['required', 'string', 'max:500', 'starts_with:/', 'regex:/^\S+$/', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u'],
+            'herkomst' => ['sometimes', 'nullable', 'string', 'max:500', 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u'],
         ]);
         $referrer = $request->input('herkomst');
         $this->notFoundLog->record($request->string('pad')->value(), is_string($referrer) ? $referrer : null);
@@ -203,7 +203,8 @@ class PublicContentController
     {
         $redirect = Redirect::query()->where('from_path', $path)->first(['to_url', 'status']);
 
-        return $redirect === null ? null : ['to_url' => $redirect->to_url, 'status' => $redirect->status];
+        // Rows from before the target rule may hold an unsafe target (`//host`): such a row does not redirect.
+        return $redirect === null || ! Redirect::isSafeTarget($redirect->to_url) ? null : ['to_url' => $redirect->to_url, 'status' => $redirect->status];
     }
 
     private function notFound(): JsonResponse

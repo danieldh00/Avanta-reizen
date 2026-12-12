@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Writes the 404 log. One upsert counts a known address; a new address is only added while the log has room
- * (NotFoundEntry::MAX), after stale rows are removed, so a scanner cannot grow the table without limit.
+ * Writes the 404 log. A known address is counted by one atomic UPDATE; only a new address takes a lock and is only added
+ * while the log has room (NotFoundEntry::MAX, after stale rows are removed), so a scanner cannot grow the table.
  */
 final class NotFoundLog
 {
@@ -24,20 +24,14 @@ final class NotFoundLog
             return;
         }
         $host = $this->host($referrer);
+        // A known address is one atomic UPDATE without a lock, so a scanner asking for the same address does not queue.
+        if ($this->count($path, $host) > 0) {
+            return;
+        }
         DB::transaction(function () use ($path, $host): void {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['not_found_log']);
-            $known = NotFoundEntry::query()->where('path', $path)->update([
-                'hits' => DB::raw('hits + 1'), 'last_seen_at' => now(),
-                'referrer_host' => $host === '' ? DB::raw('referrer_host') : $host,
-            ]);
-            if ($known > 0) {
+            if ($this->count($path, $host) > 0 || ! $this->hasRoom()) {
                 return;
-            }
-            if (NotFoundEntry::query()->count() >= NotFoundEntry::MAX) {
-                NotFoundEntry::query()->where('last_seen_at', '<', now()->subDays(NotFoundEntry::STALE_DAYS))->delete();
-                if (NotFoundEntry::query()->count() >= NotFoundEntry::MAX) {
-                    return;
-                }
             }
             $entry = new NotFoundEntry;
             $entry->path = $path;
@@ -46,6 +40,26 @@ final class NotFoundLog
             $entry->last_seen_at = now();
             $entry->save();
         });
+    }
+
+    /** Counts a visit to a known address; returns the number of rows changed (0 = new address). */
+    private function count(string $path, string $host): int
+    {
+        return NotFoundEntry::query()->where('path', $path)->update([
+            'hits' => DB::raw('hits + 1'), 'last_seen_at' => now(),
+            'referrer_host' => $host === '' ? DB::raw('referrer_host') : $host,
+        ]);
+    }
+
+    /** Whether a new address fits: below the cap, or after stale rows are removed. Runs under the lock. */
+    private function hasRoom(): bool
+    {
+        if (NotFoundEntry::query()->count() < NotFoundEntry::MAX) {
+            return true;
+        }
+        NotFoundEntry::query()->where('last_seen_at', '<', now()->subDays(NotFoundEntry::STALE_DAYS))->delete();
+
+        return NotFoundEntry::query()->count() < NotFoundEntry::MAX;
     }
 
     private function host(?string $referrer): string

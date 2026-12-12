@@ -82,6 +82,8 @@ class RedirectsApiTest extends TestCase
             'taken' => [['from_path' => '/a/', 'to_url' => '/z/', 'status' => 301], 'from_path'],
             'http target' => [['from_path' => '/x/', 'to_url' => 'http://example.org/', 'status' => 301], 'to_url'],
             'script target' => [['from_path' => '/x/', 'to_url' => 'javascript:alert(1)', 'status' => 301], 'to_url'],
+            'protocol-relative' => [['from_path' => '/x/', 'to_url' => '//evil.example/', 'status' => 301], 'to_url'],
+            'backslash' => [['from_path' => '/x/', 'to_url' => '/\\evil.example', 'status' => 301], 'to_url'],
             'status' => [['from_path' => '/x/', 'to_url' => '/y/', 'status' => 307], 'status'],
             'self' => [['from_path' => '/x/', 'to_url' => '/x/', 'status' => 301], 'to_url'],
             'loop back' => [['from_path' => '/b/', 'to_url' => '/a/', 'status' => 301], 'to_url'],
@@ -184,5 +186,31 @@ class RedirectsApiTest extends TestCase
         $this->postJson('/api/public/niet-gevonden', [], $site)->assertUnprocessable();
 
         $this->assertSame(['/weg/'], NotFoundEntry::query()->pluck('path')->all());
+    }
+
+    public function test_changing_the_old_address_removes_its_404_entry(): void
+    {
+        $redirect = $this->redirect('/a/', '/b/');
+        app(NotFoundLog::class)->record('/nieuw-oud/', null);
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+
+        $this->patchJson('/api/doorverwijzingen/'.$redirect->id, ['from_path' => '/nieuw-oud/'])->assertOk();
+
+        $this->assertDatabaseCount('not_found_log', 0);
+    }
+
+    public function test_the_public_lookup_ignores_a_stored_unsafe_target_and_refuses_control_characters(): void
+    {
+        $unsafe = new Redirect(['from_path' => '/oud-onveilig/', 'to_url' => '//evil.example/', 'status' => 301]);
+        $unsafe->save();
+        $this->redirect('/oud-veilig/', '/ok/');
+
+        $this->getJson('/api/public/doorverwijzing?pad='.urlencode('/oud-onveilig/'))->assertNotFound();
+        $this->getJson('/api/public/doorverwijzing?pad='.urlencode('/oud-veilig/'))->assertOk()->assertJsonPath('to_url', '/ok/');
+        $this->getJson('/api/public/doorverwijzing?pad='.urlencode("/a\0b"))->assertUnprocessable();
+        config(['services.public_site.token' => 'site-token-voor-test']);
+        $site = ['X-Avanta-Site-Token' => 'site-token-voor-test'];
+        $this->postJson('/api/public/niet-gevonden', ['pad' => "/a\0b"], $site)->assertUnprocessable();
+        $this->postJson('/api/public/niet-gevonden', ['pad' => '/ok/', 'herkomst' => "x\0y"], $site)->assertUnprocessable();
     }
 }
