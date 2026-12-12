@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.3 — 2026-12-12 — Aanmelden via de API van de nieuwe stack
+
+- Nieuwe stack: `POST /api/public/aanmelden` voor het aanmeldformulier van de publieke site (limiet per bezoeker en in
+  totaal, honeypot, dezelfde veldregels als handmatig invoeren, captcha als laatste controle) met de melding aan
+  kantoor, de bevestiging aan de reiziger en onder 16 aan de ouder of voogd via de wachtrij. Gedeelde veldregels in
+  `BookingFormRequest`; bezoekersadres via het gedeelde sitetoken (`VisitorAddress`).
+
 ## 1.4.2 — 2026-12-12 — Logboek en bewaking in de nieuwe stack (fase 3.3)
 
 - Beheer > Systeem in het nieuwe CRM: elke 5 minuten controleert de app wachtrij, planner, mail, schijfruimte, fouten en opschonen; een probleem geeft een melding per mail en eventueel webhook, met een knop "Nu controleren".
