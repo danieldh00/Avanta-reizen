@@ -2,7 +2,10 @@
 
 namespace App\Domains\Settings;
 
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -14,6 +17,9 @@ use Illuminate\Validation\Validator;
 class UpdateSettingSectionRequest extends FormRequest
 {
     use ResolvesSection;
+
+    /** Wrong passwords per user per ten minutes before confirming is refused. */
+    private const PASSWORD_ATTEMPTS = 5;
 
     /** @var array{SettingGroup, SettingSection}|null */
     private ?array $target = null;
@@ -54,11 +60,33 @@ class UpdateSettingSectionRequest extends FormRequest
             $rules['values.'.$field->key] = $field->rules();
         }
         if ($this->turnsOnConfirmedField($section)) {
-            // Turning on a setting with big effect (indexing by search engines) asks for the user's own password.
+            // Turning on a setting with big effect (indexing by search engines) asks for the user's own password; a
+            // stolen session may try it at most PASSWORD_ATTEMPTS times per ten minutes.
+            if (RateLimiter::tooManyAttempts($this->passwordLimitKey(), self::PASSWORD_ATTEMPTS)) {
+                throw new ThrottleRequestsException('Te vaak een verkeerd wachtwoord. Probeer het over tien minuten opnieuw.');
+            }
             $rules['password'] = ['required', 'string', 'current_password:web'];
         }
 
         return $rules;
+    }
+
+    /**
+     * A wrong password counts towards the limit; other field errors do not.
+     */
+    protected function failedValidation(ValidatorContract $validator): void
+    {
+        if ($validator->errors()->has('password') && $this->filled('password')) {
+            RateLimiter::hit($this->passwordLimitKey(), 600);
+        }
+        parent::failedValidation($validator);
+    }
+
+    private function passwordLimitKey(): string
+    {
+        $id = $this->user()?->getAuthIdentifier();
+
+        return 'settings-password:'.(is_string($id) ? $id : (string) $this->ip());
     }
 
     /**

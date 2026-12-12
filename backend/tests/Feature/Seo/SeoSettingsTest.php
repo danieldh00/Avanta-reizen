@@ -96,4 +96,23 @@ class SeoSettingsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('fields.0.value', false);
     }
+
+    public function test_wrong_passwords_are_limited_to_five_per_ten_minutes(): void
+    {
+        $admin = $this->administrator();
+        $url = '/api/instellingen/vindbaarheid/zoekmachines';
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)
+                ->patchJson($url, ['values' => [SeoSettings::INDEXING => true], 'password' => 'fout-'.$i])
+                ->assertUnprocessable();
+        }
+        // Other field errors do not count, but now even the right password is refused for a while.
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)
+            ->patchJson($url, ['values' => [SeoSettings::INDEXING => true], 'password' => UserFactory::PASSWORD])
+            ->assertTooManyRequests();
+        $this->assertFalse(app(SettingsService::class)->get(SeoSettings::INDEXING));
+        // Saving something else in the section still works.
+        $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)
+            ->patchJson($url, ['values' => ['google_verification' => 'abcDEF12_-']])->assertOk();
+    }
 }

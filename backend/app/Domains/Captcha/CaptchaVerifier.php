@@ -3,8 +3,10 @@
 namespace App\Domains\Captcha;
 
 use App\Domains\Settings\SettingsService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache as CacheStore;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -187,15 +189,22 @@ final class CaptchaVerifier
         return $body;
     }
 
+    /**
+     * Adds an outcome to the list under a short lock, so simultaneous form posts do not overwrite each other. The list
+     * is only an aid for Beheer: when the lock is not free within a second the outcome is left out rather than
+     * holding up the visitor.
+     */
     private function record(string $action, CaptchaOutcome $outcome, ?float $score = null): void
     {
-        $events = $this->recent();
-        array_unshift($events, [
-            'at' => now()->toIso8601String(),
-            'action' => $action,
-            'outcome' => $outcome->value,
-            'score' => $score,
-        ]);
-        $this->cache->forever(self::RECENT_KEY, array_slice($events, 0, self::RECENT_LIMIT));
+        $event = ['at' => now()->toIso8601String(), 'action' => $action, 'outcome' => $outcome->value, 'score' => $score];
+        try {
+            CacheStore::lock(self::RECENT_KEY.'.lock', 2)->block(1, function () use ($event): void {
+                $events = $this->recent();
+                array_unshift($events, $event);
+                $this->cache->forever(self::RECENT_KEY, array_slice($events, 0, self::RECENT_LIMIT));
+            });
+        } catch (LockTimeoutException) {
+            // Busy: this outcome is not listed; the check itself has already been decided.
+        }
     }
 }
