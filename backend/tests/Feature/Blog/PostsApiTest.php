@@ -10,6 +10,7 @@ use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Pages\Page;
 use App\Domains\Redirects\Redirect;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -219,7 +220,17 @@ class PostsApiTest extends TestCase
             $as->postJson(self::URL.'/'.$id.'/publiceren', ['draft_version' => 0])->assertOk();
         }
         $as->patchJson(self::URL.'/'.$first.'/kenmerken', ['featured' => true])->assertOk()->assertJsonPath('featured', true);
+        // Featuring takes the shared transaction lock before the row lock, so two editors run one after the other.
+        $statements = [];
+        DB::listen(function (QueryExecuted $query) use (&$statements): void {
+            $statements[] = $query->sql;
+        });
         $as->patchJson(self::URL.'/'.$second.'/kenmerken', ['featured' => true])->assertOk()->assertJsonPath('featured', true);
+        $advisory = array_search('SELECT pg_advisory_xact_lock(hashtext(?))', $statements, true);
+        $rowLock = array_key_first(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'from "posts"') && str_contains($sql, 'for update')));
+        $this->assertIsInt($advisory);
+        $this->assertIsInt($rowLock);
+        $this->assertLessThan($rowLock, $advisory);
         $this->assertFalse(Post::query()->findOrFail($first)->featured);
 
         // Offline ends featured; deleting a term removes its links.

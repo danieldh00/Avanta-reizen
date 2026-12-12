@@ -152,6 +152,23 @@ final class PostEditor
      */
     public function setDetails(Post $post, ?array $termIds, ?bool $featured, ?string $actorId): Post
     {
+        return DB::transaction(fn (): Post => $this->changeDetails($post, $termIds, $featured, $actorId));
+    }
+
+    /**
+     * Choosing a featured post takes one transaction lock first, before the row lock: two editors featuring two
+     * different posts at the same time then run one after the other (the second sees the first as featured and ends
+     * it), instead of both missing each other and the second failing on the unique index `posts_one_featured`.
+     * Taking it before the row lock keeps the lock order the same in every transaction, so there is no deadlock.
+     *
+     * @param  list<string>|null  $termIds
+     */
+    private function changeDetails(Post $post, ?array $termIds, ?bool $featured, ?string $actorId): Post
+    {
+        if ($featured === true) {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['posts:featured']);
+        }
+
         return $this->locked($post, function (Post $locked) use ($termIds, $featured, $actorId): void {
             $changed = [];
             if ($termIds !== null && $this->replaceTerms($locked, $termIds)) {
