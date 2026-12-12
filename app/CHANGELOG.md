@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.8 — 2026-12-12 — Overzicht met kengetallen en zoeken in het nieuwe CRM
+
+- Het overzicht toont wat vandaag aandacht vraagt, de komende vertrekken met bezetting en de laatste wijzigingen aan aanmeldingen. Een reisleider ziet zijn eigen vertrekken met het venster voor bijzondere gegevens.
+- Zoeken in de kopbalk: één zoekterm over aanmeldingen, deelnemers, reizen, reisleiders, pagina's, blog, vragen en gebruikers, per onderdeel alleen wat de rol mag zien.
+
+Nieuwe stack: `/api/overzicht` met register `DashboardTiles` en `/api/zoeken` met register `SearchSources` (andere domeinen voegen eigen tegels en bronnen toe), scherm Overzicht, zoekveld en resultatenpagina. Leesmethoden in `BookingDirectory`, `PersonDirectory` en `TripDirectory`.
+
+## 1.5.7 — 2026-12-12 — Deelnemerslijsten per vertrek in het nieuwe CRM
+
+- Deelnemerslijsten per vertrek als Excel-bestand, met bijzondere gegevens per categorie. Een reisleider ziet alleen de eigen vertrekken en kan identiteit en gezondheid alleen kiezen in het venster rond het vertrek (instelbaar bij Instellingen > Reisleider).
+
+Nieuwe stack: `/api/deelnemerslijsten` en `/api/deelnemerslijsten/{reis}.xlsx` (recht `export.deelnemers`), scherm Deelnemerslijsten, instellingengroep Reisleider (`guide_window_days_before`/`after`), `BookingDirectory` en `PersonExportReader` als leesingang voor andere domeinen. Exports in het auditlog per categorie, 30 per 10 minuten per gebruiker, maximaal 1000 regels.
+
 ## 1.5.6 — 2026-12-12 — Betaalherinneringen en betaalpagina in het nieuwe CRM
 
 - Op de betalingenpagina van een aanmelding staat de knop Herinnering sturen, met de geschiedenis van eerdere herinneringen. Staat Mollie aan, dan bevat de mail een betaallink.
