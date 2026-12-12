@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 — 2026-12-12 — Infobrief aan de deelnemers in het nieuwe CRM
+
+- Infobrief opstellen per vertrek, een testmail naar jezelf sturen en de brief in de achtergrond versturen aan deelnemers en (bij minderjarigen) hun ouder of voogd. Mislukte mails kunnen opnieuw, het verzendoverzicht is een Excel-bestand.
+
+Nieuwe stack: `/api/infobrieven` (recht `infobrief`), tabellen `infobrieven` en `infobrief_recipients` (migratie 0110), queue-job `SendInfobriefMail` in het tempo van `infobrief_per_minute`, `infobrief:sweep` elke 5 minuten, scherm Infobrief. Maximaal 1000 aanmeldingen per mailing, adressen worden niet opgeslagen en komen niet in het auditlog of de logs.
+
 ## 1.6.0 — 2026-12-12 — Publieke site kan haar inhoud uit de Laravel-API lezen
 
 - Nieuw: `app/src/site/api/` (client van `/api/public` met site-token, bezoekersadres, geheugen van 30 s en bewaard antwoord
