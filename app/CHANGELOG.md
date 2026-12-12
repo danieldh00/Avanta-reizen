@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.4.7 — 2026-12-12 — Scherm Pagina's met blokkeneditor in de nieuwe stack
+
+- Nieuw scherm Pagina's (Website > Pagina's, recht `content`): pagina's maken onder een andere pagina, de inhoud opbouwen uit blokken, als concept opslaan, publiceren, een oude versie terugzetten, het adres wijzigen (met doorverwijzingen) en online of offline zetten.
+
+- Component `BlockEditor` (met `BlockFieldInput`) in de componentenbibliotheek: tekent de velden van elk bloktype uit
+  `GET /api/blokken`, zodat een nieuw bloktype alleen in de backend komt; ook voor het blogscherm.
+- `GET /api/blokken` geeft ook de keuzes van de lijstvelden (reistypes, landen, FAQ-categorieën).
+- API-contracten `blocks.catalog` en `pages.index`.
+- Pictogram `chevronUp`; `TextInput` en `TextArea` accepteren een lege `maxlength`.
+- Fix: een inleiding met Windows-regeleinden (`\r\n`) werd geweigerd als onzichtbaar teken.
+
+## 1.4.6 — 2026-12-12 — Pagina's, blog en doorverwijzingen in de API van de nieuwe stack
+
+- De nieuwe stack kan pagina's in blokken, blogberichten en doorverwijzingen opslaan. Een ander adres voor een pagina, blogbericht, reis, reisleider of reistype laat vanzelf een doorverwijzing (301) achter. De schermen volgen.
+
+- Migratie 0018: `pages`, `page_revisions`, `posts`, `post_revisions`, `post_term_links` (koppeling met de
+  categorieën en tags uit 0015) en `redirects`.
+- `GET /api/blokken`: de catalogus van bloktypen (velden, keuzes, stijlen, grenzen) voor de blokkeneditor.
+- `/api/paginas` (recht `content`): aanmaken, concept met versiecontrole (409), publiceren met versies, versie
+  terugzetten, concept weggooien, adres wijzigen (de hele boom verhuist, elke oude URL krijgt een 301), online/offline,
+  verwijderen (niet de homepage, niet met subpagina's).
+- `/api/blog` (recht `content`): idem voor blogberichten, plus publicatiedatum (in de toekomst = ingepland),
+  categorieën en tags en één uitgelicht bericht.
+- `RedirectRegistry::recordMove`: ketens blijven één stap en lussen worden opgeruimd; reizen, reisleiders en
+  reistypes gebruiken hem bij een nieuw adres, samenvoegen of verwijderen.
+- Blokken worden op de server gecontroleerd en schoongemaakt (`BlockValidator`): opgemaakte tekst via
+  `HtmlSanitizer`, links alleen `/…`, `https://`, `mailto:` of `tel:`, foto's alleen klaar en uit de fotobibliotheek.
+
+## 1.4.5 — 2026-12-12 — Scherm Blog in de nieuwe stack
+
+- Nieuw scherm Blog (Website > Blog, recht `content`): berichten maken, de inhoud opbouwen uit dezelfde blokken als pagina's, een publicatiedatum kiezen (in de toekomst = ingepland), categorieën, tags en het uitgelichte bericht kiezen, het adres wijzigen (met doorverwijzing), versies terugzetten en online of offline zetten.
+
+- `/api/blog/{id}` geeft ook `term_choices` (alle categorieën en tags), zodat het scherm ze kan aanbieden.
+- API-contract `posts.index`.
+- `ActionBar`: knoppen lopen op een smal scherm door naar een volgende regel in plaats van buiten beeld te vallen.
+
 ## 1.4.4 — 2026-12-12 — Nieuw CRM met kleinere bundel, skelet tijdens laden en een lokale app-schil
 
 - Het nieuwe CRM laadt minder code. Tijdens het laden zie je meteen de vorm van het scherm (menu en kopbalk).
