@@ -18,6 +18,7 @@ async function mountAt(path: string): Promise<{ wrapper: ReturnType<typeof mount
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: empty },
+      { path: '/app', component: empty },
       { path: '/inloggen', component: LoginView },
       { path: '/reizen', component: empty },
     ],
@@ -61,7 +62,16 @@ describe('LoginView', () => {
 
     await fillAndSubmit(wrapper);
 
-    expect(router.currentRoute.value.fullPath).toBe('/');
+    expect(router.currentRoute.value.fullPath).toBe('/app');
+  });
+
+  it('goes to the CRM overview without a return path', async () => {
+    login.mockResolvedValueOnce(undefined);
+    const { wrapper, router } = await mountAt('/inloggen');
+
+    await fillAndSubmit(wrapper);
+
+    expect(router.currentRoute.value.fullPath).toBe('/app');
   });
 
   it('shows wrong credentials under the e-mail field and clears the password', async () => {
