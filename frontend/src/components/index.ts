@@ -28,6 +28,7 @@ export { default as LoadingState } from './LoadingState.vue';
 export { default as MoneyInput } from './MoneyInput.vue';
 export { default as MultiSelect } from './MultiSelect.vue';
 export { default as NoticeMessage } from './NoticeMessage.vue';
+export { default as PageContainer } from './PageContainer.vue';
 export { default as PageHeader } from './PageHeader.vue';
 export { default as PanelTabs } from './PanelTabs.vue';
 export { default as PhotoField } from './PhotoField.vue';

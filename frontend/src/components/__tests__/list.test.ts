@@ -65,6 +65,18 @@ describe('DataList', () => {
     await expectNoAxeViolations(wrapper);
   });
 
+  it('lets a wrap column break long text, and only that column', () => {
+    const wrapper = mountList({
+      columns: [
+        { key: 'title', label: 'Reis', wrap: true, value: (trip: Trip) => trip.title },
+        { key: 'guide', label: 'Reisleider', value: (trip: Trip) => trip.guide },
+      ],
+    });
+    expect(wrapper.findAll('th.data-list__wrap')).toHaveLength(1);
+    expect(wrapper.findAll('td.data-list__wrap')).toHaveLength(TRIPS.length);
+    expect(wrapper.find('th.data-list__wrap').text()).toBe('Reis');
+  });
+
   it('hides low-priority columns when compact', () => {
     expect(
       mountList({ compact: true })

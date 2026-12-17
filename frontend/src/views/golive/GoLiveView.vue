@@ -7,6 +7,7 @@ import {
   ErrorState,
   LoadingState,
   NoticeMessage,
+  PageContainer,
   PageHeader,
   StatusBadge,
   type BadgeTone,
@@ -28,7 +29,7 @@ const TONES: Record<GoLiveLine['state'], BadgeTone> = {
 const columns: DataColumn<GoLiveLine>[] = [
   { key: 'label', label: 'Stap', value: (line) => line.label },
   { key: 'state', label: 'Stand', value: (line) => line.state_label },
-  { key: 'detail', label: 'Toelichting', value: (line) => line.detail },
+  { key: 'detail', label: 'Toelichting', wrap: true, value: (line) => line.detail },
 ];
 
 async function load(): Promise<void> {
@@ -45,42 +46,44 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title="Livegang-controle" />
-  <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-  <LoadingState v-else-if="!result" />
-  <div v-else class="go-live">
-    <NoticeMessage :tone="result.open === 0 ? 'success' : 'warning'">
-      {{
-        result.open === 0
-          ? 'Alles wat de app kan controleren is klaar voor de livegang.'
-          : result.open === 1
-            ? 'Er staat nog 1 stap open voor de livegang.'
-            : `Er staan nog ${String(result.open)} stappen open voor de livegang.`
-      }}
-    </NoticeMessage>
-    <p class="go-live__intro">
-      Wat hier staat, controleert de app zelf op de huidige instellingen. De volledige lijst met stappen voor de dag van
-      de overstap staat in het draaiboek voor de livegang.
-    </p>
-    <section v-for="group in result.groups" :key="group.title" class="go-live__group">
-      <h2 class="go-live__title">{{ group.title }}</h2>
-      <DataList
-        :columns="columns"
-        :rows="group.checks"
-        :row-key="(line) => line.label"
-        :caption="`Livegang-controle: ${group.title}`"
-        readonly
-      >
-        <template #cell-state="{ row }">
-          <StatusBadge :tone="TONES[row.state]">{{ row.state_label }}</StatusBadge>
-        </template>
-        <template #cell-detail="{ row }">
-          {{ row.detail }}
-          <RouterLink v-if="row.href" :to="row.href" class="go-live__link">Regelen</RouterLink>
-        </template>
-      </DataList>
-    </section>
-  </div>
+  <PageContainer>
+    <PageHeader title="Livegang-controle" />
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!result" />
+    <div v-else class="go-live">
+      <NoticeMessage :tone="result.open === 0 ? 'success' : 'warning'">
+        {{
+          result.open === 0
+            ? 'Alles wat de app kan controleren is klaar voor de livegang.'
+            : result.open === 1
+              ? 'Er staat nog 1 stap open voor de livegang.'
+              : `Er staan nog ${String(result.open)} stappen open voor de livegang.`
+        }}
+      </NoticeMessage>
+      <p class="go-live__intro">
+        Wat hier staat, controleert de app zelf op de huidige instellingen. De volledige lijst met stappen voor de dag
+        van de overstap staat in het draaiboek voor de livegang.
+      </p>
+      <section v-for="group in result.groups" :key="group.title" class="go-live__group">
+        <h2 class="go-live__title">{{ group.title }}</h2>
+        <DataList
+          :columns="columns"
+          :rows="group.checks"
+          :row-key="(line) => line.label"
+          :caption="`Livegang-controle: ${group.title}`"
+          readonly
+        >
+          <template #cell-state="{ row }">
+            <StatusBadge :tone="TONES[row.state]">{{ row.state_label }}</StatusBadge>
+          </template>
+          <template #cell-detail="{ row }">
+            {{ row.detail }}
+            <RouterLink v-if="row.href" :to="row.href" class="go-live__link">Regelen</RouterLink>
+          </template>
+        </DataList>
+      </section>
+    </div>
+  </PageContainer>
 </template>
 
 <style scoped>

@@ -114,6 +114,20 @@
     color: var(--av-ink);
     cursor: pointer;
   }
+  /* Only the current screen shows; it keeps its width (up to 45%) and the search field gives way. */
+  .app-header__crumbs {
+    flex: 0 0 auto;
+    max-width: 45%;
+  }
+  .app-header__crumbs ol {
+    flex-wrap: nowrap;
+  }
+  .app-header__crumbs li:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .app-header__crumbs li:not(:last-child) {
     display: none;
   }

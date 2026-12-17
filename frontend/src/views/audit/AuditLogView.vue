@@ -47,7 +47,7 @@ let requestNumber = 0;
 const columns: DataColumn<AuditEntry>[] = [
   { key: 'occurred_at', label: 'Tijdstip', value: (entry) => formatDateTime(entry.occurred_at) },
   { key: 'actor', label: 'Gebruiker', value: actorName },
-  { key: 'action', label: 'Actie' },
+  { key: 'action', label: 'Actie', wrap: true },
   { key: 'subject', label: 'Record', priority: 'low' },
   { key: 'ip', label: 'IP-reeks', priority: 'low', value: (entry) => entry.ip ?? '–' },
 ];

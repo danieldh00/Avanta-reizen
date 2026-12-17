@@ -18,6 +18,7 @@ import {
   ErrorState,
   LoadingState,
   NoticeMessage,
+  PageContainer,
   PageHeader,
   SettingsForm,
   SubNav,
@@ -164,42 +165,44 @@ async function save(values: Record<string, SettingValue>, clear: string[], confi
 </script>
 
 <template>
-  <PageHeader title="Instellingen" />
-  <div class="settings">
-    <SubNav v-if="groups" class="settings__nav" label="Groepen van de instellingen" :groups="navGroups" />
-    <section class="settings__content">
-      <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-      <LoadingState v-else-if="!section" />
-      <template v-else>
-        <h2 class="settings__title">{{ section.group.title }}: {{ section.section.label }}</h2>
-        <p v-if="section.section.intro" class="settings__intro">{{ section.section.intro }}</p>
-        <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
-        <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
-        <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
-        <CaptchaPanel v-if="isCaptcha" />
-        <RetentionPanel v-if="section.group.id === 'bewaartermijnen'" :key="section.section.id" />
-      </template>
-    </section>
-  </div>
-  <ConfirmDialog
-    :open="pending !== null"
-    title="Bevestig met je wachtwoord"
-    confirm-label="Opslaan"
-    @confirm="confirmSave"
-    @cancel="pending = null"
-  >
-    <p class="settings__confirm-text">
-      Dit heeft grote gevolgen (bijv. zoekmachines nemen de site op). Vul je wachtwoord in om door te gaan.
-    </p>
-    <TextInput
-      v-model="password"
-      type="password"
-      autocomplete="current-password"
-      label="Wachtwoord"
-      :error="passwordError"
-      required
-    />
-  </ConfirmDialog>
+  <PageContainer>
+    <PageHeader title="Instellingen" />
+    <div class="settings">
+      <SubNav v-if="groups" class="settings__nav" label="Groepen van de instellingen" :groups="navGroups" />
+      <section class="settings__content">
+        <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+        <LoadingState v-else-if="!section" />
+        <template v-else>
+          <h2 class="settings__title">{{ section.group.title }}: {{ section.section.label }}</h2>
+          <p v-if="section.section.intro" class="settings__intro">{{ section.section.intro }}</p>
+          <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
+          <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
+          <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
+          <CaptchaPanel v-if="isCaptcha" />
+          <RetentionPanel v-if="section.group.id === 'bewaartermijnen'" :key="section.section.id" />
+        </template>
+      </section>
+    </div>
+    <ConfirmDialog
+      :open="pending !== null"
+      title="Bevestig met je wachtwoord"
+      confirm-label="Opslaan"
+      @confirm="confirmSave"
+      @cancel="pending = null"
+    >
+      <p class="settings__confirm-text">
+        Dit heeft grote gevolgen (bijv. zoekmachines nemen de site op). Vul je wachtwoord in om door te gaan.
+      </p>
+      <TextInput
+        v-model="password"
+        type="password"
+        autocomplete="current-password"
+        label="Wachtwoord"
+        :error="passwordError"
+        required
+      />
+    </ConfirmDialog>
+  </PageContainer>
 </template>
 
 <style scoped>

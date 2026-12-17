@@ -14,6 +14,7 @@ import {
   ExportButton,
   LoadingState,
   NoticeMessage,
+  PageContainer,
   PageHeader,
   formatDate,
   type DataColumn,
@@ -58,44 +59,46 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title="Deelnemerslijsten" />
-  <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-  <LoadingState v-else-if="!result" />
-  <div v-else>
-    <p>
-      Per vertrek een Excel-bestand met alle aanmeldingen die niet geannuleerd zijn. Kies alleen de bijzondere gegevens
-      die je echt nodig hebt; elke export wordt gelogd.
-    </p>
-    <NoticeMessage v-if="result.limited" tone="info">
-      Je ziet alleen je eigen vertrekken, met naam, mobiel en e-mail. Identiteit en gezondheid kun je kiezen
-      {{ result.window }}.
-    </NoticeMessage>
-    <DataList
-      :columns="columns"
-      :rows="result.items"
-      :row-key="(trip) => trip.id"
-      caption="Deelnemerslijsten per vertrek"
-      readonly
-      :empty-text="
-        result.limited
-          ? 'Er zijn nog geen vertrekken met aanmeldingen waar jij reisleider van bent. Hangt je account niet aan je reisleidersprofiel, vraag dat dan aan de beheerder.'
-          : 'Nog geen reizen met aanmeldingen.'
-      "
-    >
-      <template #cell-download="{ row }">
-        <div class="lists__download">
-          <CheckboxInput
-            v-for="slug in row.categories"
-            :key="slug"
-            :model-value="chosen[row.id]?.[slug] === true"
-            :label="labelOf(slug)"
-            @update:model-value="setChoice(row, slug, $event)"
-          />
-          <ExportButton :href="participantListUrl(row.id, chosenSlugs(row))" label="Download (.xlsx)" />
-        </div>
-      </template>
-    </DataList>
-  </div>
+  <PageContainer>
+    <PageHeader title="Deelnemerslijsten" />
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!result" />
+    <div v-else>
+      <p>
+        Per vertrek een Excel-bestand met alle aanmeldingen die niet geannuleerd zijn. Kies alleen de bijzondere
+        gegevens die je echt nodig hebt; elke export wordt gelogd.
+      </p>
+      <NoticeMessage v-if="result.limited" tone="info">
+        Je ziet alleen je eigen vertrekken, met naam, mobiel en e-mail. Identiteit en gezondheid kun je kiezen
+        {{ result.window }}.
+      </NoticeMessage>
+      <DataList
+        :columns="columns"
+        :rows="result.items"
+        :row-key="(trip) => trip.id"
+        caption="Deelnemerslijsten per vertrek"
+        readonly
+        :empty-text="
+          result.limited
+            ? 'Er zijn nog geen vertrekken met aanmeldingen waar jij reisleider van bent. Hangt je account niet aan je reisleidersprofiel, vraag dat dan aan de beheerder.'
+            : 'Nog geen reizen met aanmeldingen.'
+        "
+      >
+        <template #cell-download="{ row }">
+          <div class="lists__download">
+            <CheckboxInput
+              v-for="slug in row.categories"
+              :key="slug"
+              :model-value="chosen[row.id]?.[slug] === true"
+              :label="labelOf(slug)"
+              @update:model-value="setChoice(row, slug, $event)"
+            />
+            <ExportButton :href="participantListUrl(row.id, chosenSlugs(row))" label="Download (.xlsx)" />
+          </div>
+        </template>
+      </DataList>
+    </div>
+  </PageContainer>
 </template>
 
 <style scoped>
