@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2 — 2026-12-17 — Meer ruimte tussen de blokken in het CRM
+
+- Op alle CRM-schermen staat nu overal dezelfde, ruimere afstand tussen titel, zoekbalk, filterknoppen en lijst.
+
+Eén verticale afstand `--av-block-gap` (1,25rem) tussen de blokken van een scherm, centraal ingesteld in `SplitView` en `PageContainer` (`> * + *`, dialogen uitgezonderd); valt samen met de onderrand van `PageHeader` en `FilterBar`.
+
 ## 1.7.1 — 2026-12-17 — Marges en uitlijning in het CRM
 
 - Overzicht, Instellingen, Livegang-controle, Servertaken, Deelnemerslijsten en Zoeken hebben nu dezelfde ruimte rondom de inhoud als de andere schermen; niets plakt meer tegen het menu.
