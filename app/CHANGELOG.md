@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.8 — 2026-12-17 — Backend-dependencies bijgewerkt (beveiligingsadvies)
+
+`backend/composer.lock` bijgewerkt (guzzle en symfony/*, met afhankelijkheden) zodat `composer audit --no-dev --locked` geen advisories meer meldt; `composer.json` ongewijzigd.
+
 ## 1.6.7 — 2026-12-12 — Reizigersaccount op de testomgeving in de nieuwe applicatie
 
 - Het account voor reizigers (inloggen, registreren, Mijn reizen) wordt op de testomgeving door de nieuwe applicatie getoond.
