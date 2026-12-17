@@ -16,7 +16,7 @@ $appPort = parse_url((string) env('APP_URL', ''), PHP_URL_PORT);
 return [
     'stateful' => array_values(array_filter(array_unique([
         ...explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', 'localhost,localhost:5173,localhost:4173,127.0.0.1,127.0.0.1:5173,127.0.0.1:4173,127.0.0.1:8000')),
-        ...(is_string($appHost) && $appHost !== '' ? [$appHost.($appPort ? ':'.$appPort : '')] : []),
+        ...(is_string($appHost) && $appHost !== '' ? [$appHost, ...($appPort ? [$appHost.':'.$appPort] : [])] : []),
     ]))),
     'guard' => ['web'],
     'expiration' => null,

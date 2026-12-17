@@ -20,7 +20,16 @@ class SanctumStatefulTest extends TestCase
 
     public function test_a_port_in_app_url_is_kept(): void
     {
-        $this->assertContains('avanta.example.test:8443', $this->statefulFor('https://avanta.example.test:8443'));
+        $stateful = $this->statefulFor('https://avanta.example.test:8443');
+
+        $this->assertContains('avanta.example.test:8443', $stateful);
+        $this->assertContains('avanta.example.test', $stateful);
+    }
+
+    public function test_an_explicit_default_port_still_lists_the_bare_host(): void
+    {
+        // The browser sends no ":443" in Origin or Referer, so the bare host must be there.
+        $this->assertContains('avanta.example.test', $this->statefulFor('https://avanta.example.test:443'));
     }
 
     public function test_an_empty_or_invalid_app_url_adds_nothing(): void
@@ -46,24 +55,29 @@ class SanctumStatefulTest extends TestCase
      */
     private function statefulFor(string $appUrl): array
     {
-        $previous = ['env' => $_ENV['APP_URL'] ?? null, 'server' => $_SERVER['APP_URL'] ?? null, 'putenv' => getenv('APP_URL')];
+        $previousEnv = $_ENV['APP_URL'] ?? null;
+        $previousServer = $_SERVER['APP_URL'] ?? null;
+        $previousPutenv = getenv('APP_URL');
         $_ENV['APP_URL'] = $_SERVER['APP_URL'] = $appUrl;
         putenv('APP_URL='.$appUrl);
 
         try {
+            /** @var array{stateful: list<string>} $config */
             $config = require config_path('sanctum.php');
 
             return $config['stateful'];
         } finally {
-            $previous['env'] === null ? $this->forget($_ENV) : $_ENV['APP_URL'] = $previous['env'];
-            $previous['server'] === null ? $this->forget($_SERVER) : $_SERVER['APP_URL'] = $previous['server'];
-            $previous['putenv'] === false ? putenv('APP_URL') : putenv('APP_URL='.$previous['putenv']);
+            if ($previousEnv === null) {
+                unset($_ENV['APP_URL']);
+            } else {
+                $_ENV['APP_URL'] = $previousEnv;
+            }
+            if ($previousServer === null) {
+                unset($_SERVER['APP_URL']);
+            } else {
+                $_SERVER['APP_URL'] = $previousServer;
+            }
+            putenv($previousPutenv === false ? 'APP_URL' : 'APP_URL='.$previousPutenv);
         }
-    }
-
-    /** @param array<string, mixed> $bag */
-    private function forget(array &$bag): void
-    {
-        unset($bag['APP_URL']);
     }
 }
