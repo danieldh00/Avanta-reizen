@@ -12,16 +12,58 @@ class SanctumStatefulTest extends TestCase
 {
     public function test_app_url_host_is_stateful_next_to_the_configured_domains(): void
     {
-        $previous = getenv('APP_URL');
-        putenv('APP_URL=https://avanta.example.test');
+        $stateful = $this->statefulFor('https://avanta.example.test');
+
+        $this->assertContains('avanta.example.test', $stateful);
+        $this->assertContains('localhost', $stateful);
+    }
+
+    public function test_a_port_in_app_url_is_kept(): void
+    {
+        $this->assertContains('avanta.example.test:8443', $this->statefulFor('https://avanta.example.test:8443'));
+    }
+
+    public function test_an_empty_or_invalid_app_url_adds_nothing(): void
+    {
+        $default = $this->statefulFor('');
+
+        $this->assertSame($default, $this->statefulFor('not a url'));
+        $this->assertNotContains('', $default);
+    }
+
+    public function test_a_host_that_is_already_listed_appears_once(): void
+    {
+        $stateful = $this->statefulFor('http://localhost');
+
+        $this->assertSame(1, count(array_keys($stateful, 'localhost', true)));
+    }
+
+    /**
+     * Loads config/sanctum.php with the given APP_URL. env() reads $_ENV and $_SERVER before putenv, so all three are
+     * set (and restored), whatever phpunit.xml or .env.testing say.
+     *
+     * @return list<string>
+     */
+    private function statefulFor(string $appUrl): array
+    {
+        $previous = ['env' => $_ENV['APP_URL'] ?? null, 'server' => $_SERVER['APP_URL'] ?? null, 'putenv' => getenv('APP_URL')];
+        $_ENV['APP_URL'] = $_SERVER['APP_URL'] = $appUrl;
+        putenv('APP_URL='.$appUrl);
 
         try {
             $config = require config_path('sanctum.php');
-        } finally {
-            $previous === false ? putenv('APP_URL') : putenv('APP_URL='.$previous);
-        }
 
-        $this->assertContains('avanta.example.test', $config['stateful']);
-        $this->assertContains('localhost', $config['stateful']);
+            return $config['stateful'];
+        } finally {
+            $previous['env'] === null ? $this->forget($_ENV) : $_ENV['APP_URL'] = $previous['env'];
+            $previous['server'] === null ? $this->forget($_SERVER) : $_SERVER['APP_URL'] = $previous['server'];
+            $previous['putenv'] === false ? putenv('APP_URL') : putenv('APP_URL='.$previous['putenv']);
+        }
+    }
+
+    /** @param array<string, mixed> $bag */
+    private function forget(array &$bag): void
+    {
+        unset($bag['APP_URL']);
     }
 }
