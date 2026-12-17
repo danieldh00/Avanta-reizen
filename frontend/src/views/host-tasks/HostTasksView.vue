@@ -7,6 +7,7 @@ import {
   ErrorState,
   LoadingState,
   NoticeMessage,
+  PageContainer,
   PageHeader,
   StatusBadge,
   formatDateTime,
@@ -59,66 +60,68 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title="Servertaken" />
-  <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-  <LoadingState v-else-if="!result" />
-  <div v-else class="host-tasks">
-    <p class="host-tasks__text">
-      Sommige wijzigingen vragen iets op de server dat de automatische update niet zelf kan doen. Die taken staan
-      hieronder. Je hoeft nooit losse commando's te typen: één vast commando voert alle openstaande taken uit en vinkt
-      ze hier af.
-    </p>
-    <NoticeMessage :tone="result.pending === 0 ? 'success' : 'warning'">
-      {{
-        result.pending === 0
-          ? 'Alle servertaken zijn gedaan.'
-          : result.pending === 1
-            ? 'Er staat 1 taak open.'
-            : `Er staan ${String(result.pending)} taken open.`
-      }}
-    </NoticeMessage>
-    <h2 class="host-tasks__title">Het vaste commando</h2>
-    <p class="host-tasks__text">
-      Plak dit als <strong>root</strong> in de shell van de Proxmox-host (pve). Het haalt het script op de nieuwste
-      commit van main op, toont wat er openstaat en vraagt bevestiging voordat het iets doet.
-    </p>
-    <pre class="host-tasks__command"><code>{{ result.command }}</code></pre>
-    <p class="host-tasks__help">
-      Alleen kijken (verandert niets): vervang <code>openstaand</code> aan het eind door <code>status</code>. Laatste
-      melding van de server: {{ result.checked_at === null ? 'nog geen' : formatDateTime(result.checked_at) }}.
-    </p>
-    <p class="host-tasks__help">
-      Iemand beheerder maken in dit CRM (of weer toegang geven): vervang <code>openstaand</code> door
-      <code>nieuw-crm-beheerder</code> gevolgd door het e-mailadres. Het tijdelijke wachtwoord staat alleen in de
-      terminal; tweestapsverificatie en sessies van dat account gaan uit.
-    </p>
-    <h2 class="host-tasks__title">Taken</h2>
-    <DataList
-      :columns="columns"
-      :rows="result.tasks"
-      :row-key="(task) => task.id"
-      caption="Servertaken"
-      empty-text="Geen servertaken"
-      readonly
-    >
-      <template #cell-title="{ row }">
-        <span class="host-tasks__task">
-          <strong>{{ row.title }}</strong>
-          <span class="host-tasks__meta"> ({{ row.id }}, toegevoegd {{ row.added_at }})</span>
-          <span class="host-tasks__description">{{ row.description }}</span>
-        </span>
-      </template>
-      <template #cell-state="{ row }">
-        <StatusBadge :tone="row.done ? 'success' : 'warning'">{{ stateText(row) }}</StatusBadge>
-      </template>
-      <template #cell-action="{ row }">
-        <AppButton v-if="row.done_by !== 'server'" variant="outline" :busy="busyId === row.id" @click="toggle(row)">
-          {{ row.done ? 'Weer openzetten' : 'Afvinken' }}
-          <span class="visually-hidden">: {{ row.title }}</span>
-        </AppButton>
-      </template>
-    </DataList>
-  </div>
+  <PageContainer>
+    <PageHeader title="Servertaken" />
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!result" />
+    <div v-else class="host-tasks">
+      <p class="host-tasks__text">
+        Sommige wijzigingen vragen iets op de server dat de automatische update niet zelf kan doen. Die taken staan
+        hieronder. Je hoeft nooit losse commando's te typen: één vast commando voert alle openstaande taken uit en vinkt
+        ze hier af.
+      </p>
+      <NoticeMessage :tone="result.pending === 0 ? 'success' : 'warning'">
+        {{
+          result.pending === 0
+            ? 'Alle servertaken zijn gedaan.'
+            : result.pending === 1
+              ? 'Er staat 1 taak open.'
+              : `Er staan ${String(result.pending)} taken open.`
+        }}
+      </NoticeMessage>
+      <h2 class="host-tasks__title">Het vaste commando</h2>
+      <p class="host-tasks__text">
+        Plak dit als <strong>root</strong> in de shell van de Proxmox-host (pve). Het haalt het script op de nieuwste
+        commit van main op, toont wat er openstaat en vraagt bevestiging voordat het iets doet.
+      </p>
+      <pre class="host-tasks__command"><code>{{ result.command }}</code></pre>
+      <p class="host-tasks__help">
+        Alleen kijken (verandert niets): vervang <code>openstaand</code> aan het eind door <code>status</code>. Laatste
+        melding van de server: {{ result.checked_at === null ? 'nog geen' : formatDateTime(result.checked_at) }}.
+      </p>
+      <p class="host-tasks__help">
+        Iemand beheerder maken in dit CRM (of weer toegang geven): vervang <code>openstaand</code> door
+        <code>nieuw-crm-beheerder</code> gevolgd door het e-mailadres. Het tijdelijke wachtwoord staat alleen in de
+        terminal; tweestapsverificatie en sessies van dat account gaan uit.
+      </p>
+      <h2 class="host-tasks__title">Taken</h2>
+      <DataList
+        :columns="columns"
+        :rows="result.tasks"
+        :row-key="(task) => task.id"
+        caption="Servertaken"
+        empty-text="Geen servertaken"
+        readonly
+      >
+        <template #cell-title="{ row }">
+          <span class="host-tasks__task">
+            <strong>{{ row.title }}</strong>
+            <span class="host-tasks__meta"> ({{ row.id }}, toegevoegd {{ row.added_at }})</span>
+            <span class="host-tasks__description">{{ row.description }}</span>
+          </span>
+        </template>
+        <template #cell-state="{ row }">
+          <StatusBadge :tone="row.done ? 'success' : 'warning'">{{ stateText(row) }}</StatusBadge>
+        </template>
+        <template #cell-action="{ row }">
+          <AppButton v-if="row.done_by !== 'server'" variant="outline" :busy="busyId === row.id" @click="toggle(row)">
+            {{ row.done ? 'Weer openzetten' : 'Afvinken' }}
+            <span class="visually-hidden">: {{ row.title }}</span>
+          </AppButton>
+        </template>
+      </DataList>
+    </div>
+  </PageContainer>
 </template>
 
 <style scoped>

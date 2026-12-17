@@ -6,6 +6,7 @@ import PageHeader from '../PageHeader.vue';
 import PanelTabs from '../PanelTabs.vue';
 import SidePanel from '../SidePanel.vue';
 import SplitView from '../SplitView.vue';
+import PageContainer from '../PageContainer.vue';
 import { expectNoAxeViolations } from './axe';
 
 const TABS = [
@@ -100,6 +101,14 @@ describe('SplitView', () => {
     await wrapper.setProps({ panelOpen: true });
     expect(wrapper.find('.split-view__panel').text()).toBe('paneel');
     expect(wrapper.classes()).toContain('split-view--open');
+  });
+});
+
+describe('PageContainer', () => {
+  it('wraps the screen in the standard padding', () => {
+    const wrapper = mount(PageContainer, { slots: { default: '<p>inhoud</p>' } });
+    expect(wrapper.classes()).toContain('page-container');
+    expect(wrapper.text()).toBe('inhoud');
   });
 });
 

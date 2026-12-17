@@ -7,6 +7,7 @@ import {
   ErrorState,
   LoadingState,
   NoticeMessage,
+  PageContainer,
   PageHeader,
   StatusBadge,
   formatDate,
@@ -83,123 +84,125 @@ onMounted(load);
 </script>
 
 <template>
-  <PageHeader title="Overzicht" :subtitle="user ? `Welkom, ${user.name}.` : undefined" />
-  <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-  <LoadingState v-else-if="!overview" />
-  <div v-else class="overview">
-    <p v-if="empty">Voor jouw rol is er hier niets te tonen. Gebruik het menu om verder te gaan.</p>
+  <PageContainer>
+    <PageHeader title="Overzicht" :subtitle="user ? `Welkom, ${user.name}.` : undefined" />
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!overview" />
+    <div v-else class="overview">
+      <p v-if="empty">Voor jouw rol is er hier niets te tonen. Gebruik het menu om verder te gaan.</p>
 
-    <section v-if="overview.todo.length" class="overview__panel" aria-labelledby="overview-todo">
-      <h2 id="overview-todo">Te doen</h2>
-      <ul class="overview__tiles">
-        <li v-for="tile in overview.todo" :key="tile.key">
-          <RouterLink
-            class="overview__tile"
-            :class="{ 'overview__tile--open': (tile.count ?? 0) > 0 }"
-            :to="tile.href"
-            :title="tile.count === null ? 'Dit aantal kon niet worden geladen' : undefined"
-          >
-            <span class="overview__count">{{ countText(tile.count, tile.at_least) }}</span>
-            <span>{{ tile.label }}</span>
-          </RouterLink>
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="overview.guide" class="overview__panel" aria-labelledby="overview-guide">
-      <h2 id="overview-guide">Mijn vertrekken</h2>
-      <p v-if="!overview.guide.guide_name">
-        Je account hangt nog niet aan een reisleidersprofiel, dus er zijn nog geen vertrekken te tonen. Vraag de
-        beheerder om je profiel te koppelen (Gebruikers).
-      </p>
-      <template v-else>
+      <section v-if="overview.todo.length" class="overview__panel" aria-labelledby="overview-todo">
+        <h2 id="overview-todo">Te doen</h2>
         <ul class="overview__tiles">
-          <li v-for="tile in guideTiles" :key="tile.label">
+          <li v-for="tile in overview.todo" :key="tile.key">
             <RouterLink
               class="overview__tile"
-              :class="{ 'overview__tile--open': tile.count > 0 }"
-              to="/app/deelnemerslijsten"
+              :class="{ 'overview__tile--open': (tile.count ?? 0) > 0 }"
+              :to="tile.href"
+              :title="tile.count === null ? 'Dit aantal kon niet worden geladen' : undefined"
             >
-              <span class="overview__count">{{ tile.count }}</span>
+              <span class="overview__count">{{ countText(tile.count, tile.at_least) }}</span>
               <span>{{ tile.label }}</span>
             </RouterLink>
           </li>
         </ul>
-        <DataList
-          :columns="guideColumns"
-          :rows="overview.guide.trips"
-          :row-key="(trip) => trip.id"
-          caption="Mijn vertrekken"
-          readonly
-          empty-text="Er staan geen vertrekken op je naam."
-        >
-          <template #cell-window="{ row }">
-            <StatusBadge :tone="row.in_window ? 'success' : 'neutral'">{{
-              row.in_window ? 'Open' : 'Nog dicht'
-            }}</StatusBadge>
-            {{ row.in_window ? `t/m ${formatDate(row.closes_on)}` : `opent ${formatDate(row.opens_on)}` }}
-          </template>
-        </DataList>
-        <p class="overview__help">
-          Naam, mobiel en e-mail van je deelnemers kun je altijd downloaden bij
-          <RouterLink to="/app/deelnemerslijsten">Deelnemerslijsten</RouterLink>. Identiteits- en gezondheidsgegevens
-          alleen in het venster, {{ overview.guide.window }}. Elke download wordt gelogd.
+      </section>
+
+      <section v-if="overview.guide" class="overview__panel" aria-labelledby="overview-guide">
+        <h2 id="overview-guide">Mijn vertrekken</h2>
+        <p v-if="!overview.guide.guide_name">
+          Je account hangt nog niet aan een reisleidersprofiel, dus er zijn nog geen vertrekken te tonen. Vraag de
+          beheerder om je profiel te koppelen (Gebruikers).
         </p>
-      </template>
-    </section>
+        <template v-else>
+          <ul class="overview__tiles">
+            <li v-for="tile in guideTiles" :key="tile.label">
+              <RouterLink
+                class="overview__tile"
+                :class="{ 'overview__tile--open': tile.count > 0 }"
+                to="/app/deelnemerslijsten"
+              >
+                <span class="overview__count">{{ tile.count }}</span>
+                <span>{{ tile.label }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+          <DataList
+            :columns="guideColumns"
+            :rows="overview.guide.trips"
+            :row-key="(trip) => trip.id"
+            caption="Mijn vertrekken"
+            readonly
+            empty-text="Er staan geen vertrekken op je naam."
+          >
+            <template #cell-window="{ row }">
+              <StatusBadge :tone="row.in_window ? 'success' : 'neutral'">{{
+                row.in_window ? 'Open' : 'Nog dicht'
+              }}</StatusBadge>
+              {{ row.in_window ? `t/m ${formatDate(row.closes_on)}` : `opent ${formatDate(row.opens_on)}` }}
+            </template>
+          </DataList>
+          <p class="overview__help">
+            Naam, mobiel en e-mail van je deelnemers kun je altijd downloaden bij
+            <RouterLink to="/app/deelnemerslijsten">Deelnemerslijsten</RouterLink>. Identiteits- en gezondheidsgegevens
+            alleen in het venster, {{ overview.guide.window }}. Elke download wordt gelogd.
+          </p>
+        </template>
+      </section>
 
-    <div class="overview__columns">
-      <section
-        v-if="overview.departures || overview.failed.includes('departures')"
-        class="overview__panel"
-        aria-labelledby="overview-departures"
-      >
-        <h2 id="overview-departures">Komende vertrekken</h2>
-        <NoticeMessage v-if="!overview.departures" tone="warning">
-          Dit onderdeel kon niet worden geladen. Probeer het later opnieuw.
-        </NoticeMessage>
-        <DataList
-          v-else
-          :columns="departureColumns"
-          :rows="overview.departures"
-          :row-key="(trip) => trip.id"
-          caption="Komende vertrekken"
-          readonly
-          empty-text="Er staan geen vertrekken gepland."
+      <div class="overview__columns">
+        <section
+          v-if="overview.departures || overview.failed.includes('departures')"
+          class="overview__panel"
+          aria-labelledby="overview-departures"
         >
-          <template #cell-title="{ row }">
-            {{ row.code ? `${row.title} (${row.code})` : row.title }}
-            <StatusBadge v-if="!row.published" tone="outline">Concept</StatusBadge>
-          </template>
-          <template #cell-places="{ row }">
-            {{ seats(row) }}
-            <StatusBadge v-if="row.fully_booked" tone="warning">Volgeboekt</StatusBadge>
-          </template>
-        </DataList>
-      </section>
+          <h2 id="overview-departures">Komende vertrekken</h2>
+          <NoticeMessage v-if="!overview.departures" tone="warning">
+            Dit onderdeel kon niet worden geladen. Probeer het later opnieuw.
+          </NoticeMessage>
+          <DataList
+            v-else
+            :columns="departureColumns"
+            :rows="overview.departures"
+            :row-key="(trip) => trip.id"
+            caption="Komende vertrekken"
+            readonly
+            empty-text="Er staan geen vertrekken gepland."
+          >
+            <template #cell-title="{ row }">
+              {{ row.code ? `${row.title} (${row.code})` : row.title }}
+              <StatusBadge v-if="!row.published" tone="outline">Concept</StatusBadge>
+            </template>
+            <template #cell-places="{ row }">
+              {{ seats(row) }}
+              <StatusBadge v-if="row.fully_booked" tone="warning">Volgeboekt</StatusBadge>
+            </template>
+          </DataList>
+        </section>
 
-      <section
-        v-if="overview.activity || overview.failed.includes('activity')"
-        class="overview__panel"
-        aria-labelledby="overview-activity"
-      >
-        <h2 id="overview-activity">Recente activiteit</h2>
-        <NoticeMessage v-if="!overview.activity" tone="warning">
-          Dit onderdeel kon niet worden geladen. Probeer het later opnieuw.
-        </NoticeMessage>
-        <p v-else-if="overview.activity.length === 0">Nog geen wijzigingen aan aanmeldingen.</p>
-        <ol v-else class="overview__activity">
-          <li v-for="event in overview.activity" :key="`${event.booking_id}-${event.created_at}`">
-            <RouterLink :to="`/app/aanmeldingen/${event.booking_id}`">{{ event.reference }}</RouterLink>:
-            {{ event.description }}
-            <span class="overview__meta">
-              {{ formatDateTime(event.created_at) }}{{ event.actor_name ? ` · ${event.actor_name}` : '' }}
-            </span>
-          </li>
-        </ol>
-      </section>
+        <section
+          v-if="overview.activity || overview.failed.includes('activity')"
+          class="overview__panel"
+          aria-labelledby="overview-activity"
+        >
+          <h2 id="overview-activity">Recente activiteit</h2>
+          <NoticeMessage v-if="!overview.activity" tone="warning">
+            Dit onderdeel kon niet worden geladen. Probeer het later opnieuw.
+          </NoticeMessage>
+          <p v-else-if="overview.activity.length === 0">Nog geen wijzigingen aan aanmeldingen.</p>
+          <ol v-else class="overview__activity">
+            <li v-for="event in overview.activity" :key="`${event.booking_id}-${event.created_at}`">
+              <RouterLink :to="`/app/aanmeldingen/${event.booking_id}`">{{ event.reference }}</RouterLink>:
+              {{ event.description }}
+              <span class="overview__meta">
+                {{ formatDateTime(event.created_at) }}{{ event.actor_name ? ` · ${event.actor_name}` : '' }}
+              </span>
+            </li>
+          </ol>
+        </section>
+      </div>
     </div>
-  </div>
+  </PageContainer>
 </template>
 
 <style scoped>
@@ -226,7 +229,7 @@ onMounted(load);
 }
 @media (min-width: 1100px) {
   .overview__columns {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
     align-items: start;
   }
 }

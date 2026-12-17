@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { searchCrm, type SearchResult } from '@/api/search';
-import { ErrorState, LoadingState, PageHeader } from '@/components';
+import { ErrorState, LoadingState, PageContainer, PageHeader } from '@/components';
 
 // Results of the search over the CRM: per source a heading with the first hits. The server only searches the sources
 // the user may see, so an empty answer for a user without any source says so.
@@ -26,32 +26,34 @@ watch(() => route.query.q, load, { immediate: true });
 </script>
 
 <template>
-  <PageHeader :title="result?.q ? `Zoeken: ${result.q}` : 'Zoeken'" />
-  <ErrorState v-if="loadError" :error="loadError" @retry="load" />
-  <LoadingState v-else-if="!result" />
-  <div v-else class="search">
-    <p v-if="!result.searchable">Er is niets dat je kunt doorzoeken.</p>
-    <p v-else-if="result.too_short">Typ minstens {{ MIN_LENGTH }} tekens.</p>
-    <p v-else-if="!result.q">Zoek op naam, e-mailadres, referentie, reiscode of titel.</p>
-    <p v-else-if="result.groups.length === 0">Niets gevonden voor “{{ result.q }}”.</p>
-    <section
-      v-for="group in result.groups"
-      :key="group.key"
-      :aria-labelledby="`search-${group.key}`"
-      class="search__group"
-    >
-      <h2 :id="`search-${group.key}`">{{ group.title }}</h2>
-      <ul>
-        <li v-for="hit in group.items" :key="hit.id">
-          <RouterLink :to="hit.href">{{ hit.label }}</RouterLink>
-          <span v-if="hit.detail" class="search__detail">{{ hit.detail }}</span>
-        </li>
-      </ul>
-      <p v-if="group.more" class="search__more">
-        Alleen de eerste {{ group.items.length }}; maak de zoekterm specifieker.
-      </p>
-    </section>
-  </div>
+  <PageContainer>
+    <PageHeader :title="result?.q ? `Zoeken: ${result.q}` : 'Zoeken'" />
+    <ErrorState v-if="loadError" :error="loadError" @retry="load" />
+    <LoadingState v-else-if="!result" />
+    <div v-else class="search">
+      <p v-if="!result.searchable">Er is niets dat je kunt doorzoeken.</p>
+      <p v-else-if="result.too_short">Typ minstens {{ MIN_LENGTH }} tekens.</p>
+      <p v-else-if="!result.q">Zoek op naam, e-mailadres, referentie, reiscode of titel.</p>
+      <p v-else-if="result.groups.length === 0">Niets gevonden voor “{{ result.q }}”.</p>
+      <section
+        v-for="group in result.groups"
+        :key="group.key"
+        :aria-labelledby="`search-${group.key}`"
+        class="search__group"
+      >
+        <h2 :id="`search-${group.key}`">{{ group.title }}</h2>
+        <ul>
+          <li v-for="hit in group.items" :key="hit.id">
+            <RouterLink :to="hit.href">{{ hit.label }}</RouterLink>
+            <span v-if="hit.detail" class="search__detail">{{ hit.detail }}</span>
+          </li>
+        </ul>
+        <p v-if="group.more" class="search__more">
+          Alleen de eerste {{ group.items.length }}; maak de zoekterm specifieker.
+        </p>
+      </section>
+    </div>
+  </PageContainer>
 </template>
 
 <style scoped>
