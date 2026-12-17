@@ -227,7 +227,7 @@ onMounted(load);
   gap: 1.25rem;
   min-width: 0;
 }
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .overview__columns {
     grid-template-columns: minmax(0, 7fr) minmax(16rem, 3fr);
     align-items: start;
