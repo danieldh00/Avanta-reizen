@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.9 — 2026-12-17 — Na inloggen naar het CRM-overzicht
+
+- Na het inloggen op /inloggen kom je op het CRM-overzicht in plaats van op een lege startpagina.
+
+`LoginView` gebruikt `/app` als terugval van `safeRedirect` wanneer er geen geldig `?terug=` is; voorheen `/` (de placeholder `StartView`).
+
 ## 1.6.8 — 2026-12-17 — Backend-dependencies bijgewerkt (beveiligingsadvies)
 
 `backend/composer.lock` bijgewerkt (guzzle en symfony/*, met afhankelijkheden) zodat `composer audit --no-dev --locked` geen advisories meer meldt; `composer.json` ongewijzigd.

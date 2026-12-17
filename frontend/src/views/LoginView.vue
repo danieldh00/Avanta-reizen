@@ -21,7 +21,8 @@ const code = ref('');
 async function enter(): Promise<void> {
   clearSession();
   await ensureSession();
-  await router.replace(safeRedirect(route.query.terug));
+  // Without a return path the user lands on the CRM overview, not on the placeholder start page.
+  await router.replace(safeRedirect(route.query.terug, '/app'));
 }
 
 const { busy, error, fieldErrors, fieldError, submit } = useSubmit(async () => {
