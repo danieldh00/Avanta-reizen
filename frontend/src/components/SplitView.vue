@@ -21,6 +21,10 @@ defineProps<{ panelOpen: boolean }>();
   min-width: 0;
   padding: 1.5rem 1.5rem 3rem;
 }
+/* One distance between all blocks of a screen; it collapses with the bottom margin of PageHeader and FilterBar. */
+.split-view__list > :deep(* + *:not(dialog)) {
+  margin-top: var(--av-block-gap);
+}
 .split-view__panel {
   position: sticky;
   top: var(--av-header-height);

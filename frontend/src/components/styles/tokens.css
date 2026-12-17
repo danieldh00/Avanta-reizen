@@ -24,6 +24,8 @@
 }
 
 :root {
+  /* Vertical space between the blocks of a screen (header, filters, chips, list, notices). */
+  --av-block-gap: 1.25rem;
   --av-accent: #a8503f;
   --av-accent-dark: #8a3f31;
   --av-accent-soft: #fbf1ee;

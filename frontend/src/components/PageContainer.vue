@@ -11,6 +11,9 @@
 .page-container {
   padding: 1.5rem 1.5rem 3rem;
 }
+.page-container > :deep(* + *:not(dialog)) {
+  margin-top: var(--av-block-gap);
+}
 @media (max-width: 719px) {
   .page-container {
     padding: 1rem 0.75rem 5rem;
