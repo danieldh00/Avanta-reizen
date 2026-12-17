@@ -10,7 +10,7 @@ export interface DataColumn<Item> {
   /** Low-priority columns disappear while the side panel is open (`compact`). */
   priority?: 'high' | 'low';
   align?: 'start' | 'end';
-  /** Long text: the cell wraps (at least 14rem wide) instead of widening the table. */
+  /** Long text: the cell wraps (14rem or wider) instead of widening the table. */
   wrap?: boolean;
   sortable?: boolean;
   /** Plain text of the cell; a slot named `cell-<key>` replaces it. */

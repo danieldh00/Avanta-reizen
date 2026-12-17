@@ -118,12 +118,15 @@
   .app-header__crumbs {
     flex: 0 0 auto;
     max-width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .app-header__crumbs ol {
     flex-wrap: nowrap;
+  }
+  .app-header__crumbs li:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .app-header__crumbs li:not(:last-child) {
     display: none;
