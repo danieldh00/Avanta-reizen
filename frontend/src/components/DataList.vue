@@ -81,7 +81,7 @@ const text = (column: DataColumn<Row>, row: Row): string => String(column.value?
                 v-for="column in shownColumns"
                 :key="column.key"
                 scope="col"
-                :class="{ 'data-list__end': column.align === 'end' }"
+                :class="{ 'data-list__end': column.align === 'end', 'data-list__wrap': column.wrap }"
                 :aria-sort="ariaSort(column)"
               >
                 <button v-if="column.sortable" class="data-list__sort" type="button" @click="toggleSort(column)">
@@ -105,7 +105,7 @@ const text = (column: DataColumn<Row>, row: Row): string => String(column.value?
               <td
                 v-for="(column, index) in shownColumns"
                 :key="column.key"
-                :class="{ 'data-list__end': column.align === 'end' }"
+                :class="{ 'data-list__end': column.align === 'end', 'data-list__wrap': column.wrap }"
               >
                 <button
                   v-if="index === 0 && !readonly"

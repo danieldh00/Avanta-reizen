@@ -32,8 +32,8 @@ const chosenEntry = ref<NotFoundEntry | null>(null);
 const prefill = ref<string | null>(null);
 
 const redirectColumns: DataColumn<Redirect>[] = [
-  { key: 'from_path', label: 'Oud adres', value: (row) => row.from_path },
-  { key: 'to_url', label: 'Nieuw adres', value: (row) => row.to_url },
+  { key: 'from_path', label: 'Oud adres', wrap: true, value: (row) => row.from_path },
+  { key: 'to_url', label: 'Nieuw adres', wrap: true, value: (row) => row.to_url },
   { key: 'status', label: 'Soort', priority: 'low', value: (row) => row.status },
   { key: 'hits', label: 'Gebruikt', align: 'end', priority: 'low', value: (row) => row.hits },
 ];

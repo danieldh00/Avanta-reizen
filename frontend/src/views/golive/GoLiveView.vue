@@ -29,7 +29,7 @@ const TONES: Record<GoLiveLine['state'], BadgeTone> = {
 const columns: DataColumn<GoLiveLine>[] = [
   { key: 'label', label: 'Stap', value: (line) => line.label },
   { key: 'state', label: 'Stand', value: (line) => line.state_label },
-  { key: 'detail', label: 'Toelichting', value: (line) => line.detail },
+  { key: 'detail', label: 'Toelichting', wrap: true, value: (line) => line.detail },
 ];
 
 async function load(): Promise<void> {
