@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-12-17 — Inloggen blijft behouden op de testomgeving
+
+- Na het inloggen op de testomgeving blijf je ingelogd (voorheen werd je direct weer naar het inlogscherm gestuurd).
+
+`config/sanctum.php`: de host van `APP_URL` is altijd een stateful domein, ook als `SANCTUM_STATEFUL_DOMAINS` niet is gezet. Zonder dat startte de API geen sessie voor de SPA en gaf `/api/me` 401 na een geslaagde login. Test: `SanctumStatefulTest`.
+
 ## 1.6.9 — 2026-12-17 — Na inloggen naar het CRM-overzicht
 
 - Na het inloggen op /inloggen kom je op het CRM-overzicht in plaats van op een lege startpagina.
