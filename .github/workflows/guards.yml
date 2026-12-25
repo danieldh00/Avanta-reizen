@@ -41,7 +41,7 @@ jobs:
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename')
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
           review='.github/workflows/claude-review.yml'
           others=$(printf '%s\n' "$files" | grep -Fxv "$review" | grep -Ev '\.md$' || true)
           if printf '%s\n' "$files" | grep -Fxq "$review" && [ -n "$others" ]; then

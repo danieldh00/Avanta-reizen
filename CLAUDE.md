@@ -44,8 +44,10 @@ Details en open vragen: `docs/AVANTA-CONTEXT.md` en `docs/OPZET-WEBSITE.md`.
   effect: label `geen-releasenotes`. Voor de push naar de beschermde `main` is het secret `RELEASE_PUSH_TOKEN` nodig
   (beheerder-PAT) met *Repository admin* als bypass in de ruleset.
 - **Kosten van de Claude-review** zijn begrensd: docs/tests-only wordt overgeslagen, en `.md`-bestanden (docs,
-  `changes/`, README's, `CLAUDE.md`, `AGENTS.md`, skills) tellen in geen enkele workflow als code: een PR met alleen
-  `.md` laat geen tests en geen review draaien, de verplichte controles slagen dan zonder werk; concept-PR's worden niet
+  `changes/`, README's, `CLAUDE.md`, `AGENTS.md`, skills) tellen niet als code: een PR met alleen `.md`
+  draait alleen `guards` (root-tests in `tests/` en de controle van de releasenotes), geen app-tests en geen review; de
+  andere verplichte controles slagen dan zonder werk; wijzig `claude-review.yml` alleen in een eigen PR (de review slaat
+  zichzelf dan over, `guards` bewaakt dat); concept-PR's worden niet
   gereviewd, een volgende push wordt alleen op het nieuwe deel beoordeeld; het model komt uit de repository-variabelen
   `CLAUDE_REVIEW_MODEL` (eerste review) en `CLAUDE_REVIEW_MODEL_PUSH` (per push). De reviews draaien op het
   Claude-abonnement (secret `CLAUDE_CODE_OAUTH_TOKEN`, aanmaken met `claude setup-token`).
