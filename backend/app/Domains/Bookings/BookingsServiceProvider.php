@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Bookings: throttle, audit labels, the real OngoingBookings, the listeners for merging and erasing a person, and the
+ * Bookings: throttle, audit labels, OngoingBookings for the persons domain, the listeners for merging and erasing a person, and the
  * sheet "Aanmeldingen" of the inspection export, and `bookings:demo` (test data).
  */
 class BookingsServiceProvider extends ServiceProvider

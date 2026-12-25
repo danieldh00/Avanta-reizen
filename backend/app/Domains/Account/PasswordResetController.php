@@ -28,9 +28,13 @@ class PasswordResetController
         $request->validate(['email' => ['required', 'string', 'email', 'max:254']]);
         $email = $request->string('email')->lower()->value();
 
-        $user = User::query()->where('email', $email)->first();
-        // A blocked user gets no link; an unknown address, a blocked user and a throttled repeat get the same answer.
-        if ($user !== null && ! $user->isBlocked()) {
+        // The lookup, the token and the mail run after the answer is sent, so the time of the answer does not reveal
+        // whether the address exists. A blocked user gets no link; every address gets the same answer.
+        app()->terminating(function () use ($email): void {
+            $user = User::query()->where('email', $email)->first();
+            if ($user === null || $user->isBlocked()) {
+                return;
+            }
             $this->broker()->sendResetLink(
                 ['email' => $email],
                 function (User $user, string $token): void {
@@ -38,7 +42,7 @@ class PasswordResetController
                     $this->audit->record('user.password_reset_requested', null, $user);
                 },
             );
-        }
+        });
 
         return response()->json(['message' => self::SENT_MESSAGE]);
     }

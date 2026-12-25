@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { resetPassword } from '@/api/account';
 import { acceptInvite } from '@/api/users';
 import { AppButton, NoticeMessage, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { cleanAddress } from '@/router/clean-address';
 import { LOGIN_ROUTE } from '@/router/guard';
 
-// /wachtwoord-instellen?token=…&email=…: the first password of an invited user (purpose invite), and
-// /wachtwoord-herstellen?token=…&email=…: a new password after "Wachtwoord vergeten" (purpose reset). Public routes;
-// the token from the mail is the proof. Afterwards the user logs in on the normal login screen.
+// /wachtwoord-instellen#token=…&email=…: the first password of an invited user (purpose invite), and
+// /wachtwoord-herstellen#token=…&email=…: a new password after "Wachtwoord vergeten" (purpose reset). Public routes;
+// the token from the mail is the proof. It sits behind the `#`, so it reaches no server log, and is taken out of the
+// address bar at once. Mails sent before this change still have it as `?token=…`.
 const props = withDefaults(defineProps<{ purpose?: 'invite' | 'reset' }>(), { purpose: 'invite' });
 const TEXT = {
   invite: {
@@ -25,8 +27,22 @@ const TEXT = {
 } as const;
 const text = computed(() => TEXT[props.purpose]);
 const route = useRoute();
-const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''));
-const email = computed(() => (typeof route.query.email === 'string' ? route.query.email : ''));
+const token = ref('');
+const email = ref('');
+watch(
+  () => [route.hash, route.query] as const,
+  ([hash, query]) => {
+    const link = new URLSearchParams(hash.replace(/^#/, ''));
+    const read = (name: 'token' | 'email'): string => {
+      const old = query[name];
+      return link.get(name) ?? (typeof old === 'string' ? old : '');
+    };
+    token.value = read('token');
+    email.value = read('email');
+    if (token.value !== '') cleanAddress();
+  },
+  { immediate: true },
+);
 const password = ref('');
 const confirmation = ref('');
 const done = ref<string | null>(null);

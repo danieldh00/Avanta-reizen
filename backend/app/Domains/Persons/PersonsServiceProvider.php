@@ -16,14 +16,6 @@ use Illuminate\Support\ServiceProvider;
  */
 class PersonsServiceProvider extends ServiceProvider
 {
-    /**
-     * Fallback only: the bookings domain binds the real OngoingBookings, whatever order the providers register in.
-     */
-    public function register(): void
-    {
-        $this->app->bindIf(OngoingBookings::class, NoBookingsYet::class);
-    }
-
     public function boot(SealedColumns $sealed): void
     {
         RateLimiter::for('persons', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));

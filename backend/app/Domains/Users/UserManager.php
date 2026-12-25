@@ -89,6 +89,10 @@ class UserManager
             $user->name = $name;
             $user->role = $role;
             $user->guide_id = $guideId;
+            if ($before !== $role?->value && ! $user->mayStayLoggedIn()) {
+                // "Ingelogd blijven" from the old role must not outlive it (docs/adr/0007).
+                $user->setRememberToken(Str::random(60));
+            }
             $user->save();
             $changes = ['role_before' => $before, 'role' => $role?->value];
             if ($guideBefore !== $guideId) {

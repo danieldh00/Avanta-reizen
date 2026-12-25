@@ -4,11 +4,8 @@ namespace App\Domains\ParticipantLists;
 
 use App\Domains\Bookings\BookingDirectory;
 use App\Domains\Persons\PersonBlock;
+use App\Support\Spreadsheet\Workbook;
 use Carbon\CarbonImmutable;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Entity\SheetView;
-use OpenSpout\Writer\XLSX\Writer;
 
 /**
  * The Excel file (.xlsx) of a participant list: sheet "Deelnemers" (one row per booking that is not cancelled, sorted
@@ -41,30 +38,22 @@ final class ParticipantWorkbook
      */
     public function write(array $trip, array $rows, array $persons, array $categories, string $madeBy, bool $limited, CarbonImmutable $now): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'deelnemers-');
-        if ($path === false) {
-            throw new \RuntimeException('No temporary file for the export.');
+        usort($rows, fn (array $left, array $right): int => $this->sortKey($left, $persons) <=> $this->sortKey($right, $persons));
+
+        $extra = array_merge(...array_map(fn (ParticipantCategory $category): array => $category->columns(), $categories));
+        $table = [];
+        foreach ($rows as $index => $row) {
+            $table[] = $this->row($index + 1, $row, $persons[$row['person_id']] ?? ['plain' => [], 'blocks' => []], $extra, $limited);
         }
-        try {
-            usort($rows, fn (array $left, array $right): int => $this->sortKey($left, $persons) <=> $this->sortKey($right, $persons));
+        $header = array_merge($limited ? self::LIMITED : self::ALL, array_map(fn (array $column): string => $column[0], $extra));
 
-            $extra = array_merge(...array_map(fn (ParticipantCategory $category): array => $category->columns(), $categories));
-            $table = [];
-            foreach ($rows as $index => $row) {
-                $table[] = $this->row($index + 1, $row, $persons[$row['person_id']] ?? ['plain' => [], 'blocks' => []], $extra, $limited);
-            }
-            $header = array_merge($limited ? self::LIMITED : self::ALL, array_map(fn (array $column): string => $column[0], $extra));
-
-            $bold = (new Style)->withFontBold(true);
-            $writer = new Writer;
-            $writer->openToFile($path);
-            $this->sheet($writer, 'Deelnemers', $bold, [$header, ...$table], true);
-            $this->sheet($writer, 'Over deze lijst', $bold, [
-                ['Onderdeel', 'Waarde'],
+        return Workbook::write('deelnemers', function (Workbook $workbook) use ($header, $table, $trip, $categories, $madeBy, $limited, $now): void {
+            $workbook->sheet('Deelnemers', $header, $table);
+            $workbook->sheet('Over deze lijst', ['Onderdeel', 'Waarde'], [
                 ['Reis', $trip['title']],
                 ['Reiscode', $trip['code'] ?? ''],
                 ['Vertrek', $this->date($trip['departure_date'])],
-                ['Aantal deelnemers', count($rows)],
+                ['Aantal deelnemers', count($table)],
                 ['Gemaakt op', $now->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i')],
                 ['Gemaakt door', $madeBy],
                 ['Soort lijst', $limited ? 'Reisleider (naam, mobiel en e-mail)' : 'Volledig'],
@@ -73,17 +62,8 @@ final class ParticipantWorkbook
                     ? 'Vertrouwelijk: persoonsgegevens. Niet doorsturen en na de reis verwijderen.'
                     : 'Vertrouwelijk: deze lijst bevat bijzondere of identiteitsgegevens. Niet doorsturen en na de reis verwijderen.'],
                 ['Niet in de lijst', 'Geannuleerde aanmeldingen'],
-            ], false);
-            $writer->close();
-
-        } catch (\Throwable $failure) {
-            // A half-written file with personal data must not stay in the temp folder.
-            @unlink($path);
-
-            throw $failure;
-        }
-
-        return $path;
+            ], filter: false);
+        });
     }
 
     /**
@@ -162,19 +142,6 @@ final class ParticipantWorkbook
             'Chauffeur wanneer' => $row['driver_when'],
             'Betaalkeuze' => self::LABELS['payment_choice'][$row['payment_choice']] ?? $row['payment_choice'],
         ];
-    }
-
-    /**
-     * @param  list<list<string|int>>  $rows
-     */
-    private function sheet(Writer $writer, string $name, Style $bold, array $rows, bool $first): void
-    {
-        $sheet = $first ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
-        $sheet->setName($name);
-        $sheet->setSheetView((new SheetView)->withFreezeRow(2));
-        foreach ($rows as $index => $values) {
-            $writer->addRow($index === 0 ? Row::fromValuesWithStyle($values, $bold) : Row::fromValues($values));
-        }
     }
 
     private function date(string $value): string

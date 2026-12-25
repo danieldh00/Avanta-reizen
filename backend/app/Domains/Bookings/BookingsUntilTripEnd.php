@@ -7,7 +7,7 @@ use App\Domains\Trips\TripDirectory;
 use Carbon\CarbonImmutable;
 
 /**
- * The real OngoingBookings: a booking that is not cancelled, for a trip that ends today or later (departure plus the
+ * OngoingBookings: a booking that is not cancelled, for a trip that ends today or later (departure plus the
  * duration in days; without a duration the departure day itself).
  */
 final class BookingsUntilTripEnd implements OngoingBookings

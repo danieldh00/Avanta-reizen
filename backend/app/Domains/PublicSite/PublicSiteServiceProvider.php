@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * The public read API (/api/public/…) for the public site: travel offer now, pages and blog later. Open without a
+ * The public read API (/api/public/…) for the public site: travel offer, pages, blog and settings. Open without a
  * session, so every route has a limit per address.
  */
 class PublicSiteServiceProvider extends ServiceProvider

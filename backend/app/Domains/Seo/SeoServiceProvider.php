@@ -7,7 +7,7 @@ use App\Domains\Settings\SettingsRegistry;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Findability (SEO): the settings group Vindbaarheid and its lines of the go-live check. Redirects and the 404 list follow with the public site (2.A7).
+ * Findability (SEO): the settings group Vindbaarheid and its lines of the go-live check. Redirects and the 404 list are in the Redirects domain.
  */
 class SeoServiceProvider extends ServiceProvider
 {

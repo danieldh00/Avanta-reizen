@@ -3,6 +3,7 @@
 namespace Tests\Feature\Cms;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Blog\Post;
 use App\Domains\Cms\PostTerm;
 use App\Domains\Cms\PostTermKind;
 use App\Domains\Media\MediaStatus;
@@ -123,5 +124,19 @@ class PostTermsApiTest extends TestCase
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['kind' => 'categorie', 'name' => 'Nul', 'intro' => "Nul\0teken"])
             ->assertUnprocessable()->assertJsonValidationErrors(['intro']);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->postJson(self::URL, ['kind' => 'categorie', 'name' => 'Nog plek'])->assertCreated();
+    }
+
+    public function test_a_changed_or_deleted_term_leaves_a_redirect(): void
+    {
+        $editor = $this->editor();
+        $term = $this->term('Reisverhalen');
+        $old = $term->ownPublicPath();
+
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->patchJson(self::URL.'/'.$term->id, ['slug' => 'verhalen'])->assertOk();
+        $new = $term->refresh()->ownPublicPath();
+        $this->assertDatabaseHas('redirects', ['from_path' => $old, 'to_url' => $new]);
+
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->deleteJson(self::URL.'/'.$term->id)->assertNoContent();
+        $this->assertDatabaseHas('redirects', ['from_path' => $new, 'to_url' => Post::OVERVIEW]);
     }
 }

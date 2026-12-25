@@ -92,10 +92,15 @@ final class InfobriefSender
      */
     public function dispatch(string $infobriefId, array $recipientIds): void
     {
-        $perMinute = max(1, (int) $this->settings->get('infobrief_per_minute'));
+        $perMinute = $this->perMinute();
         foreach ($recipientIds as $index => $recipientId) {
             SendInfobriefMail::dispatch($infobriefId, $recipientId)->delay(now()->addMinutes(intdiv($index, $perMinute)))->afterCommit();
         }
+    }
+
+    private function perMinute(): int
+    {
+        return max(1, (int) $this->settings->get('infobrief_per_minute'));
     }
 
     /**
@@ -148,7 +153,9 @@ final class InfobriefSender
 
     /**
      * Puts recipients that are "wachtrij" or "mislukt" back in the queue and plans their jobs again (retry of what
-     * failed, or restart of jobs that got lost: waiting rows younger than the stale limit keep their own job). "onzeker" is never sent again on its own. Returns the number.
+     * failed, or restart of jobs that got lost). A waiting row keeps its own job until the whole mailing should have been
+     * done at the pace of the setting, plus the stale limit; only then its job counts as lost. "onzeker" is never sent
+     * again on its own. Returns the number.
      */
     public function retry(string $infobriefId): int
     {
@@ -167,9 +174,15 @@ final class InfobriefSender
 
             // Plan the jobs of what was just put back and of waiting rows that have been waiting so long that their job is
             // lost; the others still have their job, so a click during sending adds none and keeps the pace.
-            return InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
-                ->where(fn ($query) => $query->whereIn('id', $failed)->orWhere('updated_at', '<', now()->subMinutes(self::STALE_MINUTES)))
+            $planned = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', '!=', RecipientStatus::Skipped->value)->count();
+            $lostAfter = self::STALE_MINUTES + intdiv($planned, $this->perMinute());
+            $ids = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
+                ->where(fn ($query) => $query->whereIn('id', $failed)->orWhere('updated_at', '<', now()->subMinutes($lostAfter)))
                 ->orderBy('created_at')->orderBy('id')->pluck('id')->all();
+            // Counted from this new plan, so a second click does not plan them again.
+            InfobriefRecipient::query()->whereIn('id', $ids)->update(['updated_at' => now()]);
+
+            return $ids;
         });
         if ($ids === []) {
             $this->finalize($infobriefId);
@@ -225,6 +238,11 @@ final class InfobriefSender
      */
     private function deliver(Infobrief $infobrief, InfobriefRecipient $recipient): array
     {
+        if ($recipient->booking_id !== null && $this->resolver->isCancelled($recipient->booking_id)) {
+            $this->passOn($recipient);
+
+            return ['status' => RecipientStatus::Skipped, 'note' => 'aanmelding geannuleerd'];
+        }
         $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
         if ($address === null) {
             return ['status' => RecipientStatus::Skipped, 'note' => 'geen bruikbaar e-mailadres meer'];
@@ -241,6 +259,31 @@ final class InfobriefSender
         }
 
         return ['status' => RecipientStatus::Sent, 'note' => ''];
+    }
+
+    /**
+     * One address gets one mail, planned for the first recipient with it. When that booking is cancelled, the mail goes
+     * to the next recipient with the same address (another child of the same parent), who was skipped for that reason.
+     */
+    private function passOn(InfobriefRecipient $cancelled): void
+    {
+        $address = $cancelled->booking_id === null ? null : $this->resolver->addressFor($cancelled->booking_id, $cancelled->role);
+        if ($address === null) {
+            return;
+        }
+        $next = $this->resolver->firstWithAddress(
+            InfobriefRecipient::query()->where('infobrief_id', $cancelled->infobrief_id)
+                ->where('status', RecipientStatus::Skipped->value)->where('note', RecipientResolver::SAME_ADDRESS)
+                ->orderBy('created_at')->orderBy('id')->get(),
+            $address['email'],
+        );
+        if ($next === null) {
+            return;
+        }
+        $next->status = RecipientStatus::Queued;
+        $next->note = '';
+        $next->save();
+        $this->dispatch($cancelled->infobrief_id, [$next->id]);
     }
 
     /**

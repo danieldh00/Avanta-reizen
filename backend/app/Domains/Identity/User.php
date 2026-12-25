@@ -37,6 +37,10 @@ class User extends Authenticatable
     // later user management with the `gebruikers` right), never from request input.
     protected $fillable = ['name', 'email', 'password'];
 
+    /** @var array<string, mixed> */
+    // Every request asks whether the user is blocked, also for a model that was just created and not read back.
+    protected $attributes = ['blocked_at' => null];
+
     /** @var list<string> */
     protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 

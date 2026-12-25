@@ -35,11 +35,14 @@ class InviteNotification extends Notification implements ShouldQueue
             ->salutation('Avanta Reizen');
     }
 
-    /** Link to the SPA; the base address comes from APP_URL, never from a request header. */
+    /**
+     * Link to the SPA; the base address comes from APP_URL, never from a request header.
+     * The token stands after the #, so it is never sent to a server and ends up in no access log.
+     */
     public function url(User $notifiable): string
     {
         $base = rtrim(config()->string('app.url'), '/');
 
-        return $base.'/wachtwoord-instellen?'.http_build_query(['token' => $this->token, 'email' => $notifiable->email]);
+        return $base.'/wachtwoord-instellen#'.http_build_query(['token' => $this->token, 'email' => $notifiable->email]);
     }
 }

@@ -15,6 +15,9 @@ final class RecipientResolver
 {
     public const MAX_BOOKINGS = 1000;
 
+    /** Why a recipient is skipped whose address already gets the mail. */
+    public const SAME_ADDRESS = 'zelfde e-mailadres als een andere ontvanger';
+
     public function __construct(private readonly BookingDirectory $bookings, private readonly PersonMailAddresses $addresses) {}
 
     /**
@@ -40,7 +43,7 @@ final class RecipientResolver
             } elseif (filter_var($key, FILTER_VALIDATE_EMAIL) === false) {
                 $note = 'geen geldig e-mailadres';
             } elseif (isset($seen[$key])) {
-                $note = 'zelfde e-mailadres als een andere ontvanger';
+                $note = self::SAME_ADDRESS;
             }
             if ($note === '') {
                 $seen[$key] = true;
@@ -82,6 +85,43 @@ final class RecipientResolver
         $email = $role === RecipientRole::Guardian ? $person['guardian_email'] : $person['email'];
 
         return filter_var($email, FILTER_VALIDATE_EMAIL) === false ? null : ['email' => $email, 'call_name' => $person['call_name']];
+    }
+
+    /**
+     * The first of these recipients whose booking is not cancelled and who has the given address now, or null. Reads
+     * all bookings and persons at once.
+     *
+     * @param  iterable<InfobriefRecipient>  $recipients
+     */
+    public function firstWithAddress(iterable $recipients, string $email): ?InfobriefRecipient
+    {
+        $candidates = [];
+        foreach ($recipients as $recipient) {
+            if ($recipient->booking_id !== null) {
+                $candidates[] = ['recipient' => $recipient, 'booking_id' => $recipient->booking_id];
+            }
+        }
+        $bookings = array_filter($this->bookings->findMany(array_column($candidates, 'booking_id')),
+            fn (array $booking): bool => ! $booking['cancelled'] && ! $booking['anonymized']);
+        $persons = $this->addresses->for(array_column($bookings, 'person_id'));
+        $wanted = mb_strtolower(trim($email));
+        foreach ($candidates as $candidate) {
+            $person = $persons[$bookings[$candidate['booking_id']]['person_id'] ?? ''] ?? null;
+            $address = $candidate['recipient']->role === RecipientRole::Guardian ? $person['guardian_email'] ?? '' : $person['email'] ?? '';
+            if (mb_strtolower(trim($address)) === $wanted) {
+                return $candidate['recipient'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the booking was cancelled after the mailing started: that person gets no mail about the trip any more.
+     */
+    public function isCancelled(string $bookingId): bool
+    {
+        return $this->bookings->find($bookingId)['cancelled'] ?? false;
     }
 
     /**

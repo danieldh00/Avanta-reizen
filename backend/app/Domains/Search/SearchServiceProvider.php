@@ -107,9 +107,9 @@ class SearchServiceProvider extends ServiceProvider
      */
     private function guides(array $words, int $limit): array
     {
-        return array_values(SearchLike::everyWord(Guide::query(), "name || ' ' || slug", $words)->orderByRaw('lower(name), id')
-            ->limit($limit)->get(['id', 'name'])
-            ->map(fn (Guide $guide): SearchHit => new SearchHit($guide->id, $guide->name, '', '/app/reisleiders/'.$guide->id))->all());
+        return array_values(SearchLike::everyWord(Guide::query(), "name || ' ' || surname || ' ' || slug", $words)->orderByRaw('lower(name), lower(surname), id')
+            ->limit($limit)->get(['id', 'name', 'surname'])
+            ->map(fn (Guide $guide): SearchHit => new SearchHit($guide->id, trim($guide->name.' '.$guide->surname), '', '/app/reisleiders/'.$guide->id))->all());
     }
 
     /**

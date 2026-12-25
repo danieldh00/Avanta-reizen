@@ -20,6 +20,7 @@ use App\Domains\Settings\Setting;
 use App\Domains\Trips\Trip;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -226,6 +227,88 @@ class InfobriefTest extends BookingsTestCase
         InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(30)]);
         $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk();
         Queue::assertPushed(SendInfobriefMail::class, 2);
+        // The row counts from its new job, so clicking again plans nothing.
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Queue::assertPushed(SendInfobriefMail::class, 2);
+    }
+
+    public function test_a_slow_mailing_is_not_seen_as_lost_before_it_can_be_done(): void
+    {
+        Queue::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        for ($index = 0; $index < 20; $index++) {
+            $this->booking($trip, $this->person(['email' => "p{$index}@example.com", 'last_name' => "P{$index}"]), BookingStatus::Confirmed);
+        }
+        $infobrief = $this->draft($trip);
+        Setting::query()->create(['key' => 'infobrief_per_minute', 'value' => 1]);
+        $office = $this->office();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        // At one mail a minute the last job runs after 20 minutes.
+        InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(InfobriefSender::STALE_MINUTES + 5)]);
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Queue::assertPushed(SendInfobriefMail::class, 20);
+    }
+
+    public function test_a_booking_cancelled_during_sending_gets_no_mail(): void
+    {
+        Queue::fake();
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $booking = $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        Booking::query()->whereKey($booking->id)->update(['status' => BookingStatus::Cancelled->value]);
+        $recipient = InfobriefRecipient::query()->firstOrFail();
+        app(InfobriefSender::class)->sendOne($infobrief->id, $recipient->id);
+
+        Notification::assertNothingSent();
+        $this->assertSame(RecipientStatus::Skipped, $recipient->refresh()->status);
+        $this->assertSame('aanmelding geannuleerd', $recipient->note);
+    }
+
+    public function test_a_cancelled_booking_passes_the_mail_on_to_a_relative_with_the_same_address(): void
+    {
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $first = $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => 'Aa']), BookingStatus::Confirmed);
+        $second = $this->booking($trip, $this->person(['email' => 'Ouder@example.com', 'last_name' => 'Bb']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        Queue::fake();
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+        $row = fn (Booking $booking): InfobriefRecipient => InfobriefRecipient::query()->where('booking_id', $booking->id)->where('role', 'deelnemer')->sole();
+        $this->assertSame(RecipientStatus::Skipped, $row($second)->status);
+
+        Booking::query()->whereKey($first->id)->update(['status' => BookingStatus::Cancelled->value]);
+        $sender = app(InfobriefSender::class);
+        $sender->sendOne($infobrief->id, $row($first)->id);
+        $this->assertSame(RecipientStatus::Queued, $row($second)->status);
+        $this->assertSame(InfobriefStatus::Sending, $infobrief->fresh()?->status);
+        Queue::assertPushed(SendInfobriefMail::class, 2);
+
+        $sender->sendOne($infobrief->id, $row($second)->id);
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 1);
+        $this->assertSame(InfobriefStatus::Sent, $infobrief->refresh()->status);
+    }
+
+    public function test_finding_the_next_recipient_takes_the_same_number_of_queries_for_a_large_trip(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $first = $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => 'Aa']), BookingStatus::Confirmed);
+        for ($index = 0; $index < 10; $index++) {
+            $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => "B{$index}"]), BookingStatus::Confirmed);
+        }
+        $infobrief = $this->draft($trip);
+        Queue::fake();
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+        Booking::query()->where('trip_id', $trip->id)->update(['status' => BookingStatus::Cancelled->value]);
+
+        DB::enableQueryLog();
+        app(InfobriefSender::class)->sendOne($infobrief->id, InfobriefRecipient::query()->where('booking_id', $first->id)->sole()->id);
+        // Without a batch each of the ten others would add a query or more.
+        $this->assertLessThan(16, count(DB::getQueryLog()));
+        $this->assertSame(0, InfobriefRecipient::query()->where('status', 'wachtrij')->count());
     }
 
     public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void

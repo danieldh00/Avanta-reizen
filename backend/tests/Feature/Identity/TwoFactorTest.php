@@ -259,4 +259,25 @@ class TwoFactorTest extends TestCase
 
         return $plain;
     }
+
+    public function test_a_user_blocked_between_password_and_code_does_not_get_in(): void
+    {
+        $user = User::factory()->create(['email' => 'kim@example.com']);
+        $secret = $this->withTwoFactor($user);
+        $this->withHeaders(self::SPA)->postJson('/api/auth/login', ['email' => 'kim@example.com', 'password' => UserFactory::PASSWORD])
+            ->assertOk()->assertExactJson(['two_factor' => true]);
+
+        $user->forceFill(['blocked_at' => now()])->save();
+
+        $this->withHeaders(self::SPA)->postJson('/api/auth/two-factor-challenge', ['code' => $this->code($secret)])->assertUnprocessable();
+        $this->assertGuest();
+    }
+
+    public function test_a_session_of_a_blocked_user_is_refused(): void
+    {
+        $user = User::factory()->create(['blocked_at' => now()]);
+
+        $this->actingAs($user->refresh())->withHeaders(self::SPA)->getJson('/api/user')->assertUnauthorized();
+        $this->assertGuest('web');
+    }
 }

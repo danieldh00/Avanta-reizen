@@ -17,11 +17,20 @@ class FailedJobs
     public const LIMIT = 200;
 
     /** Labels for known jobs; an unknown job shows its class name. */
-    private const LABELS = [
+    public const LABELS = [
         'App\Domains\Account\ResetPasswordNotification' => 'Mail: wachtwoord herstellen',
         'App\Domains\Account\PasswordChangedNotification' => 'Mail: wachtwoord gewijzigd',
         'App\Domains\Users\InviteNotification' => 'Mail: uitnodiging',
         'App\Domains\Identity\TwoFactorChangedNotification' => 'Mail: tweestapsverificatie gewijzigd',
+        'App\Domains\Bookings\BookingConfirmationNotification' => 'Mail: bevestiging van een aanmelding',
+        'App\Domains\Bookings\BookingReceivedNotification' => 'Mail aan kantoor: nieuwe aanmelding',
+        'App\Domains\Bookings\GuardianConfirmationNotification' => 'Mail: bevestiging aan ouder of voogd',
+        'App\Domains\Contact\ContactMessageNotification' => 'Mail aan kantoor: contactbericht',
+        'App\Domains\Payments\PaymentReminderNotification' => 'Mail: betaalherinnering',
+        'App\Domains\Infobrief\InfobriefNotification' => 'Mail: infobrief',
+        'App\Domains\Infobrief\SendInfobriefMail' => 'Infobrief versturen',
+        'App\Domains\Traveller\TravellerNotification' => 'Mail: reizigersaccount',
+        'App\Domains\Monitoring\MonitorAlertNotification' => 'Mail: melding van de bewaking',
         'App\Domains\Media\ProcessUploadJob' => 'Foto verwerken',
     ];
 

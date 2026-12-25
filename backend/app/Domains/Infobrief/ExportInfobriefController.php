@@ -4,12 +4,9 @@ namespace App\Domains\Infobrief;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Trips\TripDirectory;
+use App\Support\Spreadsheet\Workbook;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Entity\SheetView;
-use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -24,30 +21,28 @@ class ExportInfobriefController
         $recipients = $presenter->stored($model);
         $audit->record('infobrief.exported', InfobriefController::actor($request), $model, ['trip_id' => $model->trip_id]);
 
-        $path = tempnam(sys_get_temp_dir(), 'infobrief-');
-        if ($path === false) {
-            throw new \RuntimeException('No temporary file for the export.');
-        }
-        $bold = (new Style)->withFontBold(true);
-        $writer = new Writer;
-        $writer->openToFile($path);
-        $writer->getCurrentSheet()->setName('Verzendoverzicht')->setSheetView((new SheetView)->withFreezeRow(2));
-        $writer->addRow(Row::fromValuesWithStyle(['Naam', 'Rol', 'Status', 'Verzonden op', 'Opmerking'], $bold));
-        foreach ($recipients as $recipient) {
-            $sentAt = $recipient['sent_at'] === null ? '' : CarbonImmutable::parse($recipient['sent_at'])->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i');
-            $writer->addRow(Row::fromValues([$recipient['name'], $recipient['role'] === RecipientRole::Guardian ? 'Ouder of voogd' : 'Deelnemer',
-                $recipient['status']->label(), $sentAt, $recipient['note']]));
-        }
-        $writer->addNewSheetAndMakeItCurrent()->setName('Over deze infobrief');
+        $rows = array_map(fn (array $recipient): array => [
+            $recipient['name'],
+            $recipient['role'] === RecipientRole::Guardian ? 'Ouder of voogd' : 'Deelnemer',
+            $recipient['status']->label(),
+            $recipient['sent_at'] === null ? '' : CarbonImmutable::parse($recipient['sent_at'])->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i'),
+            $recipient['note'],
+        ], $recipients);
         $count = fn (RecipientStatus $status): int => count(array_filter($recipients, fn (array $recipient): bool => $recipient['status'] === $status));
         $trip = $trips->summariesFor([$model->trip_id])[$model->trip_id] ?? null;
-        foreach ([['Onderdeel', 'Waarde'], ['Onderwerp', $model->subject], ['Reis', $trip['title'] ?? ''],
-            ['Status', $model->status->label()], ['Verzonden', $count(RecipientStatus::Sent)], ['Mislukt', $count(RecipientStatus::Failed)],
-            ['Niet zeker verzonden', $count(RecipientStatus::Uncertain)], ['Overgeslagen', $count(RecipientStatus::Skipped)],
-            ['Gemaakt op', CarbonImmutable::now()->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i')]] as $index => $values) {
-            $writer->addRow($index === 0 ? Row::fromValuesWithStyle($values, $bold) : Row::fromValues($values));
-        }
-        $writer->close();
+        $path = Workbook::write('infobrief', function (Workbook $workbook) use ($rows, $count, $trip, $model): void {
+            $workbook->sheet('Verzendoverzicht', ['Naam', 'Rol', 'Status', 'Verzonden op', 'Opmerking'], $rows);
+            $workbook->sheet('Over deze infobrief', ['Onderdeel', 'Waarde'], [
+                ['Onderwerp', $model->subject],
+                ['Reis', $trip['title'] ?? ''],
+                ['Status', $model->status->label()],
+                ['Verzonden', $count(RecipientStatus::Sent)],
+                ['Mislukt', $count(RecipientStatus::Failed)],
+                ['Niet zeker verzonden', $count(RecipientStatus::Uncertain)],
+                ['Overgeslagen', $count(RecipientStatus::Skipped)],
+                ['Gemaakt op', CarbonImmutable::now()->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i')],
+            ], filter: false);
+        });
 
         return response()->download($path, 'infobrief-'.CarbonImmutable::now()->setTimezone('Europe/Amsterdam')->format('Y-m-d').'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

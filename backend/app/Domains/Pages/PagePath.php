@@ -20,7 +20,9 @@ final class PagePath
     /** First parts of a path the site itself uses: a page there would never be shown. */
     private const RESERVED = ['app', 'api', 'api-media', 'sanctum', 'media', 'css', 'js', 'images', 'fonts', 'build', 'reis',
         'reis-categorie', 'reisleider', 'blog', 'tag', 'faq', 'faq-categorie', 'category', 'zoeken', 'aanmelden', 'account',
-        'contact', 'sitemap-xml', 'robots-txt', 'llms-txt', 'wp-admin', 'wp-content', 'wp-json', 'feed'];
+        'contact', 'sitemap-xml', 'robots-txt', 'llms-txt', 'wp-admin', 'wp-content', 'wp-json', 'feed',
+        // Paths of the new CRM and the payment page (frontend/src/router, ops/web/spa-paths.conf).
+        'nieuw', 'inloggen', 'wachtwoord-instellen', 'wachtwoord-herstellen', 'wachtwoord-vergeten', 'betalen', 'spa-assets', 'assets'];
 
     /**
      * The path for a slug under `$parentPath` (`/` = top level), or a ValidationException on `slug`.

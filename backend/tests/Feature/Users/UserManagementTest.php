@@ -71,7 +71,7 @@ class UserManagementTest extends TestCase
         $this->assertSame(Role::Office, $kim->role);
         Notification::assertSentTo($kim, InviteNotification::class, function (InviteNotification $notification) use ($kim): bool {
             $url = $notification->url($kim);
-            $expected = rtrim(config()->string('app.url'), '/').'/wachtwoord-instellen?token='.$notification->token;
+            $expected = rtrim(config()->string('app.url'), '/').'/wachtwoord-instellen#token='.$notification->token;
 
             return str_starts_with($url, $expected) && str_ends_with($url, '&email=kim%40example.com');
         });
@@ -258,5 +258,20 @@ class UserManagementTest extends TestCase
         // Only with the right gebruikers.
         $this->actingAs($leader)->withHeaders(self::SPA)->patchJson($url, ['name' => 'X', 'role' => 'reisleider', 'guide_id' => $guide->id])
             ->assertForbidden();
+    }
+
+    public function test_a_role_that_may_not_stay_logged_in_ends_the_remembered_login(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->role(Role::Editor)->create();
+        $user->setRememberToken('oud');
+        $user->save();
+        $change = fn (string $role) => $this->actingAs($admin)->withHeaders(self::SPA)
+            ->patchJson("/api/gebruikers/{$user->id}", ['name' => 'Kim', 'role' => $role])->assertOk();
+
+        $change('redacteur');
+        $this->assertSame('oud', $user->refresh()->getRememberToken());
+        $change('kantoor');
+        $this->assertNotSame('oud', $user->refresh()->getRememberToken());
     }
 }

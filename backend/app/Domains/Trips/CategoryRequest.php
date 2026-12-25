@@ -97,7 +97,7 @@ class CategoryRequest extends FormRequest
     {
         $name = $this->filled('name') ? $this->string('name')->value() : ($this->current()->name ?? '');
 
-        return Str::slug($name);
+        return rtrim(substr(Str::slug($name), 0, 80), '-');
     }
 
     /**
