@@ -1,8 +1,9 @@
 name: Vangrails
 
 # Regels voor de nieuwe stack die geen linter dekt (tools/stack-guards.js): één API-client in de SPA, geen web-routes
-# en env() alleen in config/ in de backend, geen IP-adressen en geen modelnamen. Licht genoeg om bij elke PR te
-# draaien; de job `guards` is bedoeld als verplichte controle op main (docs/GITHUB-INSTELLINGEN.md).
+# en env() alleen in config/ in de backend, geen IP-adressen en geen modelnamen. Ook de tests van de hulpmiddelen
+# (`tests/`), de controle van de releasenotes en de regel dat een PR die de Claude-review zelf wijzigt niets anders
+# bevat. Licht genoeg om bij elke PR te draaien, ook als die alleen backend/, frontend/, ops/ of .md raakt; de job `guards` is bedoeld als verplichte controle op main (docs/GITHUB-INSTELLINGEN.md).
 on:
   push:
     branches: [main]
@@ -14,6 +15,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   guards:
@@ -26,5 +28,24 @@ jobs:
           node-version: "22"
       - name: Vangrails nieuwe stack
         run: node tools/stack-guards.js
-      - name: Tests van de vangrails
-        run: node --test tests/stack-guards.test.js
+      - name: Tests van de hulpmiddelen en vaste regels
+        run: node --test "tests/*.test.js"
+      - name: Releasenotes-fragmenten controleren
+        run: node tools/release-notes.js --check
+      # De action van de Claude-review slaat zichzelf over zodra claude-review.yml afwijkt van main, en de verplichte
+      # controle slaagt dan toch. Code mag daarom nooit met zo'n wijziging meeliften.
+      - name: Wijziging van de Claude-review staat alleen
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          review='.github/workflows/claude-review.yml'
+          others=$(printf '%s\n' "$files" | grep -Fxv "$review" | grep -Ev '\.md$' || true)
+          if printf '%s\n' "$files" | grep -Fxq "$review" && [ -n "$others" ]; then
+            echo "::error::$review wijzigen kan alleen in een eigen PR: de Claude-review draait dan niet, dus deze bestanden zouden zonder review mergen."
+            printf '%s\n' "$others"
+            exit 1
+          fi

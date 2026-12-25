@@ -65,8 +65,12 @@ if [ -f "$PROJECT_DIR/frontend/package-lock.json" ] \
     || echo "SessionStart: npm ci in frontend/ mislukt" >&2
 fi
 if [ -f "$PROJECT_DIR/backend/composer.lock" ] && [ ! -d "$PROJECT_DIR/backend/vendor" ] && command -v composer >/dev/null; then
-  (cd "$PROJECT_DIR/backend" && composer install --no-interaction --no-progress --quiet) \
-    || echo "SessionStart: composer install in backend/ mislukt (downloads geweigerd?); zie backend/README.md" >&2
+  if php -r 'exit(PHP_VERSION_ID >= 80500 ? 0 : 1);' 2>/dev/null; then
+    (cd "$PROJECT_DIR/backend" && composer install --no-interaction --no-progress --quiet) \
+      || echo "SessionStart: composer install in backend/ mislukt (downloads geweigerd?); zie backend/README.md" >&2
+  else
+    echo "SessionStart: backend/ vraagt PHP 8.5, hier staat $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo 'geen PHP'); composer install overgeslagen. Backendtests draaien dan alleen in CI." >&2
+  fi
 fi
 
 # 3. Omgeving voor de rest van de sessie

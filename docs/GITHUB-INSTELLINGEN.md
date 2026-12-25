@@ -20,7 +20,7 @@ controle mag verplicht zijn, ook als hij alleen bij een deel van de PR's echt dr
 | `frontend` | `ci.yml` (ESLint, Prettier, Vitest met dekking 80%, vue-tsc) | 0.1b | [ ] |
 | `codeql` | `codeql.yml` (alleen `frontend/`, besluit 11-12-2026) | 0.4 | [ ] |
 | `semgrep` | `semgrep.yml` (PHP, TypeScript, geheimen) | 0.4 | [ ] |
-| `guards` | `guards.yml` (`tools/stack-guards.js`) | 0.4 | [ ] |
+| `guards` | `guards.yml` (`tools/stack-guards.js`, root-tests, releasenotes) | 0.4 | [ ] |
 | `e2e` | `e2e.yml` (Playwright 1440/375 + axe WCAG 2.2 AA) | 0.4b | [ ] |
 | `ops-images` | `images.yml` (build, rooktest en Trivy van `ops/`) | 0.4, echt actief na 0.5 | [ ] |
 | `dependencies` | `security.yml` (composer en npm audit) | 0.4 | optioneel |
