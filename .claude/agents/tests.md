@@ -1,6 +1,7 @@
 ---
 name: tests
 description: Draait alleen de geraakte tests en rapporteert alleen de fouten. Gebruik na een codewijziging in plaats van zelf testuitvoer te lezen.
+model: haiku
 tools: Bash, Read, Grep, Glob
 ---
 

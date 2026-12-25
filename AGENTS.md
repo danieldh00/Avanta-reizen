@@ -68,7 +68,7 @@ cd frontend && npm run lint && npm run test:coverage             # nieuwe SPA (z
 7. Projectgeheugen compact houden: geen lijsten met afgeronde PR-nummers.
 8. **Verkenners** (`.claude/agents/`): breed zoeken (`map`), aanroepen vinden (`callers`), tests draaien (`tests`) en de
    design-controle draaien (`design`)
-   via deze subagents; de hoofdsessie schrijft de code en beslist.
+   via deze subagents (`map`, `callers` en `tests` draaien op het lichtste model, Daniëls keuze 25-12); de hoofdsessie schrijft de code en beslist.
 9. **Skills** (`.claude/skills/`): `/nieuwe-migratie`, `/nieuw-crm-scherm`, `/servertaak` en `/pr-afronden` volgen de vaste stappen; gebruik ze
    in plaats van de regels zelf bij elkaar te zoeken. De hooks in `.claude/settings.json` weigeren `pkill -f`, pushen
    naar main, `app/CHANGELOG.md`, het versienummer, een migratie die al op main staat, verwijzingen naar andere
