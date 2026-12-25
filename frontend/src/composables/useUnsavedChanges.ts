@@ -53,7 +53,12 @@ export function unsavedGuard(
   to: Pick<RouteLocationNormalized, 'path' | 'name'>,
   from: Pick<RouteLocationNormalized, 'path'>,
 ): boolean | Promise<boolean> {
-  if (to.path === from.path || to.name === LOGIN_ROUTE || !hasUnsaved()) return true;
+  if (to.name === LOGIN_ROUTE) {
+    // An expired session while the question is open: it must not come back after logging in again.
+    if (asking.value) answerUnsaved(false);
+    return true;
+  }
+  if (to.path === from.path || !hasUnsaved()) return true;
   // A second navigation while the question is open: the first one stays where it is.
   answer?.(false);
   asking.value = true;

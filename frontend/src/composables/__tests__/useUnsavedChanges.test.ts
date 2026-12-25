@@ -86,4 +86,15 @@ describe('useUnsavedChanges', () => {
     await router.push('/inloggen');
     expect(router.currentRoute.value.path).toBe('/inloggen');
   });
+
+  it('closes an open question when the session expires', async () => {
+    const router = await start();
+    changed.value = true;
+    void router.push('/blog');
+    await flushPromises();
+    expect(unsavedQuestion.value).toBe(true);
+    await router.push('/inloggen');
+    expect(router.currentRoute.value.path).toBe('/inloggen');
+    expect(unsavedQuestion.value).toBe(false);
+  });
 });
