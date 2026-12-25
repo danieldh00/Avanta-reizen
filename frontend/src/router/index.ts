@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { clearSession } from '@/session';
 import { onUnauthorized } from '@/api/http';
+import { unsavedGuard } from '@/composables/useUnsavedChanges';
 import { devRoutes } from './dev-routes';
 import { travellerRoutes } from '@/traveller/routes';
 import { domainRoutes } from './domains';
@@ -84,7 +85,9 @@ export const router = createRouter({
   routes,
 });
 
-// First start loading the screen code, then check the session: both requests run at the same time.
+// Unsaved work in an open panel: ask before anything else happens.
+// Then start loading the screen code, then check the session: both requests run at the same time.
+router.beforeEach(unsavedGuard);
 router.beforeEach(preloadRouteComponents);
 router.beforeEach(authGuard);
 

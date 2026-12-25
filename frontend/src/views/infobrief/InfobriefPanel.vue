@@ -28,6 +28,7 @@ import {
   TextInput,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import InfobriefNew from './InfobriefNew.vue';
 import InfobriefRecipients from './InfobriefRecipients.vue';
 
@@ -46,6 +47,7 @@ const confirmSend = ref(false);
 const confirmDelete = ref(false);
 const newForm = ref<InstanceType<typeof InfobriefNew> | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
+let closed = false;
 
 const isDraft = computed(() => infobrief.value?.status === 'concept');
 const title = computed(() => (id === null ? 'Nieuwe infobrief' : (infobrief.value?.title ?? '') || 'Infobrief'));
@@ -66,6 +68,7 @@ const changed = computed(() => {
       edited.include_guardians !== current.include_guardians)
   );
 });
+const release = useUnsavedChanges(() => isDraft.value && changed.value);
 const counts = computed(() => infobrief.value?.recipient_counts ?? null);
 const canSend = computed(() => isDraft.value && !changed.value && (counts.value?.total ?? 0) > 0);
 const retryable = computed(() => {
@@ -81,8 +84,13 @@ function show(loaded: Infobrief): void {
     include_new: loaded.include_new,
     include_guardians: loaded.include_guardians,
   };
+  planRefresh(loaded);
+}
+
+/** While the infobrief is being sent: another refresh in a few seconds, unless the panel is closed by then. */
+function planRefresh(loaded: Infobrief): void {
   clearTimeout(timer);
-  if (loaded.status === 'verzenden') timer = setTimeout(() => void refresh(), REFRESH_MS);
+  if (!closed && loaded.status === 'verzenden') timer = setTimeout(() => void refresh(), REFRESH_MS);
 }
 
 async function load(): Promise<void> {
@@ -96,6 +104,7 @@ async function load(): Promise<void> {
 }
 void load();
 onUnmounted(() => {
+  closed = true;
   clearTimeout(timer);
 });
 
@@ -104,20 +113,21 @@ async function refresh(): Promise<void> {
   if (id === null) return;
   try {
     const loaded = await getInfobrief(id);
+    if (closed) return;
     infobrief.value = loaded;
-    clearTimeout(timer);
-    if (loaded.status === 'verzenden') timer = setTimeout(() => void refresh(), REFRESH_MS);
-    else emit('saved', loaded.id);
+    planRefresh(loaded);
+    if (loaded.status !== 'verzenden') emit('saved', loaded.id);
   } catch {
-    timer = setTimeout(() => void refresh(), REFRESH_MS);
+    if (!closed) timer = setTimeout(() => void refresh(), REFRESH_MS);
   }
 }
 
 const save = useSubmit(async () => {
-  if (id === null || form.value === null) return;
+  if (id === null || form.value === null) return false;
   show(await saveInfobrief(id, form.value));
   showToast('Concept opgeslagen.');
   emit('saved', id);
+  return true;
 });
 
 const test = useSubmit(async () => {
@@ -145,12 +155,13 @@ const remove = useSubmit(async () => {
   if (id === null) return;
   await deleteInfobrief(id);
   showToast('Concept verwijderd.');
+  release();
   emit('removed');
 });
 
 /** Test mail goes out with the saved text, so a changed form is saved first. */
 async function sendTest(): Promise<void> {
-  if (changed.value && (await save.submit()) === undefined) return;
+  if (changed.value && (await save.submit()) !== true) return;
   await test.submit();
 }
 

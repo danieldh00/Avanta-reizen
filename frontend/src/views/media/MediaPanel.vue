@@ -26,6 +26,7 @@ import {
   type SelectOption,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
 // One photo in the side panel: a preview, the facts, the four texts and the countries on it. Saving sends only what
 // changed; deleting asks first and removes the photo and its files for good.
@@ -46,6 +47,7 @@ const confirming = ref(false);
 const deleting = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let polls = 0;
+let closed = false;
 
 const STATUS: Record<MediaDetail['status'], { label: string; tone: BadgeTone }> = {
   processing: { label: 'Wordt verwerkt', tone: 'info' },
@@ -84,10 +86,27 @@ function countriesChanged(current: MediaDetail): boolean {
   return saved.size !== countryIds.value.length || countryIds.value.some((countryId) => !saved.has(countryId));
 }
 
+/** Only what differs from the saved photo. */
+function changes(current: MediaDetail): MediaChange {
+  const changed: MediaChange = {};
+  for (const key of TEXT_KEYS) {
+    const value = texts.value[key].trim();
+    if (value !== current[key]) changed[key] = value;
+  }
+  if (countriesChanged(current)) changed.country_ids = [...countryIds.value];
+  return changed;
+}
+const release = useUnsavedChanges(() => photo.value !== null && Object.keys(changes(photo.value)).length > 0);
+
 async function load(): Promise<void> {
   loadError.value = null;
   try {
-    show(await getMedia(id));
+    const loaded = await getMedia(id);
+    if (closed) return;
+    // While the photo is being processed someone may already be typing: then only the photo itself is refreshed.
+    const current = photo.value;
+    if (current !== null && Object.keys(changes(current)).length > 0) photo.value = loaded;
+    else show(loaded);
     if (photo.value?.status === 'processing' && polls < MAX_POLLS) {
       polls += 1;
       pollTimer = setTimeout(() => void load(), POLL_MS);
@@ -104,18 +123,14 @@ listMediaCountries()
   })
   .catch(() => undefined);
 onUnmounted(() => {
+  closed = true;
   clearTimeout(pollTimer);
 });
 
 const save = useSubmit(async () => {
   const current = photo.value;
   if (!current) return;
-  const changed: MediaChange = {};
-  for (const key of TEXT_KEYS) {
-    const value = texts.value[key].trim();
-    if (value !== current[key]) changed[key] = value;
-  }
-  if (countriesChanged(current)) changed.country_ids = [...countryIds.value];
+  const changed = changes(current);
   if (Object.keys(changed).length > 0) {
     show(await updateMedia(current.id, changed));
     emit('changed');
@@ -129,6 +144,7 @@ async function remove(): Promise<void> {
   try {
     await deleteMedia(id);
     showToast('Foto verwijderd.');
+    release();
     emit('removed');
   } catch {
     showToast('Verwijderen is niet gelukt.', 'error');

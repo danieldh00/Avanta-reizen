@@ -27,6 +27,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import PageAddress from './PageAddress.vue';
 import PageContent from './PageContent.vue';
 import PageNew from './PageNew.vue';
@@ -56,6 +57,7 @@ const tabs = computed(() => [
 ]);
 const title = computed(() => (id === null ? 'Nieuwe pagina' : (page.value?.title ?? 'Pagina')));
 const changed = computed(() => page.value !== null && form.value !== null && stateChanged(form.value, page.value));
+const release = useUnsavedChanges(() => changed.value);
 
 function show(loaded: PageDetail): void {
   page.value = loaded;
@@ -118,6 +120,7 @@ const remove = useSubmit(async () => {
   if (id === null) return;
   await deletePage(id);
   showToast('Pagina verwijderd.');
+  release();
   emit('removed');
 });
 

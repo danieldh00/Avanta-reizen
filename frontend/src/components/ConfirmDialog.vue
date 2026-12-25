@@ -3,7 +3,7 @@ import { nextTick, ref, useId, watch } from 'vue';
 import AppButton from './AppButton.vue';
 
 // Asks for confirmation before an action that cannot be undone (wissen, versturen). Uses the native modal <dialog>,
-// which traps focus and closes on Escape; focus starts on the safe choice (Annuleren).
+// which traps focus and closes on Escape (only the dialog, not the panel it sits in); focus starts on the safe choice (Annuleren).
 const { open, confirmLabel = 'Doorgaan' } = defineProps<{
   open: boolean;
   title: string;
@@ -38,7 +38,13 @@ watch(
 </script>
 
 <template>
-  <dialog ref="dialog" class="confirm-dialog" :aria-labelledby="titleId" @cancel.prevent="emit('cancel')">
+  <dialog
+    ref="dialog"
+    class="confirm-dialog"
+    :aria-labelledby="titleId"
+    @cancel.prevent="emit('cancel')"
+    @keydown.esc.stop
+  >
     <h2 :id="titleId" class="confirm-dialog__title">{{ title }}</h2>
     <div class="confirm-dialog__body"><slot /></div>
     <div class="confirm-dialog__buttons">

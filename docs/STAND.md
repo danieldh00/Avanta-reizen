@@ -51,8 +51,8 @@ voor mail, bewaking, reisleidervenster, HSTS en homepage komen met hun eigen pak
 
 Migraties: 0001–0012 staan op main. Uitgegeven: 0013 wachtrijtabellen, 0016 opschoonrondes en 0017 logboek en
 bewaking (achtergrondtaken-thread), 0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en
-lijstpagina's (CMS-thread), 0018 pagina's, berichten en doorverwijzingen (inhoud-thread, 2.A7). Volgende vrij: 0019.
-Eén migratie-PR tegelijk, wie klaar is eerst; een nummer altijd via de kernthread.
+lijstpagina's (CMS-thread), 0018 pagina's, berichten en doorverwijzingen (inhoud-thread, 2.A7). Nieuwe nummers
+komen uit het blok van het domein in `docs/omzetting/migratienummers.md`; één migratie-PR tegelijk.
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).

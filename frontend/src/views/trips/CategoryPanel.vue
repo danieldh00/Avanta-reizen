@@ -28,6 +28,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import CategoryMerge from './CategoryMerge.vue';
 import CategoryPhoto from './CategoryPhoto.vue';
 
@@ -115,6 +116,8 @@ function changes(current: CategoryDetail): Partial<CategoryInput> {
   return changed;
 }
 
+const release = useUnsavedChanges(() => category.value !== null && Object.keys(changes(category.value)).length > 0);
+
 const save = useSubmit(async () => {
   const current = category.value;
   if (current === null) {
@@ -134,6 +137,7 @@ const remove = useSubmit(async () => {
   if (id === null) return;
   await deleteCategory(id);
   showToast('Categorie verwijderd.');
+  release();
   emit('removed');
 });
 
