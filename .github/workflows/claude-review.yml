@@ -12,7 +12,8 @@ name: Claude-review
 # Kosten zo laag mogelijk (elke run is betaald):
 # - De stap "Wat is gewijzigd" kijkt welke bestanden de PR (bij een push: alleen die push) raakt. Raakt dat geen
 #   code (alleen docs, tests, afbeeldingen) dan slaagt de job zonder review; de securityreview draait alleen bij
-#   wijzigingen in app/, backend/, frontend/, ops/, deploy/ of de Docker-bestanden.
+#   wijzigingen in app/, backend/, frontend/, ops/, deploy/, de workflows en hulpmiddelen (.github/, .githooks/,
+#   .claude/, tools/) of de Docker-bestanden.
 # - Model per soort run via repository-variabelen (staan bewust niet in de code): CLAUDE_REVIEW_MODEL voor de
 #   eerste, volledige review (PR geopend of klaar voor review) en CLAUDE_REVIEW_MODEL_PUSH voor de lichtere review
 #   van een volgende push. Leeg = standaardmodel van de action (duurder).
@@ -179,7 +180,7 @@ jobs:
           echo "$files"
           # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
           files=$(printf '%s\n' "$files" | grep -Ev '\.md$' || true)
-          relevant=$(echo "$files" | grep -Ev '(^|/)vendor/|\.(png|jpe?g|webp|svg|woff2?)$' | grep -E '^(app/|backend/|frontend/|ops/|deploy/|docker-compose\.yml|Dockerfile)' || true)
+          relevant=$(echo "$files" | grep -Ev '(^|/)vendor/|\.(png|jpe?g|webp|svg|woff2?)$' | grep -E '^(app/|backend/|frontend/|ops/|deploy/|tools/|\.github/|\.githooks/|\.claude/|docker-compose\.yml|Dockerfile)' || true)
           if [ -n "$relevant" ]; then
             echo "review=true" >> "$GITHUB_OUTPUT"
           else
