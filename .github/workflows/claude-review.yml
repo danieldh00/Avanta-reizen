@@ -110,13 +110,14 @@ jobs:
             EVENT: ${{ github.event.action }}
 
             Doe een code review van deze pull request. Lees eerst CLAUDE.md in de root: daar staan de
-            projectregels (checklist voor elke nieuwe feature, codestijl, harde regels). Controleer vooral:
+            projectregels (checklist voor elke nieuwe feature, codestijl, harde regels); raakt de PR backend/ of
+            frontend/, lees dan ook backend/CLAUDE.md of frontend/CLAUDE.md. Controleer vooral:
             - juistheid en randgevallen (ook gelijktijdigheid en tijdzones: Europe/Amsterdam);
             - rechten op de server, IDOR via id's uit de URL, rate limits, geheimen, invoer saneren, uploads;
             - queries: geen SELECT *, geen N+1, gebonden parameters, indexen op nieuwe filters;
             - tests: randgevallen, en voor nieuwe routes een test voor andere eigenaar (404) en ontbrekend recht (403);
-            - een bestand changes/<naam>.md met de releasenotes als app/ is gewijzigd (versienummer en
-              app/CHANGELOG.md worden na het mergen automatisch bijgewerkt en horen niet in de PR);
+            - een bestand changes/<naam>.md met de releasenotes als app/, backend/ of frontend/ is gewijzigd
+              (versienummer en app/CHANGELOG.md worden na het mergen automatisch bijgewerkt en horen niet in de PR);
             - exports als Excel (.xlsx), niet als CSV;
             - codestijl: duidelijke namen en een commentaarblok per functie in het Nederlands.
             De software is nog in ontwikkeling: meld geen problemen met gegevens van vóór een migratie.
@@ -203,7 +204,8 @@ jobs:
             Doe een securityreview van deze pull request, zoals het commando /security-review: zoek alleen
             kwetsbaarheden die deze wijziging introduceert en die realistisch uitbuitbaar zijn (injectie, autorisatie,
             geheimen, SSRF, onveilige uploads, XSS), met weinig valse positieven.
-            Lees CLAUDE.md (sectie Checklist) voor de projectregels. Let extra op: ontbrekende autorisatie op
+            Lees CLAUDE.md (sectie Checklist) voor de projectregels, en bij backend/ of frontend/ ook het CLAUDE.md
+            van die map. Let extra op: ontbrekende autorisatie op
             routes, IDOR via id's uit de URL, SSRF bij uitgaande verbindingen, SQL die tekst plakt in plaats van
             gebonden parameters, geheimen of persoonsgegevens in logs of frontend (AVG), uploads zonder
             inhoudscontrole, openbare tokens in URL's en endpoints zonder rate limit.

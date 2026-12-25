@@ -27,7 +27,7 @@ Algemene afspraken voor samenwerken met Claude in een project met een coördinat
 - Een opdracht aan een thread is een gestructureerde brief: **Doel, Wat, Waar** (bestanden/paden), **Regels**, **Klaar als**, **Werkwijze**. Gericht en klein; geen brede verkenning.
 - Een thread stopt na de merge. Vervolgvragen gaan naar de nog open thread, geen nieuwe.
 - **Harde regel: merge-conflicten voorkomen.**
-  - Maximaal 3 codethreads tegelijk, elk in een eigen deel van de code, en nooit twee tegelijk in hetzelfde bestand.
+  - Maximaal 5 codethreads tegelijk (Daniël 12-12; per project aanpassen), elk in een eigen deel van de code, en nooit twee tegelijk in hetzelfde bestand.
   - Een thread die een migratie of een gedeeld kernbestand raakt, werkt alleen (geen andere codethreads ernaast).
   - Nieuwe codevragen wachten in de wachtrij tot er ruimte is; uitzoekvragen zonder code mogen parallel.
   - Rebase vlak voor de merge; migraties zijn positioneel (zie *Code en PR's*).
@@ -51,7 +51,7 @@ Algemene afspraken voor samenwerken met Claude in een project met een coördinat
 - Kleine PR's, één onderwerp. Releasenotes-fragment per wijziging in de applicatiecode; versienummers en changelog nooit met de hand.
 - **Harde regel (Daniël 2026-11-19): code wordt nooit gemerged zonder geslaagde Claude-code-review én security-review.** Geen admin-merge, geen bypass van de ruleset, ook niet bij haast of een kleine wijziging. Een PR zonder groene review op de huidige head wacht (review opnieuw draaien, nooit omzeilen). Alleen wat de workflow zelf bewust overslaat (docs/tests-only; securityreview alleen bij beveiligingsrelevante code) valt buiten de regel.
 - Auto-merge pas als CI en de verplichte reviews groen zijn **en** de reviewopmerkingen op de huidige head gelezen en verwerkt zijn (een groene review kan nog open bevindingen hebben). Faalt een review op limieten, draai hem opnieuw.
-- Databasemigraties zijn positioneel: neem bij het mergen het eerstvolgende vrije nummer op de hoofdbranch en rebase vlak voor de merge. Er lopen vaak meerdere threads tegelijk.
+- Databasemigraties zijn positioneel: neem bij het mergen het eerstvolgende vrije nummer op de hoofdbranch en rebase vlak voor de merge. Er lopen vaak meerdere threads tegelijk. Bij veel parallelle threads krijgt elk domein vooraf een vast nummerblok (gaten mogen, nooit "het volgende vrije"); de projectcontext zegt welke van de twee geldt.
 - Tests voor randgevallen; dezelfde database als productie in de tests.
 - UI controleren op 1440 en 375 px met de design-controle (Playwright, alleen de geraakte schermen; draait ook in CI);
   schermafbeeldingen alleen als uitsnede van een bevinding of als erom gevraagd wordt.

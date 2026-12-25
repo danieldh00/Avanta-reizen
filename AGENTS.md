@@ -27,7 +27,7 @@ Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/
 | `tests/` | `node --test` voor de hulpmiddelen |
 | `docs/` | `WERKWIJZE.md` (projectonafhankelijk), `AVANTA-CONTEXT.md` (product), `ARCHITECTUUR.md` (modules, kernbestanden, parallel werken), `CLAUDE-sjabloon.md` |
 | `.claude/` | `agents/` (verkenners `map`, `callers`, `tests`, `design`), `skills/` (`/nieuwe-migratie` (beide stacks), `/nieuwe-route` en `/nieuw-scherm` (nieuwe stack), `/nieuw-crm-scherm` (oude app), `/servertaak`, `/pr-afronden`, `/claude-code-setup` van Anthropic, bron in `BRON.md`), `settings.json` met hooks in `hooks/`: sandbox klaarzetten bij de start (PostgreSQL op 5433, `npm ci` in `app/` en `frontend/`, `composer install`, `TEST_DATABASE_URL` en `DB_*`), harde regels afvangen vóór een commando of schrijfactie (ook releasenotes vóór `git push`, migraties op main, geen `backend/routes/web.php`), na elke bewerking ESLint (`app/`), ESLint + Prettier (`frontend/`) of Pint (`backend/`) |
-| `.github/workflows/` | `ci.yml` (ook jobs `backend`, `frontend`), `e2e.yml`, `codeql.yml`, `semgrep.yml`, `guards.yml`, `images.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
+| `.github/workflows/` | `ci.yml` (ook jobs `backend`, `frontend`), `e2e.yml`, `codeql.yml`, `semgrep.yml`, `zap.yml`, `guards.yml`, `images.yml`, `version.yml`, `release.yml`, `claude-review.yml`, `security.yml` |
 
 ## Commando's
 ```sh
