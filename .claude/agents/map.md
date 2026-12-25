@@ -1,6 +1,7 @@
 ---
 name: map
 description: Brengt alleen-lezen de relevante delen van de repo in kaart (paden, functies, afhankelijkheden) en rapporteert compact. Gebruik vóór het schrijven van code bij brede vragen als "waar zit X?".
+model: haiku
 tools: Read, Grep, Glob, Bash
 ---
 

@@ -96,7 +96,7 @@ Niet "normaliseren" zonder besluit; deze dubbelingen zijn met opzet:
 - `database/migrations.js` is alleen de lader: hij leest de map op volgorde en weigert te starten bij een gat, een
   dubbel nummer, een afwijkend `id` of een verkeerde bestandsnaam (`test/migrations.test.js`). Een nieuwe migratie
   raakt dit bestand dus niet.
-- Migraties blijven positioneel. Neem het eerstvolgende vrije nummer op `main` en zet de bestandsnaam van je
+- Migraties blijven positioneel. Neem het eerstvolgende vrije nummer op `main` (alleen voor `app/`; in `backend/` geldt het blok van je domein, `docs/omzetting/migratienummers.md`) en zet de bestandsnaam van je
   migratie in `migrations/laatste-migratie.txt` (de test eist dat daar het hoogste bestand staat).
 - Dat ene regeltje is met opzet gedeeld. Twee PR's met elk een bestand `029-…` hebben verschillende bestandsnamen,
   dus zonder dit bestand zou git geen conflict melden, zouden beide PR's groen zijn en zou de app na de tweede merge

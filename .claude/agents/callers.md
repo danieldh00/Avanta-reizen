@@ -1,6 +1,7 @@
 ---
 name: callers
 description: Vindt alle aanroepen en verwijzingen naar een functie, route, instelling of symbool in de code en tests. Gebruik vóór een wijziging van een publieke functie of naam.
+model: haiku
 tools: Read, Grep, Glob, Bash
 ---
 
