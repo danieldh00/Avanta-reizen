@@ -148,6 +148,29 @@ describe('InfobriefView', () => {
     expect(api.sendInfobrief).toHaveBeenCalledWith(ID);
   });
 
+  it('saves a changed draft first and then sends the test mail', async () => {
+    api.listInfobriefs.mockResolvedValue({ items: [SUMMARY] });
+    api.getInfobrief.mockResolvedValue(DRAFT);
+    api.sendInfobriefTest.mockResolvedValue('Testmail verstuurd.');
+    const { wrapper } = await open(`/app/infobrief/${ID}`);
+    const test = async () => {
+      await wrapper
+        .findAll('button')
+        .find((button) => /testmail/i.test(button.text()))
+        ?.trigger('click');
+      await flushPromises();
+    };
+
+    await wrapper.find('input[type="text"]').setValue('Nieuw onderwerp');
+    api.saveInfobrief.mockRejectedValueOnce(new Error('offline'));
+    await test();
+    expect(api.sendInfobriefTest).not.toHaveBeenCalled();
+
+    api.saveInfobrief.mockResolvedValueOnce({ ...DRAFT, subject: 'Nieuw onderwerp' });
+    await test();
+    expect(api.sendInfobriefTest).toHaveBeenCalledWith(ID);
+  });
+
   it('cannot send a draft without recipients', async () => {
     api.listInfobriefs.mockResolvedValue({ items: [SUMMARY] });
     api.getInfobrief.mockResolvedValue({

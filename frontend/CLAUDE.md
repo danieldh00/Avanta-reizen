@@ -13,6 +13,7 @@ het **Nederlands**.
 | `src/api/__tests__/contracts.test.ts` | elk voorbeeldantwoord in `contracts/` (root) moet door zijn Zod-schema; de backend controleert dezelfde bestanden |
 | `src/components/`              | componentenbibliotheek (`docs/adr/0009`), import alleen via `@/components`; voorbeelden op `/componenten`; `RichTextEditor` (TipTap) laadt los via `defineAsyncComponent`, niet in de hoofdbundel                                                           |
 | `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier                                                                                                                |
+| `src/composables/useUnsavedChanges.ts` | niet-opgeslagen werk: `const release = useUnsavedChanges(() => changed.value)` in elk paneel met een formulier; sluiten of weggaan vraagt dan eerst (`UnsavedDialog` in AppShell, `unsavedGuard` in de router); `release()` vlak voor `removed` of na aanmaken |
 | `src/error-reporting.ts` | fouten die geen scherm opvangt (Vue `errorHandler`, `error`, `unhandledrejection`): één foutmelding tegelijk en een kort rapport naar `POST /api/client-errors` (soort, melding, routenaam; max. 5 per pagina); API-fouten (`ApiError`) niet |
 | `src/router/`                  | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `safe-redirect.ts`, `dev-routes.ts`                                                               |
 | `src/router/domains.ts`        | laadt `src/views/<domein>/routes.ts` (children van `/app`) en `nav.ts` (menu) vanzelf |

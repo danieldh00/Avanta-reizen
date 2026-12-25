@@ -313,4 +313,28 @@ describe('MediaView', () => {
     expect(getMedia).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain('Klaar');
   });
+
+  it('keeps what someone types while the photo is being processed', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    getMedia.mockResolvedValueOnce(detail({ status: 'processing', variants: [] })).mockResolvedValueOnce(detail());
+    const { wrapper } = await mountAt(`/app/fotobibliotheek/${ID}`);
+
+    await wrapper.get('.media-panel input').setValue('Aan het typen');
+    await vi.advanceTimersByTimeAsync(3000);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Klaar');
+    expect((wrapper.get('.media-panel input').element as HTMLInputElement).value).toBe('Aan het typen');
+  });
+
+  it('stops checking when the panel closes during a check', async () => {
+    listMedia.mockResolvedValue(page([summary()]));
+    let finish: (loaded: MediaDetail) => void = () => undefined;
+    getMedia.mockReturnValueOnce(new Promise<MediaDetail>((resolve) => (finish = resolve)));
+    const { router } = await mountAt(`/app/fotobibliotheek/${ID}`);
+    await router.push('/app/fotobibliotheek');
+    finish(detail({ status: 'processing' }));
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(getMedia).toHaveBeenCalledTimes(1);
+  });
 });

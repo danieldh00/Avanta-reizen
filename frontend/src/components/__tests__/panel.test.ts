@@ -139,6 +139,21 @@ describe('ConfirmDialog', () => {
     wrapper.unmount();
   });
 
+  it('keeps Escape inside the dialog, so the panel around it stays open', async () => {
+    const wrapper = mount(
+      {
+        components: { ConfirmDialog, SidePanel },
+        template: '<SidePanel title="Reis"><ConfirmDialog open title="Zeker?" /></SidePanel>',
+      },
+      { attachTo: document.body },
+    );
+    await wrapper.get('dialog button').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.getComponent(SidePanel).emitted('close')).toBeUndefined();
+    await wrapper.get('h2').trigger('keydown', { key: 'Escape' });
+    expect(wrapper.getComponent(SidePanel).emitted('close')).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it('uses showModal and close where the browser has them', async () => {
     const calls: string[] = [];
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {

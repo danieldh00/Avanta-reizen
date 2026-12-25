@@ -18,6 +18,7 @@ import {
   type SelectOption,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import TripFields from './TripFields.vue';
 import TripPhotos from './TripPhotos.vue';
 import { changedFields, emptyTripForm, tripForm, type TripForm } from './tripForm';
@@ -78,12 +79,18 @@ async function load(): Promise<void> {
 }
 void load();
 
+const typed = differsFromStart(() => form.value);
+const release = useUnsavedChanges(() =>
+  baseline.value === null ? typed() : Object.keys(changedFields(form.value, baseline.value)).length > 0,
+);
+
 const save = useSubmit(async () => {
   const current = trip.value;
   if (current === null) {
     const { title: name, departure_date, slug } = form.value;
     const created = await createTrip({ title: name.trim(), departure_date, slug: slug.trim() });
     showToast('Reis aangemaakt.');
+    release();
     emit('saved', created.id);
     return;
   }
@@ -106,6 +113,7 @@ const remove = useSubmit(async () => {
   if (id === null) return;
   await deleteTrip(id);
   showToast('Reis verwijderd.');
+  release();
   emit('removed');
 });
 

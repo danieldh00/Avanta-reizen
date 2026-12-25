@@ -3,16 +3,19 @@ import { ref } from 'vue';
 import { createPost } from '@/api/posts';
 import { NoticeMessage, TextInput, showToast } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
 // The form of a new blog post: title and address. The post starts offline with its title as the concept; the panel
 // then opens it.
 const emit = defineEmits<{ created: [id: string] }>();
 
 const form = ref({ title: '', slug: '' });
+const release = useUnsavedChanges(differsFromStart(() => form.value));
 
 const create = useSubmit(async () => {
   const created = await createPost({ title: form.value.title.trim(), slug: form.value.slug.trim() });
   showToast('Bericht aangemaakt.');
+  release();
   emit('created', created.id);
 });
 

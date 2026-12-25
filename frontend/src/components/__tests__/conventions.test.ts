@@ -28,7 +28,7 @@ describe('component library conventions', () => {
 
   it('every component is exported from the index', () => {
     const index = readFileSync(join(COMPONENTS, 'index.ts'), 'utf8');
-    const internal = new Set(['AppNav', 'AppHeader', 'ToastHost']);
+    const internal = new Set(['AppNav', 'AppHeader', 'ToastHost', 'UnsavedDialog']);
     const missing = components
       .map((path) => relative(COMPONENTS, path).replace(/\.vue$/, ''))
       .filter((name) => !internal.has(name) && !index.includes(`./${name}.vue'`));
@@ -54,7 +54,10 @@ describe('component library conventions', () => {
       .join('\n');
     const untested = components
       .map((path) => relative(COMPONENTS, path).replace(/\.vue$/, ''))
-      .filter((name) => !source.includes(`/${name}.vue'`) && !['AppNav', 'AppHeader', 'ToastHost'].includes(name));
+      .filter(
+        (name) =>
+          !source.includes(`/${name}.vue'`) && !['AppNav', 'AppHeader', 'ToastHost', 'UnsavedDialog'].includes(name),
+      );
     expect(untested).toEqual([]);
   });
 });

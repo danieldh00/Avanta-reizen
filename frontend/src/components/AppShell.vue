@@ -5,6 +5,7 @@ import { COMPACT_NAV_KEY } from '@/boot-shell';
 import AppHeader from './AppHeader.vue';
 import AppNav from './AppNav.vue';
 import ToastHost from './ToastHost.vue';
+import UnsavedDialog from './UnsavedDialog.vue';
 import type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
 
 // Frame of every CRM and Beheer screen: main menu, header and the screen in the default slot (usually a SplitView).
@@ -53,6 +54,7 @@ watch(
       <main id="inhoud" class="app-shell__main" tabindex="-1"><slot /></main>
     </div>
     <ToastHost />
+    <UnsavedDialog />
   </div>
 </template>
 

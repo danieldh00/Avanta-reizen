@@ -25,6 +25,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import PageVersions from '../pages/PageVersions.vue';
 import PostAddress from './PostAddress.vue';
 import PostContent from './PostContent.vue';
@@ -57,6 +58,7 @@ const tabs = computed(() => [
 ]);
 const title = computed(() => (id === null ? 'Nieuw bericht' : (post.value?.title ?? 'Bericht')));
 const changed = computed(() => post.value !== null && form.value !== null && postChanged(form.value, post.value));
+const release = useUnsavedChanges(() => changed.value);
 
 function show(loaded: PostDetail): void {
   post.value = loaded;
@@ -119,6 +121,7 @@ const remove = useSubmit(async () => {
   if (id === null) return;
   await deletePost(id);
   showToast('Bericht verwijderd.');
+  release();
   emit('removed');
 });
 
@@ -225,8 +228,8 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
     @confirm="remove.submit"
     @cancel="confirmDelete = false"
   >
-    {{ title }} wordt definitief verwijderd, met alle versies. Het adres geeft daarna een foutpagina; zet het bericht
-    liever offline als er nog links naar wijzen.
+    {{ title }} wordt definitief verwijderd, met alle versies. Bezoekers van het adres komen daarna op het blogoverzicht
+    uit.
   </ConfirmDialog>
 </template>
 

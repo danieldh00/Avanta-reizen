@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { createInfobrief, listInfobriefTrips, type InfobriefTrip } from '@/api/infobrief';
 import { ErrorState, formatDate, LoadingState, NoticeMessage, SelectInput, showToast, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
 // The form of a new infobrief: the departure and the subject. The draft starts empty; the panel then opens it.
 const emit = defineEmits<{ created: [id: string] }>();
@@ -10,6 +11,7 @@ const emit = defineEmits<{ created: [id: string] }>();
 const trips = ref<InfobriefTrip[] | null>(null);
 const loadError = ref<unknown>(null);
 const form = ref({ trip_id: '', subject: '' });
+const release = useUnsavedChanges(differsFromStart(() => form.value));
 
 async function load(): Promise<void> {
   loadError.value = null;
@@ -24,6 +26,7 @@ onMounted(load);
 const create = useSubmit(async () => {
   const created = await createInfobrief({ trip_id: form.value.trip_id, subject: form.value.subject.trim() });
   showToast('Concept aangemaakt.');
+  release();
   emit('created', created.id);
 });
 

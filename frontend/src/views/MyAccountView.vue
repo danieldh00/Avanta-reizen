@@ -34,6 +34,7 @@ const savePassword = useSubmit(async () => {
 
 const confirmLogout = ref(false);
 const signOutEverywhere = useSubmit(async () => {
+  confirmLogout.value = false;
   await logoutEverywhere();
   clearSession();
   await router.push({ name: LOGIN_ROUTE });

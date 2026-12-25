@@ -130,6 +130,20 @@ describe('MyAccountView', () => {
     expect(push).toHaveBeenCalledWith({ name: 'login' });
   });
 
+  it('closes the question and shows the error when logging out everywhere fails', async () => {
+    api.logoutEverywhere.mockRejectedValueOnce(new Error('offline'));
+    const wrapper = mount(MyAccountView, { attachTo: document.body });
+    await button(wrapper, 'Overal uitloggen').trigger('click');
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text() === 'Overal uitloggen' && candidate.element.closest('dialog') !== null)
+      ?.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('dialog[open]')).toHaveLength(0);
+    expect(wrapper.text()).toContain('Er ging iets mis');
+  });
+
   it('cancels logging out everywhere', async () => {
     const wrapper = mount(MyAccountView, { attachTo: document.body });
     await button(wrapper, 'Overal uitloggen').trigger('click');
