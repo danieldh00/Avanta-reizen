@@ -3,11 +3,13 @@
 namespace App\Support\Spreadsheet;
 
 use DateTimeInterface;
+use Illuminate\Support\Facades\File;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\AutoFilter;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Writer;
 use RuntimeException;
 use Throwable;
@@ -15,8 +17,8 @@ use Throwable;
 /**
  * Every Excel file (.xlsx) of the app is written here, so all exports look and behave the same: a bold, frozen header
  * row, a filter and columns as wide as their content. Text is always written as text: a value a visitor typed that
- * starts with "=" never becomes a formula (OpenSpout does that by default). When writing fails the half-written file,
- * which can hold personal data, is removed.
+ * starts with "=" never becomes a formula (OpenSpout does that by default). When writing fails the half-written
+ * files, which can hold personal data, are removed.
  */
 final class Workbook
 {
@@ -42,8 +44,11 @@ final class Workbook
         if ($path === false) {
             throw new RuntimeException('No temporary file for the export.');
         }
+        // OpenSpout collects the rows in a folder of its own and only removes it after a successful close.
+        $folder = $path.'-parts';
         try {
-            $writer = new Writer;
+            File::makeDirectory($folder, 0700);
+            $writer = new Writer(new Options(tempFolder: $folder));
             $writer->openToFile($path);
             $fill(new self($writer));
             $writer->close();
@@ -51,6 +56,8 @@ final class Workbook
             @unlink($path);
 
             throw $failure;
+        } finally {
+            File::deleteDirectory($folder);
         }
 
         return $path;

@@ -3,8 +3,8 @@
 namespace Tests\Unit;
 
 use App\Support\Spreadsheet\Workbook;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\TestCase;
 use ZipArchive;
 
 class WorkbookTest extends TestCase
@@ -35,6 +35,7 @@ class WorkbookTest extends TestCase
     public function test_a_failed_export_leaves_no_file_behind(): void
     {
         $prefix = 'proef-'.bin2hex(random_bytes(4));
+        $folders = glob(sys_get_temp_dir().'/xlsx*');
         try {
             Workbook::write($prefix, function (Workbook $workbook): void {
                 $workbook->sheet('Lijst', ['Naam'], [['Kim']]);
@@ -47,5 +48,6 @@ class WorkbookTest extends TestCase
         }
 
         $this->assertSame([], glob(sys_get_temp_dir().'/'.$prefix.'*'));
+        $this->assertSame($folders, glob(sys_get_temp_dir().'/xlsx*'));
     }
 }

@@ -15,6 +15,9 @@ final class RecipientResolver
 {
     public const MAX_BOOKINGS = 1000;
 
+    /** Why a recipient is skipped whose address already gets the mail. */
+    public const SAME_ADDRESS = 'zelfde e-mailadres als een andere ontvanger';
+
     public function __construct(private readonly BookingDirectory $bookings, private readonly PersonMailAddresses $addresses) {}
 
     /**
@@ -40,7 +43,7 @@ final class RecipientResolver
             } elseif (filter_var($key, FILTER_VALIDATE_EMAIL) === false) {
                 $note = 'geen geldig e-mailadres';
             } elseif (isset($seen[$key])) {
-                $note = 'zelfde e-mailadres als een andere ontvanger';
+                $note = self::SAME_ADDRESS;
             }
             if ($note === '') {
                 $seen[$key] = true;

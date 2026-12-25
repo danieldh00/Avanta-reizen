@@ -267,6 +267,30 @@ class InfobriefTest extends BookingsTestCase
         $this->assertSame('aanmelding geannuleerd', $recipient->note);
     }
 
+    public function test_a_cancelled_booking_passes_the_mail_on_to_a_relative_with_the_same_address(): void
+    {
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $first = $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => 'Aa']), BookingStatus::Confirmed);
+        $second = $this->booking($trip, $this->person(['email' => 'Ouder@example.com', 'last_name' => 'Bb']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        Queue::fake();
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+        $row = fn (Booking $booking): InfobriefRecipient => InfobriefRecipient::query()->where('booking_id', $booking->id)->where('role', 'deelnemer')->sole();
+        $this->assertSame(RecipientStatus::Skipped, $row($second)->status);
+
+        Booking::query()->whereKey($first->id)->update(['status' => BookingStatus::Cancelled->value]);
+        $sender = app(InfobriefSender::class);
+        $sender->sendOne($infobrief->id, $row($first)->id);
+        $this->assertSame(RecipientStatus::Queued, $row($second)->status);
+        $this->assertSame(InfobriefStatus::Sending, $infobrief->fresh()?->status);
+        Queue::assertPushed(SendInfobriefMail::class, 2);
+
+        $sender->sendOne($infobrief->id, $row($second)->id);
+        Notification::assertSentOnDemandTimes(InfobriefNotification::class, 1);
+        $this->assertSame(InfobriefStatus::Sent, $infobrief->refresh()->status);
+    }
+
     public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void
     {
         Notification::fake();

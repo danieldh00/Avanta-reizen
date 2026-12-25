@@ -239,6 +239,8 @@ final class InfobriefSender
     private function deliver(Infobrief $infobrief, InfobriefRecipient $recipient): array
     {
         if ($recipient->booking_id !== null && $this->resolver->isCancelled($recipient->booking_id)) {
+            $this->passOn($recipient);
+
             return ['status' => RecipientStatus::Skipped, 'note' => 'aanmelding geannuleerd'];
         }
         $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
@@ -257,6 +259,40 @@ final class InfobriefSender
         }
 
         return ['status' => RecipientStatus::Sent, 'note' => ''];
+    }
+
+    /**
+     * One address gets one mail, planned for the first recipient with it. When that booking is cancelled, the mail goes
+     * to the next recipient with the same address (another child of the same parent), who was skipped for that reason.
+     */
+    private function passOn(InfobriefRecipient $cancelled): void
+    {
+        $address = $this->addressOf($cancelled);
+        if ($address === null) {
+            return;
+        }
+        $others = InfobriefRecipient::query()->where('infobrief_id', $cancelled->infobrief_id)
+            ->where('status', RecipientStatus::Skipped->value)->where('note', RecipientResolver::SAME_ADDRESS)
+            ->orderBy('created_at')->orderBy('id')->get();
+        foreach ($others as $other) {
+            if ($other->booking_id === null || $this->resolver->isCancelled($other->booking_id) || $this->addressOf($other) !== $address) {
+                continue;
+            }
+            $other->status = RecipientStatus::Queued;
+            $other->note = '';
+            $other->save();
+            $this->dispatch($cancelled->infobrief_id, [$other->id]);
+
+            return;
+        }
+    }
+
+    /** The address of a recipient in the form in which addresses are compared, or null without a usable one. */
+    private function addressOf(InfobriefRecipient $recipient): ?string
+    {
+        $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
+
+        return $address === null ? null : mb_strtolower(trim($address['email']));
     }
 
     /**
