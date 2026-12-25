@@ -12,6 +12,8 @@ export const richTextExtensions = [
     codeBlock: false,
     horizontalRule: false,
     strike: false,
+    // Would add an empty paragraph after a closing list or heading on the first click: the text then looks edited.
+    trailingNode: false,
     link: {
       openOnClick: false,
       autolink: true,

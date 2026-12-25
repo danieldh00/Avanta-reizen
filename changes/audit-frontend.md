@@ -12,7 +12,9 @@ Bevindingen uit de codeaudit van `frontend/`:
 
 - `useUnsavedChanges` met één vraag in de schil: bij sluiten, een ander record, een ander scherm en het verlaten van de
   pagina. Aangesloten op pagina's, blog, infobrief, reizen, reistypes en landen, reisleiders, veelgestelde vragen,
-  foto's en het invoeren van een aanmelding.
+  foto's en het invoeren van een aanmelding, ook bij een nieuw record.
+- Een foto kiezen bij een reistype of land wist getypte tekst niet meer.
+- De teksteditor voegt geen lege alinea meer toe als je alleen in de tekst klikt.
 - Escape in een vraag om bevestiging sluit alleen die vraag, niet meer ook het paneel eronder.
 - Infobrief: de testmail werd na het automatisch opslaan niet verstuurd; hersteld.
 - Foto's en infobrief: het verversen stopt als het paneel dicht is, ook als er dan nog een verzoek loopt.

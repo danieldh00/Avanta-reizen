@@ -26,7 +26,7 @@ import {
   TextInput,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import { can } from '@/permissions';
 import { useSession } from '@/session';
 import PersonBlockFields from '../persons/PersonBlockFields.vue';
@@ -86,8 +86,7 @@ const form = ref<NewBooking>({
   consent: false,
 });
 
-const untouched = JSON.stringify(form.value);
-const release = useUnsavedChanges(() => JSON.stringify(form.value) !== untouched);
+const release = useUnsavedChanges(differsFromStart(() => form.value));
 
 async function load(): Promise<void> {
   loadError.value = null;

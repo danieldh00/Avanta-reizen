@@ -2,6 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FaqCategory, FaqDetail, FaqSummary } from '@/api/cms';
 import { ApiError, ApiValidationError } from '@/api/errors';
+import { answerUnsaved, unsavedGuard, unsavedQuestion } from '@/composables/useUnsavedChanges';
 import FaqCategoriesView from '../cms/FaqCategoriesView.vue';
 import FaqView from '../cms/FaqView.vue';
 import { button, confirmDelete, mountScreen } from './cms-helpers';
@@ -104,6 +105,25 @@ describe('FaqView', () => {
     await flushPromises();
     expect(router.currentRoute.value.path).toBe('/app/faq/new-id');
     expect(showToast).toHaveBeenCalledWith('Vraag aangemaakt.');
+  });
+
+  it('asks before a new question is lost, not after it was created', async () => {
+    const { wrapper, router } = await mountScreen(FaqView, '/app/faq/:id?', '/app/faq/nieuw');
+    router.beforeEach(unsavedGuard);
+    await wrapper.find('#faq-form input').setValue('Nieuwe vraag');
+    const leaving = router.push('/app/faq');
+    await flushPromises();
+    expect(unsavedQuestion.value).toBe(true);
+    answerUnsaved(false);
+    await leaving;
+    expect(router.currentRoute.value.path).toBe('/app/faq/nieuw');
+
+    createFaq.mockResolvedValueOnce(detail({ id: 'new-id' }));
+    await wrapper.find('#faq-form').trigger('submit');
+    await flushPromises();
+    expect(unsavedQuestion.value).toBe(false);
+    expect(router.currentRoute.value.path).toBe('/app/faq/new-id');
+    wrapper.unmount();
   });
 
   it('sends only changed fields and nothing when nothing changed', async () => {

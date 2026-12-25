@@ -32,6 +32,12 @@ export function useUnsavedChanges(changed: () => boolean): () => void {
   return release;
 }
 
+/** Compares a form with how it looked when this was called: for a new record there is no saved version to compare. */
+export function differsFromStart(form: () => unknown): () => boolean {
+  const start = JSON.stringify(form());
+  return () => JSON.stringify(form()) !== start;
+}
+
 /** Whether the dialog is open. */
 export const unsavedQuestion = readonly(asking);
 

@@ -95,6 +95,22 @@ describe('RichTextEditor', () => {
     wrapper.unmount();
   });
 
+  it('changes nothing when the user only clicks in a text that ends in a list or heading', async () => {
+    for (const html of ['<h2>Kop</h2>', '<ul><li><p>punt</p></li></ul>']) {
+      const wrapper = mount(RichTextEditor, {
+        props: { label: 'Antwoord', modelValue: html },
+        attachTo: document.body,
+      });
+      await flushPromises();
+      const editor = (wrapper.vm as unknown as { $: { setupState: { editor: { commands: { focus: () => void } } } } }).$
+        .setupState.editor;
+      editor.commands.focus();
+      await flushPromises();
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      wrapper.unmount();
+    }
+  });
+
   it('runs every toolbar tool', async () => {
     const wrapper = mount(RichTextEditor, {
       props: { label: 'Antwoord', modelValue: '<p>regel</p>' },

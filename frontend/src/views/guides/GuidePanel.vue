@@ -16,7 +16,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import GuidePhotos from './GuidePhotos.vue';
 
 // Side panel of Reisleiders: a new guide (id = null: first name and address only) or an existing one with the
@@ -91,13 +91,17 @@ function changes(current: GuideDetail): Partial<GuideInput> {
   return changed;
 }
 
-const release = useUnsavedChanges(() => baseline.value !== null && Object.keys(changes(baseline.value)).length > 0);
+const typed = differsFromStart(() => form.value);
+const release = useUnsavedChanges(() =>
+  baseline.value === null ? typed() : Object.keys(changes(baseline.value)).length > 0,
+);
 
 const save = useSubmit(async () => {
   const current = guide.value;
   if (current === null) {
     const created = await createGuide({ name: form.value.name.trim(), slug: form.value.slug.trim() });
     showToast('Reisleider aangemaakt.');
+    release();
     emit('saved', created.id);
     return;
   }

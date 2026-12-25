@@ -24,7 +24,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
 // Side panel of Veelgestelde vragen: a new question (id = null) or an existing one. The answer is formatted text;
 // the server cleans it. Saving a change sends only the changed fields.
@@ -78,13 +78,15 @@ function changes(current: FaqDetail): Partial<FaqInput> {
   return changed;
 }
 
-const release = useUnsavedChanges(() => faq.value !== null && Object.keys(changes(faq.value)).length > 0);
+const typed = differsFromStart(() => form.value);
+const release = useUnsavedChanges(() => (faq.value === null ? typed() : Object.keys(changes(faq.value)).length > 0));
 
 const save = useSubmit(async () => {
   const current = faq.value;
   if (current === null) {
     const created = await createFaq(input());
     showToast('Vraag aangemaakt.');
+    release();
     emit('saved', created.id);
     return;
   }

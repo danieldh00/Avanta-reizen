@@ -28,7 +28,7 @@ import {
   showToast,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
-import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import CategoryMerge from './CategoryMerge.vue';
 import CategoryPhoto from './CategoryPhoto.vue';
 
@@ -116,13 +116,17 @@ function changes(current: CategoryDetail): Partial<CategoryInput> {
   return changed;
 }
 
-const release = useUnsavedChanges(() => category.value !== null && Object.keys(changes(category.value)).length > 0);
+const typed = differsFromStart(() => form.value);
+const release = useUnsavedChanges(() =>
+  category.value === null ? typed() : Object.keys(changes(category.value)).length > 0,
+);
 
 const save = useSubmit(async () => {
   const current = category.value;
   if (current === null) {
     const created = await createCategory(input());
     showToast('Categorie aangemaakt.');
+    release();
     emit('saved', created.id);
     return;
   }
@@ -131,6 +135,17 @@ const save = useSubmit(async () => {
   showToast('Categorie opgeslagen.');
   emit('saved', current.id);
 });
+
+/** The photo is saved at once; the texts in the form stay as typed. */
+function photoChanged(updated: CategoryDetail): void {
+  if (category.value) category.value = { ...category.value, image: updated.image };
+}
+
+/** This category is gone after a merge, so there is nothing left to save here. */
+function merged(targetId: string): void {
+  release();
+  emit('saved', targetId);
+}
 
 const remove = useSubmit(async () => {
   confirmDelete.value = false;
@@ -185,8 +200,8 @@ const error = computed(() => save.error.value ?? remove.fieldError('category') ?
         <CheckboxInput v-model="form.home" label="Tonen op de homepage" :error="save.fieldError('show_on_home')" />
       </form>
       <template v-if="category">
-        <CategoryPhoto :category="category" @changed="show" />
-        <CategoryMerge :category="category" :categories="categories" @merged="emit('saved', $event)" />
+        <CategoryPhoto :category="category" @changed="photoChanged" />
+        <CategoryMerge :category="category" :categories="categories" @merged="merged" />
       </template>
     </div>
     <template #actions>

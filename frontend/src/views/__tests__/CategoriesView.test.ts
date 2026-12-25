@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import type { CategoryDetail, CategorySummary } from '@/api/categories';
 import { ApiError, ApiValidationError } from '@/api/errors';
 import type { MediaSummary } from '@/api/media';
+import { unsavedGuard, unsavedQuestion } from '@/composables/useUnsavedChanges';
 import CategoriesView from '../trips/CategoriesView.vue';
 
 const listCategories = vi.hoisted(() => vi.fn());
@@ -223,6 +224,42 @@ describe('CategoriesView', () => {
 
     expect(mergeCategory).toHaveBeenCalledWith(SA2, SA);
     expect(router.currentRoute.value.path).toBe(`/app/reistypes-en-landen/${SA}`);
+  });
+
+  it('does not ask about typed text after a merge', async () => {
+    getCategory.mockResolvedValue(detail({ ...ALL[2], icon: '', intro: '' }));
+    mergeCategory.mockResolvedValue(detail({ ...ALL[1], icon: '', intro: '' }));
+    const { wrapper, router } = await mountAt(`/app/reistypes-en-landen/${SA2}`);
+    router.beforeEach(unsavedGuard);
+    await wrapper.find('#category-form input').setValue('Iets anders');
+    await wrapper.find('.category-merge select').setValue(SA);
+    await button(wrapper, 'Samenvoegen').trigger('click');
+    await wrapper
+      .findAll('dialog button')
+      .find((candidate) => candidate.text() === 'Samenvoegen')
+      ?.trigger('click');
+    await flushPromises();
+    expect(unsavedQuestion.value).toBe(false);
+    expect(router.currentRoute.value.path).toBe(`/app/reistypes-en-landen/${SA}`);
+    wrapper.unmount();
+  });
+
+  it('keeps typed text when a photo is chosen', async () => {
+    listMedia.mockResolvedValue({ items: [photo()], page: 1, pages: 1, total: 1 });
+    setCategoryImage.mockResolvedValueOnce(
+      detail({ image: { id: 'm1', title: 'Woestijn', thumbnail_url: '/api-media/m1-400.webp' } }),
+    );
+    const { wrapper } = await mountAt(`/app/reistypes-en-landen/${KAMP}`);
+    const name = wrapper.find('#category-form input');
+    await name.setValue('Kamperen met tent');
+    await button(wrapper, 'Foto kiezen').trigger('click');
+    await flushPromises();
+    await wrapper.find('.photo-grid__tile').trigger('click');
+    await button(wrapper, 'Kiezen').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.photo-field__image').exists()).toBe(true);
+    expect((name.element as HTMLInputElement).value).toBe('Kamperen met tent');
+    wrapper.unmount();
   });
 
   it('picks a ready photo from the library and removes it again', async () => {

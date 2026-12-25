@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { createPage, type PageSummary } from '@/api/pages';
 import { CheckboxInput, NoticeMessage, SelectInput, TextInput, showToast } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import { parentOptions } from './pageForm';
 
 // The form of a new page: title, address and the page it sits under, or the homepage (when there is none yet). The
@@ -11,6 +12,7 @@ const { pages } = defineProps<{ pages: readonly PageSummary[] }>();
 const emit = defineEmits<{ created: [id: string] }>();
 
 const form = ref({ title: '', slug: '', parentId: '', homepage: false });
+const release = useUnsavedChanges(differsFromStart(() => form.value));
 const hasHomepage = computed(() => pages.some((page) => page.path === '/'));
 const parents = computed(() => parentOptions(pages, null));
 const parentPath = computed(() => pages.find((page) => page.id === form.value.parentId)?.path ?? '/');
@@ -23,6 +25,7 @@ const create = useSubmit(async () => {
     homepage: form.value.homepage,
   });
   showToast('Pagina aangemaakt.');
+  release();
   emit('created', created.id);
 });
 
