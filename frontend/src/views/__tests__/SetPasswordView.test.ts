@@ -27,7 +27,7 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
   return mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body });
 }
 
-const LINK = '/wachtwoord-instellen?token=abc&email=kim%40example.com';
+const LINK = '/wachtwoord-instellen#token=abc&email=kim%40example.com';
 
 describe('SetPasswordView', () => {
   afterEach(() => {
@@ -36,9 +36,17 @@ describe('SetPasswordView', () => {
   });
 
   it('says so when the link is incomplete', async () => {
-    const wrapper = await mountAt('/wachtwoord-instellen?token=abc');
+    const wrapper = await mountAt('/wachtwoord-instellen#token=abc');
     expect(wrapper.text()).toContain('Deze link is onvolledig');
     expect(wrapper.find('form').exists()).toBe(false);
+  });
+
+  it('takes the token out of the address bar', async () => {
+    window.history.replaceState({ current: LINK, position: 1 }, '', LINK);
+    await mountAt(LINK);
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname).toBe('/wachtwoord-instellen');
+    expect(window.history.state).toEqual({ current: '/wachtwoord-instellen', position: 1 });
   });
 
   it('sets the password and links to the login screen', async () => {
@@ -93,7 +101,7 @@ describe('SetPasswordView', () => {
     resetPassword
       .mockResolvedValueOnce('Je nieuwe wachtwoord is ingesteld. Je kunt nu inloggen.')
       .mockRejectedValueOnce(new ApiValidationError('Verlopen.', { email: ['Deze link is ongeldig of verlopen.'] }));
-    const wrapper = await mountAt('/wachtwoord-herstellen?token=abc&email=kim%40example.com');
+    const wrapper = await mountAt('/wachtwoord-herstellen#token=abc&email=kim%40example.com');
     expect(wrapper.get('h1').text()).toBe('Nieuw wachtwoord kiezen');
 
     await wrapper.get('form').trigger('submit');
@@ -107,6 +115,7 @@ describe('SetPasswordView', () => {
     expect(acceptInvite).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('Je nieuwe wachtwoord is ingesteld.');
 
+    // A mail from before the token moved behind the #.
     const expired = await mountAt('/wachtwoord-herstellen?token=oud&email=kim%40example.com');
     await expired.get('form').trigger('submit');
     await flushPromises();
@@ -115,7 +124,7 @@ describe('SetPasswordView', () => {
   });
 
   it('says so when a reset link is incomplete', async () => {
-    const wrapper = await mountAt('/wachtwoord-herstellen?email=kim%40example.com');
+    const wrapper = await mountAt('/wachtwoord-herstellen#email=kim%40example.com');
     expect(wrapper.text()).toContain('vraag een nieuwe link aan');
   });
 });

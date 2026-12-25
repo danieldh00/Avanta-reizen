@@ -142,15 +142,15 @@ final class BookingDirectory
     /**
      * One booking as far as the infobrief needs it.
      *
-     * @return array{id: string, person_id: string, trip_id: string, anonymized: bool}|null
+     * @return array{id: string, person_id: string, trip_id: string, anonymized: bool, cancelled: bool}|null
      */
     public function find(string $id): ?array
     {
-        $booking = Booking::query()->find($id, ['id', 'person_id', 'trip_id', 'anonymized_at']);
+        $booking = Booking::query()->find($id, ['id', 'person_id', 'trip_id', 'status', 'anonymized_at']);
 
         return $booking === null ? null : [
             'id' => $booking->id, 'person_id' => $booking->person_id, 'trip_id' => $booking->trip_id,
-            'anonymized' => $booking->anonymized_at !== null,
+            'anonymized' => $booking->anonymized_at !== null, 'cancelled' => $booking->status === BookingStatus::Cancelled,
         ];
     }
 

@@ -97,4 +97,15 @@ class SearchTest extends BookingsTestCase
 
         $this->search($admin, 'gezocht')->assertJsonPath('groups.*.key', ['gebruikers']);
     }
+
+    public function test_a_guide_is_found_by_surname(): void
+    {
+        $guide = $this->guide('Jan');
+        $guide->surname = 'Achternaam';
+        $guide->save();
+
+        $this->search(User::factory()->role(Role::Office)->create(), 'jan achternaam')
+            ->assertJsonPath('groups.0.items.0.label', 'Jan Achternaam')
+            ->assertJsonPath('groups.0.items.0.href', '/app/reisleiders/'.$guide->id);
+    }
 }

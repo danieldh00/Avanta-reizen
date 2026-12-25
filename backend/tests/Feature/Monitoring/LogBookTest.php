@@ -22,6 +22,17 @@ class LogBookTest extends TestCase
 
     private const SPA_ORIGIN = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'];
 
+    public function test_a_message_names_the_rule_or_record_but_never_free_text(): void
+    {
+        Log::channel('app_log')->error('Opschonen mislukt', ['rule' => 'persons', 'error' => 'Illuminate\\Database\\QueryException', 'name' => 'Kim Jansen']);
+        Log::channel('app_log')->warning('Controle mislukt', ['reason' => 'Kim Jansen, kim@example.org', 'line_id' => 12]);
+
+        $this->assertSame(
+            ['Opschonen mislukt [regel: persons, fout: QueryException]', 'Controle mislukt [betaalregel: 12]'],
+            DB::table('app_logs')->orderBy('logged_at')->orderBy('id')->pluck('message')->all(),
+        );
+    }
+
     public function test_warnings_and_errors_are_written_without_addresses_tokens_or_context(): void
     {
         Log::channel('app_log')->info('Alleen informatie');

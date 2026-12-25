@@ -7,9 +7,11 @@ use App\Domains\Monitoring\MonitorCheck;
 use App\Domains\Retention\RetentionRun;
 use App\Domains\Retention\RetentionSettings;
 use App\Domains\Settings\SettingsService;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The nightly clean-up (bewaartermijnen): the last scheduled round is at most 26 hours old and did not fail.
+ * Without any round it is fine only on the first day; the oldest line of the audit log tells how long the CRM is in use.
  */
 final class RetentionCheck implements MonitorCheck
 {
@@ -34,6 +36,10 @@ final class RetentionCheck implements MonitorCheck
         }
         $last = RetentionRun::query()->where('trigger', RetentionRun::TRIGGER_SCHEDULE)->orderByDesc('started_at')->first(['started_at', 'failed']);
         if ($last === null) {
+            if (DB::table('audit_log')->where('occurred_at', '<', now()->subHours(self::MAX_AGE_HOURS))->exists()) {
+                return CheckResult::warn('Er is nog nooit een nachtelijke ronde geweest. Draait de planner (scheduler) op de server?');
+            }
+
             return CheckResult::ok('Nog geen nachtelijke ronde; de eerste volgt vannacht.');
         }
         if ($last->failed) {

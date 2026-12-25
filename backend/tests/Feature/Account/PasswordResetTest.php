@@ -46,7 +46,7 @@ class PasswordResetTest extends TestCase
         }
 
         Notification::assertSentTo($kim, ResetPasswordNotification::class, function (ResetPasswordNotification $notification) use ($kim): bool {
-            $expected = rtrim(config()->string('app.url'), '/').'/wachtwoord-herstellen?token='.$notification->token;
+            $expected = rtrim(config()->string('app.url'), '/').'/wachtwoord-herstellen#token='.$notification->token;
 
             return $notification->url($kim) === $expected.'&email=kim%40example.com';
         });
@@ -109,7 +109,7 @@ class PasswordResetTest extends TestCase
         $reset = (new ResetPasswordNotification('abc'))->toMail($kim);
         $changed = (new PasswordChangedNotification(CarbonImmutable::parse('2026-12-11 09:30', 'UTC')))->toMail($kim);
 
-        $this->assertStringContainsString('/wachtwoord-herstellen?token=abc', (string) $reset->actionUrl);
+        $this->assertStringContainsString('/wachtwoord-herstellen#token=abc', (string) $reset->actionUrl);
         $this->assertSame('Je wachtwoord is gewijzigd', $changed->subject);
         $this->assertStringContainsString('11-12-2026 om 10:30', (string) json_encode($changed->introLines));
     }

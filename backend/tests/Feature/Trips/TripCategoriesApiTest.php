@@ -324,4 +324,19 @@ class TripCategoriesApiTest extends TestCase
         $this->assertSame('Reistypes of landen samengevoegd', $labels->action('trip_category.merged'));
         $this->assertSame('Reistype of land', $labels->subjectLabel((new TripCategory)->getMorphClass()));
     }
+
+    public function test_a_deleted_category_sends_visitors_to_the_trips(): void
+    {
+        $category = $this->travelType();
+
+        $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->deleteJson(self::URL.'/'.$category->id)->assertNoContent();
+        $this->assertDatabaseHas('redirects', ['from_path' => '/reis-categorie/'.$category->slug.'/', 'to_url' => '/reis/']);
+    }
+
+    public function test_a_slug_made_from_a_long_name_fits(): void
+    {
+        $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)
+            ->postJson(self::URL, ['name' => trim(str_repeat('wandelen ', 12)), 'kind' => 'type'])->assertCreated()
+            ->assertJsonPath('slug', fn (string $slug): bool => strlen($slug) <= 80 && ! str_ends_with($slug, '-'));
+    }
 }

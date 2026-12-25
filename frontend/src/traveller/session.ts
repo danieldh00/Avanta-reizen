@@ -1,5 +1,6 @@
 import { ref, type Ref } from 'vue';
 import { getTravellerMe, type TravellerMe } from '@/api/traveller';
+import { cleanAddress } from '@/router/clean-address';
 
 /**
  * The state of the traveller session (apart from the CRM session in `@/session`): loaded once when a screen needs it,
@@ -39,7 +40,6 @@ export async function refreshTraveller(): Promise<TravellerMe | null> {
  */
 export function takeTokenFromHash(): string {
   const token = window.location.hash.replace(/^#/, '');
-  if (token !== '')
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  if (token !== '') cleanAddress();
   return token;
 }

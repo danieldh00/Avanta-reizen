@@ -92,10 +92,15 @@ final class InfobriefSender
      */
     public function dispatch(string $infobriefId, array $recipientIds): void
     {
-        $perMinute = max(1, (int) $this->settings->get('infobrief_per_minute'));
+        $perMinute = $this->perMinute();
         foreach ($recipientIds as $index => $recipientId) {
             SendInfobriefMail::dispatch($infobriefId, $recipientId)->delay(now()->addMinutes(intdiv($index, $perMinute)))->afterCommit();
         }
+    }
+
+    private function perMinute(): int
+    {
+        return max(1, (int) $this->settings->get('infobrief_per_minute'));
     }
 
     /**
@@ -148,7 +153,9 @@ final class InfobriefSender
 
     /**
      * Puts recipients that are "wachtrij" or "mislukt" back in the queue and plans their jobs again (retry of what
-     * failed, or restart of jobs that got lost: waiting rows younger than the stale limit keep their own job). "onzeker" is never sent again on its own. Returns the number.
+     * failed, or restart of jobs that got lost). A waiting row keeps its own job until the whole mailing should have been
+     * done at the pace of the setting, plus the stale limit; only then its job counts as lost. "onzeker" is never sent
+     * again on its own. Returns the number.
      */
     public function retry(string $infobriefId): int
     {
@@ -167,9 +174,15 @@ final class InfobriefSender
 
             // Plan the jobs of what was just put back and of waiting rows that have been waiting so long that their job is
             // lost; the others still have their job, so a click during sending adds none and keeps the pace.
-            return InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
-                ->where(fn ($query) => $query->whereIn('id', $failed)->orWhere('updated_at', '<', now()->subMinutes(self::STALE_MINUTES)))
+            $planned = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', '!=', RecipientStatus::Skipped->value)->count();
+            $lostAfter = self::STALE_MINUTES + intdiv($planned, $this->perMinute());
+            $ids = InfobriefRecipient::query()->where('infobrief_id', $infobriefId)->where('status', RecipientStatus::Queued->value)
+                ->where(fn ($query) => $query->whereIn('id', $failed)->orWhere('updated_at', '<', now()->subMinutes($lostAfter)))
                 ->orderBy('created_at')->orderBy('id')->pluck('id')->all();
+            // Counted from this new plan, so a second click does not plan them again.
+            InfobriefRecipient::query()->whereIn('id', $ids)->update(['updated_at' => now()]);
+
+            return $ids;
         });
         if ($ids === []) {
             $this->finalize($infobriefId);
@@ -225,6 +238,9 @@ final class InfobriefSender
      */
     private function deliver(Infobrief $infobrief, InfobriefRecipient $recipient): array
     {
+        if ($recipient->booking_id !== null && $this->resolver->isCancelled($recipient->booking_id)) {
+            return ['status' => RecipientStatus::Skipped, 'note' => 'aanmelding geannuleerd'];
+        }
         $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
         if ($address === null) {
             return ['status' => RecipientStatus::Skipped, 'note' => 'geen bruikbaar e-mailadres meer'];

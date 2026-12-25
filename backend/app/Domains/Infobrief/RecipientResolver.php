@@ -85,6 +85,14 @@ final class RecipientResolver
     }
 
     /**
+     * Whether the booking was cancelled after the mailing started: that person gets no mail about the trip any more.
+     */
+    public function isCancelled(string $bookingId): bool
+    {
+        return $this->bookings->find($bookingId)['cancelled'] ?? false;
+    }
+
+    /**
      * Counts of a resolved list for the screen: who gets the mail and how many are skipped.
      *
      * @param  list<array{role: RecipientRole, status: RecipientStatus}>  $list

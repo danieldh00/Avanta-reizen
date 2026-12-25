@@ -115,7 +115,7 @@ class AcceptInviteTest extends TestCase
         $mail = (new InviteNotification('abc'))->toMail($user);
 
         $this->assertSame('Je account voor het CRM van Avanta Reizen', $mail->subject);
-        $this->assertStringContainsString('/wachtwoord-instellen?token=abc', (string) $mail->actionUrl);
+        $this->assertStringContainsString('/wachtwoord-instellen#token=abc', (string) $mail->actionUrl);
         $this->assertSame(['mail'], (new InviteNotification('abc'))->via($user));
     }
 }

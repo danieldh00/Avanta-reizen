@@ -43,7 +43,8 @@ final class PersonMatchKey
     public function recomputeAll(): int
     {
         $changed = 0;
-        Person::query()->select(['id', 'email', 'match_key', PersonBlock::Identity->value])->orderBy('id')
+        // An erased person keeps its emptied key: a new key over empty fields would match other erased persons.
+        Person::query()->whereNull('anonymized_at')->select(['id', 'email', 'match_key', PersonBlock::Identity->value])->orderBy('id')
             ->chunkById(200, function ($persons) use (&$changed): void {
                 foreach ($persons as $person) {
                     $key = $this->for($person->email, $person->birthDate());

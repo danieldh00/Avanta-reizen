@@ -93,6 +93,15 @@ class PersonRegistryTest extends PersonsTestCase
         $this->assertSame($person->id, $this->register()->id);
     }
 
+    public function test_recomputing_the_match_keys_skips_an_erased_person(): void
+    {
+        $person = $this->register();
+        Person::query()->whereKey($person->id)->update(['anonymized_at' => now(), 'match_key' => '']);
+
+        $this->assertSame(0, app(PersonMatchKey::class)->recomputeAll());
+        $this->assertSame('', Person::query()->findOrFail($person->id)->match_key);
+    }
+
     /**
      * @param  array<string, bool>  $options
      */

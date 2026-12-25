@@ -115,6 +115,9 @@ class ChecksTest extends TestCase
     {
         $check = fn (): RetentionCheck => $this->app->make(RetentionCheck::class);
         $this->assertSame(CheckState::Ok, $check()->run()->state);
+        // In use for days and still no round: the scheduler does not run.
+        DB::table('audit_log')->insert(['id' => (string) Str::uuid(), 'action' => 'auth.login', 'occurred_at' => now()->subDays(3)]);
+        $this->assertStringContainsString('nog nooit', $check()->run()->message);
         RetentionRun::create(['trigger' => 'schedule', 'started_at' => now()->subHours(30), 'counts' => []]);
         $this->assertSame(CheckState::Warn, $check()->run()->state);
         RetentionRun::create(['trigger' => 'schedule', 'started_at' => now()->subHour(), 'counts' => [], 'failed' => true]);

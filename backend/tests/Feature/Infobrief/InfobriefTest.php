@@ -226,6 +226,45 @@ class InfobriefTest extends BookingsTestCase
         InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(30)]);
         $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk();
         Queue::assertPushed(SendInfobriefMail::class, 2);
+        // The row counts from its new job, so clicking again plans nothing.
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Queue::assertPushed(SendInfobriefMail::class, 2);
+    }
+
+    public function test_a_slow_mailing_is_not_seen_as_lost_before_it_can_be_done(): void
+    {
+        Queue::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        for ($index = 0; $index < 20; $index++) {
+            $this->booking($trip, $this->person(['email' => "p{$index}@example.com", 'last_name' => "P{$index}"]), BookingStatus::Confirmed);
+        }
+        $infobrief = $this->draft($trip);
+        Setting::query()->create(['key' => 'infobrief_per_minute', 'value' => 1]);
+        $office = $this->office();
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        // At one mail a minute the last job runs after 20 minutes.
+        InfobriefRecipient::query()->update(['updated_at' => now()->subMinutes(InfobriefSender::STALE_MINUTES + 5)]);
+        $this->api($office, 'POST', '/api/infobrieven/'.$infobrief->id.'/opnieuw')->assertOk()->assertJsonPath('message', 'Er is niets om opnieuw te proberen.');
+        Queue::assertPushed(SendInfobriefMail::class, 20);
+    }
+
+    public function test_a_booking_cancelled_during_sending_gets_no_mail(): void
+    {
+        Queue::fake();
+        Notification::fake();
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $booking = $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+
+        Booking::query()->whereKey($booking->id)->update(['status' => BookingStatus::Cancelled->value]);
+        $recipient = InfobriefRecipient::query()->firstOrFail();
+        app(InfobriefSender::class)->sendOne($infobrief->id, $recipient->id);
+
+        Notification::assertNothingSent();
+        $this->assertSame(RecipientStatus::Skipped, $recipient->refresh()->status);
+        $this->assertSame('aanmelding geannuleerd', $recipient->note);
     }
 
     public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void

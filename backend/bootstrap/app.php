@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Audit\PurgeAuditLogCommand;
+use App\Domains\Identity\RejectBlockedUser;
 use App\Domains\Identity\RequireTwoFactor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.
         $middleware->appendToGroup('web', 'throttle:csrf-cookie');
+        // A blocked user is out at once, also with a login that was still waiting for the two-factor code.
+        $middleware->appendToGroup('api', RejectBlockedUser::class);
         // Mandatory two-factor authentication (setting): until it is set up, only the setup routes answer.
         $middleware->appendToGroup('api', RequireTwoFactor::class);
     })

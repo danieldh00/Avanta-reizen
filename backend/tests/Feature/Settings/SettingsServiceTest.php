@@ -14,6 +14,7 @@ use App\Domains\Settings\SettingsService;
 use App\Domains\Settings\SettingType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
@@ -183,5 +184,39 @@ class SettingsServiceTest extends TestCase
         $ids = array_map(fn (SettingGroup $group): string => $group->id, app(SettingsRegistry::class)->groups());
 
         $this->assertSame(['organisatie', 'toegang', 'bewaartermijnen', 'reizen', 'betalingen', 'reisleider', 'vindbaarheid', 'e-mail', 'systeem', 'proef'], $ids);
+    }
+
+    public function test_a_slow_reader_does_not_put_an_old_value_back(): void
+    {
+        // The state a reader leaves that read version and values just before a change was committed.
+        $service = fn (): SettingsService => $this->app->make(SettingsService::class);
+        $this->save(['test_count' => 20])->assertOk();
+        $this->app->forgetInstance(SettingsService::class);
+        $this->assertSame(20, $service()->get('test_count'));
+        $old = Cache::get('settings.values');
+
+        $this->save(['test_count' => 30])->assertOk();
+        Cache::forever('settings.values', $old);
+
+        $this->app->forgetInstance(SettingsService::class);
+        $this->assertSame(30, $service()->get('test_count'));
+    }
+
+    public function test_a_change_inside_a_transaction_counts_at_once_and_a_rollback_undoes_it(): void
+    {
+        $registry = app(SettingsRegistry::class);
+        $group = $registry->group('proef');
+        $section = $group?->section('alles');
+        $this->assertNotNull($group);
+        $this->assertNotNull($section);
+        $settings = app(SettingsService::class);
+        $this->assertSame(15, $settings->get('test_count'));
+
+        DB::beginTransaction();
+        $settings->update($group, $section, ['test_count' => 40], null);
+        $this->assertSame(40, $settings->get('test_count'));
+        DB::rollBack();
+
+        $this->assertSame(15, $settings->get('test_count'));
     }
 }

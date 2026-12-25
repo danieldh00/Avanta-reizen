@@ -31,9 +31,8 @@ class ClientErrorTest extends TestCase
             'message' => "Geen deelnemer kim@example.com met nummer 0612345678\nregel twee",
         ])->assertNoContent();
 
-        $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'client-error'
-            && $context['message'] === 'Geen deelnemer [e-mail] met nummer [getal] regel twee'
-            && $context['route'] === 'persons' && $context['source'] === 'vue' && $context['user_id'] === $user->id);
+        $log->shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'Fout in het scherm van een gebruiker: TypeError: Geen deelnemer [e-mail] met nummer [getal] regel twee (scherm persons, vue)'
+            && $context === ['user_id' => $user->id]);
     }
 
     public function test_invalid_reports_are_refused(): void

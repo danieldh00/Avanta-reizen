@@ -14,15 +14,21 @@ use InvalidArgumentException;
 /**
  * Reads and changes settings. Other domains read a setting with `get('<key>')`; that is the only way in (never the
  * Setting model). Order per setting: stored value, otherwise the default from the field definition. Stored values are
- * cached until the next change. Secrets are stored encrypted and never leave the server through this API: screens
+ * cached until the next change; the cache carries the version it was read under, and every change sets a new version
+ * after its commit, so a slow reader can never put an old value back. Secrets are stored encrypted and never leave the server through this API: screens
  * only learn whether a secret is set.
  */
 final class SettingsService
 {
     private const CACHE_KEY = 'settings.values';
 
+    private const VERSION_KEY = 'settings.version';
+
     /** @var array<string, mixed>|null */
     private ?array $stored = null;
+
+    /** A change of this request is not committed yet: read past the cache, which still has the old values. */
+    private bool $uncommitted = false;
 
     public function __construct(
         private readonly SettingsRegistry $registry,
@@ -177,7 +183,7 @@ final class SettingsService
     {
         if ($field->type === SettingType::Secret) {
             $secret = $field->normalise($input);
-            if ($secret === '' || $secret === $this->get($field->key)) {
+            if ($secret === '' || $secret === $this->fresh($field->key)) {
                 return false;
             }
 
@@ -185,7 +191,7 @@ final class SettingsService
         }
 
         $value = $field->normalise($input);
-        if ($value === $this->get($field->key)) {
+        if ($value === $this->fresh($field->key)) {
             return false;
         }
         if ($value === $field->default) {
@@ -233,17 +239,57 @@ final class SettingsService
      */
     private function stored(): array
     {
-        return $this->stored ??= $this->cache->rememberForever(self::CACHE_KEY, function (): array {
+        if ($this->uncommitted) {
+            return $this->load();
+        }
+        if ($this->stored !== null) {
+            return $this->stored;
+        }
+        $version = '';
+        $cached = null;
+        // One query for both keys.
+        foreach ($this->cache->getMultiple([self::VERSION_KEY, self::CACHE_KEY]) as $key => $value) {
+            if ($key === self::VERSION_KEY) {
+                $version = is_string($value) ? $value : '';
+            } else {
+                $cached = $value;
+            }
+        }
+        if (is_array($cached) && ($cached['version'] ?? null) === $version && is_array($cached['values'] ?? null)) {
             /** @var array<string, mixed> $values */
-            $values = Setting::query()->pluck('value', 'key')->all();
+            $values = $cached['values'];
 
-            return $values;
-        });
+            return $this->stored = $values;
+        }
+        // The version was read before the values: when a change commits in between, this entry is already outdated.
+        $values = $this->load();
+        $this->cache->forever(self::CACHE_KEY, ['version' => $version, 'values' => $values]);
+
+        return $this->stored = $values;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function load(): array
+    {
+        /** @var array<string, mixed> $values */
+        $values = Setting::query()->pluck('value', 'key')->all();
+
+        return $values;
+    }
+
+    /**
+     * Makes every cached copy outdated, after the commit of the outermost transaction (at once without one).
+     */
     private function forget(): void
     {
         $this->stored = null;
-        $this->cache->forget(self::CACHE_KEY);
+        $this->uncommitted = true;
+        DB::afterCommit(function (): void {
+            $this->uncommitted = false;
+            $this->stored = null;
+            $this->cache->forever(self::VERSION_KEY, (string) Str::uuid());
+        });
     }
 }

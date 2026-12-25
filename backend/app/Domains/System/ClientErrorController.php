@@ -23,13 +23,14 @@ final class ClientErrorController
             'source' => ['required', 'string', 'in:vue,window,promise'],
         ]);
 
-        Log::warning('client-error', [
-            'name' => $request->string('name')->value(),
-            'message' => self::mask($request->string('message')->value()),
-            'route' => $request->filled('route') ? $request->string('route')->value() : null,
-            'source' => $request->string('source')->value(),
-            'user_id' => $request->user()?->getAuthIdentifier(),
-        ]);
+        // Everything readable is in the message itself: the log book (Beheer > Logboek) stores no free context.
+        Log::warning(sprintf(
+            'Fout in het scherm van een gebruiker: %s: %s (scherm %s, %s)',
+            $request->string('name')->value(),
+            self::mask($request->string('message')->value()),
+            $request->filled('route') ? $request->string('route')->value() : 'onbekend',
+            $request->string('source')->value(),
+        ), ['user_id' => $request->user()?->getAuthIdentifier()]);
 
         return response()->noContent();
     }

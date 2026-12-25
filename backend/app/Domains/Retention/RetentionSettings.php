@@ -10,7 +10,7 @@ use App\Domains\Settings\SettingType;
 /**
  * Instellingen > Bewaartermijnen: whether the daily round runs, and the AVG retention periods of the current app
  * (app/src/beheer/instellingen/toegang-en-beveiliging.js, section "AVG en bewaartermijnen"). The periods are read by
- * the rules of the domains that hold that data (persons, bookings, contact) as those domains arrive.
+ * the rules of the domains that hold that data (persons, bookings, contact).
  */
 final class RetentionSettings
 {
@@ -24,7 +24,7 @@ final class RetentionSettings
             new SettingSection(
                 self::SECTION,
                 'AVG en bewaartermijnen',
-                'Hoe lang de app gegevens bewaart. Elke nacht ruimt de app op wat over de termijn is: verlopen sessies en links, het auditlog na 24 maanden, mislukte taken na 30 dagen en, zodra die onderdelen er zijn, persoonsgegevens volgens de termijnen hieronder. Onder het formulier zie je wat een ronde nu zou opruimen en wat eerdere rondes deden (alleen aantallen).',
+                'Hoe lang de app gegevens bewaart. Elke nacht ruimt de app op wat over de termijn is: verlopen sessies en links, het auditlog na 24 maanden, mislukte taken na 30 dagen en persoonsgegevens volgens de termijnen hieronder. Onder het formulier zie je wat een ronde nu zou opruimen en wat eerdere rondes deden (alleen aantallen).',
                 [
                     new SettingField(self::ENABLED, SettingType::Boolean, 'Persoonsgegevens elke nacht opschonen volgens de termijnen hieronder', true, 'Uitzetten alleen tijdelijk, bijv. bij een geschil of een verzoek van de toezichthouder. Verlopen sessies en links, het auditlog en mislukte taken worden altijd opgeschoond; Nu opschonen werkt altijd.'),
                     new SettingField('retention_special_months', SettingType::Integer, 'Bijzondere en paspoortgegevens wissen na terugkomst (maanden)', 1, 'Kerkgenootschap, bijzonderheden (gezondheid), noodnummer, gegevens van ouder of voogd en paspoortgegevens (de geboortedatum blijft) worden gewist zoveel maanden na de laatste reis. Een nieuwe aanmelding schuift de termijn op. Advies: 1 maand.', min: 1, max: 24),

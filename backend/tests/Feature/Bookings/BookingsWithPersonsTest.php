@@ -82,4 +82,19 @@ class BookingsWithPersonsTest extends BookingsTestCase
         $this->assertSame('Referentie', $rows[0][0]);
         $this->assertSame([$booking->reference, 'Noorwegen', 'NO27', '2027-07-01', 'Nieuw'], array_slice($rows[1], 0, 5));
     }
+
+    public function test_a_trip_with_bookings_stays_and_a_deleted_trip_leaves_a_redirect(): void
+    {
+        $trip = $this->trip();
+        // A cancelled booking counts too: it is part of the administration.
+        $booking = $this->booking($trip, status: BookingStatus::Cancelled);
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+
+        $as->deleteJson('/api/reizen/'.$trip->id)->assertUnprocessable()->assertJsonValidationErrors(['trip']);
+        $this->assertDatabaseHas('trips', ['id' => $trip->id]);
+
+        $booking->delete();
+        $as->deleteJson('/api/reizen/'.$trip->id)->assertNoContent();
+        $this->assertDatabaseHas('redirects', ['from_path' => '/reis/'.$trip->slug.'/', 'to_url' => '/reis/']);
+    }
 }

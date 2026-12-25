@@ -2,6 +2,8 @@
 
 namespace App\Domains\Cms;
 
+use App\Domains\Blog\Post;
+use App\Domains\Redirects\RedirectRegistry;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,12 +14,12 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * /api/blog/categorieen-en-tags: list, create, show, change and delete blog categories and tags, and choose their
- * photo. An empty slug is made from the name; slugs are unique per kind. A 301 after a slug change follows with the
- * redirects of the public site (2.A9).
+ * photo. An empty slug is made from the name; slugs are unique per kind. A changed slug and a deleted term leave a
+ * redirect, so old links keep working.
  */
 class PostTermController
 {
-    public function __construct(private readonly CmsWrites $writes) {}
+    public function __construct(private readonly CmsWrites $writes, private readonly RedirectRegistry $redirects) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -56,9 +58,11 @@ class PostTermController
     {
         $values = $request->values();
         $this->saving(fn () => DB::transaction(function () use ($request, $term, $values): void {
+            $oldPath = $term->ownPublicPath();
             $term->fill($values);
             if ($term->isDirty()) {
                 $term->save();
+                $this->redirects->recordMove($oldPath, $term->ownPublicPath(), 'Blogcategorie of tag kreeg een ander adres', CmsWrites::actor($request));
                 $this->writes->record('post_term.updated', $request, $term, ['fields' => implode(',', array_keys($values))]);
             }
         }));
@@ -71,6 +75,7 @@ class PostTermController
         DB::transaction(function () use ($request, $term): void {
             if (PostTerm::query()->whereKey($term->id)->delete() === 1) {
                 $this->writes->record('post_term.deleted', $request, $term, ['kind' => $term->kind->value, 'slug' => $term->slug]);
+                $this->redirects->recordMove($term->ownPublicPath(), Post::OVERVIEW, 'Blogcategorie of tag verwijderd', CmsWrites::actor($request));
             }
         });
 
@@ -95,7 +100,7 @@ class PostTermController
             'slug' => $term->slug,
             'name' => $term->name,
             'sort_order' => $term->sort_order,
-            'path' => $term->kind->prefix().$term->slug.'/',
+            'path' => $term->ownPublicPath(),
         ];
     }
 

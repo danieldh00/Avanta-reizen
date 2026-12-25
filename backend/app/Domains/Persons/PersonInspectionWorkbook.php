@@ -2,11 +2,8 @@
 
 namespace App\Domains\Persons;
 
+use App\Support\Spreadsheet\Workbook;
 use Carbon\CarbonImmutable;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Writer\XLSX\Entity\SheetView;
-use OpenSpout\Writer\XLSX\Writer;
 
 /**
  * The Excel file (.xlsx) of an inspection request (GDPR art. 15): sheet "Persoon" with every field, sheet
@@ -29,39 +26,30 @@ class PersonInspectionWorkbook
      */
     public function write(Person $person, array $blocks, array $extraSheets, string $exportedBy, CarbonImmutable $now): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'inzage-');
-        if ($path === false) {
-            throw new \RuntimeException('No temporary file for the export.');
-        }
-        $bold = (new Style)->withFontBold(true);
-        $writer = new Writer;
-        $writer->openToFile($path);
-
-        $this->sheet($writer, 'Persoon', [40, 60], $bold, $this->personRows($person, $blocks), true);
-        $consents = [['Toestemming', 'Gegeven door', 'Tekstversie', 'Gegeven', 'Ingetrokken']];
-        foreach ($person->consents()->orderBy('given_at')->orderBy('id')->get() as $consent) {
-            $consents[] = [
-                $consent->kind->label(),
-                $consent->given_by === 'ouder_voogd' ? 'Ouder of voogd' : 'Deelnemer',
-                $consent->text_version,
-                $this->local($consent->given_at),
-                $consent->withdrawn_at === null ? '' : $this->local($consent->withdrawn_at),
-            ];
-        }
-        $this->sheet($writer, 'Toestemmingen', [50, 18, 14, 18, 18], $bold, $consents, false);
-        foreach ($extraSheets as $name => $rows) {
-            $this->sheet($writer, $name, [], $bold, $rows, false);
-        }
-        $this->sheet($writer, 'Over deze export', [22, 90], $bold, [
-            ['Over deze export', ''],
-            ['Wat', 'Alle gegevens die Avanta Reizen in het CRM van deze persoon bewaart (inzageverzoek, art. 15 AVG).'],
-            ['Gemaakt door', $exportedBy],
-            ['Gemaakt op', $this->local($now)],
-            ['Bewaartermijnen', 'Zie de privacyverklaring; bijzondere gegevens worden kort na de reis gewist, de persoon na de bewaartermijn geanonimiseerd.'],
-        ], false);
-        $writer->close();
-
-        return $path;
+        return Workbook::write('inzage', function (Workbook $workbook) use ($person, $blocks, $extraSheets, $exportedBy, $now): void {
+            $workbook->sheet('Persoon', ['Gegeven', 'Waarde'], $this->personRows($person, $blocks));
+            $consents = [];
+            foreach ($person->consents()->orderBy('given_at')->orderBy('id')->get() as $consent) {
+                $consents[] = [
+                    $consent->kind->label(),
+                    $consent->given_by === 'ouder_voogd' ? 'Ouder of voogd' : 'Deelnemer',
+                    $consent->text_version,
+                    $this->local($consent->given_at),
+                    $consent->withdrawn_at === null ? '' : $this->local($consent->withdrawn_at),
+                ];
+            }
+            $workbook->sheet('Toestemmingen', ['Toestemming', 'Gegeven door', 'Tekstversie', 'Gegeven', 'Ingetrokken'], $consents);
+            foreach ($extraSheets as $name => $rows) {
+                // The first row of a sheet of another domain holds its headers.
+                $workbook->sheet($name, array_map(strval(...), $rows[0] ?? []), array_slice($rows, 1));
+            }
+            $workbook->sheet('Over deze export', ['Over deze export', ''], [
+                ['Wat', 'Alle gegevens die Avanta Reizen in het CRM van deze persoon bewaart (inzageverzoek, art. 15 AVG).'],
+                ['Gemaakt door', $exportedBy],
+                ['Gemaakt op', $this->local($now)],
+                ['Bewaartermijnen', 'Zie de privacyverklaring; bijzondere gegevens worden kort na de reis gewist, de persoon na de bewaartermijn geanonimiseerd.'],
+            ], filter: false);
+        });
     }
 
     /**
@@ -70,7 +58,7 @@ class PersonInspectionWorkbook
      */
     private function personRows(Person $person, array $blocks): array
     {
-        $rows = [['Gegeven', 'Waarde']];
+        $rows = [];
         foreach (Person::PLAIN_FIELDS as $name) {
             $rows[] = [PersonLabels::field($name), $person->plain($name)];
         }
@@ -89,23 +77,6 @@ class PersonInspectionWorkbook
         $rows[] = ['Laatste activiteit', $this->local($person->last_activity_at)];
 
         return $rows;
-    }
-
-    /**
-     * @param  list<int>  $widths
-     * @param  list<list<string|int|float>>  $rows
-     */
-    private function sheet(Writer $writer, string $name, array $widths, Style $bold, array $rows, bool $first): void
-    {
-        $sheet = $first ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
-        $sheet->setName($name);
-        $sheet->setSheetView((new SheetView)->withFreezeRow(2));
-        foreach ($widths as $column => $width) {
-            $sheet->setColumnWidth($width, $column + 1);
-        }
-        foreach ($rows as $index => $values) {
-            $writer->addRow($index === 0 ? Row::fromValuesWithStyle($values, $bold) : Row::fromValues($values));
-        }
     }
 
     private function local(CarbonImmutable $moment): string

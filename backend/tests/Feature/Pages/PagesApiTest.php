@@ -10,6 +10,7 @@ use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
 use App\Domains\Pages\Page;
+use App\Domains\Pages\PagePath;
 use App\Domains\Pages\PageRevision;
 use App\Domains\Redirects\Redirect;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -352,5 +353,13 @@ class PagesApiTest extends TestCase
             ['type' => 'home-zoekbalk'],
             ['type' => 'home-slider', 'data' => ['dias' => [['titel' => 'Op reis', 'knoptekst' => 'Bekijk', 'link' => '/reis/', 'youtube' => 'https://youtu.be/dQw4w9WgXcQ']]]],
         ]]))->assertOk()->assertJsonPath('state.blocks.1.data.dias.0.youtube', 'dQw4w9WgXcQ');
+    }
+
+    public function test_the_addresses_of_the_new_screens_are_taken(): void
+    {
+        foreach (['nieuw', 'inloggen', 'wachtwoord-instellen', 'wachtwoord-herstellen', 'wachtwoord-vergeten', 'betalen', 'spa-assets', 'assets'] as $slug) {
+            $this->assertTrue(PagePath::isReserved($slug), $slug);
+        }
+        $this->assertFalse(PagePath::isReserved('over-ons'));
     }
 }

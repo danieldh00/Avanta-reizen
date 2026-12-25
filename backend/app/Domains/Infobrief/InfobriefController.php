@@ -7,6 +7,7 @@ use App\Domains\Trips\TripDirectory;
 use App\Support\Html\HtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * /api/infobrieven (right "infobrief"): the infobrieven of the departures. Only a draft can be changed or deleted;
@@ -74,12 +75,15 @@ class InfobriefController
      */
     public function update(InfobriefRequest $request, string $infobrief): JsonResponse
     {
-        $model = Infobrief::query()->findOrFail($infobrief);
-        abort_unless($model->status === InfobriefStatus::Draft, 409, 'Een verzonden infobrief wijzigt niet meer.');
-        $this->fill($model, $request);
-        $model->updated_by = self::actor($request);
-        $model->save();
-        $this->audit->record('infobrief.updated', self::actor($request), $model, ['trip_id' => $model->trip_id]);
+        $model = DB::transaction(function () use ($request, $infobrief): Infobrief {
+            $model = $this->lockedDraft($infobrief, 'Een verzonden infobrief wijzigt niet meer.');
+            $this->fill($model, $request);
+            $model->updated_by = self::actor($request);
+            $model->save();
+            $this->audit->record('infobrief.updated', self::actor($request), $model, ['trip_id' => $model->trip_id]);
+
+            return $model;
+        });
 
         return response()->json($this->presenter->detail($model));
     }
@@ -89,12 +93,25 @@ class InfobriefController
      */
     public function destroy(Request $request, string $infobrief): JsonResponse
     {
-        $model = Infobrief::query()->findOrFail($infobrief);
-        abort_unless($model->status === InfobriefStatus::Draft, 409, 'Een verzonden infobrief blijft bewaard.');
-        $model->delete();
-        $this->audit->record('infobrief.deleted', self::actor($request), null, ['infobrief_id' => $model->id, 'trip_id' => $model->trip_id]);
+        DB::transaction(function () use ($request, $infobrief): void {
+            $model = $this->lockedDraft($infobrief, 'Een verzonden infobrief blijft bewaard.');
+            $model->delete();
+            $this->audit->record('infobrief.deleted', self::actor($request), null, ['infobrief_id' => $model->id, 'trip_id' => $model->trip_id]);
+        });
 
         return response()->json(['message' => 'Concept verwijderd.']);
+    }
+
+    /**
+     * The draft under a row lock, the same lock that sending takes: a change or removal at the moment someone presses
+     * Versturen either comes first or is refused (409), never halfway.
+     */
+    private function lockedDraft(string $id, string $refusal): Infobrief
+    {
+        $model = Infobrief::query()->lockForUpdate()->findOrFail($id);
+        abort_unless($model->status === InfobriefStatus::Draft, 409, $refusal);
+
+        return $model;
     }
 
     private function fill(Infobrief $infobrief, InfobriefRequest $request): void
