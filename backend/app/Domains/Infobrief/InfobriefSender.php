@@ -267,32 +267,23 @@ final class InfobriefSender
      */
     private function passOn(InfobriefRecipient $cancelled): void
     {
-        $address = $this->addressOf($cancelled);
+        $address = $cancelled->booking_id === null ? null : $this->resolver->addressFor($cancelled->booking_id, $cancelled->role);
         if ($address === null) {
             return;
         }
-        $others = InfobriefRecipient::query()->where('infobrief_id', $cancelled->infobrief_id)
-            ->where('status', RecipientStatus::Skipped->value)->where('note', RecipientResolver::SAME_ADDRESS)
-            ->orderBy('created_at')->orderBy('id')->get();
-        foreach ($others as $other) {
-            if ($other->booking_id === null || $this->resolver->isCancelled($other->booking_id) || $this->addressOf($other) !== $address) {
-                continue;
-            }
-            $other->status = RecipientStatus::Queued;
-            $other->note = '';
-            $other->save();
-            $this->dispatch($cancelled->infobrief_id, [$other->id]);
-
+        $next = $this->resolver->firstWithAddress(
+            InfobriefRecipient::query()->where('infobrief_id', $cancelled->infobrief_id)
+                ->where('status', RecipientStatus::Skipped->value)->where('note', RecipientResolver::SAME_ADDRESS)
+                ->orderBy('created_at')->orderBy('id')->get(),
+            $address['email'],
+        );
+        if ($next === null) {
             return;
         }
-    }
-
-    /** The address of a recipient in the form in which addresses are compared, or null without a usable one. */
-    private function addressOf(InfobriefRecipient $recipient): ?string
-    {
-        $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
-
-        return $address === null ? null : mb_strtolower(trim($address['email']));
+        $next->status = RecipientStatus::Queued;
+        $next->note = '';
+        $next->save();
+        $this->dispatch($cancelled->infobrief_id, [$next->id]);
     }
 
     /**

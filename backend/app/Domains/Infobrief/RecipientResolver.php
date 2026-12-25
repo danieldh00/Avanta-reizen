@@ -88,6 +88,35 @@ final class RecipientResolver
     }
 
     /**
+     * The first of these recipients whose booking is not cancelled and who has the given address now, or null. Reads
+     * all bookings and persons at once.
+     *
+     * @param  iterable<InfobriefRecipient>  $recipients
+     */
+    public function firstWithAddress(iterable $recipients, string $email): ?InfobriefRecipient
+    {
+        $candidates = [];
+        foreach ($recipients as $recipient) {
+            if ($recipient->booking_id !== null) {
+                $candidates[] = ['recipient' => $recipient, 'booking_id' => $recipient->booking_id];
+            }
+        }
+        $bookings = array_filter($this->bookings->findMany(array_column($candidates, 'booking_id')),
+            fn (array $booking): bool => ! $booking['cancelled'] && ! $booking['anonymized']);
+        $persons = $this->addresses->for(array_column($bookings, 'person_id'));
+        $wanted = mb_strtolower(trim($email));
+        foreach ($candidates as $candidate) {
+            $person = $persons[$bookings[$candidate['booking_id']]['person_id'] ?? ''] ?? null;
+            $address = $candidate['recipient']->role === RecipientRole::Guardian ? $person['guardian_email'] ?? '' : $person['email'] ?? '';
+            if (mb_strtolower(trim($address)) === $wanted) {
+                return $candidate['recipient'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Whether the booking was cancelled after the mailing started: that person gets no mail about the trip any more.
      */
     public function isCancelled(string $bookingId): bool

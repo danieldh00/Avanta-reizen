@@ -146,12 +146,26 @@ final class BookingDirectory
      */
     public function find(string $id): ?array
     {
-        $booking = Booking::query()->find($id, ['id', 'person_id', 'trip_id', 'status', 'anonymized_at']);
+        return $this->findMany([$id])[$id] ?? null;
+    }
 
-        return $booking === null ? null : [
-            'id' => $booking->id, 'person_id' => $booking->person_id, 'trip_id' => $booking->trip_id,
-            'anonymized' => $booking->anonymized_at !== null, 'cancelled' => $booking->status === BookingStatus::Cancelled,
-        ];
+    /**
+     * The same for several bookings in one query, keyed by booking id; an unknown booking is left out.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{id: string, person_id: string, trip_id: string, anonymized: bool, cancelled: bool}>
+     */
+    public function findMany(array $ids): array
+    {
+        $result = [];
+        foreach (Booking::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'person_id', 'trip_id', 'status', 'anonymized_at']) as $booking) {
+            $result[$booking->id] = [
+                'id' => $booking->id, 'person_id' => $booking->person_id, 'trip_id' => $booking->trip_id,
+                'anonymized' => $booking->anonymized_at !== null, 'cancelled' => $booking->status === BookingStatus::Cancelled,
+            ];
+        }
+
+        return $result;
     }
 
     /**

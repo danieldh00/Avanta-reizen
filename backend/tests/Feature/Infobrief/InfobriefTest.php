@@ -20,6 +20,7 @@ use App\Domains\Settings\Setting;
 use App\Domains\Trips\Trip;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -289,6 +290,25 @@ class InfobriefTest extends BookingsTestCase
         $sender->sendOne($infobrief->id, $row($second)->id);
         Notification::assertSentOnDemandTimes(InfobriefNotification::class, 1);
         $this->assertSame(InfobriefStatus::Sent, $infobrief->refresh()->status);
+    }
+
+    public function test_finding_the_next_recipient_takes_the_same_number_of_queries_for_a_large_trip(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $first = $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => 'Aa']), BookingStatus::Confirmed);
+        for ($index = 0; $index < 10; $index++) {
+            $this->booking($trip, $this->person(['email' => 'ouder@example.com', 'last_name' => "B{$index}"]), BookingStatus::Confirmed);
+        }
+        $infobrief = $this->draft($trip);
+        Queue::fake();
+        $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/verzenden', ['confirm' => true])->assertStatus(202);
+        Booking::query()->where('trip_id', $trip->id)->update(['status' => BookingStatus::Cancelled->value]);
+
+        DB::enableQueryLog();
+        app(InfobriefSender::class)->sendOne($infobrief->id, InfobriefRecipient::query()->where('booking_id', $first->id)->sole()->id);
+        // Without a batch each of the ten others would add a query or more.
+        $this->assertLessThan(16, count(DB::getQueryLog()));
+        $this->assertSame(0, InfobriefRecipient::query()->where('status', 'wachtrij')->count());
     }
 
     public function test_a_hanging_mail_becomes_uncertain_and_is_never_sent_again(): void
