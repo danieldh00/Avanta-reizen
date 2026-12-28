@@ -49,10 +49,9 @@ Pakket 3.7 (overige Beheer-schermen, kern): vindbaarheid en captcha (#220), live
 (`docs/stand/3.7-*.md`); de "Nu updaten"-knoppen van de huidige app komen niet terug. Regels in de livegang-controle
 voor mail, bewaking, reisleidervenster, HSTS en homepage komen met hun eigen pakket (`GoLiveChecklist` per domein).
 
-Migraties: 0001–0012 staan op main. Uitgegeven: 0013 wachtrijtabellen, 0016 opschoonrondes en 0017 logboek en
-bewaking (achtergrondtaken-thread), 0014 aanmeldingen en `users.guide_id` (mensen-thread), 0015 FAQ, menu's en
-lijstpagina's (CMS-thread), 0018 pagina's, berichten en doorverwijzingen (inhoud-thread, 2.A7). Volgende vrij: 0019.
-Eén migratie-PR tegelijk, wie klaar is eerst; een nummer altijd via de kernthread.
+Migraties: elk domein neemt het volgende nummer binnen zijn eigen blok (`docs/omzetting/migratienummers.md`); het hoogste
+nummer op main staat in `backend/database/laatste-migratie.txt`. Domeinen met een eigen blok mogen parallel; een migratie
+met data of op gedeelde tabellen draait als enige.
 
 ## Snelheid (gemeten per fase)
 Tot en met 1.1 hieronder; nieuwe metingen in het bestand van de PR in `docs/stand/` (kopje *Snelheid*).

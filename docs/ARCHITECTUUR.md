@@ -103,8 +103,9 @@ Niet "normaliseren" zonder besluit; deze dubbelingen zijn met opzet:
   niet meer starten. Nu zetten beide een andere naam op dezelfde regel: de tweede PR krijgt een conflict in
   `laatste-migratie.txt` en kan niet mergen. Oplossen: rebase op `origin/main`, hernoem je eigen bestand naar het
   volgende nummer, pas `id` en `laatste-migratie.txt` aan.
-- Een migratie die op `main` staat verandert nooit meer. Er loopt hoogstens één migratie-PR tegelijk, omdat twee
-  migraties elkaars tabellen kunnen raken.
+- Een migratie die op `main` staat verandert nooit meer. In `app/` loopt hoogstens één migratie-PR tegelijk, omdat twee
+  migraties elkaars tabellen kunnen raken; in `backend/` mogen domeinen met een eigen blok parallel, behalve bij data of
+  gedeelde tabellen.
 - **Achterwaarts compatibel.** Elke migratie werkt ook met de vorige versie van de code. Start een nieuwe versie niet
   goed, dan zet `deploy/apps01/update.sh` de vorige versie terug, maar de database niet: de migratie is dan al
   gedraaid en de oude code draait op het nieuwe schema. (Een oudere versie start gewoon op een database met

@@ -5,7 +5,8 @@ description: Voegt een databasemigratie toe volgens de vaste regels (nummer, laa
 
 # Nieuwe migratie
 
-Volledige regels: `docs/ARCHITECTUUR.md` §3. Er loopt hoogstens één migratie-PR tegelijk.
+Volledige regels: `docs/ARCHITECTUUR.md` §3. In `app/` loopt hoogstens één migratie-PR tegelijk; voor `backend/`
+geldt alleen het laatste deel hieronder (*Nieuwe stack*), met een nummer uit het blok van je domein.
 
 ## Stappen
 

@@ -46,7 +46,7 @@ de opzet van website en CRM in `docs/OPZET-WEBSITE.md`.
 - Term "KPI's" in plaats van "kengetallen" of "cijfers".
 
 ## Projectspecifieke werkafspraken
-- Elke PR met wijziging in `app/` krijgt een fragment `changes/<naam>.md`; nooit `version` of `app/CHANGELOG.md` aanraken.
+- Elke PR met wijziging in `app/`, `backend/` of `frontend/` krijgt een fragment `changes/<naam>.md`; nooit `version` of `app/CHANGELOG.md` aanraken.
 - Reviews: de verplichte checks zijn *Claude code review* en *Claude security review*.
 - De nieuwe site blijft noindex tot go-live; de huidige site blijft tot dan de echte site.
 - Bij de livegang (besluit 23-11-2026): tweestapsverificatie verplicht voor de rollen met bijzondere gegevens (Beheer >
