@@ -197,9 +197,13 @@ const failure = computed(
           <dd>{{ formatEuro(summary.paid_cents) }}</dd>
           <dt>Openstaand</dt>
           <dd>{{ formatEuro(summary.balance_cents) }}</dd>
-          <dt>{{ payInFull ? 'Totaalbedrag' : 'Aanbetaling' }}</dt>
-          <dd v-if="summary.deposit_required_cents === 0">Geen aanbetaling ingevuld bij deze reis</dd>
-          <dd v-else>
+          <dt v-if="summary.deposit_required_cents > 0 || (!payInFull && summary.total_cents > 0)">
+            {{ payInFull ? 'Totaalbedrag' : 'Aanbetaling' }}
+          </dt>
+          <dd v-if="summary.deposit_required_cents === 0 && !payInFull && summary.total_cents > 0">
+            Nog niet te vragen: vul de reissom en de aanbetaling in
+          </dd>
+          <dd v-else-if="summary.deposit_required_cents > 0">
             {{ formatEuro(summary.deposit_required_cents) }} uiterlijk {{ formatDate(summary.deposit_due_on) }}
             <template v-if="summary.deposit_open_cents > 0"
               >(nog {{ formatEuro(summary.deposit_open_cents) }})</template

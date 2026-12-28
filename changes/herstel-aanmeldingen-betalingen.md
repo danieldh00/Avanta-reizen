@@ -13,13 +13,13 @@ titel: Aanmeldingen en betalingen hersteld
 ## Changelog
 - `price_cents` en `deposit_cents` van een aanmelding mogen leeg zijn; nieuw veld `deposit_required_cents`.
 - Eén regel voor de eerste betaling (`BookingCharge::depositRequired`), gebruikt door mail, aanmelding en betalingen. Zonder
-  aanbetaling bij de reis vraagt het CRM nooit alleen om de kosten. Ook de bevestigingsmail van de oude app is gelijkgetrokken.
+  reissom of aanbetaling bij de reis vraagt het CRM nooit alleen om de kosten. Ook de bevestigingsmail van de oude app is gelijkgetrokken.
 - Onbeantwoorde ja/nee-vragen bij handmatig aanmelden geven een veldfout in plaats van "nee".
 - Een al betaalde aanmelding schuift bij het bevestigen meteen door naar aanbetaald of betaald.
 - Een automatische herinnering gaat niet uit zolang betaalstand en status elkaar tegenspreken; de dagelijkse taak telt ze.
 - Een dubbele verzending op een net vol geraakte reis geeft de bestaande aanmelding terug in plaats van "vol".
 - Betaalpagina: de term *totaalbedrag* waar alles ineens wordt betaald, geen reis of bedrag bij een geannuleerde aanmelding,
   en geen dankwoord bij een betaling die niet is afgerond.
-- Betalingen: geannuleerde aanmeldingen tellen niet mee in het openstaande bedrag; geanonimiseerde blijven zichtbaar
-  zonder naam.
+- Betalingen: geannuleerde aanmeldingen tellen niet mee in het openstaande bedrag; geanonimiseerde staan alleen nog
+  in *Alle aanmeldingen*, zonder naam.
 - Nieuw: `GET /api/aanmeldingen/vertrekken` en `GET /api/betalingen/vertrekken` voor het filter op reis.

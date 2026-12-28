@@ -13,6 +13,8 @@ use Carbon\CarbonImmutable;
  * - total = the active charges, paid = all payments;
  * - deposit required = the whole total for "totaal", otherwise the trip's deposit plus booking fee and SGR, at most the
  *   total, and nothing when the trip has no deposit (office tells the amount; only the balance can be late then);
+ * - without a trip price (the total is only booking fee and SGR) nothing is asked yet: no term, nothing late and no
+ *   step of the booking status, until office adds the amount;
  * - deposit due = booking day + deposit days; balance due = departure − days before, never before the deposit due day
  *   (and the deposit day for "totaal");
  * - overdue (aanbetaling or restant) only for a booking that is not cancelled.
@@ -28,6 +30,7 @@ final readonly class PaymentSummary
         public ?string $balanceDueOn,
         public PaymentState $state,
         public string $overdue,
+        public bool $priced,
     ) {}
 
     /**
@@ -48,8 +51,9 @@ final readonly class PaymentSummary
         string $today,
     ): self {
         $payInFull = $paymentChoice === 'totaal';
+        $priced = $totalCents > $feeCents;
         $depositRequired = $payInFull
-            ? max($totalCents, 0)
+            ? ($priced ? max($totalCents, 0) : 0)
             : BookingCharge::depositRequired($depositCents, $feeCents, $totalCents);
 
         $depositDue = $bookedAt->setTimezone('Europe/Amsterdam')->startOfDay()->addDays($terms->depositDays)->format('Y-m-d');
@@ -68,7 +72,7 @@ final readonly class PaymentSummary
         };
 
         $overdue = '';
-        if ($status !== BookingStatus::Cancelled) {
+        if ($priced && $status !== BookingStatus::Cancelled) {
             if ($paidCents < $depositRequired && $today > $depositDue) {
                 $overdue = 'aanbetaling';
             } elseif ($paidCents < $totalCents && $balanceDue !== null && $today > $balanceDue) {
@@ -76,7 +80,7 @@ final readonly class PaymentSummary
             }
         }
 
-        return new self($totalCents, $paidCents, $depositRequired, $depositDue, $balanceDue, $state, $overdue);
+        return new self($totalCents, $paidCents, $depositRequired, $depositDue, $balanceDue, $state, $overdue, $priced);
     }
 
     public function balanceCents(): int
@@ -95,6 +99,9 @@ final readonly class PaymentSummary
      */
     public function nextBookingStatus(BookingStatus $status): ?BookingStatus
     {
+        if (! $this->priced) {
+            return null;
+        }
         if (($status === BookingStatus::Confirmed || $status === BookingStatus::DepositPaid) && $this->state->paidInFull()) {
             return BookingStatus::Paid;
         }

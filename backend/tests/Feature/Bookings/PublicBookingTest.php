@@ -5,11 +5,17 @@ namespace Tests\Feature\Bookings;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingConfirmationNotification;
 use App\Domains\Bookings\BookingMails;
+use App\Domains\Bookings\BookingPresenter;
 use App\Domains\Bookings\BookingReceivedNotification;
 use App\Domains\Bookings\BookingSource;
+use App\Domains\Bookings\BookingStatus;
 use App\Domains\Bookings\GuardianConfirmationNotification;
 use App\Domains\Bookings\PublicBookingController;
 use App\Domains\Captcha\CaptchaSettings;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use App\Domains\Mail\MailText;
+use App\Domains\Payments\OnlinePayments;
 use App\Domains\Persons\Consent;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonBlock;
@@ -276,7 +282,29 @@ class PublicBookingTest extends BookingsTestCase
         $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, null));
         $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, 0));
         $this->assertSame('€ 120,00', $now(10000, 25000));
-        $this->assertStringStartsWith('€ 270,00 (', $now(null, 25000));
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(null, 25000));
+    }
+
+    public function test_the_mail_and_the_booking_agree_on_the_first_payment(): void
+    {
+        $office = User::factory()->role(Role::Office)->create();
+        foreach ([[129500, 25000], [10000, 25000], [null, 25000], [129500, null], [null, null]] as $index => [$price, $deposit]) {
+            $trip = $this->published('Reis '.$index, 60, ['price_cents' => $price, 'deposit_cents' => $deposit]);
+            $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+            $booking = Booking::query()->where('trip_id', $trip->id)->sole();
+            $rows = array_column(BookingMails::amountRows(['price_cents' => $price, 'deposit_cents' => $deposit, 'extra_costs_cents' => null], 'aanbetaling'), 1, 0);
+            $required = app(BookingPresenter::class)->detail($booking, $office)['deposit_required_cents'];
+            $state = app(OnlinePayments::class)->stateOf($booking);
+
+            $this->assertTrue($required === null || is_int($required));
+            $this->assertStringContainsString($required === null ? 'het bedrag ontvang je van kantoor' : MailText::euro($required), $rows['Nu te betalen (aanbetaling)']);
+            $this->assertSame($required ?? 0, $state['summary']->depositRequiredCents);
+            if ($price === null) {
+                // Only the fees are known: nothing to pay online, and paying more never makes the booking "betaald".
+                $this->assertSame(0, $state['amount_cents']);
+                $this->assertNull($state['summary']->nextBookingStatus(BookingStatus::Confirmed));
+            }
+        }
     }
 
     public function test_the_overall_ceiling_counts_only_valid_bookings(): void

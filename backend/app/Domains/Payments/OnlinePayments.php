@@ -59,7 +59,7 @@ class OnlinePayments
 
     /**
      * The term that is open now and its amount: the overdue term first, then the deposit while it is open, then the
-     * rest. Kind '' and amount 0 when nothing is open. `label` is the term as the traveller knows it: whoever pays
+     * rest. Kind '' and amount 0 when nothing is open or the trip price is not known yet. `label` is the term as the traveller knows it: whoever pays
      * everything at once gets 'totaalbedrag', never 'aanbetaling' (the stored kind stays the same).
      *
      * @return array{booking: Booking, summary: PaymentSummary, kind: string, label: string, amount_cents: int}
@@ -67,7 +67,7 @@ class OnlinePayments
     public function stateOf(Booking $booking): array
     {
         $summary = $this->ledger->summary($booking, $this->ledger->lines($booking));
-        $kind = $summary->overdue !== '' ? $summary->overdue : ($summary->depositOpenCents() > 0 ? 'aanbetaling' : ($summary->balanceCents() > 0 ? 'restant' : ''));
+        $kind = $summary->overdue !== '' ? $summary->overdue : ($summary->depositOpenCents() > 0 ? 'aanbetaling' : ($summary->priced && $summary->balanceCents() > 0 ? 'restant' : ''));
         $amount = match ($kind) {
             'aanbetaling' => $summary->depositOpenCents(),
             'restant' => $summary->balanceCents(),

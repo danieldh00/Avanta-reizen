@@ -6,12 +6,13 @@
 
 ## Gebouwd
 - Eén regel voor de eerste betaling: `BookingCharge::depositRequired` (aanbetaling plus boekingskosten en SGR, hoogstens
-  het totaal; 0 zonder aanbetaling bij de reis). Mail, aanmelding, betaalpagina en overzicht gebruiken hem.
+  het totaal; 0 zonder reissom of aanbetaling bij de reis). Mail, aanmelding, betaalpagina en overzicht gebruiken hem.
 - `BookingConfirmed` met luisteraar `AdvanceConfirmedBooking`: wie al betaald had, schuift bij bevestigen door.
 - Betaald na annuleren: regel in de historie, mail naar het meldadres en de weergave *Geannuleerd met betaling*. Die is
   leeg zodra de reissom is weggehaald en de betalingen gelijk zijn aan wat overblijft.
 - Filter op reis (`useTripFilter`, `?reis=<id>`) in Aanmeldingen en Betalingen, voor een reisleider alleen eigen reizen.
 
 ## Bewust zo
+- Is de reissom nog niet bekend, dan vraagt het CRM niets en verspringt de status niet, tot kantoor het bedrag invult.
 - Op een volle reis telt alleen een aanmelding van het laatste uur als dubbel: anders verraadt het antwoord wie meegaat.
 - Terugbetalen blijft handwerk: kantoor registreert een correctie.

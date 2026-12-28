@@ -86,7 +86,7 @@ final class BookingMails
     /**
      * Trip price, SGR guarantee, booking fee (deposit only), total, the amount to pay now and costs on the spot. The
      * amount to pay now is what the CRM expects (BookingCharge::depositRequired), with how it is made up. Without a
-     * deposit on the trip no amount is guessed: office sends it.
+     * deposit or price on the trip no amount is guessed: office sends it.
      *
      * @param  array{price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null}  $trip
      * @return list<array{0: string, 1: string}>
@@ -120,9 +120,7 @@ final class BookingMails
     private static function depositText(int $deposit, int $price, int $fee): string
     {
         $parts = $deposit + $fee + ChargeKind::GUARANTEE_CENTS;
-        // Without a trip price the total is not known yet, so it cannot limit the deposit.
-        $total = $price > 0 ? $price + $fee + ChargeKind::GUARANTEE_CENTS : $parts;
-        $required = BookingCharge::depositRequired($deposit, $fee + ChargeKind::GUARANTEE_CENTS, $total);
+        $required = BookingCharge::depositRequired($deposit, $fee + ChargeKind::GUARANTEE_CENTS, $price + $fee + ChargeKind::GUARANTEE_CENTS);
         if ($required === 0) {
             return 'het bedrag ontvang je van kantoor';
         }

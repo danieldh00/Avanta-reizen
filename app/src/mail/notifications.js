@@ -129,10 +129,10 @@ function createNotifications(options) {
     if (trip.price_cents) rows.push(['Totaal', formatPrice(trip.price_cents + SGR_CENTS + fee)]);
     if (paymentChoice === 'aanbetaling') {
       // De vaste kosten horen bij de eerste betaling, net als in het betalingsoverzicht en op de betaalpagina; nooit
-      // meer dan het totaal. Zonder ingevulde aanbetaling bij de reis geen bedrag gokken: kantoor geeft het door.
-      const withFees = (depositCents || 0) + SGR_CENTS + fee;
-      const due = trip.price_cents ? Math.min(withFees, trip.price_cents + SGR_CENTS + fee) : withFees;
-      rows.push(['Nu te betalen (aanbetaling)', depositCents ? formatPrice(due) : 'het bedrag ontvang je van kantoor']);
+      // meer dan het totaal. Zonder reissom of aanbetaling bij de reis geen bedrag gokken: kantoor geeft het door.
+      const known = depositCents && trip.price_cents;
+      const due = known ? Math.min(depositCents, trip.price_cents) + SGR_CENTS + fee : 0;
+      rows.push(['Nu te betalen (aanbetaling)', known ? formatPrice(due) : 'het bedrag ontvang je van kantoor']);
     }
     if (trip.extra_costs_cents) rows.push(['Bijkomende kosten (ter plaatse)', formatPrice(trip.extra_costs_cents)]);
     return rows;

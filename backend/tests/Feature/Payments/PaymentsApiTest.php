@@ -249,13 +249,20 @@ class PaymentsApiTest extends BookingsTestCase
         $erased = $this->bookingWithLines(null, BookingStatus::Paid);
         $pay($erased, 131500);
         $erased->forceFill(['anonymized_at' => now()])->save();
+        // Nobody can change these any more, so they are no work to do and no money to come in.
+        foreach ([[BookingStatus::Cancelled, 27000], [BookingStatus::Confirmed, 200000], [BookingStatus::Confirmed, 100]] as [$status, $cents]) {
+            $closed = $this->bookingWithLines(null, $status);
+            $pay($closed, $cents);
+            $closed->forceFill(['anonymized_at' => now()])->save();
+        }
 
         $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
         $ids = $as->getJson(self::URL.'?weergave=geannuleerd')->assertJsonPath('total', 2)->assertJsonPath('outstanding_cents', 0)->json('items.*.id');
         $this->assertEqualsCanonicalizing([$toSettle->id, $paidInFull->id], $ids);
-        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 5)->assertJsonPath('outstanding_cents', 0);
+        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 8)->assertJsonPath('outstanding_cents', 0);
         $this->assertContains('(verwijderd)', (array) $all->json('items.*.person_name'));
         $as->getJson(self::URL)->assertJsonPath('total', 0);
+        $as->getJson(self::URL.'?weergave=teveel')->assertJsonPath('total', 0);
 
         $todo = collect((array) $as->getJson('/api/overzicht')->assertOk()->json('todo'))->pluck('count', 'key');
         $this->assertSame(2, $todo['cancelled-payments']);

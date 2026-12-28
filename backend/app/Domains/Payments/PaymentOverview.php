@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\DB;
  *
  * The payment overview over many bookings: one query for the totals per booking, then the same calculation as the page
  * of one booking (PaymentSummary). Views: open (still to pay), te-laat (a deadline passed), teveel (paid too much),
- * geannuleerd (cancelled with money that still has to be paid back or settled), alles. Cancelled and anonymised bookings
- * only appear in teveel, geannuleerd and alles; an anonymised one keeps its amounts for the books, without a name. A
- * cancelled booking is settled when the trip price was removed and the payments equal what is left. At most MAX_ROWS bookings are read; `truncated` says
+ * geannuleerd (cancelled with money that still has to be paid back or settled), alles. Cancelled bookings only
+ * appear in teveel, geannuleerd and alles. An anonymised one can no longer be changed, so it only stays in alles, with its
+ * amounts for the books and without a name. A cancelled booking is settled when the trip price was removed and the payments equal what is left. At most MAX_ROWS bookings are read; `truncated` says
  * when there were more, so a screen or an export never shows a silently cut list as complete.
  */
 final class PaymentOverview
@@ -77,9 +77,11 @@ final class PaymentOverview
             $rows = array_slice($rows, 0, $maxRows);
             $truncated = true;
         }
-        // What a cancelled booking still shows as a balance is not money that is to come in.
-        $outstanding = array_sum(array_map(fn (array $row): int => $row['status'] === BookingStatus::Cancelled->value ? 0
-            : max($row['summary']['balance_cents'], 0), $rows));
+        // What a cancelled or anonymised booking still shows as a balance is not money that is to come in.
+        $outstanding = 0;
+        foreach ($selected['items'] as ['booking' => $booking, 'summary' => $summary]) {
+            $outstanding += $booking->status === BookingStatus::Cancelled || $booking->anonymized_at !== null ? 0 : max($summary->balanceCents(), 0);
+        }
 
         return ['rows' => $rows, 'truncated' => $truncated, 'outstanding_cents' => $outstanding];
     }
@@ -107,8 +109,11 @@ final class PaymentOverview
         if ($tripId !== null) {
             $query->where('bookings.trip_id', $tripId);
         }
+        if ($view !== 'alles') {
+            $query->whereNull('bookings.anonymized_at');
+        }
         if (! $closedToo) {
-            $query->whereNull('bookings.anonymized_at')->where('bookings.status', '!=', BookingStatus::Cancelled->value);
+            $query->where('bookings.status', '!=', BookingStatus::Cancelled->value);
         }
         match ($view) {
             'teveel' => $query->whereRaw('coalesce(c.total, 0) < coalesce(p.paid, 0)'),

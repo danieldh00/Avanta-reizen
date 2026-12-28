@@ -67,11 +67,12 @@ class BookingCharge extends Model
 
     /**
      * What has to be paid first when paying a deposit: the deposit of the trip plus the booking fee and the SGR
-     * guarantee, at most the total. 0 when the trip has no deposit: office tells the traveller the amount, so the CRM
+     * guarantee, at most the total. 0 when the trip has no deposit, or no price yet (the total is only the fees):
+     * office tells the traveller the amount, so the CRM
      * never asks for only the fees. The one rule for the confirmation mail, the booking panel and the payments.
      */
     public static function depositRequired(?int $depositCents, int $feeCents, int $totalCents): int
     {
-        return ($depositCents ?? 0) <= 0 ? 0 : max(min($totalCents, $depositCents + $feeCents), 0);
+        return ($depositCents ?? 0) <= 0 || $totalCents <= $feeCents ? 0 : max(min($totalCents, $depositCents + $feeCents), 0);
     }
 }
