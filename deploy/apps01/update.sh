@@ -92,6 +92,7 @@ track="$(setting AVANTA_TRACK)"; track="${track:-main}"
 # Naam van de cloudflared-container: install.sh zet hem in .env; leeg = install.sh zoekt hem zelf.
 tunnel_container="$(setting TUNNEL_CONTAINER)"
 port="$(setting APP_PORT)"; port="${port:-3400}"
+refresh="$(setting APK_REFRESH)" # week van de laag met Alpine-updates waarmee nu gedraaid wordt
 
 # ---------- Wat staat er klaar? ----------
 git -C "$REPO_DIR" fetch -q --prune origin
@@ -137,6 +138,14 @@ make_backup() { # versleutelde back-up met de draaiende versie; mislukt dat, dan
     log "Waarschuwing: geen back-up vóór de update."
   fi
 }
+# De laag met Alpine-updates van deze week niet meer gebruiken: de waarde van vóór deze run terug in .env en de week
+# onthouden, zodat install.sh (ook voor een nieuwe commit of een ander tunneladres) de vorige laag houdt.
+drop_refresh() {
+  local week; week="$(date +%G-%V)"
+  [[ -n "$refresh" && "$refresh" != "$week" ]] || return 0
+  echo "$week" > "$BASE_DIR/.failed-refresh"
+  sed -i "s|^APK_REFRESH=.*|APK_REFRESH=$refresh|" "$ENV_FILE"
+}
 refresh_images() {
   local image images previous=()
   AUTOMATIC=true; REQ_ID=""; RUN_STARTED="$(now)"; RUN_VERSION="$CUR_VER"; RUN_COMMIT="$current"
@@ -147,6 +156,7 @@ refresh_images() {
     docker tag "$image" "${image%:*}:vorige" && previous+=("$image")
   done
   if (( ${#previous[@]} == 0 )) || ! run_install "$current" build; then
+    drop_refresh
     run_put mislukt klaar "Wekelijks opnieuw bouwen mislukt; de huidige versie draait gewoon door."
     exit 1
   fi
@@ -160,6 +170,7 @@ refresh_images() {
   fi
   log "Start na het opnieuw bouwen mislukt; terug naar de vorige images."
   run_put bezig terugzetten "De opnieuw gebouwde versie start niet goed; terug naar de vorige."
+  drop_refresh
   for image in "${previous[@]}"; do docker tag "${image%:*}:vorige" "$image" || true; done
   if (cd "$STACK_DIR" && docker compose up -d --no-build --wait --wait-timeout 300) && { [[ -z "$CUR_VER" ]] || health_version_is "$CUR_VER"; }; then
     run_put mislukt klaar "De opnieuw gebouwde versie startte niet goed; de vorige draait weer."
@@ -237,6 +248,8 @@ if [[ "$install" == 1 ]]; then
   log "Update naar ${target:0:7} mislukt; terug naar ${current:0:7}."
   run_put bezig terugzetten "De nieuwe versie start niet goed; terug naar de vorige versie."
   echo "$target" > "$BASE_DIR/.failed-commit"
+  # Ging met deze versie ook een nieuwe week in, dan kan die laag de oorzaak zijn: de terugval gebruikt de vorige.
+  drop_refresh
   if run_install "$current"; then
     run_put mislukt klaar "De nieuwe versie startte niet goed; de vorige versie draait weer."
   else
@@ -250,8 +263,7 @@ fi
 # zie install.sh). Alleen met automatisch bijwerken aan; één poging per week. Dezelfde stappen als een update. Terugval:
 # de images van vóór het bouwen krijgen het label "vorige" en worden bij een mislukte start weer gestart (install.sh
 # opnieuw draaien zou de nieuwe images gebruiken).
-refresh="$(setting APK_REFRESH)"
-if [[ "$AUTO" == 1 && -n "$refresh" && "$refresh" != "$(date +%G-%V)" ]]; then
+if [[ "$AUTO" == 1 && -n "$refresh" && "$refresh" != "$(date +%G-%V)" && "$(cat "$BASE_DIR/.failed-refresh" 2>/dev/null || true)" != "$(date +%G-%V)" ]]; then
   refresh_images
 fi
 

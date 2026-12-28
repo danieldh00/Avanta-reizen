@@ -198,7 +198,34 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
   assert.equal(env.status('run.json').state, 'mislukt');
   assert.match(env.status('run.json').message, /de vorige draait weer/);
 
+  // De terugval is blijvend: de vorige waarde staat weer in .env, install.sh houdt die deze week en er komt geen nieuwe poging.
   const week = spawnSync('date', ['+%G-%V'], { encoding: 'utf8' }).stdout.trim();
+  const refreshIn = () => /^APK_REFRESH=(.*)$/m.exec(fs.readFileSync(envFile, 'utf8'))[1];
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(fs.readFileSync(path.join(env.base, '.failed-refresh'), 'utf8').trim(), week);
+  const block = /^apk_refresh="\$\(date[\s\S]*?^export APK_REFRESH.*$/m.exec(fs.readFileSync(path.join(DEPLOY, 'install.sh'), 'utf8'))[0];
+  const setRefresh = () => execFileSync('bash', ['-euo', 'pipefail', '-c', block], { cwd: path.dirname(envFile), env: { ...process.env, BASE_DIR: env.base } });
+  setRefresh();
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), [], 'deze week geen nieuwe poging');
+
+  // Een week later telt die mislukking niet meer.
+  fs.writeFileSync(path.join(env.base, '.failed-refresh'), '2026-02\n');
+  setRefresh();
+  assert.equal(refreshIn(), week);
+
+  // Een nieuwe versie in een nieuwe week die niet start: de terugval gebruikt ook de vorige laag.
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
+  fs.writeFileSync(path.join(env.base, 'fail-version'), '0.5.1');
+  env.commit('0.5.1');
+  assert.equal(env.run().status, 1);
+  env.takeCalls();
+  assert.equal(fs.readFileSync(path.join(env.base, '.failed-refresh'), 'utf8').trim(), week);
+  setRefresh();
+  assert.equal(refreshIn(), '2026-01');
+  fs.rmSync(path.join(env.base, '.failed-refresh'));
+
   fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);
   assert.equal(env.run().status, 0);
   assert.deepEqual(env.takeCalls(), [], 'deze week al gebouwd');
