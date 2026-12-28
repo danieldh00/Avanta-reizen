@@ -105,6 +105,29 @@ describe('RetentionPanel', () => {
     expect(wrapper.text()).not.toContain('Nog niet alles is opgeschoond');
   });
 
+  it('does not warn about an earlier complete round when new records are waiting', async () => {
+    const waiting = (count: number) => ({
+      ...OVERVIEW,
+      enabled: true,
+      runs: [],
+      rules: [{ key: 'sessions', label: 'Verlopen sessies', count }],
+    });
+    for (const count of [2, 2, 0, 5]) getRetention.mockResolvedValueOnce(waiting(count));
+    runRetention.mockResolvedValueOnce({ ...RUN, trigger: 'manual', failed: false });
+    const wrapper = mount(RetentionPanel, { attachTo: document.body });
+    await flushPromises();
+    await button(wrapper, 'Nu opschonen');
+    await wrapper
+      .findAll('dialog button')
+      .find((candidate) => candidate.text() === 'Opschonen')
+      ?.trigger('click');
+    await flushPromises();
+    await button(wrapper, 'Nu opschonen');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Deze ronde ruimt 5 records op');
+    expect(wrapper.text()).not.toContain('Nog niet alles is opgeschoond');
+  });
+
   it('shows why a round could not run', async () => {
     getRetention.mockResolvedValue({ ...OVERVIEW, enabled: true });
     runRetention.mockRejectedValueOnce(new ApiError(409, 'Er loopt al een opschoonronde.'));

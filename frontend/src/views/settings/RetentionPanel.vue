@@ -54,7 +54,9 @@ const run = useSubmit(async () => {
 
 /** Asks with the count of this moment: the settings or the records may have changed since the panel opened. */
 const ask = useSubmit(async () => {
-  overview.value = await getRetention();
+  const fresh = await getRetention();
+  finished.value = null; // How an earlier round ended says nothing about these new counts.
+  overview.value = fresh;
   confirming.value = true;
 });
 const error = computed(() => ask.error.value ?? run.error.value);
