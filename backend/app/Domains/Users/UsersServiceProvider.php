@@ -4,6 +4,7 @@ namespace App\Domains\Users;
 
 use App\Domains\Audit\AuditLabels;
 use App\Support\Http\LimitKey;
+use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,6 +32,7 @@ class UsersServiceProvider extends ServiceProvider
         Password::defaults(fn (): Password => Password::min(12)->max(200)->uncompromised());
 
         RateLimiter::for('users', fn (Request $request): Limit => Limit::perMinute(60)->by($this->userKey($request)));
+        RateLimiter::for('active-admin', fn (Request $request): Limit => Limit::perMinute(120)->by((VisitorAddress::isSite($request) ? 'site' : 'other').'|'.LimitKey::address($request)));
         RateLimiter::for('invite-accept', fn (Request $request): array => [
             Limit::perMinute(10)->by('ip:'.LimitKey::address($request)),
             Limit::perMinute(5)->by(LimitKey::email($request).'|'.LimitKey::address($request)),

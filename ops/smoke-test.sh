@@ -140,10 +140,12 @@ if $containers; then
   site_limited=$(docker compose exec -T app node -e "Promise.all(Array.from({ length: 80 }, () => fetch('http://web:${WEB_PORT:-8080}/api/smoke-test-burst').then((r) => r.status))).then((s) => console.log(s.filter((c) => c === 429).length))" 2>/dev/null | tr -d '\r')
   expect "app -> API calls of the public site are not rate limited (${site_limited:-?} x 429)" [ "$site_limited" = 0 ]
 
-  # Access log: shortened addresses and no secret part of a payment link.
+  # Access log: shortened addresses and no secret part of a payment link or of the preview of a draft.
   fetch /api/public/betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv
+  fetch /voorbeeld/smoketestpreviewtoken/
   web_log=$(docker compose logs --no-log-prefix web 2>/dev/null)
   expect "web log -> payment token masked" sh -c "printf '%s' \"\$1\" | grep -q 'betalen/00000000-0000-4000-8000-000000000000.\*\*\*' && ! printf '%s' \"\$1\" | grep -q abcdefghijklmnopqrstuv" sh "$web_log"
+  expect "web log -> preview token masked" sh -c "printf '%s' \"\$1\" | grep -q '/voorbeeld/\*\*\*/' && ! printf '%s' \"\$1\" | grep -q smoketestpreviewtoken" sh "$web_log"
   expect "web log -> addresses shortened" sh -c "! printf '%s' \"\$1\" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.([1-9][0-9]*) - '" sh "$web_log"
 
   # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart
@@ -184,6 +186,14 @@ if $containers; then
   expect "backup -> restore test into the scratch database passes" \
     sh -c "docker compose exec -T backup avanta-backup restore-test >/dev/null 2>&1 && docker compose exec -T backup cat /backups/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
 
+  # The monitoring of the CRM sees that outcome.
+  expect "api: reads the outcome of the back-up" \
+    sh -c "docker compose exec -T api cat /backup-status/backup.json | grep -q '\"ok\":true'"
+  expect "api: reads the outcome of the restore test" \
+    sh -c "docker compose exec -T api cat /backup-status/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
+  expect "api: cannot change the outcome of the back-up" \
+    sh -c "! docker compose exec -T api sh -c 'touch /backup-status/x' >/dev/null 2>&1"
+
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then
     docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
@@ -199,8 +209,13 @@ if $containers; then
     docker compose up -d --no-build --wait --wait-timeout 180 api worker scheduler web >/dev/null 2>&1
     owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')
     expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
-    fetch /up
-    expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
+    # api can come back on another address; nginx looks it up again within 10 seconds (resolver ... valid=10s).
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      fetch /up
+      [ "$status" = 200 ] && break
+      sleep 3
+    done
+    expect "/up -> Laravel healthy after the restore ($status)" [ "$status" = 200 ]
   fi
   # Remove only the test's own files; its directory name can never be a variant directory (two hex characters).
   docker compose exec -T api sh -c 'rm -f "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"; rmdir "$MEDIA_ROOT/_smoke-test" 2>/dev/null || true'

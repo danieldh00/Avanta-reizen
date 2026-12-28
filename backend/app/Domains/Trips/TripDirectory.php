@@ -69,6 +69,9 @@ final class TripDirectory
         ])->all());
     }
 
+    /** The last day of a trip in SQL: departure plus duration minus one, without a duration the departure day. */
+    private const RETURN_SQL = 'departure_date + (greatest(coalesce(duration_days, 1), 1) - 1)';
+
     /**
      * Trips to write the participants about: the coming departures (soonest first), then the departures of the last
      * MESSAGE_DAYS days (latest first), for a message during the trip or after coming home.
@@ -91,23 +94,40 @@ final class TripDirectory
     }
 
     /**
-     * Ids of the trips that depart on or after the given date (Y-m-d), earliest first, at most `$limit`: the trips
-     * a list of departures needs, so old trips cannot crowd out the coming ones.
+     * Ids of the trips that return on or after the given date (Y-m-d), earliest departure first, at most `$limit`: the
+     * trips a list of departures needs, so old trips cannot crowd out the coming ones. A long trip counts until it is
+     * back.
      *
      * @param  list<string>|null  $onlyIds  only these trips (the filter is in the query, before the limit); null = all
      * @return list<string>
      */
-    public function idsDepartingFrom(string $date, ?array $onlyIds = null, int $limit = 300): array
+    public function idsReturningFrom(string $date, ?array $onlyIds = null, int $limit = 300): array
     {
         if ($onlyIds === []) {
             return [];
         }
         $ids = [];
-        $query = Trip::query()->where('departure_date', '>=', $date);
+        $query = Trip::query()->whereRaw(self::RETURN_SQL.' >= ?::date', [$date]);
         if ($onlyIds !== null) {
             $query->whereKey($onlyIds);
         }
         foreach ($query->orderBy('departure_date')->orderBy('id')->limit($limit)->get(['id']) as $trip) {
+            $ids[] = $trip->id;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Ids of the trips that returned before the given date (Y-m-d), latest first.
+     *
+     * @return list<string>
+     */
+    public function idsReturnedBefore(string $date, int $limit = 300): array
+    {
+        $ids = [];
+        foreach (Trip::query()->whereRaw(self::RETURN_SQL.' < ?::date', [$date])
+            ->orderByDesc('departure_date')->orderBy('id')->limit($limit)->get(['id']) as $trip) {
             $ids[] = $trip->id;
         }
 

@@ -17,6 +17,7 @@ const movePage = vi.hoisted(() => vi.fn());
 const setPageOnline = vi.hoisted(() => vi.fn());
 const deletePage = vi.hoisted(() => vi.fn());
 const getBlockCatalog = vi.hoisted(() => vi.fn());
+const previewPage = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
 vi.mock('@/api/pages', async (original) => ({
   ...(await original<object>()),
@@ -32,6 +33,7 @@ vi.mock('@/api/pages', async (original) => ({
   deletePage,
 }));
 vi.mock('@/api/blocks', async (original) => ({ ...(await original<object>()), getBlockCatalog }));
+vi.mock('@/api/preview', () => ({ previewPage }));
 vi.mock('@/components/toast', async (original) => ({ ...(await original<object>()), showToast }));
 
 const ABOUT = '0b9e4a52-2f4c-4a1e-9d0f-6c1f2a3b4c01';
@@ -207,6 +209,43 @@ describe('PagesView', () => {
     expect(savePageDraft).toHaveBeenLastCalledWith(ABOUT, 2, expect.objectContaining({ title: 'Over Avanta' }));
     expect(publishPage).toHaveBeenCalledWith(ABOUT, 3, '');
     expect(showToast).toHaveBeenCalledWith('Pagina gepubliceerd.');
+  });
+
+  it('shows the concept on the site in a new tab after saving what was typed', async () => {
+    const tab = {
+      document: document.implementation.createHTMLDocument(),
+      opener: window as unknown,
+      close: vi.fn(),
+      location: { replace: vi.fn() },
+    };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    savePageDraft.mockResolvedValueOnce(detail({ has_draft: true, draft_version: 3 }));
+    previewPage.mockResolvedValueOnce('/voorbeeld/abc/');
+    const { wrapper } = await mountAt(`/app/paginas/${ABOUT}`);
+    expect(wrapper.find('a[target="_blank"]').attributes('href')).toBe('/over-ons/');
+
+    await field(wrapper, 'Titel').find('input').setValue('Over Avanta');
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.document.body.textContent).toContain('Kijk dan in het tabblad van het CRM');
+    await flushPromises();
+    expect(savePageDraft).toHaveBeenCalledWith(ABOUT, 2, expect.objectContaining({ title: 'Over Avanta' }));
+    expect(tab.location.replace).toHaveBeenCalledWith('/voorbeeld/abc/');
+    expect(tab.opener).toBeNull();
+
+    // Nothing typed: no save. A refusal closes the empty tab, a blocked tab says what to do.
+    previewPage.mockRejectedValueOnce(new ApiError(404, 'Dit bestaat niet (meer).'));
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    await flushPromises();
+    expect(savePageDraft).toHaveBeenCalledTimes(1);
+    expect(tab.close).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain('Dit bestaat niet (meer).');
+    open.mockReturnValueOnce(null);
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    await flushPromises();
+    expect(previewPage).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Sta pop-ups toe');
+    open.mockRestore();
   });
 
   it('shows errors of the blocks next to the block after publishing', async () => {

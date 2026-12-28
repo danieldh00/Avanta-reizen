@@ -205,7 +205,7 @@ describe('MediaView', () => {
 
     const inputs = wrapper.findAll('.media-panel input');
     await inputs[0]?.setValue('Meer');
-    await inputs[2]?.setValue('');
+    await inputs[3]?.setValue('');
     await wrapper.find('#media-form').trigger('submit');
     await flushPromises();
 
@@ -336,5 +336,19 @@ describe('MediaView', () => {
     await flushPromises();
     await vi.advanceTimersByTimeAsync(6000);
     expect(getMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes to the last page that still exists when a page is empty', async () => {
+    listMedia.mockResolvedValueOnce({ ...page([summary()]), pages: 2, total: 49 });
+    listMedia.mockResolvedValueOnce({ ...page([]), page: 2, total: 48 });
+    listMedia.mockResolvedValueOnce({ ...page([summary()]), total: 48 });
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+    await wrapper
+      .findAll('.list-pagination button')
+      .find((button) => button.text().endsWith('2'))
+      ?.trigger('click');
+    await flushPromises();
+    expect(listMedia.mock.calls.map((call: unknown[]) => call[1])).toEqual([1, 2, 1]);
+    expect(wrapper.find('.photo-grid').exists()).toBe(true);
   });
 });

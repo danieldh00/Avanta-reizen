@@ -87,7 +87,12 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - Een bewaarregel (`RetentionRule`: `key`, `label`, `count`, `purge`) telt en ruimt op wat over zijn termijn is; een
   domein registreert de zijne met `callAfterResolving(RetentionRules::class, …)`. Nu: verlopen sessies, verlopen
   links (elk soort na de eigen geldigheid: een herstellink na een uur, een uitnodiging na 72 uur), auditlog na 24
-  maanden en mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`).
+  maanden, mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`), contactberichten, bijzondere gegevens van
+  deelnemers, inactieve deelnemers (anonimiseren), geannuleerde aanmeldingen zonder betaling, geanonimiseerde
+  aanmeldingen na de fiscale termijn en ongebruikte reizigersaccounts.
+- Een regel die persoonsgegevens wist gebruikt `RecordPurger`: elk record in een eigen transactie, met de termijn opnieuw
+  gecontroleerd onder het slot, hoogstens 5000 per ronde. Met de hand opschonen stopt na 25 seconden (`RoundBudget`), de nacht doet de rest. Lukt een record niet, dan gaat de rest door en is de ronde
+  mislukt (`RetentionPartlyFailed`); het log noemt regel en id.
 - `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled`: staat `retention_enabled`
   (Instellingen > Bewaartermijnen) uit, dan lopen alleen de regels met `alwaysRuns()` (vaste technische termijnen:
   sessies, links, auditlog, mislukte taken); regels met een termijn uit de instellingen wachten. Eén ronde tegelijk (cache-lock), een mislukte regel stopt de andere niet. Elke ronde staat
@@ -103,16 +108,19 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   (een databasefout alleen als SQLSTATE-code, want de melding bevat de gebonden waarden), bewaart van een
   uitzondering alleen de soort en de plaats en schrijft binnen een savepoint, zodat een mislukte transactie de regel
   niet meeneemt. Beheer > Logboek (`GET /api/logboek`, filter op niveau, zoeken, 50 per pagina).
-- `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Zes controles (`MonitorCheck`,
-  registreren via `MonitorChecks`): wachtrij, planner, mail, schijfruimte, fouten per uur, opschonen. Een probleem
+- `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Acht controles (`MonitorCheck`,
+  registreren via `MonitorChecks`): wachtrij, planner, mail, schijfruimte, fouten per uur, opschonen, back-up en
+  hersteltest (leest `BACKUP_STATUS_DIR`; interval `RESTORE_TEST_EVERY_DAYS`) en de sleutel van de kluis. Een probleem
   opent een incident (`monitor_incidents`, hoogstens één open per controle), stuurt één mail per ronde naar
   `monitor_email` (anders `notify_email`) en een POST naar de webhook; opgelost geeft ook een melding; een open
   probleem wordt herinnerd na `monitor_repeat_hours`. De heartbeat-URL krijgt alleen een GET als er geen fout open
-  staat. Instellingen > Systeem; zonder `monitor_enabled` draait de ronde wel maar meldt niets.
+  staat. Meldingen gaan direct weg, buiten de wachtrij om; komt een kanaal niet aan, dan wachten de regels (hoogstens 20)
+  en volgt het eerste uur elke ronde en daarna elk uur een nieuwe poging. Instellingen > Systeem; zonder `monitor_enabled` draait de ronde wel maar meldt niets.
 - Webhook en heartbeat gaan via `Support/Net/PublicHttp`: alleen https zonder gebruikersnaam in de URL, het adres moet
   publiek zijn en wordt vastgezet voor de aanvraag (geen DNS-rebinding), geen redirects, 5 seconden. Lokaal kan
   `PUBLIC_HTTP_ALLOW_PRIVATE=true`.
-- Beheer > Systeem (`GET /api/systeem`, `POST /api/systeem/bewaking`, audit `monitor.checked`): laatste ronde,
+- Beheer > Systeem (`GET /api/systeem`, `POST /api/systeem/bewaking`, audit `monitor.checked`, en
+  `POST /api/systeem/testmelding`, audit `monitor.test_alert`, 5 per minuut): laatste ronde,
   incidenten, versies. Logregels worden na `log_retention_days` (standaard 30) en gesloten incidenten na 12 maanden
   opgeruimd door de bewaarregel `app_logs`. Migratie 0017.
 

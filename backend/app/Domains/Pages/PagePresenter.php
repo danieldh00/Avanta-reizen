@@ -44,8 +44,10 @@ final class PagePresenter
         if ($state['image_media_id'] !== null) {
             $photoIds[] = $state['image_media_id'];
         }
-        $revisions = PageRevision::query()->where('page_id', $page->id)->orderByDesc('version')->limit(self::REVISIONS)
-            ->get(['id', 'version', 'note', 'published_by', 'published_at']);
+        // The imported state (version 0) always stays in the list, however often the content was published since.
+        $revisions = PageRevision::query()->where('page_id', $page->id)
+            ->orderByRaw('version = 0 DESC')->orderByDesc('version')->limit(self::REVISIONS)
+            ->get(['id', 'version', 'note', 'published_by', 'published_at'])->sortByDesc('version')->values();
         $names = $this->users->namesFor($revisions->map(fn (PageRevision $revision): ?string => $revision->published_by));
 
         return self::summary($page) + [

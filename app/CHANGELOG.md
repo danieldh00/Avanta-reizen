@@ -1,5 +1,71 @@
 # Changelog
 
+## 1.8.9 — 2026-12-28 — CRM blijft werken na een update en bij een verlopen sessie, plus voorbeeld van een concept
+
+- Pagina's en Blog: met *Voorbeeld* zie je een concept op de site voordat je publiceert, en *Bekijk op de site* opent de gepubliceerde versie.
+- Was je te lang weg, dan vraagt het CRM in hetzelfde scherm om opnieuw in te loggen. Wat je had getypt blijft staan.
+- Na een update van het CRM geen leeg scherm meer, en bij een storing een melding met *Opnieuw proberen*.
+- Een adres dat niet bestaat zegt dat nu, en foutmeldingen zijn in het Nederlands met de juiste wachttijd.
+- Instellingen: getypte waarden gaan niet meer ongevraagd weg als je een andere sectie opent, en de aantallen bij Bewaartermijnen zijn altijd vers voordat je opschoont.
+- Een half ingevulde datum wordt niet meer stil als leeg opgeslagen, en Enter in het zoekveld van landen of tags kiest in plaats van op te slaan.
+- De versie van een pagina of bericht van vóór de eerste publicatie blijft altijd in de lijst met versies staan.
+
+Audit 28-12-2026, tweede deel van de CRM-schermen (H10, M13 t/m M17, M44, L16, L17, L20, L22 t/m L26, L28 t/m L33):
+
+- **Service worker** (`frontend/public/sw.js`, versie 2): eerst het netwerk, de bewaarde schil alleen zonder verbinding,
+  bij een 5xx of na 4 seconden wachten. Een schil wordt pas bewaard als al zijn bestanden er zijn, en met de
+  beveiligingskoppen van de server.
+- **Verlopen sessie**: een 401 opent een inlogvenster over het scherm (`SessionDialog`, `relogin.ts`); daarna gaat het
+  verzoek opnieuw. Uitloggen vraagt eerst bij niet-opgeslagen werk en werkt ook met een verlopen sessie.
+- **Fouten**: een scherm voor een mislukte navigatie en voor een onbekend adres, een ontbrekend CSS-bestand van een oude
+  release laadt de pagina opnieuw, meldingen (toasts) ook buiten het CRM, Nederlandse teksten per status.
+- **Voorbeeld**: `POST /api/paginas/{id}/voorbeeld` en `/api/blog/{id}/voorbeeld` (recht `content`) geven een adres
+  `/voorbeeld/<token>/` dat een half uur werkt; de site haalt het concept op via `GET /api/public/voorbeeld/{token}` en
+  toont het met `noindex`, `no-store` en zonder statistieken.
+- **Instellingen en lijsten**: vraag bij niet-opgeslagen waarden, een nieuwe waarde van een geheim gaat voor *wissen*,
+  verse status van captcha en bewaartermijnen, terug naar de laatste bestaande pagina na verwijderen, een zoekantwoord
+  dat te laat komt telt niet mee, geen link naar deelnemers voor wie alleen eigen reizen ziet.
+
+## 1.8.8 — 2026-12-28 — Oude CRM-ingang dicht voor wie er niet meer hoort
+
+- Draait het nieuwe CRM, dan is van het oude CRM alleen Beheer nog open (updates en back-ups), en alleen voor beheerders. Blokkeer je een beheerder in het nieuwe CRM, dan komt die binnen een minuut ook in het oude deel niet meer binnen.
+
+- M43: met `PUBLIC_API_URL` laat `crm/new-stack-access.js` alleen inloggen, tweestaps, wachtwoord en `/app/beheer/` door (hoofdletters in het adres maken niet uit); elk ander pad geeft 404.
+- `POST /api/public/beheerder-actief` (alleen met het site-token) zegt of een adres van een actieve beheerder is; een geweigerde sessie wordt beëindigd en staat in het auditlog.
+
+## 1.8.7 — 2026-12-28 — Bewaartermijnen, samenvoegen en toestemmingen van deelnemers
+
+- De bewaartermijnen voor deelnemers, aanmeldingen en reizigersaccounts werken nu echt: elke nacht wist de app wat over de termijn is. Onder Instellingen > Bewaartermijnen zie je vooraf hoeveel dat is.
+- Een deelnemer wissen verwijdert ook het reizigersaccount en de toelichtingen bij betalingen. Een lopende aanmelding wordt geannuleerd, zodat de plaats vrijkomt.
+- De inzage-export bevat nu ook de betalingen en het reizigersaccount.
+- Verschillen twee deelnemers bij het samenvoegen in paspoort of gezondheid, dan kies je zelf wat blijft. Het scherm waarschuwt als beiden op dezelfde reis staan.
+- Een toestemming die een deelnemer later geeft, bijvoorbeeld telefonisch, kun je vastleggen onder Toestemmingen.
+- Een ouder krijgt de infobrief alleen nog als de deelnemer bij vertrek jonger is dan 16.
+- Deelnemerslijsten van lange reizen blijven staan tot na de terugkomst, en kantoor vindt oudere reizen onder Eerdere reizen.
+
+- H13: bewaarregels `persons_special`, `persons_inactive`, `persons_erased`, `bookings_cancelled`, `bookings_expired` en `traveller_accounts`. `RecordPurger` doet elk record in een eigen transactie en controleert de termijn opnieuw onder het slot; `RetentionPartlyFailed` bewaart het aantal en markeert de ronde als mislukt.
+- M18, L34: listeners op `PersonErased` in Payments en Traveller; lopende aanmeldingen worden geannuleerd en bezette plaatsen worden op één plek geteld.
+- M19: bladen Betalingen en Reizigersaccount in de inzage-export.
+- M20: het ouderblok vervalt bij een nieuwe aanmelding vanaf 16; lijst en infobrief kijken naar de leeftijd op de vertrekdatum.
+- M21, M22, L38: de samenvoegroute geeft per blok `differs` en `consent_ended` en de gedeelde reizen; een verschil zonder keuze of zonder recht geeft 422, een document gaat als geheel mee en een ingetrokken toestemming komt nooit terug.
+- M23, L35: een blok dat niet te openen is, houdt geen aanmelding meer tegen, geeft in het CRM een duidelijke melding (409) en laat `vault:rotate` de rest afmaken met een lijst en foutcode.
+- L36: `POST /api/deelnemers/{id}/toestemmingen` (migratie 0231).
+- L37: `/api/deelnemerslijsten` telt vanaf de terugkomst en kent `eerder=1`.
+
+## 1.8.6 — 2026-12-28 — Bewaking die een storing echt meldt
+
+- De alarmmail van de bewaking gaat direct weg, ook als de wachtrij stilstaat. Lukt het
+  verzenden niet, dan volgt de volgende ronde een nieuwe poging.
+- Nieuwe controles in Beheer > Systeem: de back-up en de hersteltest van het nieuwe CRM, en de sleutel van de kluis.
+- Een melding zakt weer van Probleem naar Waarschuwing als het minder erg is, zodat de heartbeat weer wordt aangeroepen.
+- Beheer > Systeem waarschuwt als de bewaking zelf stilstaat en heeft een knop *Testmelding*. Onderaan staan links naar
+  de schermen die alleen het oude beheer heeft: updates, back-ups, Google Drive en hersteltest.
+- De livegang-controle kijkt nu ook naar mailserver, bewaking, meldadres, heartbeat en betalingen.
+- Een webhook- of heartbeatadres dat geen volledig https-adres is, wordt bij het opslaan geweigerd.
+- Een afgebroken opschoonronde telt niet meer als gelukt, en een geplande taak start na een harde stop van de server
+  weer binnen tien minuten tot twee uur in plaats van na een dag.
+- Na de overstap roept alleen het nieuwe CRM het heartbeatadres aan, zodat uitval daarvan opvalt.
+
 ## 1.8.5 — 2026-12-28 — Import van de oude site is veilig te herhalen
 
 - Een reis mag online staan zonder reisleider; de site toont dan "reisleider volgt". Bij de import komen zulke reizen gewoon in het aanbod.

@@ -61,7 +61,7 @@ function queryString(query = {}) {
  * Maakt de client.
  * @param {{baseUrl: string, token?: string, fetch?: Function, ttlMs?: number, timeoutMs?: number, submitTimeoutMs?: number, now?: () => number}} options
  *   `baseUrl` is het adres van `/api/public` (bijv. `http://web:8080/api/public`), `token` het site-token.
- * @returns {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>, post: (path: string, body: any) => Promise<void>, submit: (path: string, body: any) => Promise<{status: number, json: any}>, clear: () => void}} Client.
+ * @returns {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>, post: (path: string, body: any) => Promise<any>, submit: (path: string, body: any) => Promise<{status: number, json: any}>, clear: () => void}} Client.
  */
 function createPublicApiClient(options) {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -175,14 +175,12 @@ function createPublicApiClient(options) {
   };
 
   /**
-   * Stuurt een JSON-bericht (alleen de treffertelling van een doorverwijzing).
+   * Stuurt een JSON-bericht (treffertelling van een doorverwijzing, controle van een beheerder).
    * @param {string} path Pad onder `/api/public`.
    * @param {any} body Inhoud.
-   * @returns {Promise<void>}
+   * @returns {Promise<any>} De inhoud van het antwoord, of null (404 of zonder inhoud).
    */
-  const post = async (path, body) => {
-    await request('POST', `${baseUrl}${path}`, body);
-  };
+  const post = async (path, body) => (await request('POST', `${baseUrl}${path}`, body)).json;
 
   /**
    * Stuurt een formulier naar de API en geeft het antwoord terug, ook bij een afwijzing (422, 409, 429, 503): de

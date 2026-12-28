@@ -7,6 +7,8 @@ declare module 'vue-router' {
     public?: boolean;
     /** Right needed to open the route; without it the user lands on the no-access screen. */
     permission?: Permission;
+    /** Not for a user whose rights only cover their own trips (tour leader); the server refuses it too. */
+    everywhere?: boolean;
     /** Name of the screen in the breadcrumb trail of the CRM shell. */
     title?: string;
     /** Traveller account screens (/account): 'private' needs a traveller session, 'guest' is for visitors only. */

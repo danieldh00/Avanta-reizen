@@ -13,9 +13,11 @@ final class PersonMailAddresses
 {
     /**
      * @param  list<string>  $ids
+     * @param  string|null  $guardianOn  only count a parent or guardian when the person is under the guardian age on this
+     *                                   day (Y-m-d, the departure); null = whenever there is guardian data
      * @return array<string, array{call_name: string, last_name: string, name: string, email: string, has_guardian: bool, guardian_email: string, guardian_unreadable: bool}>
      */
-    public function for(array $ids): array
+    public function for(array $ids, ?string $guardianOn = null): array
     {
         if ($ids === []) {
             return [];
@@ -25,7 +27,7 @@ final class PersonMailAddresses
             $callName = $person->call_name !== '' ? $person->call_name : $person->first_names;
             $guardianEmail = '';
             $unreadable = false;
-            $hasGuardian = $person->hasBlock(PersonBlock::Guardian);
+            $hasGuardian = $person->hasBlock(PersonBlock::Guardian) && ($guardianOn === null || $person->needsGuardianOn($guardianOn));
             if ($hasGuardian) {
                 try {
                     $guardianEmail = trim($person->block(PersonBlock::Guardian)['guardian_email'] ?? '');

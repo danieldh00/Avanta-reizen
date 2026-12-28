@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   revealBlock: vi.fn(),
   updateBlock: vi.fn(),
   withdrawConsent: vi.fn(),
+  recordConsent: vi.fn(),
 }));
 vi.mock('@/api/persons', async (original) => ({ ...(await original<typeof PersonsApi>()), ...api }));
 
@@ -177,6 +178,44 @@ describe('PersonPanel', () => {
     expect(api.withdrawConsent).toHaveBeenCalledWith(ANNE_ID, '5d6e7f80-1a2b-4c3d-8e9f-0a1b2c3d4e5f');
     expect(wrapper.text()).toContain('Ingetrokken');
     expect(wrapper.emitted('changed')).toHaveLength(1);
+  });
+
+  it('records a consent given later, only for a kind without a valid one', async () => {
+    api.getPerson.mockResolvedValueOnce(anne());
+    const consent = {
+      id: '7f8091a2-3c4d-4e5f-8a1b-2c3d4e5f6071',
+      kind: 'art9_religie',
+      label: 'Kerkgenootschap vastleggen (art. 9)',
+      given_by: 'deelnemer',
+      given_via: 'telefoon',
+      text_version: 'vastgelegd door kantoor',
+      given_at: '2026-12-28T09:00:00+01:00',
+      withdrawn_at: null,
+      withdrawable: true,
+    };
+    const blocks = anne().blocks.map((block) => ({ ...block, consent_active: true }));
+    api.recordConsent.mockRejectedValueOnce(
+      new ApiValidationError('Controleer de velden.', { given_via: ['Kies hoe de toestemming is gegeven.'] }),
+    );
+    api.recordConsent.mockResolvedValueOnce(anne({ blocks, consents: [consent] }));
+    const wrapper = await mountPanel();
+    await openTab(wrapper, 'Toestemmingen');
+
+    await button(wrapper, 'Toestemming vastleggen').trigger('click');
+    await expectNoAxeViolations(wrapper);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Kies hoe de toestemming is gegeven.');
+    await wrapper.get('form select').setValue('telefoon');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(api.recordConsent).toHaveBeenLastCalledWith(
+      ANNE_ID,
+      expect.objectContaining({ kind: 'art9_religie', given_by: 'deelnemer', given_via: 'telefoon' }),
+    );
+    expect(wrapper.text()).toContain('telefonisch, vastgelegd door kantoor');
+    expect(wrapper.text()).not.toContain('Toestemming vastleggen');
   });
 
   it('shows a load error', async () => {

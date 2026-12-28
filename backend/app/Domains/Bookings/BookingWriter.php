@@ -27,6 +27,7 @@ final class BookingWriter
         private readonly PersonDirectory $persons,
         private readonly PersonRegistry $registry,
         private readonly ConsentLedger $consents,
+        private readonly BookingDirectory $bookings,
     ) {}
 
     /**
@@ -55,7 +56,7 @@ final class BookingWriter
             if ($trip === null) {
                 return ['status' => 'unknown_trip'];
             }
-            $booked = Booking::query()->where('trip_id', $tripId)->where('status', '!=', BookingStatus::Cancelled->value)->count();
+            $booked = $this->bookings->activeCounts([$tripId])[$tripId] ?? 0;
             $full = $trip['fully_booked'] || ($trip['capacity'] !== null && $booked >= $trip['capacity']);
             if ($refuseExisting) {
                 // On a full trip only a booking of the last hour counts (a double click by whoever took the last seat):
@@ -73,7 +74,7 @@ final class BookingWriter
                 return ['status' => 'full'];
             }
 
-            $person = $this->registry->register($plain, $blocks);
+            $person = $this->registry->register($plain, $blocks, dropGuardian: ! $byGuardian);
             $booking = new Booking([
                 'reference' => $this->newReference(),
                 'trip_id' => $tripId,

@@ -7,6 +7,7 @@ use App\Domains\Persons\ListPersonsController;
 use App\Domains\Persons\MarkNotDuplicateController;
 use App\Domains\Persons\MergePersonsController;
 use App\Domains\Persons\PersonBlock;
+use App\Domains\Persons\RecordConsentController;
 use App\Domains\Persons\RevealPersonBlockController;
 use App\Domains\Persons\ShowMergeController;
 use App\Domains\Persons\ShowPersonController;
@@ -30,6 +31,7 @@ Route::middleware(['auth:sanctum', 'can:deelnemers', EnsureGlobalPermission::cla
             Route::patch('/{person}', UpdatePersonController::class)->whereUuid('person')->name('update');
             Route::put('/{person}/blokken/{block}', UpdatePersonBlockController::class)
                 ->whereUuid('person')->where('block', PersonBlock::slugPattern())->name('block');
+            Route::post('/{person}/toestemmingen', RecordConsentController::class)->whereUuid('person')->name('consent');
             Route::post('/{person}/toestemmingen/{consent}/intrekken', WithdrawConsentController::class)
                 ->whereUuid(['person', 'consent'])->name('withdraw');
             Route::get('/{person}/samenvoegen', ShowMergeController::class)->whereUuid('person')->name('merge.show');

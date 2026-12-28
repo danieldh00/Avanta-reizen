@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLabels;
 use App\Domains\Persons\InspectionSheets;
 use App\Domains\Persons\OngoingBookings;
 use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonBookings;
 use App\Domains\Persons\PersonErased;
 use App\Domains\Persons\PersonsMerged;
 use App\Support\PublicForms\VisitorAddress;
@@ -22,7 +23,7 @@ use Illuminate\Support\ServiceProvider;
 class BookingsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
-    public array $bindings = [OngoingBookings::class => BookingsUntilTripEnd::class];
+    public array $bindings = [OngoingBookings::class => BookingsUntilTripEnd::class, PersonBookings::class => BookingsOfPersons::class];
 
     public function boot(): void
     {

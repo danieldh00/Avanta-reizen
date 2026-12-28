@@ -5,7 +5,12 @@ namespace App\Domains\Payments;
 use App\Domains\Audit\AuditLabels;
 use App\Domains\Bookings\BookingConfirmed;
 use App\Domains\Dashboard\DashboardTiles;
+use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Identity\Permission;
+use App\Domains\Persons\InspectionSheets;
+use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonErased;
+use App\Domains\Retention\RetentionRules;
 use App\Domains\Settings\SettingsRegistry;
 use App\Support\Http\LimitKey;
 use App\Support\PublicForms\VisitorAddress;
@@ -28,12 +33,19 @@ class PaymentsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([RemindPaymentsCommand::class]);
         }
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ExpiredBookingsRule::class)));
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(UnpaidCancelledBookingsRule::class)));
+        $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
+            ->register('Betalingen', fn (Person $person): array => $this->app->make(PaymentInspectionSheet::class)->rows($person)));
+        Event::listen(PersonErased::class, ClearPaymentNotesOnErase::class);
         // Every morning; the command itself does nothing while Betaalherinneringen is switched off.
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule
             ->command(RemindPaymentsCommand::class)
             ->dailyAt('08:00')
             ->timezone('Europe/Amsterdam')
-            ->withoutOverlapping());
+            ->withoutOverlapping(120));
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Betalen', 35, fn (): array => $this->app->make(PaymentsGoLiveChecks::class)()));
         RateLimiter::for('payments', fn (Request $request): Limit => Limit::perMinute(120)->by($this->userKey($request)));
         // A reminder sends a mail: at most twenty per ten minutes per user.
         RateLimiter::for('payments-remind', fn (Request $request): Limit => Limit::perMinutes(10, 20)->by($this->userKey($request)));

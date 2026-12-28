@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ConsentKind $kind
  * @property string $given_by deelnemer or ouder_voogd
  * @property string $text_version
+ * @property string $given_via how it reached office (telefoon, e-mail, schriftelijk, gesprek), '' = the booking form
  * @property CarbonImmutable $given_at
  * @property CarbonImmutable|null $withdrawn_at
  */
@@ -27,7 +28,7 @@ class Consent extends Model
     public $timestamps = false;
 
     /** @var list<string> */
-    protected $fillable = ['kind', 'given_by', 'text_version', 'booking_id', 'given_at'];
+    protected $fillable = ['kind', 'given_by', 'text_version', 'booking_id', 'given_at', 'given_via'];
 
     /**
      * @return array<string, string>

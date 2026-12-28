@@ -10,6 +10,7 @@
       "categories": ["identiteit", "gezondheid"]
     }
   ],
+  "earlier": false,
   "limited": false,
   "window": null,
   "categories": [{ "slug": "identiteit", "label": "Identiteitsgegevens" }]

@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditEntry;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Retention\ExpiredAccountLinksRule;
+use App\Domains\Retention\RetentionPartlyFailed;
 use App\Domains\Retention\RetentionRule;
 use App\Domains\Retention\RetentionRules;
 use App\Domains\Retention\RetentionRun;
@@ -31,6 +32,10 @@ use Tests\TestCase;
 class RetentionTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** The rules for persons, bookings and traveller accounts (PersonalDataRetentionTest): nothing to do here. */
+    private const PERSONAL_RULES = ['persons_special' => 0, 'persons_inactive' => 0, 'persons_erased' => 0, 'bookings_expired' => 0,
+        'bookings_cancelled' => 0, 'traveller_accounts' => 0];
 
     private const SPA_ORIGIN = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'];
 
@@ -66,7 +71,7 @@ class RetentionTest extends TestCase
 
         $run = $this->app->make(RetentionRunner::class)->run(RetentionRun::TRIGGER_SCHEDULE);
 
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $run->counts);
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0] + self::PERSONAL_RULES, $run->counts);
         $this->assertFalse($run->failed);
         $this->assertNotNull($run->finished_at);
         $this->assertSame(['sessie-1'], DB::table('sessions')->pluck('id')->all());
@@ -79,7 +84,7 @@ class RetentionTest extends TestCase
     {
         $this->seedExpiredAndCurrent();
         $preview = collect($this->app->make(RetentionRunner::class)->preview())->pluck('count', 'key')->all();
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $preview);
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0] + self::PERSONAL_RULES, $preview);
     }
 
     public function test_a_failing_rule_marks_the_round_and_the_others_still_run(): void
@@ -117,6 +122,41 @@ class RetentionTest extends TestCase
         $this->assertTrue($run->failed);
         $this->assertSame(1, $run->counts['failed_jobs']);
         $this->assertArrayNotHasKey('kapot', $run->counts);
+    }
+
+    public function test_a_partly_failed_rule_keeps_its_count_and_marks_the_round(): void
+    {
+        $this->app->make(RetentionRules::class)->add(new class implements RetentionRule
+        {
+            public function key(): string
+            {
+                return 'deels';
+            }
+
+            public function label(): string
+            {
+                return 'Deels';
+            }
+
+            public function count(CarbonImmutable $now): int
+            {
+                return 4;
+            }
+
+            public function purge(CarbonImmutable $now): int
+            {
+                throw new RetentionPartlyFailed(3, 1);
+            }
+
+            public function alwaysRuns(): bool
+            {
+                return false;
+            }
+        });
+
+        $run = $this->app->make(RetentionRunner::class)->run(RetentionRun::TRIGGER_SCHEDULE);
+        $this->assertTrue($run->failed);
+        $this->assertSame(3, $run->counts['deels']);
     }
 
     public function test_a_rule_key_is_registered_once(): void
@@ -235,6 +275,7 @@ class RetentionTest extends TestCase
         $entry = AuditEntry::query()->where('action', 'retention.run')->sole();
         $this->assertSame(['total' => 4, 'failed' => false], $entry->metadata);
         $this->assertSame($run->id, $entry->subject_id);
+        $this->assertSame($run->id, AuditEntry::query()->where('action', 'retention.started')->sole()->subject_id);
 
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/bewaartermijnen')
             ->assertJsonCount(1, 'runs')

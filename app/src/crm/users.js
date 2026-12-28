@@ -42,6 +42,7 @@ const ACTION_LABELS = {
   inloggen: 'Ingelogd',
   'inloggen.mislukt': 'Inloggen mislukt',
   'inloggen.geblokkeerd': 'Inloggen geweigerd (te veel pogingen vanaf deze IP-reeks)',
+  'inloggen.geweigerd': 'Uitgelogd: geen actieve beheerder in het nieuwe CRM',
   'inloggen.inactief': 'Inloggen geweigerd (account uitgeschakeld)',
   'inloggen.wachtwoord': 'Wachtwoord goed, wacht op tweede stap',
   'inloggen.code-mislukt': 'Inloggen: verkeerde code (tweede stap)',

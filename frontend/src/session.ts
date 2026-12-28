@@ -33,17 +33,25 @@ let loaded = false;
  */
 export async function ensureSession(): Promise<SessionUser | null> {
   if (loaded) return user.value;
-  try {
-    user.value = await api.request(SESSION_PATH, {
-      schema: sessionUserSchema,
-      handleUnauthorized: false,
-    });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-    user.value = null;
-  }
+  user.value = await readSession();
   loaded = true;
   return user.value;
+}
+
+/** Who is logged in according to the server, without changing the user this tab works with; null when nobody is. */
+export async function readSession(): Promise<SessionUser | null> {
+  try {
+    return await api.request(SESSION_PATH, { schema: sessionUserSchema, handleUnauthorized: false });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+/** Load the user again after logging in on top of an open screen: the screen stays, so the user is never null between. */
+export async function refreshSession(): Promise<void> {
+  user.value = await api.request(SESSION_PATH, { schema: sessionUserSchema, handleUnauthorized: false });
+  loaded = true;
 }
 
 /** Forget the user (after logout or a 401), so the next private route checks again. */

@@ -32,16 +32,18 @@ const { createCmsModuleRoutes } = require('../cms');
 const { createContactModuleRoutes } = require('../contact');
 const { createInfobriefModuleRoutes } = require('../infobrief');
 const { createMenuCounters } = require('./menu-counters');
+const { createAdminCheck, activeAdminsOnly, movedPathsClosed } = require('./new-stack-access');
 const { createBeheerRoutes } = require('../beheer/routes');
 
 /**
  * Bouwt de CRM-router.
  * @param {{db: AvantaDb, masterKey: Buffer, vault?: any, settings: any, passwordCheck?: any, mailer?: any, wanIp?: any, notifications?: any, captcha?: any, backups?: any, drive?: any, restoreTests?: any, systemUpdate?: any, hostTasks?: any, appLog?: any, monitor?: any, auditExportMax?: number, setupCode?: string, secureCookies?: boolean, now?: () => number,
  *   redirects?: any, retention?: any, paymentReminders?: any, onlinePayments?: any, infobriefSender?: any,
- *   mediaLibrary?: any, menus?: any, listHeaders?: any, mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number}} options
+ *   publicSite?: any, mediaLibrary?: any, menus?: any, listHeaders?: any, mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number}} options
  *   Database, hoofdsleutel, de instellingen (`beheer/settings.js`), de wachtwoordcontrole (`security/password-check.js`,
  *   anders een nieuwe), de mailer en WAN-IP-opzoeker (`mail/`), de captcha, de diensten van de modules (doorverwijzingen, opschoning, betalingen, infobrieven,
- *   fotobibliotheek, menu's, koppen van lijstpagina's) met hun grenzen, de installatiecode voor de eerste beheerder (zonder code geen installatie), of de cookie
+ *   fotobibliotheek, menu's, koppen van lijstpagina's) met hun grenzen, de bron van de nieuwe stack (`publicSite`: dan
+ *   blijven alleen inloggen en Beheer open, `crm/new-stack-access.js`), de installatiecode voor de eerste beheerder (zonder code geen installatie), of de cookie
  *   `Secure` krijgt en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router, te koppelen op `/app`.
  */
@@ -64,6 +66,7 @@ function createCrmRouter(options) {
     }
     return next();
   });
+  if (options.publicSite) router.use(movedPathsClosed);
   // Beheer heeft formulieren met meer en langere velden (bijv. robots.txt-regels); de rest blijft klein.
   const smallForms = express.urlencoded({ extended: false, limit: '16kb', parameterLimit: 20 });
   const beheerForms = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 100 });
@@ -88,15 +91,20 @@ function createCrmRouter(options) {
     return smallForms(req, res, next);
   });
   router.use(auth.loadSession);
+  if (options.publicSite) {
+    router.use(activeAdminsOnly(auth, createAdminCheck({ isActiveAdmin: options.publicSite.isActiveAdmin, appLog: options.appLog, now: options.now })));
+  }
+  // Waar iemand na het inloggen komt: met de nieuwe stack is het overzicht van dit CRM er niet meer.
+  const homePath = options.publicSite ? '/app/beheer/' : '/app/';
   // Tellers naast menu-items (nieuwe berichten), alleen voor pagina's en met het recht (`crm/menu-counters.js`).
   router.use(createMenuCounters({ db }));
 
   // Toegang en overzicht.
-  router.use(createLoginRoutes({ db, auth, twoFactor, passwordCheck, setupCode: options.setupCode, now: options.now }));
+  router.use(createLoginRoutes({ db, auth, twoFactor, passwordCheck, setupCode: options.setupCode, homePath, now: options.now }));
   router.use(createWhatsNewRoutes({ auth }));
   router.use(createDashboardRoutes({ db, auth, twoFactor, settings: options.settings, monitor: options.monitor, backups: options.backups, systemUpdate: options.systemUpdate, appLog: options.appLog, now: options.now }));
   router.use(createSearchRoutes({ db, auth }));
-  router.use(createTwoFactorRoutes({ db, auth, twoFactor, now: options.now }));
+  router.use(createTwoFactorRoutes({ db, auth, twoFactor, homePath, now: options.now }));
   router.use(createUserRoutes({ db, auth, twoFactor, passwordCheck }));
   router.use(createAuditRoutes({ db, auth, now: options.now, exportMax: options.auditExportMax }));
   // De modules met een eigen ingang: elk koppelt zijn eigen routes (`<module>/index.js`). Elke module heeft eigen

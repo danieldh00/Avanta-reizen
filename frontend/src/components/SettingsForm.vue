@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import type { SettingField, SettingValue } from '@/api/settings';
 import ActionBar from './ActionBar.vue';
 import AppButton from './AppButton.vue';
@@ -56,7 +57,8 @@ const helpFor = (field: SettingField): string | undefined => {
   return field.help || undefined;
 };
 
-function submit(): void {
+/** The changed fields and the secrets to remove. A new value for a secret wins from "Wissen". */
+function changes(): { values: Record<string, SettingValue>; clear: string[] } {
   const values: Record<string, SettingValue> = {};
   for (const entry of entries.value) {
     const { key, type, value } = entry.field;
@@ -71,10 +73,20 @@ function submit(): void {
       values[key] = entry.text;
     }
   }
-  const toClear = entries.value
-    .filter((entry) => entry.field.type === 'secret' && entry.clear)
+  const clear = entries.value
+    .filter((entry) => entry.field.type === 'secret' && entry.clear && entry.text === '')
     .map((entry) => entry.field.key);
-  emit('save', values, toClear);
+  return { values, clear };
+}
+
+useUnsavedChanges(() => {
+  const { values, clear } = changes();
+  return Object.keys(values).length + clear.length > 0;
+});
+
+function submit(): void {
+  const { values, clear } = changes();
+  emit('save', values, clear);
 }
 </script>
 
@@ -117,7 +129,11 @@ function submit(): void {
             :help="helpFor(entry.field)"
             :error="errorFor(entry.field.key)"
           />
-          <CheckboxInput v-if="entry.field.is_set" v-model="entry.clear" :label="`${entry.field.label} wissen`" />
+          <CheckboxInput
+            v-if="entry.field.is_set && entry.text === ''"
+            v-model="entry.clear"
+            :label="`${entry.field.label} wissen`"
+          />
         </template>
         <TextInput
           v-else

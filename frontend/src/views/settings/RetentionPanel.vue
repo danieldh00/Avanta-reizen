@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getRetention, runRetention, type RetentionOverview, type RetentionRun } from '@/api/retention';
 import {
   AppButton,
@@ -20,6 +20,9 @@ import { useSubmit } from '@/composables/useSubmit';
 const overview = ref<RetentionOverview | null>(null);
 const loadError = ref<unknown>(null);
 const confirming = ref(false);
+// The round just run by hand: only set once the fresh preview is loaded, so the notice never uses old counts.
+const finished = ref<RetentionRun | null>(null);
+const remaining = computed(() => (overview.value?.rules ?? []).reduce((total, rule) => total + rule.count, 0));
 
 const runColumns: DataColumn<RetentionRun>[] = [
   { key: 'started_at', label: 'Ronde', value: (run) => formatDateTime(run.started_at) },
@@ -41,10 +44,22 @@ onMounted(load);
 
 const run = useSubmit(async () => {
   confirming.value = false;
+  finished.value = null;
   const result = await runRetention();
-  showToast(`Opgeschoond: ${String(result.total)} records`);
   await load();
+  // A round by hand stops after a while; the fresh preview tells whether something is left.
+  if (loadError.value === null) finished.value = result;
+  showToast(`Opgeschoond: ${String(result.total)} records`);
 });
+
+/** Asks with the count of this moment: the settings or the records may have changed since the panel opened. */
+const ask = useSubmit(async () => {
+  const fresh = await getRetention();
+  finished.value = null; // How an earlier round ended says nothing about these new counts.
+  overview.value = fresh;
+  confirming.value = true;
+});
+const error = computed(() => ask.error.value ?? run.error.value);
 
 const details = (round: RetentionRun): string =>
   round.counts
@@ -70,9 +85,17 @@ const details = (round: RetentionRun): string =>
           <strong>{{ rule.count }}</strong>
         </li>
       </ul>
-      <NoticeMessage v-if="run.error.value" tone="error">{{ run.error.value }}</NoticeMessage>
+      <NoticeMessage v-if="finished?.failed" tone="error">
+        Een deel van de ronde is niet gelukt. Kijk in het logboek welk onderdeel dat is.
+      </NoticeMessage>
+      <NoticeMessage v-else-if="finished && remaining > 0" tone="warning">
+        Nog niet alles is opgeschoond (nog open: {{ remaining }}). Start de ronde nog een keer.
+      </NoticeMessage>
+      <NoticeMessage v-if="error" tone="error">{{ error }}</NoticeMessage>
       <div>
-        <AppButton variant="outline" :busy="run.busy.value" @click="confirming = true">Nu opschonen</AppButton>
+        <AppButton variant="outline" :busy="ask.busy.value || run.busy.value" @click="ask.submit"
+          >Nu opschonen</AppButton
+        >
       </div>
       <DataList
         :columns="runColumns"
@@ -105,7 +128,8 @@ const details = (round: RetentionRun): string =>
       @confirm="run.submit"
       @cancel="confirming = false"
     >
-      Alles wat over de bewaartermijn is, wordt nu gewist of geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
+      Deze ronde ruimt {{ remaining }} records op. Alles wat over de bewaartermijn is, wordt nu gewist of
+      geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
   </section>
 </template>

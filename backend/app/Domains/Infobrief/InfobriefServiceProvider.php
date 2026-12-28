@@ -31,7 +31,7 @@ class InfobriefServiceProvider extends ServiceProvider
             $this->commands([SweepInfobriefCommand::class]);
         }
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command(SweepInfobriefCommand::class)
-            ->everyFiveMinutes()->withoutOverlapping());
+            ->everyFiveMinutes()->withoutOverlapping(10));
         RateLimiter::for('infobrief', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));
         RateLimiter::for('infobrief-mail', fn (Request $request): Limit => Limit::perMinutes(10, 10)->by($this->key($request)));
         RateLimiter::for('infobrief-export', fn (Request $request): Limit => Limit::perMinutes(10, 30)->by($this->key($request)));

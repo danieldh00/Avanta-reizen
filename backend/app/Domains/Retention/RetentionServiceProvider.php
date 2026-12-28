@@ -18,6 +18,7 @@ class RetentionServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(RoundBudget::class);
         $this->app->singleton(RetentionRules::class, fn (): RetentionRules => (new RetentionRules)
             ->add(new ExpiredSessionsRule)
             ->add(new ExpiredAccountLinksRule)
@@ -34,9 +35,9 @@ class RetentionServiceProvider extends ServiceProvider
             ->command(RunRetentionCommand::class, ['--if-enabled'])
             ->dailyAt('03:15')
             ->timezone('Europe/Amsterdam')
-            ->withoutOverlapping());
+            ->withoutOverlapping(120));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
-            ->actions(['retention.run' => 'Nu opgeschoond (bewaartermijnen)'])
+            ->actions(['retention.started' => 'Opschonen gestart (bewaartermijnen)', 'retention.run' => 'Nu opgeschoond (bewaartermijnen)'])
             ->subject(RetentionRun::class, 'Opschoonronde'));
 
         RateLimiter::for('retention', fn (Request $request): Limit => Limit::perMinute(60)->by($this->key($request)));

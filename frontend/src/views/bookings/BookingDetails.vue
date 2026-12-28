@@ -2,11 +2,17 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Booking } from '@/api/bookings';
+import { canEverywhere } from '@/permissions';
+import { useSession } from '@/session';
 import { formatDate, formatDateTime, formatEuro, StatusBadge } from '@/components';
 
 // The facts of a booking (read only): participant, trip, how it came in, the answers on the form and the costs. Name,
 // address and special data stay with the participant; the link opens them in Deelnemers.
 const { booking } = defineProps<{ booking: Booking }>();
+
+// A tour leader sees the name; the participants themselves are in Deelnemerslijsten.
+const { user } = useSession();
+const opensPersons = computed(() => canEverywhere(user.value, 'deelnemers'));
 
 const PAYMENT: Record<string, string> = { aanbetaling: 'Aanbetaling', totaal: 'Totaalbedrag in één keer' };
 
@@ -25,10 +31,10 @@ const driver = computed(() => {
     <dl class="booking-facts">
       <dt>Deelnemer</dt>
       <dd>
-        <RouterLink v-if="booking.person" :to="`/app/deelnemers/${booking.person.id}`">{{
+        <RouterLink v-if="booking.person && opensPersons" :to="`/app/deelnemers/${booking.person.id}`">{{
           booking.person.name
         }}</RouterLink>
-        <span v-else>Onbekende deelnemer</span>
+        <span v-else>{{ booking.person?.name ?? 'Onbekende deelnemer' }}</span>
         <StatusBadge v-if="booking.person?.anonymized" tone="cancelled">Gewist</StatusBadge>
       </dd>
       <dt>Reis</dt>

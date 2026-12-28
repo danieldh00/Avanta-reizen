@@ -5,7 +5,7 @@ namespace App\Domains\Persons;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Anonymises a person (GDPR art. 17, and later the retention run): name, address, contact and every sealed block are
+ * Anonymises a person (GDPR art. 17 and the retention round): name, address, contact and every sealed block are
  * wiped, the match key can never match again, and duplicates no longer point here. The row and its consents stay as
  * proof of what was agreed; listeners of PersonErased wipe their own copies. Runs in its caller's transaction, with
  * the person locked.
@@ -15,7 +15,10 @@ final class PersonErasure
     /** The last name of an anonymised person (the same as in the old CRM). */
     public const ANONYMISED_NAME = '(verwijderd)';
 
-    public function erase(Person $person): void
+    /**
+     * @param  bool  $onRequest  false for the retention round: a traveller account that is still used then stays
+     */
+    public function erase(Person $person, bool $onRequest = true): void
     {
         $formerEmail = $person->email;
         $wiped = array_fill_keys(Person::PLAIN_FIELDS, '');
@@ -31,6 +34,6 @@ final class PersonErasure
             'updated_at' => now(),
         ]);
         Person::query()->where('duplicate_of', $person->id)->update(['duplicate_of' => null]);
-        PersonErased::dispatch($person->id, $formerEmail);
+        PersonErased::dispatch($person->id, $formerEmail, $onRequest);
     }
 }

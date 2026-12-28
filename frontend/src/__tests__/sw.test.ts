@@ -7,7 +7,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The service worker itself (public/sw.js), run in a sandbox with fake caches, fetch and listeners.
 const SOURCE = readFileSync(join(import.meta.dirname, '../../public/sw.js'), 'utf8');
 const ORIGIN = 'https://crm.example.test';
-const SHELL = '<!doctype html><html><head><meta name="avanta-spa" content="1" /></head></html>';
+const shellOf = (release: string): string =>
+  `<!doctype html><html><head><meta name="avanta-spa" content="1" /><link rel="stylesheet" href="/spa-assets/${release}.css" /><script type="module" src="/spa-assets/${release}.js"></script></head></html>`;
+const SHELL = shellOf('a');
+const HEADERS = {
+  'Content-Type': 'text/html',
+  'Content-Encoding': 'gzip',
+  'Content-Security-Policy': "default-src 'self'",
+  'X-Frame-Options': 'DENY',
+};
 
 type Listener = (event: unknown) => void;
 
@@ -47,7 +55,20 @@ function loadWorker(fetchImpl: (input: Request | string) => Promise<Response>) {
     skipWaiting: vi.fn(),
     clients: { claim: vi.fn(() => Promise.resolve()) },
   };
-  runInNewContext(SOURCE, { self, caches, fetch: fetchMock, Response, Request, URL, Set, JSON, Promise, Math });
+  runInNewContext(SOURCE, {
+    self,
+    caches,
+    fetch: fetchMock,
+    Response,
+    Request,
+    Headers,
+    URL,
+    Set,
+    JSON,
+    Promise,
+    Math,
+    setTimeout,
+  });
 
   /** Dispatch an event and wait for everything it hands to waitUntil/respondWith. */
   async function dispatch(type: string, event: Record<string, unknown>) {
@@ -78,7 +99,9 @@ describe('service worker (public/sw.js)', () => {
     worker = loadWorker((input) => {
       const path = new URL(typeof input === 'string' ? input : input.url, ORIGIN).pathname;
       if (path.startsWith('/spa-assets/')) return Promise.resolve(new Response('asset'));
-      return Promise.resolve(new Response(path.startsWith('/app') ? SHELL : '<html>bestaande app</html>'));
+      return Promise.resolve(
+        new Response(path.startsWith('/app') ? SHELL : '<html>bestaande app</html>', { headers: HEADERS }),
+      );
     });
   });
 
@@ -87,7 +110,7 @@ describe('service worker (public/sw.js)', () => {
     await worker.dispatch('message', { data: { type: 'refresh-shell' }, ports: [port] });
 
     expect(worker.fetchMock).toHaveBeenCalledWith('/app', { credentials: 'same-origin', cache: 'no-store' });
-    expect(await (await worker.stores.get('avanta-shell-v1')?.match('/__avanta-shell'))?.text()).toBe(SHELL);
+    expect(await (await worker.stores.get('avanta-shell-v2')?.match('/__avanta-shell'))?.text()).toBe(SHELL);
     expect(port.postMessage).toHaveBeenCalledWith('done');
   });
 
@@ -99,13 +122,63 @@ describe('service worker (public/sw.js)', () => {
     expect(port.postMessage).toHaveBeenCalledWith('done');
   });
 
-  it('answers only paths where the SPA was loaded from the stored shell, and leaves the rest alone', async () => {
+  it('answers a known path from the network and leaves the rest alone', async () => {
     await worker.dispatch('message', { data: { type: 'spa-path', path: '/app/deelnemers/' } });
+    worker.fetchMock.mockImplementation((input) =>
+      Promise.resolve(new Response(typeof input === 'string' ? 'asset' : shellOf('b'))),
+    );
 
     const known = await worker.dispatch('fetch', { request: navigation('/app/deelnemers/') });
-    expect(await known?.text()).toBe(SHELL);
+    expect(await known?.text()).toBe(shellOf('b'));
     expect(await worker.dispatch('fetch', { request: navigation('/app/berichten/') })).toBeUndefined();
     expect(await worker.dispatch('fetch', { request: navigation('/app/deelnemers/?zoek=jan') })).toBeUndefined();
+  });
+
+  it('opens from the stored shell, with the headers of the server, when the network fails or gives an error', async () => {
+    await worker.dispatch('message', { data: { type: 'spa-path', path: '/app' } });
+    for (const answer of [
+      () => Promise.reject(new TypeError('offline')),
+      () => Promise.resolve(new Response('Bad gateway', { status: 502 })),
+    ]) {
+      worker.fetchMock.mockImplementation(answer);
+      const page = await worker.dispatch('fetch', { request: navigation('/app') });
+      expect(await page?.text()).toBe(SHELL);
+      expect(page?.headers.get('Content-Security-Policy')).toBe("default-src 'self'");
+      expect(page?.headers.get('X-Frame-Options')).toBe('DENY');
+      expect(page?.headers.has('Content-Encoding')).toBe(false);
+    }
+  });
+
+  it('opens from the stored shell when the network is slow', async () => {
+    await worker.dispatch('message', { data: { type: 'spa-path', path: '/app' } });
+    vi.useFakeTimers();
+    try {
+      let answer: (response: Response) => void = () => undefined;
+      worker.fetchMock.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      const page = worker.dispatch('fetch', { request: navigation('/app') });
+      await vi.advanceTimersByTimeAsync(4000);
+      answer(new Response(SHELL));
+      expect(await (await page)?.text()).toBe(SHELL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stores a shell only together with the files it starts with', async () => {
+    await worker.dispatch('message', { data: { type: 'spa-path', path: '/app' } });
+    const assets = () => [...(worker.stores.get('avanta-assets-v2')?.entries.keys() ?? [])];
+    expect(assets()).toEqual(['/spa-assets/a.css', '/spa-assets/a.js']);
+
+    // Release b, of which one file is already gone again: release a stays the stored shell.
+    worker.fetchMock.mockImplementation((input) =>
+      Promise.resolve(
+        typeof input !== 'string'
+          ? new Response(shellOf('b'))
+          : new Response('', { status: input.endsWith('.js') ? 404 : 200 }),
+      ),
+    );
+    await worker.dispatch('fetch', { request: navigation('/app') });
+    expect(await (await worker.stores.get('avanta-shell-v2')?.match('/__avanta-shell'))?.text()).toBe(SHELL);
   });
 
   it('forgets a path that is no longer the SPA', async () => {
@@ -123,7 +196,7 @@ describe('service worker (public/sw.js)', () => {
 
     expect(await worker.dispatch('fetch', { request: api })).toBeUndefined();
     expect(await worker.dispatch('fetch', { request: post })).toBeUndefined();
-    expect(worker.stores.get('avanta-assets-v1')?.entries.size ?? 0).toBe(0);
+    expect(worker.stores.get('avanta-assets-v2')?.entries.size ?? 0).toBe(0);
   });
 
   it('keeps build files after the first download', async () => {

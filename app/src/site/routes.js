@@ -19,6 +19,7 @@ const { createListHeaders } = require('../cms/list-headers');
 const { isoDate, toDate, tripPath, categoryPath, guidePath, postPath } = require('./format');
 const seo = require('./seo');
 const { queryText } = require('../shared/text');
+const { addPreviewRoute } = require('./preview-routes');
 const { sendRedirect } = require('./redirects');
 
 /** Hoe lang de sitemap uit het geheugen komt voordat hij opnieuw wordt opgebouwd (milliseconden). */
@@ -323,6 +324,8 @@ function createSiteRouter(options) {
   const allowVideos = (res) => {
     res.set('Content-Security-Policy', addCspSources(res.get('Content-Security-Policy'), { 'frame-src': [YOUTUBE_ORIGIN] }));
   };
+
+  addPreviewRoute(router, { content, asyncRoute, allowVideos });
 
   router.get('/blog/', asyncRoute(async (_req, res) => {
     const archive = listHeaders.get('blog');

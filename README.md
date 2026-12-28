@@ -291,8 +291,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
     (smal 850 px, normaal 1280 px, volle breedte), uitlijning en ruimte boven/onder. Bij de migratie is de tekst van elke
     bestaande pagina één tekstblok geworden; de site ziet er daardoor hetzelfde uit. Elke wijziging (gegevens,
     kopfoto, blok toevoegen, wijzigen, verplaatsen, kopiëren, verwijderen) komt eerst in een **concept**
-    (`pages.draft`); *Voorbeeld* toont het concept in de opmaak van de site (alleen voor ingelogde gebruikers met het
-    recht), *Publiceren* zet het op de site en bewaart een **versie** (`page_revisions`; bij de eerste publicatie ook de
+    (`pages.draft`); *Voorbeeld* toont het concept in de opmaak van de site (in de nieuwe stack op een
+    tijdelijk adres `/voorbeeld/<token>/` van een half uur, in de oude app achter de inlog), *Publiceren* zet het op de site en bewaart een **versie** (`page_revisions`; bij de eerste publicatie ook de
     stand uit de import als versie 1). Een versie kun je terugzetten als concept; een concept kun je weggooien. Een
     formulier van een oudere stand (ander tabblad, collega) geeft 409 in plaats van te overschrijven. Gebruikte foto's
     worden vergrendeld en staan bij *gebruikt in*; bij publiceren wordt opnieuw gecontroleerd dat ze bestaan. Een
@@ -560,6 +560,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
   naast de hoofdzijbalk een tweede, lichte zijbalk met *Terug naar het CRM*, het zoekveld en de onderdelen per
   onderwerp (Gebruikers, Systeem, Organisatie, E-mail, CRM, Toegang en beveiliging, Back-ups en herstel,
   Vindbaarheid). Tot 800 px klapt die samen tot een knop met het huidige onderdeel boven de inhoud.
+- **Naast het nieuwe CRM** (`PUBLIC_API_URL` ingesteld) blijven van dit CRM alleen inloggen en `/app/beheer/` open, en
+  alleen voor wie in het nieuwe CRM een actieve beheerder is (`crm/new-stack-access.js`).
 - **Beheer** op `/app/beheer/` (alleen de rol beheerder, recht `systeem`): groepen en secties
   in de tweede zijbalk van Beheer, het zoekveld filtert die, een systeemoverzicht (versie, Node.js, PostgreSQL, laatste migratie, looptijd en de bron van elke
   instelling) en instellingenformulieren. Instellingen staan in de tabel `settings` (`app/src/beheer/settings.js`):
@@ -588,7 +590,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
     herinnering na `monitorRepeatHours`. De heartbeat-URL (`monitorHeartbeatUrl`) wordt aangeroepen zolang er geen
     ernstig incident open staat. Uitgaande verzoeken alleen via https naar openbare adressen
     (`app/src/security/safe-request.js`); URL's staan versleuteld en komen nooit in logboek of uitvoer. Met *Nu
-    controleren* en *Testmelding versturen*.
+    controleren* en *Testmelding versturen*. Draait de site op de API van het nieuwe CRM (`PUBLIC_API_URL`), dan roept
+    alleen de bewaking van het nieuwe CRM de heartbeat-URL aan; de meldingen van de oude bewaking gaan gewoon door.
   - *Systeem > Servertaken*: afvinklijst met taken voor de server (`app/src/system/host-tasks.js`) en het ene vaste
     commando voor de Proxmox-host dat alle openstaande taken uitvoert (`deploy/apps01/servertaken.sh`, op een vaste
     commit van `main`); de server vinkt gelukte taken zelf af, met de hand afvinken kan ook (auditlog). Met `schijf`

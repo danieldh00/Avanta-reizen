@@ -2,19 +2,15 @@
 
 namespace App\Domains\Monitoring;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
  * One alert of the monitoring per round: new, worsened, reminded and solved incidents. Own texts only, no personal
- * data. Through the queue like every mail.
+ * data. The only alert that does not go through the queue: it also reports that the queue stands still.
  */
-class MonitorAlertNotification extends Notification implements ShouldQueue
+class MonitorAlertNotification extends Notification
 {
-    use Queueable;
-
     /**
      * @param  list<string>  $lines
      */

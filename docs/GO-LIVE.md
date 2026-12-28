@@ -156,6 +156,8 @@ De bewaking in de app (Beheer > Systeem > Bewaking en meldingen) ziet niet dat d
   naar Daniël.
 - **Heartbeat** (dead man's switch): de URL van de externe dienst in `monitorHeartbeatUrl`; de app roept hem elke ronde
   aan, en blijft dat uit, dan meldt de dienst het.
+- Vanaf de overstap roept alleen het nieuwe CRM de heartbeat-URL aan (Beheer > Instellingen > Systeem > Bewaking); het
+  adres gaat mee. *Testmelding* in Beheer > Systeem probeert meldadres, webhook en heartbeat in één keer.
 - **Meldadres** (`monitorEmail`) en eventueel een webhook (`monitorWebhookUrl`) voor meldingen uit de app zelf.
 
 ## 8. Terugvalplan

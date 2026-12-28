@@ -12,6 +12,7 @@ use App\Domains\Infobrief\InfobriefNotification;
 use App\Domains\Infobrief\InfobriefRecipient;
 use App\Domains\Infobrief\InfobriefSender;
 use App\Domains\Infobrief\InfobriefStatus;
+use App\Domains\Infobrief\RecipientResolver;
 use App\Domains\Infobrief\RecipientRole;
 use App\Domains\Infobrief\RecipientStatus;
 use App\Domains\Infobrief\SendInfobriefMail;
@@ -132,6 +133,21 @@ class InfobriefTest extends BookingsTestCase
         $this->api($office, 'PATCH', '/api/infobrieven/'.$infobrief->id, ['include_new' => true, 'include_guardians' => false]);
         $this->api($office, 'GET', '/api/infobrieven/'.$infobrief->id)
             ->assertJsonPath('recipient_counts', ['total' => 2, 'participants' => 2, 'guardians' => 0, 'skipped' => 2]);
+    }
+
+    public function test_a_parent_gets_no_mail_when_the_participant_is_16_or_older_at_the_departure(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $blocks = fn (string $birth, string $email): array => [
+            PersonBlock::Identity->value => ['birth_date' => $birth],
+            PersonBlock::Guardian->value => ['guardian_name' => 'Ouder', 'guardian_email' => $email],
+        ];
+        $this->booking($trip, $this->person(['last_name' => 'Jong', 'email' => 'jong@example.com'], $blocks('2983-07-02', 'ouder1@example.com')), BookingStatus::Confirmed);
+        $older = $this->booking($trip, $this->person(['last_name' => 'Oud', 'email' => 'oud@example.com'], $blocks('2983-07-01', 'ouder2@example.com')), BookingStatus::Confirmed);
+
+        $this->api($this->office(), 'GET', '/api/infobrieven/'.$this->draft($trip)->id)->assertOk()
+            ->assertJsonPath('recipient_counts', ['total' => 3, 'participants' => 2, 'guardians' => 1, 'skipped' => 0]);
+        $this->assertNull(app(RecipientResolver::class)->addressFor($older->id, RecipientRole::Guardian));
     }
 
     public function test_sending_mails_everyone_once_in_the_background_and_fixes_the_draft(): void

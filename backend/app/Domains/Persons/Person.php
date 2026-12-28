@@ -3,7 +3,9 @@
 namespace App\Domains\Persons;
 
 use App\Support\Vault\SealedJson;
+use App\Support\Vault\VaultException;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, mixed>|null $guardian_data
  * @property string|null $duplicate_of
  * @property CarbonImmutable|null $anonymized_at
+ * @property CarbonImmutable|null $blocks_purged_at when the retention round wiped the blocks
  * @property CarbonImmutable $last_activity_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -46,6 +49,9 @@ class Person extends Model
         'gender', 'first_names', 'call_name', 'last_name', 'email', 'mobile', 'phone', 'street', 'postal_code', 'city',
         'occupation',
     ];
+
+    /** Below this age a parent or guardian gives the consent and is informed; from this age their data is not kept. */
+    public const GUARDIAN_AGE = 16;
 
     protected $table = 'persons';
 
@@ -66,6 +72,10 @@ class Person extends Model
             if (! $person->exists || $person->isDirty(['email', PersonBlock::Identity->value])) {
                 $person->match_key = app(PersonMatchKey::class)->for($person->email, $person->birthDate());
             }
+            // A block that changed is new data: the retention round looks at this person again.
+            if ($person->isDirty(array_map(fn (PersonBlock $block): string => $block->value, PersonBlock::cases()))) {
+                $person->blocks_purged_at = null;
+            }
         });
     }
 
@@ -76,6 +86,7 @@ class Person extends Model
     {
         $casts = [
             'anonymized_at' => 'immutable_datetime',
+            'blocks_purged_at' => 'immutable_datetime',
             'last_activity_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -139,6 +150,31 @@ class Person extends Model
     public function birthDate(): string
     {
         return $this->block(PersonBlock::Identity)['birth_date'] ?? '';
+    }
+
+    /**
+     * Whether the participant is under the guardian age on a day (Y-m-d). True as well when the birth date is unknown or
+     * cannot be opened: a parent is never left out by mistake.
+     */
+    public function needsGuardianOn(string $day): bool
+    {
+        try {
+            $birth = CarbonImmutable::createFromFormat('!Y-m-d', $this->birthDate());
+        } catch (VaultException|InvalidFormatException) {
+            return true;
+        }
+
+        return $birth === null || $birth->addYears(self::GUARDIAN_AGE)->format('Y-m-d') > $day;
+    }
+
+    /** Whether the birth date is known and the participant is under the guardian age on a day (Y-m-d). */
+    public function isKnownMinorOn(string $day): bool
+    {
+        try {
+            return $this->birthDate() !== '' && $this->needsGuardianOn($day);
+        } catch (VaultException) {
+            return false;
+        }
     }
 
     public function displayName(): string

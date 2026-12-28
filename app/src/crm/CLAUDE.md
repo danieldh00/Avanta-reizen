@@ -12,6 +12,7 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 - `audit-log.js` (auditlog lezen: filters, pagina's op id, regels en Excel-bestand voor de export) en `audit-routes.js` (`/app/auditlog/` met filters en `/app/auditlog/export.xlsx`)
 - `auth.js` (sessies, halve sessie tot de tweede stap, CSRF, `requireRight`, audit)
 - `export-accounts.js` (alleen lezen: gebruikers met wachtwoordhash en 2FA-geheim plus instellingen als JSON naar de standaarduitvoer, voor de overstap naar het nieuwe CRM; `docs/adr/0011`, nooit naar een bestand)
+- `new-stack-access.js` (met `PUBLIC_API_URL`: alleen inloggen en Beheer blijven open, en alleen voor wie in het nieuwe CRM een actieve beheerder is; een nieuw pad dat open moet blijven komt in `OPEN_PATHS`)
 - `two-factor.js` (2FA: opslag, codestap `/app/inloggen/code/`, scherm `/app/tweestaps/`)
 - `totp.js` (TOTP + herstelcodes)
 - `qr-code.js`

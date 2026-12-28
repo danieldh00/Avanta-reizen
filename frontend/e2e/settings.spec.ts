@@ -44,7 +44,12 @@ test('an administrator changes a setting and sees it saved', async ({ page }, te
   await expectNoHorizontalScroll(page);
 
   // The captcha section shows its status below the form (same login: the login limit is five per minute).
+  // The rejected postcode is still in the form, so leaving the section asks first.
   await page.getByRole('link', { name: 'Captcha op formulieren' }).click();
+  const unsaved = page.getByRole('dialog', { name: 'Wijzigingen niet opgeslagen' });
+  await expect(unsaved).toBeVisible();
+  await expectNoAxeViolations(page);
+  await unsaved.getByRole('button', { name: 'Niet opslaan' }).click();
   await expect(page.getByRole('heading', { name: 'Toegang en beveiliging: Captcha op formulieren' })).toBeVisible();
   await expect(page.getByText('De captcha is niet actief')).toBeVisible();
   await expect(page.getByText('Nog niets gecontroleerd')).toBeVisible();

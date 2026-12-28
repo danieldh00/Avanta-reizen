@@ -52,7 +52,7 @@ class DownloadParticipantListController
         foreach ($requested as $category) {
             array_push($blocks, ...$category->blocks());
         }
-        $persons = $reader->read(array_values(array_unique(array_column($rows, 'person_id'))), array_values(array_unique($blocks, SORT_REGULAR)));
+        $persons = $reader->read(array_values(array_unique(array_column($rows, 'person_id'))), array_values(array_unique($blocks, SORT_REGULAR)), $summary['departure_date']);
 
         $now = CarbonImmutable::now();
         $path = $workbook->write($summary, $rows, $persons, $requested, $viewer->name, $access->isScoped($viewer), $now);

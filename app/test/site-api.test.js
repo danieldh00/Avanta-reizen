@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { createPublicApiClient, PublicApiError, queryString } = require('../src/site/api/public-api-client');
 const { sitePhoto, photoUrl, galleryOf, resolveBlocks } = require('../src/site/api/api-photos');
 const { createApiContent } = require('../src/site/api/api-content');
+const { clarityAllowedOn, analyticsAllowedOn } = require('../src/site/analytics');
 const { createPublicSource, menuShape, tokenFromEnv, publicSourceFromEnv } = require('../src/site/api/public-source');
 const { imageAttributes, sizedImageUrl } = require('../src/media/formats');
 const { runWithContext } = require('../src/system/request-context');
@@ -456,6 +457,41 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
     assert.equal((await get('/app/bestaat-niet/')).status, 404);
     assert.equal((await get('/app/inloggen/')).status, 200);
     assert.equal(calls.length, before, 'geen aanroepen voor het CRM');
+  });
+
+  await testContext.test('het voorbeeld van een concept: met balk, nooit bewaard, geïndexeerd of gemeten', async () => {
+    const text = (html) => [{ id: 'b0123456789a', type: 'tekst', data: { html }, style: {} }];
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const page = { ...ANSWERS['/paginas?pad=%2Fcontact%2F'], path: '/over-ons/', title: 'Over ons (nieuw)', blocks: text('<p>Concepttekst</p>') };
+    const post = { slug: 'terug', title: 'Terug', intro: '', excerpt: '', post_date: null, seo_title: '', seo_description: '', terms: [], image: null, photos: {}, blocks: text('<p>Berichttekst</p>') };
+    const [pageToken, homeToken, postToken, goneToken] = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(43));
+    answers[`/voorbeeld/${pageToken}`] = { kind: 'page', concept: true, edit_path: `/app/paginas/${id}`, content: page };
+    answers[`/voorbeeld/${homeToken}`] = { kind: 'page', concept: false, edit_path: 'https://evil.example/', content: { ...page, path: '/' } };
+    answers[`/voorbeeld/${postToken}`] = { kind: 'post', concept: true, edit_path: `/app/blog/${id}`, content: post };
+
+    const shown = await get(`/voorbeeld/${pageToken}/`);
+    assert.equal(shown.status, 200);
+    assert.match(shown.text, /Voorbeeld van het concept, niet zichtbaar voor bezoekers/);
+    assert.match(shown.text, new RegExp(`href="/app/paginas/${id}"`));
+    assert.match(shown.text, /Concepttekst/);
+    assert.equal(shown.headers.get('cache-control'), 'no-store');
+    assert.equal(shown.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(shown.headers.get('x-robots-tag'), /noindex/);
+    answers[`/voorbeeld/${pageToken}`].content = { ...page, blocks: text('<p>Net opgeslagen</p>') };
+    assert.match((await get(`/voorbeeld/${pageToken}/`)).text, /Net opgeslagen/, 'niet uit het geheugen');
+
+    const home = await get(`/voorbeeld/${homeToken}/`);
+    assert.match(home.text, /Voorbeeld van de opgeslagen pagina/);
+    assert.match(home.text, /<body class="home"/);
+    assert.doesNotMatch(home.text, /evil\.example/, 'alleen een adres van het CRM zelf');
+    assert.match((await get(`/voorbeeld/${postToken}/`)).text, /<article class="content-main">[\s\S]*Berichttekst/);
+
+    recorded.length = 0;
+    const gone = await get(`/voorbeeld/${goneToken}/`);
+    assert.equal(gone.status, 404);
+    assert.match(gone.text, /Dit voorbeeld is verlopen/);
+    assert.deepEqual(recorded, [], 'een verlopen adres telt niet mee in de 404-lijst');
+    assert.equal(clarityAllowedOn(`/voorbeeld/${pageToken}/`) || analyticsAllowedOn(`/voorbeeld/${pageToken}/`), false);
   });
 
   await testContext.test('een onbekend adres telt in het nieuwe CRM, zonder ruis van scanners', async () => {

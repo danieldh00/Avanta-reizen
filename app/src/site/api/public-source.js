@@ -9,7 +9,7 @@
  * `AVANTA_SITE_TOKEN_FILE`); zonder `PUBLIC_API_URL` leest de site uit de eigen database.
  */
 const fs = require('node:fs');
-const { createPublicApiClient } = require('./public-api-client');
+const { createPublicApiClient, PublicApiError } = require('./public-api-client');
 const { createApiContent } = require('./api-content');
 const { createApiForms } = require('./api-forms');
 const { photoUrl } = require('./api-photos');
@@ -63,7 +63,7 @@ function settingsOf(values) {
 /**
  * Maakt de bron uit een client van de API.
  * @param {{client: ReturnType<typeof createPublicApiClient>, now?: () => number}} options Client van de API.
- * @returns {{content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, ready: () => Promise<void>, siteSettings: () => Promise<{get: (key: string) => any}>, knownSiteSettings: () => ({get: (key: string) => any}|null), recordNotFound: (visit: {path: string, referrerHost: string}) => void, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>, forms: ReturnType<typeof createApiForms>, captchaSiteKey: () => string}} De bron.
+ * @returns {{isActiveAdmin: (email: string) => Promise<boolean>, content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, ready: () => Promise<void>, siteSettings: () => Promise<{get: (key: string) => any}>, knownSiteSettings: () => ({get: (key: string) => any}|null), recordNotFound: (visit: {path: string, referrerHost: string}) => void, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>, forms: ReturnType<typeof createApiForms>, captchaSiteKey: () => string}} De bron.
  */
 function createPublicSource(options) {
   const { client } = options;
@@ -205,7 +205,19 @@ function createPublicSource(options) {
     return typeof key === 'string' ? key : '';
   };
 
-  return { content: createApiContent(client), menus, listHeaders, ready, siteSettings, knownSiteSettings, recordNotFound, redirectFor, forms: createApiForms(client), captchaSiteKey };
+  /**
+   * Of iemand in het nieuwe CRM een actieve beheerder is (`crm/new-stack-access.js`). Het adres gaat in de inhoud van
+   * het verzoek, nooit in de URL.
+   * @param {string} email E-mailadres.
+   * @returns {Promise<boolean>} Waar als het nieuwe CRM dat bevestigt.
+   */
+  const isActiveAdmin = async (email) => {
+    const answer = await client.post('/beheerder-actief', { email });
+    if (!answer || typeof answer.active !== 'boolean') throw new PublicApiError('De controle van de beheerder gaf geen bruikbaar antwoord.');
+    return answer.active;
+  };
+
+  return { isActiveAdmin, content: createApiContent(client), menus, listHeaders, ready, siteSettings, knownSiteSettings, recordNotFound, redirectFor, forms: createApiForms(client), captchaSiteKey };
 }
 
 /**

@@ -68,7 +68,6 @@ async function checkSecret(): Promise<void> {
 }
 
 onMounted(load);
-defineExpose({ reload: load });
 </script>
 
 <template>

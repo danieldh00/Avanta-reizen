@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Users\AcceptInviteController;
+use App\Domains\Users\ActiveAdminController;
 use App\Domains\Users\ChangeUserEmailController;
 use App\Domains\Users\UserController;
 use Illuminate\Support\Facades\Route;
@@ -25,3 +26,9 @@ Route::middleware(['auth:sanctum', 'can:gebruikers', 'throttle:users'])
 Route::post('/auth/uitnodiging', AcceptInviteController::class)
     ->middleware('throttle:invite-accept')
     ->name('users.accept-invite');
+
+// The existing app keeps a copied user list for its own Beheer (updates, backups). It asks here, with the shared site
+// token, whether someone still is an active administrator. A limit of its own: visitors of the site cannot use it up.
+Route::post('/public/beheerder-actief', ActiveAdminController::class)
+    ->middleware('throttle:active-admin')
+    ->name('users.active-admin');

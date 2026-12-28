@@ -1,7 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { effectScope, ref } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+import { ApiError } from '@/api/errors';
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import type { DomainNav } from '@/permissions';
 import CrmLayout from '../CrmLayout.vue';
 
@@ -138,6 +140,40 @@ describe('CrmLayout', () => {
 
     expect(session.clearSession).toHaveBeenCalled();
     expect(router.currentRoute.value.name).toBe('login');
+  });
+
+  it('treats an ended session as logged out', async () => {
+    session.user = ref(OFFICE);
+    logout.mockRejectedValueOnce(new ApiError(401, 'Je sessie is verlopen.'));
+    const { wrapper, router } = await mountLayout('/app');
+    await wrapper.get('.app-header__user-menu button').trigger('click');
+    await flushPromises();
+    expect(session.clearSession).toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('login');
+  });
+
+  it('asks before logging out with unsaved work', async () => {
+    session.user = ref(OFFICE);
+    const scope = effectScope();
+    scope.run(() => useUnsavedChanges(() => true));
+    const { wrapper, router } = await mountLayout('/app');
+    const signOut = wrapper.get('.app-header__user-menu button');
+    const answer = async (text: string) => {
+      await flushPromises();
+      await wrapper
+        .findAll('dialog[open] button')
+        .find((button) => button.text() === text)
+        ?.trigger('click');
+      await flushPromises();
+    };
+    await signOut.trigger('click');
+    await answer('Annuleren');
+    expect(logout).not.toHaveBeenCalled();
+    await signOut.trigger('click');
+    await answer('Niet opslaan');
+    expect(logout).toHaveBeenCalledOnce();
+    expect(router.currentRoute.value.name).toBe('login');
+    scope.stop();
   });
 
   it('shows an error when logging out fails', async () => {

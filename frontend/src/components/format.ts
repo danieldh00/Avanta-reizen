@@ -58,3 +58,6 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
   return dateTimeFormat.format(new Date(iso));
 }
+
+/** What DateInput gives for a date that is only partly filled in; no API accepts it as a date. */
+export const INCOMPLETE_DATE = 'onvolledig';

@@ -6,6 +6,6 @@ export const routes: RouteRecordRaw[] = [
     path: 'deelnemers/:id?',
     name: 'persons',
     component: () => import('./PersonsView.vue'),
-    meta: { permission: 'deelnemers', title: 'Deelnemers' },
+    meta: { permission: 'deelnemers', everywhere: true, title: 'Deelnemers' },
   },
 ];

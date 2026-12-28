@@ -13,6 +13,7 @@ import {
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import PersonPanel from './PersonPanel.vue';
 
 // Deelnemers (right `deelnemers`): search by name, e-mail address or city, a quick filter for possible duplicates,
@@ -59,7 +60,9 @@ async function load(): Promise<void> {
       duplicates: filter.value === 'dubbel',
       page: page.value,
     });
-    if (current === ticket) result.value = loaded;
+    if (current !== ticket) return;
+    result.value = loaded;
+    page.value = existingPage(page.value, loaded);
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
   } finally {

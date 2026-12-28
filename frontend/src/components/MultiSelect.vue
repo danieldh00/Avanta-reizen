@@ -37,6 +37,15 @@ const found = computed(() => {
 const matches = computed(() => found.value.slice(0, shown));
 const hidden = computed(() => found.value.length - matches.value.length);
 
+/** Enter in the search field chooses the first match that is not chosen yet; it never sends the form around it. */
+function chooseFirst(): void {
+  const first =
+    search.value.trim() === '' ? undefined : matches.value.find((option) => !chosen.value.has(option.value));
+  if (first === undefined || full.value) return;
+  toggle(first.value, true);
+  search.value = '';
+}
+
 /** Switch one value on or off. */
 function toggle(value: string, on: boolean): void {
   if (on && !chosen.value.has(value) && !full.value) model.value = [...model.value, value];
@@ -70,6 +79,7 @@ function toggle(value: string, on: boolean): void {
           :placeholder="placeholder ?? 'Zoeken…'"
           :aria-invalid="field.invalid || undefined"
           :aria-describedby="field.describedBy"
+          @keydown.enter.prevent="chooseFirst"
         />
         <ul class="multi-select__options" :aria-label="`Keuzes voor ${label}`">
           <li v-for="option in matches" :key="option.value">

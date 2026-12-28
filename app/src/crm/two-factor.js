@@ -330,12 +330,13 @@ function createTwoFactor(options) {
 
 /**
  * Maakt de routes voor de codestap en het 2FA-scherm.
- * @param {{db: AvantaDb, auth: any, twoFactor: any, now?: () => number}} options Database, sessie- en rechtenlaag,
- *   de opslag (`createTwoFactor`) en (voor tests) de klok van de limieten.
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, homePath?: string, now?: () => number}} options Database, sessie- en rechtenlaag,
+ *   de opslag (`createTwoFactor`), waar iemand na de codestap komt en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router.
  */
 function createTwoFactorRoutes(options) {
   const { db, auth, twoFactor } = options;
+  const homePath = options.homePath || '/app/';
   const router = express.Router();
   // Verkeerde codes bij instellen, nieuwe herstelcodes en uitzetten, per gebruiker.
   const manageFailures = createRateLimiter({ limit: MAX_FAILED_CODES, windowMs: CODE_LOCK_MINUTES * 60 * 1000, now: options.now });
@@ -473,7 +474,7 @@ function createTwoFactorRoutes(options) {
   const requireCodeStep = (req, res, next) => {
     if (req.pending && req.pending.step === 'code') return next();
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(401).type('text').send('Log opnieuw in.');
-    if (req.user) return res.redirect(303, '/app/');
+    if (req.user) return res.redirect(303, homePath);
     return res.redirect(303, auth.pendingPath(req) || '/app/inloggen/');
   };
 
@@ -500,7 +501,7 @@ function createTwoFactorRoutes(options) {
         if (result.recoveryUsed) await auth.audit(req, { userId, action: 'tweestaps.herstelcode', entity: 'users', entityId: userId }, client);
         await auth.audit(req, { userId, action: 'inloggen', entity: 'users', entityId: userId }, client);
       });
-      return res.redirect(303, result.recoveryUsed ? '/app/tweestaps/?herstelcode=1' : '/app/');
+      return res.redirect(303, result.recoveryUsed ? '/app/tweestaps/?herstelcode=1' : homePath);
     } catch (error) {
       return next(error);
     }
