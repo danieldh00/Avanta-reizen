@@ -97,8 +97,9 @@ final class PaymentOverview
         $closedToo = in_array($view, ['teveel', 'geannuleerd', 'alles'], true);
         $limit = $view === 'te-laat' ? $maxRows * self::LATE_PRESELECT_FACTOR : $maxRows;
 
+        // trip_price: a line office still has to take away after a cancellation; an unknown price is added as 'overig'.
         $charges = DB::table('booking_charges')->whereNull('removed_at')->groupBy('booking_id')
-            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees, coalesce(bool_or(kind = 'reissom'), false) AS trip_price, coalesce(bool_or(kind NOT IN ('boekingskosten', 'sgr')), false) AS priced");
+            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees, coalesce(bool_or(kind IN ('reissom', 'overig') AND amount_cents > 0), false) AS trip_price, coalesce(bool_or(kind NOT IN ('boekingskosten', 'sgr', 'korting')), false) AS priced");
         $paid = DB::table('payments')->groupBy('booking_id')->selectRaw('booking_id, sum(amount_cents) AS paid');
 
         $query = Booking::query()

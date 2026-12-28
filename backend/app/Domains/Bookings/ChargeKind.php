@@ -21,6 +21,12 @@ enum ChargeKind: string
         return $this === self::BookingFee || $this === self::Guarantee;
     }
 
+    /** Whether a line of this kind tells what the trip costs. A discount alone does not: the price it goes off is missing. */
+    public function saysPrice(): bool
+    {
+        return ! $this->isFee() && $this !== self::Discount;
+    }
+
     /** SGR guarantee per booking, in cents. */
     public const GUARANTEE_CENTS = 500;
 

@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
  * - total = the active charges, paid = all payments;
  * - deposit required = the whole total for "totaal", otherwise the trip's deposit plus booking fee and SGR, at most the
  *   total, and nothing when the trip has no deposit (office tells the amount; only the balance can be late then);
- * - without a price (`priced`: the active lines are only booking fee and SGR) nothing is asked yet: no term, nothing
+ * - without a price (`priced`: the active lines are only booking fee, SGR and discount) nothing is asked yet: no term, nothing
  *   late and no step of the booking status, until office adds the amount. A full discount is a known price;
  * - deposit due = booking day + deposit days; balance due = departure − days before, never before the deposit due day
  *   (and the deposit day for "totaal");
@@ -35,7 +35,7 @@ final readonly class PaymentSummary
 
     /**
      * @param  int  $feeCents  the active booking fee and SGR lines together (part of the deposit)
-     * @param  bool  $priced  whether an active line says what the trip costs (any line that is no fee)
+     * @param  bool  $priced  whether an active line says what the trip costs (ChargeKind::saysPrice)
      * @param  string|null  $departureDate  Y-m-d, null when the trip has no date
      * @param  string  $today  Y-m-d in Europe/Amsterdam
      */

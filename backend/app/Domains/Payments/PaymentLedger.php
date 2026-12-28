@@ -54,7 +54,7 @@ final class PaymentLedger
             $trip['departure_date'] ?? null,
             $lines['charges']->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
             $fees->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
-            $lines['charges']->contains(fn (BookingCharge $charge): bool => ! $charge->kind->isFee()),
+            $lines['charges']->contains(fn (BookingCharge $charge): bool => $charge->kind->saysPrice()),
             $lines['payments']->reduce(fn (int $sum, Payment $payment): int => $sum + $payment->amount_cents, 0),
             PaymentSettings::terms($this->settings),
             self::today(),

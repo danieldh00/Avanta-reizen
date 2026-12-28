@@ -111,7 +111,7 @@ final class BookingPresenter
         foreach ($charges->whereNull('removed_at') as $charge) {
             $total += $charge->amount_cents;
             $fees += $charge->kind->isFee() ? $charge->amount_cents : 0;
-            $priced = $priced || ! $charge->kind->isFee();
+            $priced = $priced || $charge->kind->saysPrice();
         }
         $required = BookingCharge::depositRequired($booking->deposit_cents, $fees, $total, $priced);
 

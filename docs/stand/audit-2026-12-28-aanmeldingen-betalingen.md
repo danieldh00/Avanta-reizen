@@ -14,6 +14,7 @@
 
 ## Bewust zo
 - Is de reissom nog niet bekend, dan vraagt het CRM niets en verspringt de status niet, tot kantoor de reissom
-  als *Overig* toevoegt bij Bedragen. De betaalpagina zegt dan dat het bedrag nog volgt. Een volledige korting telt als bekende reissom.
+  als *Overig* toevoegt bij Bedragen. De betaalpagina zegt dan dat het bedrag nog volgt. Een losse korting zegt
+  niets over de reissom. Na annuleren haalt kantoor zo'n regel *Overig* weg, anders blijft de aanmelding in de weergave.
 - Op een volle reis telt alleen een aanmelding van het laatste uur als dubbel: anders verraadt het antwoord wie meegaat.
 - Terugbetalen blijft handwerk: kantoor registreert een correctie.

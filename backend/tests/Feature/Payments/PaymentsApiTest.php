@@ -8,6 +8,7 @@ use App\Domains\Bookings\BookingStatus;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Payments\Payment;
+use App\Domains\Payments\PaymentPositions;
 use App\Domains\Trips\Trip;
 use Tests\Feature\Bookings\BookingsTestCase;
 use Tests\Support\ApiContract;
@@ -246,6 +247,10 @@ class PaymentsApiTest extends BookingsTestCase
         $settled = $this->bookingWithLines(null, BookingStatus::Cancelled);
         $settled->charges()->where('kind', 'reissom')->update(['removed_at' => now()]);
         $pay($settled, 2000);
+        // The price was unknown and office added it as 'overig': paid in full, so still money to give back.
+        $addedLater = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $addedLater->charges()->where('kind', 'reissom')->update(['kind' => 'overig']);
+        $pay($addedLater, 131500);
         $erased = $this->bookingWithLines(null, BookingStatus::Paid);
         $pay($erased, 131500);
         $erased->forceFill(['anonymized_at' => now()])->save();
@@ -257,16 +262,31 @@ class PaymentsApiTest extends BookingsTestCase
         }
 
         $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
-        $ids = $as->getJson(self::URL.'?weergave=geannuleerd')->assertJsonPath('total', 2)->assertJsonPath('outstanding_cents', 0)->json('items.*.id');
-        $this->assertEqualsCanonicalizing([$toSettle->id, $paidInFull->id], $ids);
-        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 8)->assertJsonPath('outstanding_cents', 0);
+        $ids = $as->getJson(self::URL.'?weergave=geannuleerd')->assertJsonPath('total', 3)->assertJsonPath('outstanding_cents', 0)->json('items.*.id');
+        $this->assertEqualsCanonicalizing([$toSettle->id, $paidInFull->id, $addedLater->id], $ids);
+        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 9)->assertJsonPath('outstanding_cents', 0);
         $this->assertContains('(verwijderd)', (array) $all->json('items.*.person_name'));
         $as->getJson(self::URL)->assertJsonPath('total', 0);
         $as->getJson(self::URL.'?weergave=teveel')->assertJsonPath('total', 0);
 
         $todo = collect((array) $as->getJson('/api/overzicht')->assertOk()->json('todo'))->pluck('count', 'key');
-        $this->assertSame(2, $todo['cancelled-payments']);
+        $this->assertSame(3, $todo['cancelled-payments']);
         $this->assertSame(0, $todo['late-payments']);
+    }
+
+    public function test_a_discount_without_a_price_asks_nothing(): void
+    {
+        $booking = $this->bookingWithLines();
+        $booking->charges()->where('kind', 'reissom')->update(['kind' => 'korting', 'amount_cents' => -1000]);
+        $booking->forceFill(['created_at' => now()->subDays(60)])->save();
+
+        $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
+        $as->getJson(self::URL.'/'.$booking->id)->assertOk()->assertJsonPath('data.summary.priced', false)
+            ->assertJsonPath('data.summary.deposit_required_cents', 0)->assertJsonPath('data.summary.overdue', '');
+        $as->getJson(self::URL.'?weergave=te-laat')->assertOk()->assertJsonPath('total', 0);
+        $this->assertFalse(app(PaymentPositions::class)->for([$booking->id])[$booking->id]->priced);
+        $this->actingAs(User::factory()->role(Role::Office)->create())->getJson('/api/aanmeldingen/'.$booking->id)->assertOk()
+            ->assertJsonPath('data.deposit_required_cents', null);
     }
 
     public function test_the_departures_to_filter_on(): void
