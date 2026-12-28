@@ -3,12 +3,14 @@
 namespace Tests\Feature\Monitoring;
 
 use App\Domains\Monitoring\AppLogsRule;
+use App\Domains\Monitoring\Checks\BackupCheck;
 use App\Domains\Monitoring\Checks\DiskCheck;
 use App\Domains\Monitoring\Checks\ErrorsCheck;
 use App\Domains\Monitoring\Checks\MailCheck;
 use App\Domains\Monitoring\Checks\QueueCheck;
 use App\Domains\Monitoring\Checks\RetentionCheck;
 use App\Domains\Monitoring\Checks\SchedulerCheck;
+use App\Domains\Monitoring\Checks\VaultCheck;
 use App\Domains\Monitoring\CheckState;
 use App\Domains\Retention\RetentionRun;
 use App\Domains\Settings\SettingsRegistry;
@@ -74,6 +76,53 @@ class ChecksTest extends TestCase
         $this->assertSame(CheckState::Ok, $this->app->make(MailCheck::class)->run()->state);
     }
 
+    public function test_the_backup_check_reads_the_status_of_the_backup_container(): void
+    {
+        $check = $this->app->make(BackupCheck::class);
+        config(['backup.status_dir' => '']);
+        $this->assertSame(CheckState::Off, $check->run()->state);
+
+        $directory = sys_get_temp_dir().'/backup-status-'.Str::random(8);
+        mkdir($directory);
+        config(['backup.status_dir' => $directory]);
+        $backup = fn (int $hours, bool $ok = true) => file_put_contents("{$directory}/backup.json", json_encode(['ok' => $ok, 'lastSuccess' => now()->subHours($hours)->toIso8601String()]));
+        $test = fn (string $state, int $days = 1) => file_put_contents("{$directory}/restore-test.json", json_encode(['state' => $state, 'finished' => now()->subDays($days)->toIso8601String()]));
+        try {
+            $this->assertSame(CheckState::Error, $check->run()->state, 'no status at all');
+            $backup(2);
+            $this->assertStringContainsString('Nog geen hersteltest', $check->run()->message);
+            $test('geslaagd');
+            $this->assertSame(CheckState::Ok, $check->run()->state);
+            $test('waarschuwing');
+            $this->assertSame(CheckState::Ok, $check->run()->state);
+            $test('mislukt');
+            $this->assertStringContainsString('hersteltest is mislukt', $check->run()->message);
+            $test('geslaagd', 10);
+            $this->assertSame(CheckState::Warn, $check->run()->state);
+            $test('geslaagd');
+            $backup(27);
+            $this->assertSame(CheckState::Warn, $check->run()->state);
+            $backup(20, false);
+            $this->assertStringContainsString('laatste poging is mislukt', $check->run()->message);
+            $backup(51, false);
+            $this->assertSame(CheckState::Error, $check->run()->state);
+            file_put_contents("{$directory}/backup.json", 'geen json');
+            $this->assertSame(CheckState::Error, $check->run()->state);
+        } finally {
+            array_map(unlink(...), glob("{$directory}/*") ?: []);
+            rmdir($directory);
+        }
+    }
+
+    public function test_the_vault_check_needs_a_valid_master_key(): void
+    {
+        config(['vault.key_file' => null]);
+        foreach (['' => CheckState::Error, 'te-kort' => CheckState::Error, str_repeat('ab', 32) => CheckState::Ok] as $key => $expected) {
+            config(['vault.key' => $key]);
+            $this->assertSame($expected, (new VaultCheck)->run()->state);
+        }
+    }
+
     public function test_the_disk_check_uses_the_set_minimum(): void
     {
         $settings = $this->app->make(SettingsService::class);
@@ -122,7 +171,12 @@ class ChecksTest extends TestCase
         $this->assertSame(CheckState::Warn, $check()->run()->state);
         RetentionRun::create(['trigger' => 'schedule', 'started_at' => now()->subHour(), 'counts' => [], 'failed' => true]);
         $this->assertStringContainsString('deels mislukt', $check()->run()->message);
-        RetentionRun::create(['trigger' => 'schedule', 'started_at' => now(), 'counts' => []]);
+        $cutOff = RetentionRun::create(['trigger' => 'schedule', 'started_at' => now()->subMinutes(59), 'counts' => []]);
+        $this->assertSame(CheckState::Ok, $check()->run()->state, 'still running');
+        $cutOff->update(['started_at' => now()->subMinutes(61)]);
+        RetentionRun::query()->whereKeyNot($cutOff->id)->delete();
+        $this->assertStringContainsString('niet afgemaakt', $check()->run()->message);
+        RetentionRun::create(['trigger' => 'schedule', 'started_at' => now(), 'finished_at' => now(), 'counts' => []]);
         $this->assertSame(CheckState::Ok, $check()->run()->state);
         $this->settings('bewaartermijnen', 'avg', ['retention_enabled' => false]);
         $this->assertSame(CheckState::Warn, $check()->run()->state);

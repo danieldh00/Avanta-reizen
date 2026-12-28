@@ -57,12 +57,15 @@ x-api: &api
     AVANTA_SITE_TOKEN_FILE: /run/secrets/site_token
     # Master key of the vault for sensitive fields (docs/beveiliging/SLEUTELBELEID.md); keep a copy in the password vault.
     AVANTA_MASTER_KEY_FILE: /run/secrets/vault_master_key
+    BACKUP_STATUS_DIR: /backup-status
   secrets: [app_key, api_db_password, site_token, vault_master_key]
   # Only this image fills a new, empty media volume (owner www-data). The other services mount it with nocopy: compose
   # creates containers in parallel, and whichever came first would otherwise decide who owns the volume.
   volumes:
     - api-storage:/var/www/html/storage
     - api-media:/var/www/html/storage/app/media
+    # Outcome of the back-ups for the monitoring (Beheer > Systeem), written by the back-up service.
+    - api-backup-status:/backup-status:ro,nocopy
   networks: [internal]
 
 services:
@@ -172,6 +175,7 @@ services:
     volumes:
       - api-backups:/backups
       - api-media:/media:ro,nocopy
+      - api-backup-status:/status
     networks: [internal]
     depends_on:
       migrate:
@@ -285,6 +289,7 @@ volumes:
   api-storage:
   api-media:
   api-backups:
+  api-backup-status:
   app-data:
 
 secrets:

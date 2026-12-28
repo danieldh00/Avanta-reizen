@@ -1,14 +1,16 @@
 import type * as MonitoringApi from '@/api/monitoring';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/api/errors';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import SystemView from '../SystemView.vue';
 
-const api = vi.hoisted(() => ({ getSystem: vi.fn(), runChecks: vi.fn() }));
+const api = vi.hoisted(() => ({ getSystem: vi.fn(), runChecks: vi.fn(), sendTestAlert: vi.fn() }));
 vi.mock('@/api/monitoring', async (original) => ({ ...(await original<typeof MonitoringApi>()), ...api }));
 
 const ROUND = {
   checked_at: '2026-12-12T09:00:00+01:00',
+  outdated: false,
   checks: [
     { key: 'queue', label: 'Wachtrij', state: 'ok', message: 'Geen mislukte taken.' },
     { key: 'mail', label: 'E-mail', state: 'error', message: 'Geen mailserver ingesteld.' },
@@ -75,6 +77,33 @@ describe('SystemView', () => {
     expect(wrapper.text()).toContain('Nog 8% vrij.');
     expect(wrapper.text()).toContain('0017_create_app_logs_and_monitor_incidents_tables');
     await expectNoAxeViolations(wrapper);
+  });
+
+  it('warns that the monitoring stands still and links to the screens of the old app', async () => {
+    api.getSystem.mockResolvedValueOnce({ ...SYSTEM, monitoring: { ...ROUND, outdated: true } });
+    const wrapper = await mountView();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('De bewaking staat stil');
+    expect(wrapper.find('a[href="/app/beheer/updates/"]').exists()).toBe(true);
+    await expectNoAxeViolations(wrapper);
+  });
+
+  it('sends a test alert and shows the outcome per channel or why it failed', async () => {
+    api.getSystem.mockResolvedValueOnce(SYSTEM);
+    api.sendTestAlert
+      .mockResolvedValueOnce('Testmelding: mail gelukt, webhook niet ingesteld, heartbeat niet ingesteld.')
+      .mockRejectedValueOnce(new ApiError(422, 'Testmelding: mail mislukt.'));
+    const wrapper = await mountView();
+    expect(wrapper.text()).not.toContain('De bewaking staat stil');
+
+    await button(wrapper, 'Testmelding');
+    await flushPromises();
+    expect(wrapper.text()).toContain('mail gelukt');
+
+    await button(wrapper, 'Testmelding');
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toBe('Testmelding: mail mislukt.');
+    expect(wrapper.text()).not.toContain('mail gelukt');
   });
 
   it('says when nothing was checked yet and nothing is open', async () => {

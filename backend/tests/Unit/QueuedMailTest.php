@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Domains\Mail\TestMailNotification;
+use App\Domains\Monitoring\MonitorAlertNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
@@ -12,11 +13,12 @@ use Tests\TestCase;
 
 /**
  * Every mail goes through the queue (fase 3.1): each notification and mailable implements ShouldQueue. The only
- * exception is the test mail, which must answer at once.
+ * exceptions are the test mail, which must answer at once, and the alert of the monitoring, which also reports that the
+ * queue stands still.
  */
 class QueuedMailTest extends TestCase
 {
-    private const SENT_AT_ONCE = [TestMailNotification::class];
+    private const SENT_AT_ONCE = [TestMailNotification::class, MonitorAlertNotification::class];
 
     public function test_every_notification_and_mailable_is_queued(): void
     {

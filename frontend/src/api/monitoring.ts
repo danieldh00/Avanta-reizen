@@ -18,6 +18,8 @@ const checkSchema = z.object({
 
 const roundSchema = z.object({
   checked_at: z.string(),
+  // No round for a while: the background work stands still, so the states below are old.
+  outdated: z.boolean(),
   checks: z.array(checkSchema),
 });
 
@@ -45,6 +47,8 @@ const systemSchema = z.object({
   monitoring: roundSchema.nullable(),
   incidents: incidentsSchema,
 });
+
+const testAlertSchema = z.object({ message: z.string() });
 
 const checkResultSchema = z.object({
   monitoring: roundSchema,
@@ -89,6 +93,12 @@ export async function getSystem(): Promise<SystemState> {
 /** Run every check now; gives the new round and the incidents after it. */
 export async function runChecks(): Promise<CheckRound> {
   return api.request('/api/systeem/bewaking', { method: 'POST', schema: checkResultSchema });
+}
+
+/** Send a test alert through every channel that is set; gives one sentence with the outcome per channel. */
+export async function sendTestAlert(): Promise<string> {
+  const answer = await api.request('/api/systeem/testmelding', { method: 'POST', schema: testAlertSchema });
+  return answer.message;
 }
 
 /** One page (50 lines) of the log book, newest first. */

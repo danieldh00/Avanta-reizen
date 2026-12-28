@@ -34,7 +34,7 @@ class RetentionServiceProvider extends ServiceProvider
             ->command(RunRetentionCommand::class, ['--if-enabled'])
             ->dailyAt('03:15')
             ->timezone('Europe/Amsterdam')
-            ->withoutOverlapping());
+            ->withoutOverlapping(120));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions(['retention.run' => 'Nu opgeschoond (bewaartermijnen)'])
             ->subject(RetentionRun::class, 'Opschoonronde'));

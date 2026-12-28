@@ -3,6 +3,8 @@
 namespace App\Domains\Mail;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\GoLive\GoLiveCheck;
+use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Settings\SettingsRegistry;
 use App\Domains\Settings\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -35,6 +37,14 @@ class MailServiceProvider extends ServiceProvider
             'mail.test_sent' => 'Testmail verstuurd',
             'mail.test_failed' => 'Testmail mislukt',
         ]));
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Mail', 30, fn (): array => [GoLiveCheck::when(
+                $this->app->make(SettingsTransport::class)->server()->isConfigured(),
+                'Mailserver en afzender',
+                'Ingesteld. Stuur een testmail om te controleren of hij aankomt.',
+                'Geen mailserver of afzender ingesteld: aanmelders krijgen geen bevestiging en kantoor geen melding.',
+                '/app/beheer/instellingen/e-mail/mailserver',
+            )]));
         // A test mail reaches any address: few per user, against misuse as a mail cannon.
         RateLimiter::for('mail-test', function (Request $request): array {
             $id = $request->user()?->getAuthIdentifier();

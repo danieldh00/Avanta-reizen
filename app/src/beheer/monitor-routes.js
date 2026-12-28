@@ -104,7 +104,7 @@ function createMonitorRoutes(options) {
       </table></div>
       <p class="field__help">De laatste 30; gesloten incidenten blijven een jaar bewaard.</p>` : html`<p>Nog geen gesloten incidenten.</p>`}
       <h2>Laatste meldingen</h2>
-      <p>Heartbeat: ${view.heartbeat ? `${view.heartbeat.ok ? 'gelukt' : 'mislukt'} (${formatDateTime(view.heartbeat.at)}, ${view.heartbeat.message})` : 'sinds de herstart niet aangeroepen'}.</p>
+      <p>Heartbeat: ${view.heartbeatElsewhere ? 'wordt aangeroepen door de bewaking van het nieuwe CRM (Systeem), niet meer vanaf hier' : view.heartbeat ? `${view.heartbeat.ok ? 'gelukt' : 'mislukt'} (${formatDateTime(view.heartbeat.at)}, ${view.heartbeat.message})` : 'sinds de herstart niet aangeroepen'}.</p>
       ${view.deliveries.length ? html`<div class="crm-table-wrap"><table class="crm-table">
         <thead><tr><th scope="col">Tijdstip</th><th scope="col">Kanaal</th><th scope="col">Soort</th><th scope="col">Uitkomst</th></tr></thead>
         <tbody>${view.deliveries.map((entry) => html`<tr>

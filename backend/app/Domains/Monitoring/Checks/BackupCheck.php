@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Domains\Monitoring\Checks;
+
+use App\Domains\Monitoring\BackupStatus;
+use App\Domains\Monitoring\CheckResult;
+use App\Domains\Monitoring\MonitorCheck;
+
+/**
+ * The daily back-up of the database and the photos, and the weekly restore test: a missed day is a warning, a second
+ * missed day an error; a failed or overdue restore test is a warning.
+ */
+final class BackupCheck implements MonitorCheck
+{
+    private const WARN_AFTER_HOURS = 26;
+
+    private const ERROR_AFTER_HOURS = 50;
+
+    /** The restore test runs every 7 days (RESTORE_TEST_EVERY_DAYS), after the daily back-up. */
+    private const RESTORE_TEST_MAX_DAYS = 9;
+
+    public function __construct(private readonly BackupStatus $status) {}
+
+    public function key(): string
+    {
+        return 'back-up';
+    }
+
+    public function label(): string
+    {
+        return 'Back-up en hersteltest';
+    }
+
+    public function run(): CheckResult
+    {
+        if (! $this->status->available()) {
+            return CheckResult::off('Op deze installatie draait geen back-upservice.');
+        }
+        $last = $this->status->lastSuccess();
+        if ($last === null) {
+            return CheckResult::error('Er is nog geen back-up van het nieuwe CRM, of de stand is niet te lezen.');
+        }
+        $when = $last->setTimezone('Europe/Amsterdam')->format('d-m-Y H:i');
+        if ($last->lt(now()->subHours(self::ERROR_AFTER_HOURS))) {
+            return CheckResult::error("De laatste gelukte back-up is van {$when}: al meer dan twee dagen geen nieuwe.");
+        }
+        if ($this->status->lastAttemptFailed()) {
+            return CheckResult::warn("De laatste poging is mislukt; de laatste gelukte back-up is van {$when}.");
+        }
+        if ($last->lt(now()->subHours(self::WARN_AFTER_HOURS))) {
+            return CheckResult::warn("De laatste back-up is van {$when}: de dagelijkse back-up is overgeslagen.");
+        }
+
+        return $this->restoreTest($when);
+    }
+
+    private function restoreTest(string $when): CheckResult
+    {
+        $state = $this->status->restoreTestState();
+        $finished = $this->status->restoreTestFinished();
+        if ($state === 'mislukt') {
+            return CheckResult::warn("De back-up van {$when} is gemaakt, maar de laatste hersteltest is mislukt: terugzetten werkt mogelijk niet.");
+        }
+        if ($finished !== null && $finished->lt(now()->subDays(self::RESTORE_TEST_MAX_DAYS))) {
+            return CheckResult::warn('De laatste hersteltest is van '.$finished->setTimezone('Europe/Amsterdam')->format('d-m-Y').': de wekelijkse test is overgeslagen.');
+        }
+        $test = match ($state) {
+            'geslaagd' => 'Hersteltest geslaagd.',
+            'waarschuwing' => 'Hersteltest gelukt, met een groot verschil in aantallen ten opzichte van nu.',
+            default => 'Nog geen hersteltest gedaan.',
+        };
+
+        return CheckResult::ok("Laatste back-up: {$when}. {$test}");
+    }
+}

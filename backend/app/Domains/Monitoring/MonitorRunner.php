@@ -2,6 +2,7 @@
 
 namespace App\Domains\Monitoring;
 
+use App\Domains\Mail\SettingsTransport;
 use App\Domains\Settings\SettingsService;
 use App\Support\Net\PublicHttp;
 use App\Support\Net\PublicUrlRejected;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -22,14 +24,18 @@ class MonitorRunner
 {
     public const RESULTS_KEY = 'monitoring:last-round';
 
+    /** A round runs every five minutes; an older last round means the planner stands still. */
+    private const OUTDATED_AFTER_MINUTES = 15;
+
     public function __construct(
         private readonly MonitorChecks $checks,
         private readonly SettingsService $settings,
         private readonly PublicHttp $http,
+        private readonly SettingsTransport $transport,
     ) {}
 
     /**
-     * @return array{checked_at: string, checks: list<array{key: string, label: string, state: string, message: string}>}
+     * @return array{checked_at: string, outdated: bool, checks: list<array{key: string, label: string, state: string, message: string}>}
      */
     public function run(): array
     {
@@ -47,8 +53,10 @@ class MonitorRunner
         $round = ['checked_at' => $now->toIso8601String(), 'checks' => $results];
         Cache::forever(self::RESULTS_KEY, $round);
 
+        $shown = [...$round, 'outdated' => false];
+
         if ($this->settings->get(MonitoringSettings::ENABLED) !== true) {
-            return $round;
+            return $shown;
         }
         $lines = $this->updateIncidents($results, $now);
         if ($lines !== []) {
@@ -56,20 +64,26 @@ class MonitorRunner
         }
         $this->heartbeat();
 
-        return $round;
+        return $shown;
     }
 
     /**
-     * The last round as the screen shows it, or null before the first round.
+     * The last round as the screen shows it, or null before the first round. "outdated": no round for a while, so the
+     * states say nothing about now (the check that sees a stopped planner runs in that planner).
      *
-     * @return array{checked_at: string, checks: list<array{key: string, label: string, state: string, message: string}>}|null
+     * @return array{checked_at: string, outdated: bool, checks: list<array{key: string, label: string, state: string, message: string}>}|null
      */
     public function lastRound(): ?array
     {
         $round = Cache::get(self::RESULTS_KEY);
 
+        if (! is_array($round) || ! is_string($round['checked_at'] ?? null)) {
+            return null;
+        }
+        $round['outdated'] = CarbonImmutable::parse($round['checked_at'])->lt(now()->subMinutes(self::OUTDATED_AFTER_MINUTES));
+
         // @phpstan-ignore return.type (written by run() in exactly this shape)
-        return is_array($round) ? $round : null;
+        return $round;
     }
 
     /**
@@ -96,7 +110,8 @@ class MonitorRunner
                 } elseif ($problem) {
                     $worse = $severity === 'error' && $incident->severity === 'warn';
                     $remind = $repeatHours > 0 && ($incident->notified_at ?? $incident->opened_at)->lt($now->subHours($repeatHours));
-                    $incident->forceFill(['severity' => $worse ? 'error' : $incident->severity, 'message' => $result['message']]);
+                    // Always the current severity: an error that became a warning no longer stops the heartbeat.
+                    $incident->forceFill(['severity' => $severity, 'message' => $result['message']]);
                     if ($worse || $remind) {
                         $incident->notified_at = $now;
                         $lines[] = ($worse ? 'Erger geworden' : 'Nog steeds open').": {$label}. {$result['message']}";
@@ -114,19 +129,53 @@ class MonitorRunner
 
     /**
      * @param  list<string>  $lines
+     * @return array{mail: bool|null, webhook: bool|null} per channel: worked, failed or not set
      */
-    private function alert(array $lines): void
+    private function alert(array $lines, ?string $subject = null): array
     {
-        $subject = 'Bewaking Avanta: '.count($lines).' '.(count($lines) === 1 ? 'melding' : 'meldingen');
+        $mail = null;
+        $hook = null;
+        $subject ??= 'Bewaking Avanta: '.count($lines).' '.(count($lines) === 1 ? 'melding' : 'meldingen');
         $email = (string) $this->settings->get(MonitoringSettings::EMAIL);
         $email = $email !== '' ? $email : (string) $this->settings->get('notify_email');
         if ($email !== '') {
-            Notification::send((new AnonymousNotifiable)->route('mail', $email), new MonitorAlertNotification($subject, $lines));
+            $mail = $this->call('mail', fn () => $this->mail($email, $subject, $lines));
         }
         $webhook = (string) $this->settings->get(MonitoringSettings::WEBHOOK_URL);
         if ($webhook !== '') {
-            $this->call('webhook', fn () => $this->http->to($webhook)->post($webhook, ['text' => $subject, 'content' => implode("\n", $lines)])->throw());
+            $hook = $this->call('webhook', fn () => $this->http->to($webhook)->post($webhook, ['text' => $subject, 'content' => implode("\n", $lines)])->throw());
         }
+
+        return ['mail' => $mail, 'webhook' => $hook];
+    }
+
+    /**
+     * A test alert through every channel that is set, plus the heartbeat (also while an error is open).
+     *
+     * @return array{mail: bool|null, webhook: bool|null, heartbeat: bool|null} per channel: worked, failed or not set
+     */
+    public function test(): array
+    {
+        $url = (string) $this->settings->get(MonitoringSettings::HEARTBEAT_URL);
+
+        return [
+            ...$this->alert(['Dit is een testmelding. Komt deze aan, dan werken de meldingen van de bewaking.'], 'Bewaking Avanta: testmelding'),
+            'heartbeat' => $url === '' ? null : $this->beat($url),
+        ];
+    }
+
+    /**
+     * Sends the alert at once, not through the queue: "the worker does not run" has to arrive while the worker does not
+     * run. The scheduler can wait for the mail server (at most the time-out of the transport).
+     *
+     * @param  list<string>  $lines
+     */
+    private function mail(string $email, string $subject, array $lines): void
+    {
+        if (! $this->transport->server()->isConfigured()) {
+            throw new RuntimeException('Geen mailserver of afzender ingesteld.');
+        }
+        Notification::sendNow((new AnonymousNotifiable)->route('mail', $email), new MonitorAlertNotification($subject, $lines));
     }
 
     /** Calls the heartbeat address while no error incident is open. */
@@ -136,20 +185,29 @@ class MonitorRunner
         if ($url === '' || MonitorIncident::query()->whereNull('closed_at')->where('severity', 'error')->exists()) {
             return;
         }
-        $this->call('heartbeat', fn () => $this->http->to($url)->get($url)->throw());
+        $this->beat($url);
+    }
+
+    private function beat(string $url): bool
+    {
+        return $this->call('heartbeat', fn () => $this->http->to($url)->get($url)->throw());
     }
 
     /**
      * An outgoing call that may fail without stopping the round; the log names the kind of call, never the address.
      */
-    private function call(string $kind, callable $request): void
+    private function call(string $kind, callable $request): bool
     {
         try {
             $request();
+
+            return true;
         } catch (PublicUrlRejected $rejected) {
             Log::warning("Bewaking: {$kind} niet aangeroepen. {$rejected->getMessage()}");
         } catch (Throwable $error) {
             Log::warning("Bewaking: {$kind} mislukt (".$error::class.').');
         }
+
+        return false;
     }
 }

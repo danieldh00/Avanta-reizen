@@ -13,7 +13,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { createDatabase } = require('../src/database/db');
 const { createApp } = require('../src/server');
-const { runChecks, CHECKS } = require('../src/system/monitor');
+const { createMonitor, runChecks, CHECKS } = require('../src/system/monitor');
 const { safeRequest, SafeRequestError } = require('../src/security/safe-request');
 const { PrivateHostError } = require('../src/security/netguard');
 const { COOKIE_NAME } = require('../src/crm/auth');
@@ -155,6 +155,22 @@ test('controles zonder database: elke uitkomst', async () => {
   assert.equal((await runChecks(sources))[0].state, 'ok');
   sources.startedAt = now - 30 * HOUR;
   assert.equal((await runChecks(sources))[0].state, 'error');
+});
+
+test('heartbeat: niet vanaf de oude bewaking als het nieuwe CRM hem aanroept', async () => {
+  const calls = [];
+  const values = { monitorEnabled: true, monitorHeartbeatUrl: 'https://hc.example.com/ping/x', monitorEmail: '', monitorWebhookUrl: '' };
+  const options = {
+    db: { query: async () => [] }, settings: { ready: async () => {}, get: (key) => values[key] }, dataDir: '/tmp',
+    request: async (address) => { calls.push(address); return { status: 200 }; },
+  };
+  const elsewhere = createMonitor({ ...options, heartbeatElsewhere: true });
+  assert.equal((await elsewhere.test()).heartbeat, null);
+  assert.equal(elsewhere.view().heartbeatElsewhere, true);
+  assert.deepEqual(calls, []);
+
+  assert.equal((await createMonitor(options).test()).heartbeat, true);
+  assert.deepEqual(calls, ['https://hc.example.com/ping/x']);
 });
 
 test('bewaking, meldingen en Beheer > Bewaking', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {

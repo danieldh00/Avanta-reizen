@@ -5,6 +5,7 @@ namespace App\Domains\Payments;
 use App\Domains\Audit\AuditLabels;
 use App\Domains\Bookings\BookingConfirmed;
 use App\Domains\Dashboard\DashboardTiles;
+use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Identity\Permission;
 use App\Domains\Settings\SettingsRegistry;
 use App\Support\Http\LimitKey;
@@ -33,7 +34,9 @@ class PaymentsServiceProvider extends ServiceProvider
             ->command(RemindPaymentsCommand::class)
             ->dailyAt('08:00')
             ->timezone('Europe/Amsterdam')
-            ->withoutOverlapping());
+            ->withoutOverlapping(120));
+        $this->callAfterResolving(GoLiveChecklist::class, fn (GoLiveChecklist $checks) => $checks
+            ->add('Betalen', 35, fn (): array => $this->app->make(PaymentsGoLiveChecks::class)()));
         RateLimiter::for('payments', fn (Request $request): Limit => Limit::perMinute(120)->by($this->userKey($request)));
         // A reminder sends a mail: at most twenty per ten minutes per user.
         RateLimiter::for('payments-remind', fn (Request $request): Limit => Limit::perMinutes(10, 20)->by($this->userKey($request)));

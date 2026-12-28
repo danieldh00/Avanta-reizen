@@ -23,6 +23,8 @@ backup_at="${BACKUP_AT:-03:15}"
 restore_test_db="${RESTORE_TEST_DB:-avanta_api_restoretest}"
 restore_test_every_days="${RESTORE_TEST_EVERY_DAYS:-7}"
 restore_test_file="$backup_dir/restore-test.json"
+# Outcome of the last back-up and restore test for the monitoring of the CRM (read-only there): times and counts only.
+status_dir="${BACKUP_STATUS_DIR:-/status}"
 media_state_file="$backup_dir/.media-state"
 # Pruning never leaves fewer complete back-ups than this, however old they are.
 keep_minimum=3
@@ -57,6 +59,24 @@ encrypt() { # encrypt OUTPUT: stdin -> OUTPUT (encrypted)
 
 decrypt() { # decrypt INPUT: INPUT -> stdout
   gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$BACKUP_KEY_FILE" --decrypt "$1"
+}
+
+# publish_status OK: writes backup.json (did the last attempt succeed, when was the last complete back-up) and copies the
+# outcome of the restore test. Readable for the other containers. A problem here never stops a back-up.
+publish_status() {
+  local newest last=""
+  [ -d "$status_dir" ] || return 0
+  newest="$(newest_stamp)"
+  [ -z "$newest" ] || last="$(date -Iseconds -d "${newest:0:8} ${newest:9:2}:${newest:11:2}:${newest:13:2}")"
+  printf '{"ok":%s,"lastSuccess":"%s"}\n' "$1" "$last" > "$status_dir/backup.json.part" \
+    && chmod 644 "$status_dir/backup.json.part" && mv "$status_dir/backup.json.part" "$status_dir/backup.json" \
+    || log "FOUT: stand voor de bewaking niet geschreven"
+  [ ! -f "$restore_test_file" ] || install -m 644 "$restore_test_file" "$status_dir/restore-test.json" || true
+}
+
+# One back-up with its outcome for the monitoring.
+backup_now() {
+  if create_backup; then publish_status true; else publish_status false; return 1; fi
 }
 
 complete_stamps() { # stamps of the complete back-ups (database and media), oldest first
@@ -135,11 +155,11 @@ seconds_until_next_run() {
 }
 
 schedule() {
-  newest_is_recent || create_backup || log "FOUT: back-up mislukt; volgende poging om $backup_at"
+  if newest_is_recent; then publish_status true; else backup_now; fi || log "FOUT: back-up mislukt; volgende poging om $backup_at"
   while true; do
     sleep "$(seconds_until_next_run)" &
     wait $!
-    create_backup || log "FOUT: back-up mislukt; volgende poging morgen om $backup_at"
+    backup_now || log "FOUT: back-up mislukt; volgende poging morgen om $backup_at"
     restore_test_due && { locked_restore_test || true; }
   done
 }
@@ -240,7 +260,8 @@ write_restore_result() { # write_restore_result STATE STAMP STARTED TABLES MEDIA
   umask 077
   printf '{"state":"%s","backup":"%s","started":"%s","finished":"%s","tables":%s,"mediaFiles":%s,"differences":[%s],"message":"%s"}\n' \
     "$1" "$2" "$3" "$(date -Iseconds)" "${4:-0}" "${5:-0}" "$6" "$7" > "$restore_test_file.part" \
-    && mv "$restore_test_file.part" "$restore_test_file"
+    && mv "$restore_test_file.part" "$restore_test_file" \
+    && [ -d "$status_dir" ] && install -m 644 "$restore_test_file" "$status_dir/restore-test.json"
   if [ "$1" = mislukt ]; then
     log "FOUT: hersteltest ${2:-zonder back-up} mislukt: $7"
   else
@@ -340,7 +361,7 @@ trap 'exit 0' TERM INT
 command="${1:-schedule}"
 case "$command" in
   schedule) load_secrets; schedule ;;
-  now) load_secrets; create_backup ;;
+  now) load_secrets; backup_now ;;
   list) ls -l "$backup_dir" ;;
   verify) [ $# -eq 2 ] || die "gebruik: verify JJJJMMDD-UUMMSS"; load_secrets; verify "$2" ;;
   restore) [ $# -eq 2 ] || die "gebruik: restore JJJJMMDD-UUMMSS"; load_secrets; restore "$2" ;;

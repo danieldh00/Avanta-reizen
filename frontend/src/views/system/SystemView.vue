@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { getSystem, runChecks, type Incident, type SystemState } from '@/api/monitoring';
+import { getSystem, runChecks, sendTestAlert, type Incident, type SystemState } from '@/api/monitoring';
 import {
   AppButton,
   ErrorState,
@@ -14,10 +14,12 @@ import {
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { CHECK_STATES } from './states';
+import { OLD_SCREENS } from './old-screens';
 
 // Beheer > Systeem (right `systeem`): the last round of the monitoring (every 5 minutes in the background), the open
 // and recently closed incidents and the software versions. "Nu controleren" runs a round at once. Alerts by mail,
-// webhook and heartbeat are set under Instellingen > Systeem.
+// webhook and heartbeat are set under Instellingen > Systeem; "Testmelding" tries them. The screens that this CRM does
+// not have yet are linked at the bottom.
 const state = ref<SystemState | null>(null);
 const loading = ref(true);
 const loadError = ref<unknown>(null);
@@ -59,6 +61,12 @@ const check = useSubmit(async () => {
   showToast('Controle uitgevoerd');
 });
 
+const testOutcome = ref<string | null>(null);
+const testAlert = useSubmit(async () => {
+  testOutcome.value = null;
+  testOutcome.value = await sendTestAlert();
+});
+
 function period(incident: Incident): string {
   const opened = formatDateTime(incident.opened_at);
   return incident.closed_at ? `${opened} tot ${formatDateTime(incident.closed_at)}` : `Sinds ${opened}`;
@@ -72,6 +80,13 @@ onMounted(load);
     <div class="system">
       <PageHeader title="Systeem" :subtitle="subtitle">
         <template #actions>
+          <AppButton
+            variant="secondary"
+            :busy="testAlert.busy.value"
+            :disabled="state === null"
+            @click="testAlert.submit"
+            >Testmelding</AppButton
+          >
           <AppButton :busy="check.busy.value" :disabled="state === null" @click="check.submit"
             >Nu controleren</AppButton
           >
@@ -81,6 +96,13 @@ onMounted(load);
       <ErrorState v-else-if="loadError" :error="loadError" @retry="load" />
       <template v-else-if="state">
         <NoticeMessage v-if="check.error.value" tone="error">{{ check.error.value }}</NoticeMessage>
+        <NoticeMessage v-if="testAlert.error.value" tone="error">{{ testAlert.error.value }}</NoticeMessage>
+        <NoticeMessage v-else-if="testOutcome">{{ testOutcome }}</NoticeMessage>
+        <NoticeMessage v-if="state.monitoring?.outdated" tone="error">
+          De bewaking staat stil: de laatste controle was op {{ formatDateTime(state.monitoring.checked_at) }}. De
+          standen hieronder zijn verouderd en er gaan geen meldingen uit. Controleer op de server of de planner en de
+          wachtrij draaien.
+        </NoticeMessage>
         <NoticeMessage>
           De achtergrond controleert elke 5 minuten. Een nieuw probleem gaat per mail (en eventueel webhook) naar het
           meldadres onder Instellingen &gt; Systeem; daar zet je de bewaking ook aan of uit.
@@ -133,6 +155,19 @@ onMounted(load);
             </template>
           </dl>
         </section>
+
+        <section class="system__section" aria-labelledby="system-old">
+          <h2 id="system-old" class="system__heading">Nog in het oude beheer</h2>
+          <p class="system__empty">
+            Deze schermen hebben een eigen login. De onderhoudsstand en de back-ups daar gelden voor de oude app.
+          </p>
+          <ul class="system__list">
+            <li v-for="screen in OLD_SCREENS" :key="screen.path" class="system__item system__item--link">
+              <a class="system__name" :href="screen.path">{{ screen.label }}</a>
+              <span class="system__message">{{ screen.purpose }}</span>
+            </li>
+          </ul>
+        </section>
       </template>
     </div>
   </SplitView>
@@ -167,10 +202,14 @@ onMounted(load);
 }
 .system__item {
   display: grid;
-  grid-template-columns: minmax(10rem, 14rem) max-content 1fr;
+  grid-template-columns: minmax(10rem, 14rem) 7.5rem 1fr;
   align-items: center;
+  justify-items: start;
   gap: 0.4rem 1rem;
   padding: 0.7rem 1rem;
+}
+.system__item--link {
+  grid-template-columns: minmax(10rem, 14rem) 1fr;
 }
 .system__item + .system__item {
   border-top: 1px solid var(--av-line);
