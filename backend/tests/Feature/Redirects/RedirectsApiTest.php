@@ -89,6 +89,7 @@ class RedirectsApiTest extends TestCase
             'nul target' => [['from_path' => '/x/', 'to_url' => "/y\0z", 'status' => 301], 'to_url'],
             'status' => [['from_path' => '/x/', 'to_url' => '/y/', 'status' => 307], 'status'],
             'self' => [['from_path' => '/x/', 'to_url' => '/x/', 'status' => 301], 'to_url'],
+            'too long once encoded' => [['from_path' => '/'.str_repeat('é', 60).'/', 'to_url' => '/a/', 'status' => 301], 'from_path'],
             'loop back' => [['from_path' => '/b/', 'to_url' => '/a/', 'status' => 301], 'to_url'],
             'self without slash' => [['from_path' => '/x/', 'to_url' => '/x', 'status' => 301], 'to_url'],
             'self with query' => [['from_path' => '/x/', 'to_url' => '/x/?a=1', 'status' => 301], 'to_url'],

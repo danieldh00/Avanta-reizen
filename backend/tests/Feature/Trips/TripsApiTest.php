@@ -269,6 +269,16 @@ class TripsApiTest extends TestCase
         $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => 'morgen'])->assertUnprocessable();
     }
 
+    public function test_a_copy_after_the_offer_has_ended_gets_the_normal_price(): void
+    {
+        $trip = $this->trip('Noorwegen', '2027-07-01', ['price_cents' => 100000, 'old_price_cents' => 120000,
+            'offer_until' => now('Europe/Amsterdam')->subDay()->toDateString()]);
+
+        $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)
+            ->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => '2028-07-01'])->assertCreated()
+            ->assertJsonPath('price_cents', 120000)->assertJsonPath('old_price_cents', null)->assertJsonPath('offer_until', null);
+    }
+
     public function test_a_copy_without_guide_leaves_out_photos_that_are_no_longer_ready(): void
     {
         $hero = $this->photo('Kop');

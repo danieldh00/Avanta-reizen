@@ -63,7 +63,7 @@ class RedirectRequest extends FormRequest
         $current = $this->route('redirect');
 
         return [
-            'from_path' => [$needed, 'string', 'max:500', 'regex:#^/[^\s?\#]*\z#', self::NO_CONTROL,
+            'from_path' => [$needed, 'string', 'max:'.SitePath::MAX_LENGTH, 'regex:#^/[^\s?\#]*\z#', self::NO_CONTROL,
                 Rule::unique('redirects', 'from_path')->ignore($current?->id)],
             'to_url' => [$needed, 'string', 'max:1000', 'regex:'.Redirect::TARGET_PATTERN, self::NO_CONTROL],
             'status' => [$needed, 'integer', Rule::in([301, 302])],

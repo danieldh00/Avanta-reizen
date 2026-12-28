@@ -35,6 +35,9 @@ class CopyTripController
             $source = Trip::query()->sharedLock()->findOrFail($trip->id);
             $copy = new Trip;
             $copy->forceFill(array_diff_key($source->getAttributes(), array_flip(self::NOT_COPIED)));
+            // An offer that is over is not copied as if it were the normal price.
+            $price = CurrentPrice::of($source->price_cents, $source->old_price_cents, $source->offer_until?->toDateString());
+            $copy->forceFill(['price_cents' => $price['price_cents'], 'old_price_cents' => $price['old_price_cents']]);
             $copy->departure_date = Carbon::createFromFormat('Y-m-d', $departure) ?: Carbon::now();
             $copy->slug = $this->freeSlug($source->title, substr($departure, 0, 4));
             // The guide cannot be gone (restrictOnDelete while the source uses it); it is locked like on a save.

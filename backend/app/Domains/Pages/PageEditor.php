@@ -199,7 +199,9 @@ final class PageEditor
             $this->audit->record('page.deleted', $actorId, $locked, ['path' => $locked->path]);
             $locked->delete();
             // The old address (and every redirect that led to it) goes to the page above, never to a 404.
-            $this->redirects->recordMove($locked->path, PagePath::parentOf($locked->path), 'Pagina verwijderd', $actorId, $locked->isOnPublicSite());
+            $parent = PagePath::parentOf($locked->path);
+            $parentVisible = Page::query()->where('path', $parent)->first(['id', 'published'])?->isOnPublicSite() ?? false;
+            $this->redirects->recordMove($locked->path, $parent, 'Pagina verwijderd', $actorId, $locked->isOnPublicSite(), $parentVisible);
         });
     }
 

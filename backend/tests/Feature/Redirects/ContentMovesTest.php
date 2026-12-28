@@ -177,6 +177,14 @@ class ContentMovesTest extends TestCase
         app(PageEditor::class)->delete($page->refresh(), null);
         $this->assertSame('/nieuw/', self::redirects()['/oud/']);
 
+        // A page deleted below a concept leaves the redirect on the address of that concept.
+        $registry->recordMove('/over/', '/nieuw-over/', 'zichtbaar', null);
+        (new Page(['path' => '/over/', 'title' => 'Concept']))->save();
+        $child = new Page(['path' => '/over/team/', 'title' => 'Team']);
+        $child->save();
+        app(PageEditor::class)->delete($child->refresh(), null);
+        $this->assertSame('/nieuw-over/', self::redirects()['/over/']);
+
         $post = new Post(['slug' => 'verborgen-bericht', 'title' => 'Verborgen']);
         $post->save();
         app(PostEditor::class)->changeSlug($post, 'oud', null);

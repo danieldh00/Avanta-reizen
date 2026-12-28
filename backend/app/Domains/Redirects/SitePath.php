@@ -9,6 +9,9 @@ namespace App\Domains\Redirects;
  */
 final class SitePath
 {
+    /** The site looks up no longer address than this (encoded), see MAX_PATH_LENGTH in redirects.js. */
+    public const MAX_LENGTH = 300;
+
     /** Characters that stay as they are; the reserved ones also keep their code (`%2F` is not a slash). */
     private const RESERVED = ';/?:@&=+$,#';
 
