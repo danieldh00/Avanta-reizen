@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Runs every retention rule once and records the round with its counts. One round at a time (cache lock); a rule that
- * fails is logged by its key and marks the round as failed, the other rules still run.
+ * fails (completely or for some records) is logged by its key and marks the round as failed, the other rules still run.
  */
 class RetentionRunner
 {
@@ -66,6 +66,11 @@ class RetentionRunner
             }
             try {
                 $counts[$rule->key()] = $rule->purge($now);
+            } catch (RetentionPartlyFailed $partly) {
+                // The failed records are already in the log, with their id.
+                $failed = true;
+                $counts[$rule->key()] = $partly->done;
+                Log::error('Bewaartermijn deels mislukt', ['rule' => $rule->key(), 'failed' => $partly->failed]);
             } catch (Throwable $error) {
                 $failed = true;
                 Log::error('Bewaartermijn mislukt', ['rule' => $rule->key(), 'error' => $error::class]);

@@ -22,6 +22,7 @@ export const participantListsSchema = z.object({
       categories: z.array(z.enum(categorySlugs)),
     }),
   ),
+  earlier: z.boolean(),
   limited: z.boolean(),
   window: z.nullable(z.string()),
   categories: z.array(z.object({ slug: z.enum(categorySlugs), label: z.string() })),
@@ -30,9 +31,9 @@ export const participantListsSchema = z.object({
 export type ParticipantLists = z.infer<typeof participantListsSchema>;
 export type ParticipantListTrip = ParticipantLists['items'][number];
 
-/** GET /api/deelnemerslijsten */
-export function listParticipantLists(): Promise<ParticipantLists> {
-  return api.request('/api/deelnemerslijsten', { schema: participantListsSchema });
+/** GET /api/deelnemerslijsten; `earlier` asks for the trips that ended longer ago (office only). */
+export function listParticipantLists(earlier = false): Promise<ParticipantLists> {
+  return api.request(`/api/deelnemerslijsten${earlier ? '?eerder=1' : ''}`, { schema: participantListsSchema });
 }
 
 /** Address of the Excel file of one departure with the chosen categories; the browser downloads it with the session. */

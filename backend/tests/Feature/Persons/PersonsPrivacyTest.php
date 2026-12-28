@@ -59,7 +59,7 @@ class PersonsPrivacyTest extends PersonsTestCase
         $this->assertStringStartsWith('attachment; filename=inzage-deelnemer-'.substr($person->id, 0, 8), (string) $response->headers->get('Content-Disposition'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $sheets = $this->readWorkbook($response);
-        $this->assertSame(['Persoon', 'Toestemmingen', 'Aanmeldingen', 'Over deze export'], array_keys($sheets));
+        $this->assertSame(['Persoon', 'Toestemmingen', 'Aanmeldingen', 'Betalingen', 'Reizigersaccount', 'Over deze export'], array_keys($sheets));
         $rows = array_column($sheets['Persoon'], 1, 0);
         $this->assertSame('Kerkstraat 1', $rows['Straat en huisnummer']);
         $this->assertSame('NX1234567', $rows['Documentnummer']);

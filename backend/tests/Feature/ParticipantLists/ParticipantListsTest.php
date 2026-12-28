@@ -237,4 +237,31 @@ class ParticipantListsTest extends BookingsTestCase
         }
         $this->fetch($office, '/api/deelnemerslijsten/'.$trip->id.'.xlsx')->assertStatus(429);
     }
+
+    public function test_a_long_trip_stays_until_after_its_return_and_office_finds_earlier_trips(): void
+    {
+        $day = fn (int $ago): string => now('Europe/Amsterdam')->subDays($ago)->format('Y-m-d');
+        $this->booking($this->trip('Lang', $day(45), ['duration_days' => 21]));
+        $this->booking($this->trip('Weg', $day(45), ['duration_days' => 10]));
+        $this->booking($this->trip('Eerder weg', $day(400)));
+        $office = $this->office();
+
+        $this->fetch($office, '/api/deelnemerslijsten')->assertOk()->assertJsonPath('items.*.title', ['Lang'])->assertJsonPath('earlier', false);
+        $this->fetch($office, '/api/deelnemerslijsten?eerder=1')->assertOk()
+            ->assertJsonPath('items.*.title', ['Weg', 'Eerder weg'])->assertJsonPath('earlier', true);
+    }
+
+    public function test_a_parent_is_only_listed_for_who_is_under_16_at_the_departure(): void
+    {
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        foreach (['Jong' => '2983-07-02', 'Oud' => '2983-07-01'] as $name => $birth) {
+            $this->booking($trip, $this->person(['last_name' => $name, 'email' => $name.'@example.com'], [
+                'identity_data' => ['birth_date' => $birth], 'guardian_data' => ['guardian_name' => 'Ouder van '.$name],
+            ]));
+        }
+        $rows = $this->sheets($this->fetch($this->office(), '/api/deelnemerslijsten/'.$trip->id.'.xlsx?gezondheid=1')->assertOk())['Deelnemers'];
+        $column = array_search('Ouder of voogd', $rows[0], true);
+        $this->assertIsInt($column);
+        $this->assertSame(['Ouder van Jong', ''], [$rows[1][$column], $rows[2][$column]]);
+    }
 }

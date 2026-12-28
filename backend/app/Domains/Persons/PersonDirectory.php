@@ -2,8 +2,10 @@
 
 namespace App\Domains\Persons;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Read-only access to persons for other domains (bookings, payments): chosen readable fields only, never sealed data
@@ -11,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class PersonDirectory
 {
+    public function __construct(private readonly PersonTerms $terms) {}
+
     /**
      * Short descriptions of the given persons, keyed by id; an unknown id is left out.
      *
@@ -99,5 +103,14 @@ final class PersonDirectory
         }
 
         return $ids;
+    }
+
+    /**
+     * Subquery with the e-mail addresses (lower case) of persons still within the retention term for persons: their
+     * traveller account stays.
+     */
+    public function emailsWithinTerm(CarbonImmutable $now): QueryBuilder
+    {
+        return $this->terms->within('retention_person_months', $now)->selectRaw('lower(p.email)');
     }
 }

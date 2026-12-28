@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, reactive, ref, watch } from 'vue';
 import {
   listParticipantLists,
   participantListUrl,
@@ -12,6 +12,7 @@ import {
   DataList,
   ErrorState,
   ExportButton,
+  FilterChips,
   LoadingState,
   NoticeMessage,
   PageContainer,
@@ -24,6 +25,13 @@ import {
 // is chosen per category; the server refuses what the user has no right to (a trip leader only inside the window).
 const result = ref<ParticipantLists | null>(null);
 const loadError = ref<unknown>(null);
+/** Office chooses a period; a trip leader only has their own departures. False until the first answer. */
+const office = ref(false);
+const period = ref('actueel');
+const PERIODS = [
+  { value: 'actueel', label: 'Komende en recente reizen' },
+  { value: 'eerder', label: 'Eerdere reizen' },
+];
 const chosen = reactive<Record<string, Partial<Record<CategorySlug, boolean>>>>({});
 
 const columns: DataColumn<ParticipantListTrip>[] = [
@@ -46,21 +54,29 @@ function setChoice(trip: ParticipantListTrip, slug: CategorySlug, value: boolean
 }
 
 async function load(): Promise<void> {
+  const asked = period.value;
   loadError.value = null;
   result.value = null;
   try {
-    result.value = await listParticipantLists();
+    const loaded = await listParticipantLists(asked === 'eerder');
+    // Another period was chosen meanwhile: that answer counts.
+    if (asked === period.value) {
+      result.value = loaded;
+      office.value = !loaded.limited;
+    }
   } catch (caught) {
     loadError.value = caught;
   }
 }
 
 onMounted(load);
+watch(period, load);
 </script>
 
 <template>
   <PageContainer>
     <PageHeader title="Deelnemerslijsten" />
+    <FilterChips v-if="office" v-model="period" :chips="PERIODS" label="Periode" class="lists__period" />
     <ErrorState v-if="loadError" :error="loadError" @retry="load" />
     <LoadingState v-else-if="!result" />
     <div v-else>
@@ -81,7 +97,9 @@ onMounted(load);
         :empty-text="
           result.limited
             ? 'Er zijn nog geen vertrekken met aanmeldingen waar jij reisleider van bent. Hangt je account niet aan je reisleidersprofiel, vraag dat dan aan de beheerder.'
-            : 'Nog geen reizen met aanmeldingen.'
+            : period === 'eerder'
+              ? 'Geen eerdere reizen met aanmeldingen.'
+              : 'Nog geen reizen met aanmeldingen.'
         "
       >
         <template #cell-download="{ row }">
@@ -102,6 +120,9 @@ onMounted(load);
 </template>
 
 <style scoped>
+.lists__period {
+  margin-bottom: 1rem;
+}
 .lists__download {
   display: grid;
   gap: 0.5rem;

@@ -6,8 +6,10 @@ use App\Domains\Audit\AuditLabels;
 use App\Domains\Persons\InspectionSheets;
 use App\Domains\Persons\OngoingBookings;
 use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonBookings;
 use App\Domains\Persons\PersonErased;
 use App\Domains\Persons\PersonsMerged;
+use App\Domains\Retention\RetentionRules;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ use Illuminate\Support\ServiceProvider;
 class BookingsServiceProvider extends ServiceProvider
 {
     /** @var array<class-string, class-string> */
-    public array $bindings = [OngoingBookings::class => BookingsUntilTripEnd::class];
+    public array $bindings = [OngoingBookings::class => BookingsUntilTripEnd::class, PersonBookings::class => BookingsOfPersons::class];
 
     public function boot(): void
     {
@@ -45,6 +47,7 @@ class BookingsServiceProvider extends ServiceProvider
             ->subject(Booking::class, 'Aanmelding'));
         $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
             ->register('Aanmeldingen', fn (Person $person): array => $this->app->make(BookingInspectionSheet::class)->rows($person)));
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ExpiredBookingsRule::class)));
         Event::listen(PersonsMerged::class, MoveBookingsOnMerge::class);
         Event::listen(PersonErased::class, AnonymiseBookingsOnErase::class);
         if ($this->app->runningInConsole()) {

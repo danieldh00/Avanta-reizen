@@ -219,4 +219,52 @@ class PersonsApiTest extends PersonsTestCase
         $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->patchJson('/api/deelnemers/'.$person->id, ['city' => 'Ede'])->assertStatus(409);
         $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->getJson('/api/deelnemers/'.$person->id)->assertJsonPath('data.can_edit', false);
     }
+
+    /**
+     * @param  array<string, string>  $overrides
+     * @return array<string, string>
+     */
+    private function consentBody(array $overrides = []): array
+    {
+        return $overrides + ['kind' => 'art9_gezondheid', 'given_by' => 'deelnemer', 'given_via' => 'telefoon', 'given_on' => now('Europe/Amsterdam')->format('Y-m-d')];
+    }
+
+    public function test_office_records_a_consent_given_later_and_can_then_fill_the_block(): void
+    {
+        $person = $this->person();
+        $url = '/api/deelnemers/'.$person->id;
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $as->putJson($url.'/blokken/gezondheid', ['fields' => ['particulars' => 'Notenallergie']])->assertUnprocessable();
+
+        $as->postJson($url.'/toestemmingen', $this->consentBody())->assertOk()
+            ->assertJsonPath('data.consents.0.given_via', 'telefoon')->assertJsonPath('data.consents.0.withdrawable', true);
+        $as->putJson($url.'/blokken/gezondheid', ['fields' => ['particulars' => 'Notenallergie']])->assertOk();
+
+        $this->assertSame(['particulars' => 'Notenallergie'], $person->refresh()->block(PersonBlock::Health));
+        $this->assertEquals(['kind' => 'art9_gezondheid', 'given_by' => 'deelnemer', 'via' => 'telefoon'],
+            AuditEntry::query()->where('action', 'person.consent_recorded')->sole()->metadata);
+        // One valid consent per kind.
+        $as->postJson($url.'/toestemmingen', $this->consentBody())->assertStatus(409);
+    }
+
+    public function test_a_recorded_consent_is_checked(): void
+    {
+        $person = $this->person([], ['identity_data' => ['birth_date' => now()->subYears(12)->format('Y-m-d')]]);
+        $url = '/api/deelnemers/'.$person->id.'/toestemmingen';
+        $this->actingAs(User::factory()->role(Role::Accounting)->create())->withHeaders(self::SPA_ORIGIN)->postJson($url, $this->consentBody())->assertForbidden();
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $as->postJson('/api/deelnemers/'.fake()->uuid().'/toestemmingen', $this->consentBody())->assertNotFound();
+        $as->postJson($url, $this->consentBody(['kind' => 'voorwaarden']))->assertJsonValidationErrors('kind');
+        $as->postJson($url, $this->consentBody(['given_via' => 'postduif']))->assertJsonValidationErrors('given_via');
+        $as->postJson($url, $this->consentBody(['given_on' => now()->addDays(2)->format('Y-m-d')]))->assertJsonValidationErrors('given_on');
+        $as->postJson($url, $this->consentBody())->assertJsonValidationErrors('given_by');
+        $this->assertSame(0, $person->consents()->count());
+
+        // A consent from before a withdrawal does not undo that withdrawal.
+        $as->postJson($url, $this->consentBody(['given_by' => 'ouder_voogd']))->assertOk();
+        $as->postJson($url.'/'.$person->consents()->sole()->id.'/intrekken')->assertOk();
+        $as->postJson($url, $this->consentBody(['given_by' => 'ouder_voogd', 'given_on' => now()->subWeek()->format('Y-m-d')]))->assertJsonValidationErrors('given_on');
+        $this->travel(1)->minutes();
+        $as->postJson($url, $this->consentBody(['given_by' => 'ouder_voogd']))->assertOk();
+    }
 }

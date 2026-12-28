@@ -8,11 +8,12 @@ use Illuminate\Http\Request;
 
 /**
  * GET /api/deelnemers/{person}/samenvoegen: what merging this possible duplicate would do (right deelnemers.wijzigen).
- * The readable fields of both persons, and per block only whether it is filled: the content stays behind *Toon*.
+ * The readable fields of both persons, per block only whether it is filled, whether both sides contradict each other
+ * and whether its consent was withdrawn (the content stays behind *Toon*), and the trips both are booked on.
  */
 class ShowMergeController
 {
-    public function __invoke(Request $request, Person $person): JsonResponse
+    public function __invoke(Request $request, Person $person, PersonMerger $merger, PersonBookings $bookings): JsonResponse
     {
         $viewer = $request->user();
         abort_unless($viewer instanceof User, 401);
@@ -28,6 +29,8 @@ class ShowMergeController
             ];
         }
 
+        $comparisons = UnreadableBlock::guard($person->id, fn (): array => $merger->compare($original, $person));
+
         return response()->json(['data' => [
             'original' => self::side($original),
             'duplicate' => self::side($person),
@@ -37,8 +40,11 @@ class ShowMergeController
                 'label' => $block->label(),
                 'original_filled' => $original->hasBlock($block),
                 'duplicate_filled' => $person->hasBlock($block),
+                'differs' => $comparisons[$block->slug()]->differs(),
+                'consent_ended' => $comparisons[$block->slug()]->consentEnded,
                 'can_choose' => $viewer->hasGlobalPermission($block->permission()),
             ], PersonBlock::cases()),
+            'same_trips' => $bookings->onSameTrip($original->id, $person->id),
         ]]);
     }
 

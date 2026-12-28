@@ -19,7 +19,7 @@ class MergePersonsController
         $viewer = $request->user();
         abort_unless($viewer instanceof User, 401);
 
-        $kept = DB::transaction(function () use ($request, $person, $merger, $audit, $viewer): Person {
+        $kept = UnreadableBlock::guard($person->id, fn (): Person => DB::transaction(function () use ($request, $person, $merger, $audit, $viewer): Person {
             $pair = $merger->lockPair($person->id);
             abort_if($pair === null, 404, 'Deze deelnemer is geen mogelijk dubbel.');
             abort_if($pair['original']->id !== $request->string('with')->toString(), 409,
@@ -32,7 +32,7 @@ class MergePersonsController
             $audit->record('person.merged', $viewer->id, $pair['original'], ['removed' => $person->id, 'blocks' => implode(',', $blocks)]);
 
             return $pair['original'];
-        });
+        }));
 
         return response()->json(['data' => PersonPresenter::detail($kept->refresh(), $viewer)]);
     }

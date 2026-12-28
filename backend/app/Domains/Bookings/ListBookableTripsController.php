@@ -12,16 +12,13 @@ use Illuminate\Http\JsonResponse;
  */
 class ListBookableTripsController
 {
-    public function __invoke(TripDirectory $trips): JsonResponse
+    public function __invoke(TripDirectory $trips, BookingDirectory $bookings): JsonResponse
     {
         $upcoming = $trips->upcoming();
-        $booked = Booking::query()->toBase()
-            ->whereIn('trip_id', array_column($upcoming, 'id'))
-            ->where('status', '!=', BookingStatus::Cancelled->value)
-            ->selectRaw('trip_id, count(*) AS total')->groupBy('trip_id')->pluck('total', 'trip_id');
+        $booked = $bookings->activeCounts(array_column($upcoming, 'id'), max(1, count($upcoming)));
 
         return response()->json(['items' => array_map(function (array $trip) use ($booked): array {
-            $count = is_numeric($booked[$trip['id']] ?? null) ? (int) $booked[$trip['id']] : 0;
+            $count = $booked[$trip['id']] ?? 0;
             $left = $trip['capacity'] === null ? null : max(0, $trip['capacity'] - $count);
 
             return [

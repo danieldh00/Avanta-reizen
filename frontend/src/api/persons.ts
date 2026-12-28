@@ -54,6 +54,7 @@ const consentSchema = z.object({
   kind: z.string(),
   label: z.string(),
   given_by: z.string(),
+  given_via: z.string(),
   text_version: z.string(),
   given_at: z.string(),
   withdrawn_at: z.nullable(z.string()),
@@ -125,6 +126,22 @@ export async function updateBlock(id: string, block: BlockSlug, fields: Record<s
   return (await api.request(path, { method: 'PUT', body: { fields }, schema: oneSchema })).data;
 }
 
+/** How a consent reached office when it did not come with the booking form. */
+export const CONSENT_VIA = [
+  { value: 'telefoon', label: 'Telefonisch' },
+  { value: 'e-mail', label: 'Per e-mail' },
+  { value: 'schriftelijk', label: 'Schriftelijk' },
+  { value: 'gesprek', label: 'In een gesprek' },
+] as const;
+
+/** Records an art. 9 consent given after the booking; after that its block can be filled. */
+export async function recordConsent(
+  id: string,
+  body: { kind: string; given_by: string; given_via: string; given_on: string },
+): Promise<Person> {
+  return (await api.request(`/api/deelnemers/${id}/toestemmingen`, { method: 'POST', body, schema: oneSchema })).data;
+}
+
 /** Withdraws an art. 9 consent; the server wipes the block it covers. */
 export async function withdrawConsent(id: string, consentId: string): Promise<Person> {
   const path = `/api/deelnemers/${id}/toestemmingen/${consentId}/intrekken`;
@@ -149,7 +166,16 @@ const mergePreviewSchema = z.object({
         label: z.string(),
         original_filled: z.boolean(),
         duplicate_filled: z.boolean(),
+        differs: z.boolean(),
+        consent_ended: z.boolean(),
         can_choose: z.boolean(),
+      }),
+    ),
+    same_trips: z.array(
+      z.object({
+        title: z.string(),
+        departure_date: z.string(),
+        bookings: z.array(z.object({ id: z.uuid(), reference: z.string() })),
       }),
     ),
   }),
@@ -157,14 +183,14 @@ const mergePreviewSchema = z.object({
 
 export type MergePreview = z.infer<typeof mergePreviewSchema>['data'];
 
-/** What merging this possible duplicate would do: both sides, and per block only whether it is filled. */
+/** What merging this possible duplicate would do: both sides, the trips both are booked on, and per block only its state. */
 export async function getMergePreview(id: string): Promise<MergePreview> {
   return (await api.request(`/api/deelnemers/${id}/samenvoegen`, { schema: mergePreviewSchema })).data;
 }
 
 /**
  * Merges the duplicate into the person shown as `with` and returns the person that stays. Choices per field keep or
- * remove, per block fill, keep or remove; the server answers 409 when the marking changed meanwhile.
+ * remove, per block fill, keep or remove (required when a block differs); the server answers 409 when the marking changed meanwhile.
  */
 export async function mergePersons(
   id: string,

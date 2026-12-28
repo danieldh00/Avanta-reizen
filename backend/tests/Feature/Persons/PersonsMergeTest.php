@@ -10,7 +10,10 @@ use App\Domains\Persons\ConsentKind;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonBlock;
 use App\Domains\Persons\PersonsMerged;
+use App\Domains\Persons\UnreadableBlock;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Merging a possible duplicate and removing the marking: rights, choices per field and block, consents moving along,
@@ -57,8 +60,8 @@ class PersonsMergeTest extends PersonsTestCase
         $response->assertJsonPath('data.original.id', $original->id)
             ->assertJsonPath('data.duplicate.consents', 2)
             ->assertJsonFragment(['name' => 'city', 'original' => 'Zwolle', 'duplicate' => 'Kampen'])
-            ->assertJsonFragment(['slug' => 'gezondheid', 'label' => PersonBlock::Health->label(), 'original_filled' => false, 'duplicate_filled' => true, 'can_choose' => true])
-            ->assertJsonFragment(['slug' => 'religie', 'label' => PersonBlock::Religion->label(), 'original_filled' => false, 'duplicate_filled' => true, 'can_choose' => false]);
+            ->assertJsonFragment(['slug' => 'gezondheid', 'label' => PersonBlock::Health->label(), 'original_filled' => false, 'duplicate_filled' => true, 'differs' => false, 'consent_ended' => false, 'can_choose' => true])
+            ->assertJsonFragment(['slug' => 'religie', 'label' => PersonBlock::Religion->label(), 'original_filled' => false, 'duplicate_filled' => true, 'differs' => false, 'consent_ended' => false, 'can_choose' => false]);
         $this->assertStringNotContainsString('Notenallergie', (string) $response->getContent());
         $this->assertStringNotContainsString('PKN', (string) $response->getContent());
         // A person that is no duplicate has nothing to merge.
@@ -169,5 +172,129 @@ class PersonsMergeTest extends PersonsTestCase
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)
             ->postJson('/api/deelnemers/'.$duplicate->id.'/niet-dubbel')->assertNotFound();
         $this->assertSame(1, AuditEntry::query()->where('action', 'person.not_duplicate')->count());
+    }
+
+    /**
+     * @param  array<string, array<string, string>>  $kept
+     * @param  array<string, array<string, string>>  $removed
+     * @return array{Person, Person}
+     */
+    private function pairWith(array $kept, array $removed): array
+    {
+        $original = $this->person([], $kept);
+        $duplicate = $this->person([], $removed);
+        $duplicate->duplicate_of = $original->id;
+        $duplicate->save();
+
+        return [$original, $duplicate];
+    }
+
+    /**
+     * @param  array<string, string>  $blocks
+     * @return TestResponse<Response>
+     */
+    private function merge(User $user, Person $original, Person $duplicate, array $blocks = []): TestResponse
+    {
+        return $this->actingAs($user)->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/deelnemers/'.$duplicate->id.'/samenvoegen', $this->body($original, ['blocks' => $blocks]));
+    }
+
+    public function test_a_block_that_differs_needs_a_choice_and_a_document_stays_whole(): void
+    {
+        $birth = ['birth_date' => '2001-02-03'];
+        [$original, $duplicate] = $this->pairWith([
+            'identity_data' => $birth + ['document_type' => 'paspoort', 'document_number' => 'OUD1'],
+            'health_data' => ['particulars' => 'Geen'],
+        ], [
+            'identity_data' => $birth + ['document_type' => 'paspoort', 'document_number' => 'NIEUW2', 'document_valid_until' => '2035-01-01', 'nationality' => 'Nederlandse'],
+            'health_data' => ['particulars' => 'Ernstige notenallergie'],
+        ]);
+        $office = User::factory()->role(Role::Office)->create();
+
+        $preview = $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/deelnemers/'.$duplicate->id.'/samenvoegen')->assertOk();
+        $this->assertSame(['identiteit', 'gezondheid'], array_column(array_filter((array) $preview->json('data.blocks'), fn (mixed $block): bool => is_array($block) && $block['differs'] === true), 'slug'));
+        $this->assertStringNotContainsString('notenallergie', (string) $preview->getContent());
+
+        $this->merge($office, $original, $duplicate)->assertUnprocessable()->assertJsonValidationErrors('blocks');
+        $this->merge($office, $original, $duplicate, ['identiteit' => 'fill'])->assertUnprocessable();
+        $this->assertNotNull(Person::query()->find($duplicate->id));
+
+        $this->merge($office, $original, $duplicate, ['identiteit' => 'fill', 'gezondheid' => 'remove'])->assertOk();
+        $original->refresh();
+        // Filled up, but never the old number with the new expiry date.
+        $this->assertEquals($birth + ['document_type' => 'paspoort', 'document_number' => 'OUD1', 'nationality' => 'Nederlandse'], $original->block(PersonBlock::Identity));
+        $this->assertSame(['particulars' => 'Ernstige notenallergie'], $original->block(PersonBlock::Health));
+    }
+
+    public function test_a_document_of_the_duplicate_fills_an_empty_one_as_a_whole(): void
+    {
+        [$original, $duplicate] = $this->pairWith(
+            ['identity_data' => ['document_valid_until' => '2035-01-01']],
+            ['identity_data' => ['document_type' => 'paspoort', 'document_number' => 'NX1', 'document_valid_until' => '2035-01-01']],
+        );
+        $this->merge(User::factory()->role(Role::Office)->create(), $original, $duplicate)->assertOk();
+        $this->assertEquals(['document_type' => 'paspoort', 'document_number' => 'NX1', 'document_valid_until' => '2035-01-01'], $original->refresh()->block(PersonBlock::Identity));
+    }
+
+    public function test_a_differing_block_without_its_right_blocks_the_merge(): void
+    {
+        [$original, $duplicate] = $this->pairWith(['special_data' => ['church' => 'PKN']], ['special_data' => ['church' => 'CGK']]);
+
+        $this->merge(User::factory()->role(Role::Office)->create(), $original, $duplicate, ['religie' => 'remove'])
+            ->assertUnprocessable()->assertJsonValidationErrors('blocks');
+        $this->assertSame(['church' => 'PKN'], $original->refresh()->block(PersonBlock::Religion));
+
+        $this->merge(User::factory()->role(Role::Administrator)->create(), $original, $duplicate, ['religie' => 'remove'])->assertOk();
+        $this->assertSame(['church' => 'CGK'], $original->refresh()->block(PersonBlock::Religion));
+    }
+
+    public function test_a_withdrawn_consent_never_comes_back_with_a_merge(): void
+    {
+        // Both directions: the withdrawal is on the person that stays, or on the duplicate.
+        foreach ([true, false] as $onOriginal) {
+            $data = ['health_data' => ['particulars' => 'Epilepsie']];
+            [$original, $duplicate] = $onOriginal ? $this->pairWith([], $data) : $this->pairWith($data, []);
+            [$withdrawn, $open] = $onOriginal ? [$original, $duplicate] : [$duplicate, $original];
+            $withdrawn->consents()->create(['kind' => ConsentKind::Health->value, 'given_by' => 'deelnemer', 'text_version' => 'x', 'given_at' => now()->subYear()])
+                ->forceFill(['withdrawn_at' => now()->subDay()])->save();
+            $open->consents()->create(['kind' => ConsentKind::Health->value, 'given_by' => 'deelnemer', 'text_version' => 'x', 'given_at' => now()->subYears(2)]);
+            $office = User::factory()->role(Role::Office)->create();
+
+            $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/deelnemers/'.$duplicate->id.'/samenvoegen')
+                ->assertOk()->assertJsonPath('data.blocks.2.consent_ended', true);
+            $this->merge($office, $original, $duplicate, ['gezondheid' => 'remove'])->assertOk();
+
+            $original->refresh();
+            $this->assertFalse($original->hasBlock(PersonBlock::Health));
+            $this->assertFalse($original->hasActiveConsent(ConsentKind::Health));
+            $this->assertStringContainsString('gezondheid:withdrawn', (string) json_encode(AuditEntry::query()->where('subject_id', $original->id)->sole()->metadata));
+        }
+    }
+
+    public function test_a_consent_given_after_the_withdrawal_counts(): void
+    {
+        [$original, $duplicate] = $this->pairWith([], ['health_data' => ['particulars' => 'Epilepsie']]);
+        $original->consents()->create(['kind' => ConsentKind::Health->value, 'given_by' => 'deelnemer', 'text_version' => 'x', 'given_at' => now()->subYear()])
+            ->forceFill(['withdrawn_at' => now()->subMonth()])->save();
+        $duplicate->consents()->create(['kind' => ConsentKind::Health->value, 'given_by' => 'deelnemer', 'text_version' => 'x', 'given_at' => now()->subDay()]);
+
+        $this->merge(User::factory()->role(Role::Office)->create(), $original, $duplicate)->assertOk();
+        $this->assertSame(['particulars' => 'Epilepsie'], $original->refresh()->block(PersonBlock::Health));
+        $this->assertTrue($original->hasActiveConsent(ConsentKind::Health));
+    }
+
+    public function test_an_unreadable_block_gives_a_clear_answer(): void
+    {
+        [$original, $duplicate] = $this->pairWith([], ['health_data' => ['particulars' => 'Epilepsie']]);
+        Person::query()->whereKey($original->id)->toBase()->update(['health_data' => $duplicate->getRawOriginal('health_data')]);
+        $office = User::factory()->role(Role::Office)->create();
+
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/deelnemers/'.$duplicate->id.'/samenvoegen')
+            ->assertStatus(409)->assertJsonPath('message', UnreadableBlock::MESSAGE);
+        $this->merge($office, $original, $duplicate)->assertStatus(409);
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/deelnemers/'.$original->id.'/blokken/gezondheid/inzien')
+            ->assertStatus(409)->assertJsonPath('message', UnreadableBlock::MESSAGE);
+        $this->assertNotNull(Person::query()->find($duplicate->id));
+        $this->assertSame(0, AuditEntry::query()->count());
     }
 }
