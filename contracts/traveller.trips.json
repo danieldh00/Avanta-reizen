@@ -11,6 +11,9 @@
       "payment": "Aanbetaling ontvangen, restant nog te betalen",
       "payment_choice": "Aanbetaling",
       "price_cents": 129500,
+      "total_cents": 132000,
+      "paid_cents": 32500,
+      "balance_cents": 99500,
       "booked_at": "2027-01-05T09:00:00+00:00"
     }
   ]

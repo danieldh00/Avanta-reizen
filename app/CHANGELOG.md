@@ -1,5 +1,81 @@
 # Changelog
 
+## 1.8.1 — 2026-12-28 — Inloggen, gebruikers en reizigersaccount hersteld
+
+- Het reizigersaccount werkt weer na het inloggen. Mijn reizen toont nu wat er echt betaald is en wat nog open staat.
+- Verloopt de sessie van een reiziger, dan komt het inlogscherm en gaat de reiziger daarna terug naar dezelfde pagina.
+- Een beheerder kan het e-mailadres van een gebruiker wijzigen. De gebruiker wordt overal uitgelogd en het oude adres krijgt een melding.
+- Een uitnodiging of een link voor een nieuw wachtwoord werkt ook als er in dezelfde browser al iemand is ingelogd.
+- In het auditlog kun je zoeken op de Nederlandse omschrijving van een actie.
+
+- H1: `RequireTraveller` verandert de standaardguard niet meer; `sessions.user_id` kreeg de id van het reizigersaccount en dat gaf een 500. Test met sessies in de database.
+- M57: `PaymentPositions` geeft de berekende stand per aanmelding aan andere domeinen; `/api/reiziger/reizen` geeft `total_cents`, `paid_cents` en `balance_cents`.
+- M56, L78: een 401 in het account gaat naar het inlogscherm met terugpad; de code voor gevoelige acties wordt opnieuw gevraagd zodra de tijd om is.
+- M40: `/inloggen` stuurt een ingelogde gebruiker door; de API antwoordt met 409 in JSON in plaats van een doorverwijzing.
+- M41: uitnodigingen in een eigen tabel `invite_tokens` (migratie 0230), zodat een herstellink niet 72 uur als uitnodiging werkt; een account in gebruik kan geen uitnodiging meer accepteren.
+- M42: één afwijkend e-mailadres laat de gebruikerslijst en de sessie niet meer mislukken; nieuwe adressen hebben een domein met een punt nodig.
+- M45, L58, L79: limieten tellen IPv6 per /64 (`LimitKey`), het reizigersaccount telt per account, en een lijst als e-mailadres geeft geen serverfout.
+- L54 tot en met L57: gelijke rekentijd bij een onbekend adres, een wachtende tweestapslogin vervalt na tien minuten of een nieuw wachtwoord, blokkades en getoonde herstelcodes staan in het auditlog, en een bevestigd tweestapsgeheim wordt niet meer getoond of vervangen.
+- L59 tot en met L62: zoeken op omschrijving in het auditlog, knop naar het overzicht bij Geen toegang, foutmeldingen bij het instellen van tweestapsverificatie, e-mailadres van een gebruiker wijzigen.
+
+## 1.8.0 — 2026-12-28 — Releases werken weer
+
+- `release.yml` stopte sinds 1.6.8 op de image-scan, omdat de laag met Alpine-updates uit de buildcache kwam. Die laag
+  krijgt nu een datum (`APK_REFRESH`) en wordt opnieuw gebouwd; op de server gebeurt dat wekelijks (`install.sh`).
+- `tools/release-tags.js` maakt de tag en GitHub Release voor elke versie die er nog geen heeft, ook voor versies uit een
+  mislukte run en bij meerdere fragmenten in één run.
+- CI: mislukt de voorbereidende job `changes`, dan draaien de tests juist wel (eerder: overgeslagen en groen). Een
+  wijziging in de lijst met servertaken start ook de backendtests.
+- Design-controle: een foutpagina (HTTP 4xx/5xx) of een inlogformulier dat niet werkt telt als ernst hoog.
+- De hook tegen pushen naar main ontleedt het commando in plaats van de tekst te doorzoeken, en `session-start.sh` zet de
+  pre-push-controle aan.
+- `ops/docker-compose.yml`: alleen de API vult een nieuw mediavolume; bij een nieuwe installatie kon het volume anders van
+  root zijn en was uploaden onmogelijk.
+
+## 1.7.9 — 2026-12-28 — Blog, pagina's en teksteditor verliezen geen tekst, foto's of tabellen meer
+
+- De teksteditor bewaart nu ook foto's, tabellen, kleine koppen en bijschriften van teksten van de oude site. Nieuw in de balk: Kleine kop, Lijn, Tabel en (bij reizen, pagina's, blog, reistypes, reisleiders en FAQ) Foto.
+- Getypte tekst in een pagina of blogbericht blijft staan als je ondertussen kenmerken of het adres opslaat of iets online of offline zet. Bij Concept weggooien en bij een versie terugzetten over een concept komt eerst een vraag.
+- Een link als www.voorbeeld.nl of een e-mailadres wordt vanzelf een werkende link; iets wat geen adres is geeft een melding.
+- Een ingepland bericht met een leeggemaakte datum komt bij Publiceren meteen online.
+- De homepage met het blok Zoekbalk is weer te openen in het CRM.
+
+- `RichTextEditor`: schema gelijk aan `HtmlSanitizer::ALLOWED` (TipTap-extensies image, table, subscript en superscript 3.35.2, eigen `figure`/`figcaption`), bewaakt door `rich-text-schema.test.ts`. Tabellen en figuren houden hun oude opbouw (`rich-text-html.ts`). Geplakte foto's van andere sites vervallen. `injectCSS: false` met eigen regels, omdat de CSP de stijl van TipTap weigerde (harde spaties in de opslag).
+- `HtmlSanitizer`: een PCRE-fout wist de tekst niet meer; het patroon voor lege alinea's loopt niet meer vast op veel harde spaties.
+- Blokken: `StoredBlocks` geeft `data` en `style` altijd als object en hernoemt een FAQ-categorie mee in pagina's, berichten, concepten en versies. Fouten bij foto's staan bij het juiste veld; een verdwenen foto schuift de foto's van andere dia's niet meer op.
+- Eerste publicatie van een geïmporteerde pagina of bericht bewaart de oude inhoud als versie 0 ("Zoals geïmporteerd van de oude site").
+- `PostPanel`/`PagePanel`: acties buiten het formulier verversen alleen de gegevens zolang er niet-opgeslagen tekst is, met behoud van `draft_version` (een conflict blijft een conflict). `DraftDialog` vraagt bij weggooien, vervangen en verwijderen. `PostTermPanel`: een foto kiezen laat getypte tekst staan.
+- `BlockEditor`: een blok met een fout in een herhaalde rij klapt open.
+- Een verwijderd record geeft 404 met "Dit bestaat niet (meer)."; ontbrekende Nederlandse veldnamen in meldingen toegevoegd.
+- Blogoverzicht: de samenvatting komt uit de eerste tekst van de blokken.
+- `vite preview` (e2e) stuurt dezelfde beveiligingskoppen als nginx.
+
+## 1.7.8 — 2026-12-28 — Publieke site beter bestand tegen storingen en verkeerde adressen
+
+- Een reis zonder reisleider toont op de site "Reisleider: volgt nog".
+- Een aanmelding met een foutje telt niet meer mee voor de limiet, en bij de limiet blijven de ingevulde gegevens staan.
+- Een adres met hoofdletters (`/Over-Ons/`) komt op de goede pagina uit.
+- Video's in pagina's en blogberichten laden pas na een klik; de video op de homepage blijft meteen laden.
+
+- Met de API-bron wachten alleen pagina's op de API. Bestanden, foto's en het CRM werken door als de API weg is, `robots.txt`
+  en `security.txt` vallen terug op Beheer. Na een mislukte poging volgt 15 seconden geen nieuwe; de 503-pagina heeft `Retry-After`.
+- Niet-gevonden adressen tellen met de API-bron in de 404-lijst van het nieuwe CRM (`POST /niet-gevonden`).
+- Een adres dat de API afkeurt (422) is een 404 in plaats van een storing. Een onbekende tag of categorie volgt eerst de
+  doorverwijzing en gaat anders tijdelijk (302) naar het blog.
+- Formulieren: alleen geldige inzendingen tellen voor de limiet (aanmelden 10, contact 5 per 10 minuten), met een ruimere
+  grens voor alle pogingen (de API zelf staat voor aanmelden nog op 5, dat gaat met de volgende wijziging mee); bij 429 blijft het formulier ingevuld. Een technische melding van de API komt niet meer op de pagina.
+- Een kapot adres of te groot formulier geeft een 4xx-pagina zonder foutregel in het logboek.
+- Datums van berichten volgen de Nederlandse dag, ook als de server op UTC draait.
+- Google Analytics laadt niet meer op Mijn Avanta en online betalen (het adres kan een betaaltoken bevatten).
+- Bij SIGTERM maakt de app lopende verzoeken af en schrijft hij tellers en logboek weg.
+- Zoekpagina: het zoekveld heeft een eigen id, los van het zoekvenster in de kop.
+- AVG-documenten: de homepagevideo laadt meteen, andere video's na een klik.
+
+## 1.7.7 — 2026-12-28 — PHP-pakket bijgewerkt
+
+`nesbot/carbon` in `backend/composer.lock` van 3.15.2 naar 3.17.0 (twee adviezen, ernst middel en laag). De verplichte
+CI-job `backend` faalt voortaan alleen op adviezen met ernst hoog of kritiek; `security.yml` blijft op elke ernst falen.
+
 ## 1.7.6 — 2026-12-25 — Doorlichting van de nieuwe schermen
 
 - Sluit je een scherm met wijzigingen die nog niet zijn opgeslagen, dan vraagt het nieuwe CRM eerst of je dat zeker weet.

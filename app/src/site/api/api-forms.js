@@ -25,6 +25,9 @@ const TEXT_FIELDS = [
 /** Melding als de API niet bereikbaar is. */
 const UNREACHABLE = 'Je bericht kon nu niet worden verstuurd. Probeer het over een paar minuten opnieuw.';
 
+/** Code waarmee de API zegt dat de captcha niet te controleren is; die melding is wel voor de bezoeker bedoeld. */
+const CAPTCHA_UNAVAILABLE = 'captcha_unavailable';
+
 /**
  * Het antwoord van de API als uitkomst voor de route.
  * `formErrors` is wat het formulier toont: de fouten per veld, of zonder die één melding bovenaan (`_form`).
@@ -47,7 +50,9 @@ function outcomeOf(answer) {
       if (typeof first === 'string') errors[field] = first;
     }
   }
-  const message = typeof json.message === 'string' && json.message ? json.message : UNREACHABLE;
+  // Bij een storing (5xx) is de melding van de API technisch en Engels ("Server Error"): dan de eigen tekst.
+  const meantForVisitor = answer.status < 500 || json.code === CAPTCHA_UNAVAILABLE;
+  const message = meantForVisitor && typeof json.message === 'string' && json.message ? json.message : UNREACHABLE;
   return { ok: false, status: answer.status, message, errors, formErrors: Object.keys(errors).length ? errors : { _form: message } };
 }
 

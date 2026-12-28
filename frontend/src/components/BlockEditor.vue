@@ -4,7 +4,7 @@ import AppButton from './AppButton.vue';
 import BlockFieldInput from './BlockFieldInput.vue';
 import SelectInput from './SelectInput.vue';
 import { blockSummary, newBlock, type Block, type BlockCatalog } from './blocks';
-import type { PhotoTile } from './types';
+import type { PhotoTile, RichTextPhotos } from './types';
 
 // The blocks of a page or blog post, drawn from the catalog of the server: each block folds open to its fields and
 // its style, can move up or down and be removed; at the bottom a block of any type can be added (homepage types only
@@ -17,6 +17,7 @@ const {
   homepage,
   photos = {},
   load,
+  textPhotos,
   fieldError,
 } = defineProps<{
   catalog: BlockCatalog;
@@ -24,6 +25,8 @@ const {
   /** Tiles of the photos the blocks use, by id (from the API answer). */
   photos?: Record<string, PhotoTile>;
   load: (search: string) => Promise<PhotoTile[]>;
+  /** Photos inside formatted text. */
+  textPhotos?: RichTextPhotos | undefined;
   fieldError: (key: string) => string | undefined;
 }>();
 
@@ -40,7 +43,7 @@ const full = computed(() => blocks.value.length >= catalog.limits.blocks);
 const listError = computed(() => fieldError('blocks'));
 
 function photo(id: string): PhotoTile {
-  return picked.value[id] ?? photos[id] ?? { id, title: 'Foto', alt: '', thumbnailUrl: null };
+  return picked.value[id] ?? photos[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null };
 }
 
 async function loadAndRemember(search: string): Promise<PhotoTile[]> {
@@ -86,9 +89,20 @@ function add(): void {
 function hasError(index: number): boolean {
   const block = blocks.value[index];
   const type = block ? types.value.get(block.type) : undefined;
+  const path = `blocks.${String(index)}`;
+  const rows = (name: string): number => {
+    const value = block?.data[name];
+    return Array.isArray(value) ? value.length : 0;
+  };
   return (
-    fieldError(`blocks.${String(index)}.type`) !== undefined ||
-    (type?.fields ?? []).some((field) => fieldError(`blocks.${String(index)}.${field.name}`) !== undefined)
+    fieldError(`${path}.type`) !== undefined ||
+    (type?.fields ?? []).some(
+      ({ name, fields = [] }) =>
+        fieldError(`${path}.${name}`) !== undefined ||
+        Array.from({ length: rows(name) }, (_, row) => `${path}.${name}.${String(row)}`).some((rowPath) =>
+          fields.some((sub) => fieldError(`${rowPath}.${sub.name}`) !== undefined),
+        ),
+    )
   );
 }
 </script>
@@ -138,6 +152,7 @@ function hasError(index: number): boolean {
             :sources="catalog.sources"
             :photo="photo"
             :load="loadAndRemember"
+            :text-photos="textPhotos"
             @update="change(index, 'data', field.name, $event)"
           />
           <fieldset class="block-editor__style">

@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { ApiValidationError } from '@/api/errors';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
@@ -7,6 +7,10 @@ import SetPasswordView from '../SetPasswordView.vue';
 
 const acceptInvite = vi.hoisted(() => vi.fn());
 const resetPassword = vi.hoisted(() => vi.fn());
+const ensureSession = vi.hoisted(() => vi.fn());
+const logout = vi.hoisted(() => vi.fn());
+vi.mock('@/session', () => ({ ensureSession, clearSession: vi.fn() }));
+vi.mock('@/api/auth', () => ({ logout }));
 vi.mock('@/api/account', () => ({ resetPassword }));
 // A made-up passphrase, no real secret.
 const phrase = 'zomer-tent-kompas-42';
@@ -30,6 +34,9 @@ async function mountAt(path: string): Promise<ReturnType<typeof mount>> {
 const LINK = '/wachtwoord-instellen#token=abc&email=kim%40example.com';
 
 describe('SetPasswordView', () => {
+  beforeEach(() => {
+    ensureSession.mockResolvedValue(null);
+  });
   afterEach(() => {
     vi.resetAllMocks();
     document.body.innerHTML = '';
@@ -47,6 +54,19 @@ describe('SetPasswordView', () => {
     expect(window.location.hash).toBe('');
     expect(window.location.pathname).toBe('/wachtwoord-instellen');
     expect(window.history.state).toEqual({ current: '/wachtwoord-instellen', position: 1 });
+  });
+
+  it('offers to log out when someone else is logged in in this browser', async () => {
+    acceptInvite.mockResolvedValueOnce('Je wachtwoord is ingesteld.');
+    ensureSession.mockResolvedValue({ name: 'Anna Beheer' });
+    const wrapper = await mountAt(LINK);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Anna Beheer nog ingelogd');
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(logout).toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Anna Beheer');
   });
 
   it('sets the password and links to the login screen', async () => {

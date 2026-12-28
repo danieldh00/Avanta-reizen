@@ -16,7 +16,7 @@ const { cssImageUrl } = require('../site/layout');
 const { imageAttributes, sizedImageUrl } = require('../media/formats');
 const { icon, categoryIconName } = require('../site/icons');
 const { categoryPath } = require('../site/format');
-const { YOUTUBE_ORIGIN } = require('../site/homepage');
+const { videoConsentPanel } = require('../site/video-consent');
 const { MAX_TRIP_BLOCKS, YOUTUBE_ID_PATTERN, normalizeBlocks, isDefaultStyle } = require('./blocks');
 
 /**
@@ -117,20 +117,8 @@ const BLOCK_RENDERERS = {
     const { data } = block;
     if (!data.youtube) return { markup: '', hasVideo: false };
     const title = data.titel || `Video bij ${context.title}`;
-    const poster = data.foto ? cssImageUrl(data.foto.url) : '';
-    // Eerst een startvlak; pas na een klik (of een eerder onthouden keuze) zet public/js/site.js de iframe neer.
     return {
-      markup: html`<div class="page-content__video-wrapper cms-video" data-video-consent data-video-id="${data.youtube}" data-video-title="${title}" data-video-origin="${YOUTUBE_ORIGIN}">
-        <div class="page-content__video cms-video__frame"${poster ? html` style="background-image: url('${poster}')"` : ''}>
-          <div class="cms-video__notice">
-            <p class="cms-video__title">${title}</p>
-            <p class="cms-video__text">Deze video staat op YouTube. Speel je hem af, dan maakt je browser verbinding met YouTube (youtube-nocookie.com) en kan YouTube gegevens over je bezoek verwerken.</p>
-            <p class="cms-video__actions"><button class="btn" type="button" data-video-play>Video afspelen</button>
-              <a class="cms-video__link" href="${`https://www.youtube.com/watch?v=${data.youtube}`}" rel="noopener" target="_blank">Bekijk op YouTube</a></p>
-            <label class="cms-video__remember"><input type="checkbox" data-video-remember> Video's op deze site voortaan direct laden (12 maanden, intrekbaar onder elke video)</label>
-          </div>
-        </div>
-      </div>`,
+      markup: videoConsentPanel({ videoId: data.youtube, title, posterUrl: data.foto ? cssImageUrl(data.foto.url) : '' }),
       hasVideo: true,
     };
   },

@@ -37,13 +37,16 @@ function isCrossSite(req) {
 
 /**
  * Maakt de bescherming voor één formulier.
- * @param {{purpose: string, formKey: Buffer, limit: number, windowMs: number, limitMessage: string, now?: () => number}} options
+ * @param {{purpose: string, formKey: Buffer, limit: number, attemptLimit?: number, windowMs: number, limitMessage: string, now?: () => number}} options
  *   Doel (scheidt de tokens per formulier), sleutel voor het token, limiet per venster, tekst bij 429 en (voor tests) de klok.
- * @returns {{signToken: Function, checkToken: Function, hiddenFields: Function, isBot: Function, tokenProblem: Function, protect: import('express').RequestHandler}} De bescherming.
+ *   Met `attemptLimit` telt `limit` alleen geldige inzendingen (de route vraagt `allowSubmission` na de veldcontrole) en is
+ *   `attemptLimit` de hogere grens voor alle pogingen, ook afgekeurde; zonder telt `limit` elke poging.
+ * @returns {{signToken: Function, checkToken: Function, hiddenFields: Function, isBot: Function, tokenProblem: Function, allowSubmission: (visitor: {ip?: string}) => boolean, limitMessage: string, retryAfterSeconds: string, protect: import('express').RequestHandler}} De bescherming.
  */
 function createFormGuard(options) {
   const now = options.now || Date.now;
-  const limiter = createRateLimiter({ limit: options.limit, windowMs: options.windowMs, now });
+  const attempts = createRateLimiter({ limit: options.attemptLimit ?? options.limit, windowMs: options.windowMs, now });
+  const submissions = createRateLimiter({ limit: options.limit, windowMs: options.windowMs, now });
   const retryAfterSeconds = String(Math.ceil(options.windowMs / 1000));
 
   /**
@@ -94,7 +97,15 @@ function createFormGuard(options) {
   const tokenProblem = (body) => (checkToken(body.token) ? '' : TOKEN_MESSAGE);
 
   /**
-   * Express-middleware: weigert verzoeken van een andere site (403) en bezoekers boven de limiet (429).
+   * Telt een geldige inzending. Zit de bezoeker aan de limiet, dan toont de route het formulier opnieuw (429) met de
+   * ingevulde waarden en `limitMessage`: iemand die een heel gezin aanmeldt raakt zo niets kwijt.
+   * @param {{ip?: string}} visitor Express-verzoek, of alleen het adres van de bezoeker.
+   * @returns {boolean} Waar als de inzending door mag.
+   */
+  const allowSubmission = (visitor) => submissions.hit(clientKey(visitor));
+
+  /**
+   * Express-middleware: weigert verzoeken van een andere site (403) en bezoekers boven de limiet van pogingen (429).
    * @param {any} req Express-verzoek.
    * @param {any} res Express-antwoord.
    * @param {Function} next Volgende stap.
@@ -102,13 +113,13 @@ function createFormGuard(options) {
    */
   const protect = (req, res, next) => {
     if (isCrossSite(req)) return res.status(403).type('text').send('Verzoek geweigerd.');
-    if (!limiter.hit(clientKey(req))) {
+    if (!attempts.hit(clientKey(req))) {
       return res.status(429).set('Retry-After', retryAfterSeconds).type('text').send(options.limitMessage);
     }
     return next();
   };
 
-  return { signToken, checkToken, hiddenFields, isBot, tokenProblem, protect };
+  return { signToken, checkToken, hiddenFields, isBot, tokenProblem, allowSubmission, limitMessage: options.limitMessage, retryAfterSeconds, protect };
 }
 
 module.exports = { createFormGuard, isCrossSite, MIN_FILL_MS, MAX_FILL_MS };

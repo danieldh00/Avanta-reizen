@@ -62,7 +62,9 @@ dat voor de boekhouding verplicht.
   Clarity niet. Clarity plaatst op onze site de cookies `_clck` (bezoeker, maximaal een jaar) en `_clsk` (bezoek, een dag). Microsoft kan daarnaast eigen cookies op zijn domeinen zetten (zoals `CLID` en `MUID`); die kunnen wij niet wissen, maar je kunt ze verwijderen in je browser. Microsoft
   verwerkt deze gegevens ook in de Verenigde Staten, onder het EU-VS Data Privacy Framework; we gebruiken Clarity niet
   voor advertenties. Je kunt je keuze altijd wijzigen via *Cookie-instellingen* onderaan elke pagina.
-- Video's van YouTube laden pas als je erop klikt; YouTube verwerkt dan zelf gegevens volgens het eigen privacybeleid.
+- Op onze homepage speelt een video van YouTube die meteen laadt (via youtube-nocookie.com). YouTube ontvangt daarbij je
+  IP-adres en gegevens over je browser. Video's op andere pagina's laden pas als je erop klikt. YouTube verwerkt deze
+  gegevens volgens het eigen privacybeleid.
 
 ### Met wie we gegevens delen
 

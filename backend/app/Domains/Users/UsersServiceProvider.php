@@ -3,6 +3,7 @@
 namespace App\Domains\Users;
 
 use App\Domains\Audit\AuditLabels;
+use App\Support\Http\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,6 +22,7 @@ class UsersServiceProvider extends ServiceProvider
             'user.invite_resent' => 'Uitnodiging opnieuw verstuurd',
             'user.invite_accepted' => 'Uitnodiging geaccepteerd',
             'user.updated' => 'Gebruiker gewijzigd',
+            'user.email_changed' => 'E-mailadres van gebruiker gewijzigd',
             'user.blocked' => 'Gebruiker geblokkeerd',
             'user.unblocked' => 'Gebruiker gedeblokkeerd',
             'user.two_factor_reset' => 'Tweestapsverificatie van gebruiker uitgezet',
@@ -30,8 +32,8 @@ class UsersServiceProvider extends ServiceProvider
 
         RateLimiter::for('users', fn (Request $request): Limit => Limit::perMinute(60)->by($this->userKey($request)));
         RateLimiter::for('invite-accept', fn (Request $request): array => [
-            Limit::perMinute(10)->by('ip:'.$request->ip()),
-            Limit::perMinute(5)->by($request->string('email')->lower()->value().'|'.$request->ip()),
+            Limit::perMinute(10)->by('ip:'.LimitKey::address($request)),
+            Limit::perMinute(5)->by(LimitKey::email($request).'|'.LimitKey::address($request)),
         ]);
     }
 
@@ -39,6 +41,6 @@ class UsersServiceProvider extends ServiceProvider
     {
         $id = $request->user()?->getAuthIdentifier();
 
-        return is_string($id) ? 'user:'.$id : 'ip:'.$request->ip();
+        return is_string($id) ? 'user:'.$id : 'ip:'.LimitKey::address($request);
     }
 }

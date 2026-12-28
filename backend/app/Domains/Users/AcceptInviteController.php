@@ -14,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * POST /api/auth/uitnodiging: sets the first password with the token from the invitation mail. The user logs in
- * afterwards on the normal login screen. A blocked user cannot use an invitation.
+ * afterwards on the normal login screen. A blocked user, or an account that is
+ * already in use, cannot use an invitation.
  */
 class AcceptInviteController
 {
@@ -35,7 +36,8 @@ class AcceptInviteController
                 'password' => $request->string('password')->value(),
             ],
             function (User $user, string $password): void {
-                if ($user->isBlocked()) {
+                // An account in use keeps the password its user chose; "wachtwoord vergeten" is the way to change it.
+                if ($user->isBlocked() || ! $user->hasPendingInvite()) {
                     throw ValidationException::withMessages(['email' => __('passwords.token')]);
                 }
                 $user->forceFill(['password' => $password, 'email_verified_at' => $user->email_verified_at ?? now()]);

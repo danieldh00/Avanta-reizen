@@ -2,6 +2,7 @@
 
 namespace App\Support\PublicForms;
 
+use App\Support\Http\LimitKey;
 use Illuminate\Http\Request;
 
 /**
@@ -34,6 +35,12 @@ final class VisitorAddress
         $visitor = trim((string) $request->header(self::ADDRESS_HEADER));
 
         return filter_var($visitor, FILTER_VALIDATE_IP) === false ? $own : $visitor;
+    }
+
+    /** The same address as a key for a rate limit: an IPv6 visitor counts per /64. */
+    public static function limitKey(Request $request): string
+    {
+        return LimitKey::network(self::of($request));
     }
 
     /** The shared token: the environment variable first, then the secret file; '' when not set. */

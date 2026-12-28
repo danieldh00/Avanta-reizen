@@ -58,6 +58,11 @@ function show(loaded: PostTermDetail): void {
   };
 }
 
+/** The photo is saved at once; the texts in the form stay as typed. */
+function photoChanged(updated: PostTermDetail): void {
+  if (term.value) term.value = { ...term.value, image: updated.image };
+}
+
 async function load(): Promise<void> {
   if (id === null) return;
   loadError.value = null;
@@ -137,7 +142,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
           :error="save.fieldError('sort_order')"
         />
       </form>
-      <PhotoSection v-if="term" :image="term.image" :save="saveImage" @changed="show" />
+      <PhotoSection v-if="term" :image="term.image" :save="saveImage" @changed="photoChanged" />
     </div>
     <template #actions>
       <ActionBar>

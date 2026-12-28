@@ -4,12 +4,13 @@ namespace App\Domains\Traveller;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Lets only a logged-in traveller through (401 JSON otherwise) and makes `customer` the guard of the request. It looks
- * the cookie up itself on every request rather than trusting a user the guard remembered.
+ * Lets only a logged-in traveller through (401 JSON otherwise). It looks the cookie up itself on every request rather
+ * than trusting a user the guard remembered; controllers read the session with TravellerGuard::sessionOf. The default
+ * guard stays the one of the staff: the session store writes the id of the default guard's user in sessions.user_id,
+ * which only knows staff.
  */
 final class RequireTraveller
 {
@@ -24,8 +25,6 @@ final class RequireTraveller
         if ($account === null) {
             return response()->json(['message' => 'Je bent niet ingelogd.'], 401);
         }
-        Auth::shouldUse('customer');
-        Auth::guard('customer')->setUser($account);
 
         return $next($request);
     }

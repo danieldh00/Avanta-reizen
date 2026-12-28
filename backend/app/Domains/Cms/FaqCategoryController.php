@@ -2,6 +2,7 @@
 
 namespace App\Domains\Cms;
 
+use App\Domains\Pages\Blocks\StoredBlocks;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
  */
 class FaqCategoryController
 {
-    public function __construct(private readonly CmsWrites $writes) {}
+    public function __construct(private readonly CmsWrites $writes, private readonly StoredBlocks $blocks) {}
 
     public function store(FaqCategoryRequest $request): JsonResponse
     {
@@ -36,14 +37,20 @@ class FaqCategoryController
     {
         $values = $request->values();
         $this->saving(fn () => DB::transaction(function () use ($request, $category, $values): void {
+            // Locked and read again: two renames at the same time run one after the other, each from the current name.
+            $category = FaqCategory::query()->whereKey($category->id)->lockForUpdate()->firstOrFail();
+            $oldName = $category->name;
             $category->fill($values);
             if ($category->isDirty()) {
                 $category->save();
+                if ($category->name !== $oldName) {
+                    $this->blocks->renameFaqCategory($oldName, $category->name);
+                }
                 $this->writes->record('faq_category.updated', $request, $category, ['fields' => implode(',', array_keys($values))]);
             }
         }));
 
-        return response()->json(FaqPresenter::category($category->loadCount('questions')));
+        return response()->json(FaqPresenter::category($category->refresh()->loadCount('questions')));
     }
 
     public function destroy(Request $request, FaqCategory $category): Response

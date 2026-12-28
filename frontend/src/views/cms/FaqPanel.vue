@@ -23,6 +23,7 @@ import {
   TextInput,
   showToast,
 } from '@/components';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 import { useSubmit } from '@/composables/useSubmit';
 import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
@@ -133,7 +134,13 @@ const error = computed(() => save.error.value ?? remove.error.value);
           required
           :error="save.fieldError('category_id')"
         />
-        <RichTextEditor v-model="form.answer" label="Antwoord" required :error="save.fieldError('answer_html')" />
+        <RichTextEditor
+          v-model="form.answer"
+          label="Antwoord"
+          :photos="richTextPhotos"
+          required
+          :error="save.fieldError('answer_html')"
+        />
         <TextInput
           v-model="form.sort"
           label="Volgorde"

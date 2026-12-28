@@ -5,6 +5,7 @@ namespace App\Domains\Blog;
 use App\Domains\Identity\UserDirectory;
 use App\Domains\Media\MediaCatalog;
 use App\Domains\Pages\Blocks\BlockValidator;
+use App\Domains\Pages\Blocks\StoredBlocks;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -55,7 +56,7 @@ final class PostPresenter
             'can_go_online' => $post->hasPublication(),
             'draft_version' => $post->draft_version,
             'term_ids' => PostEditor::termIds($post->id),
-            'state' => $state,
+            'state' => ['blocks' => StoredBlocks::present($state['blocks'])] + $state,
             'photos' => (object) $this->media->tiles(array_values(array_unique($photoIds))),
             'revisions' => $revisions->map(fn (PostRevision $revision): array => [
                 'id' => $revision->id,

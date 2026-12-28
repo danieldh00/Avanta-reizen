@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { api } from '@/api/http';
 import { router } from '../index';
@@ -8,14 +8,34 @@ const clearSession = vi.hoisted(() => vi.fn());
 vi.mock('@/session', () => ({ ensureSession, clearSession }));
 
 describe('router', () => {
+  beforeEach(() => {
+    ensureSession.mockReset().mockResolvedValue(null);
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   it('opens public routes without a session check', async () => {
+    await router.push('/wachtwoord-vergeten');
+    expect(router.currentRoute.value.name).toBe('forgot-password');
+    expect(ensureSession).not.toHaveBeenCalled();
+  });
+
+  it('opens the login screen without a session, also when the session cannot be read', async () => {
     await router.push('/inloggen');
     expect(router.currentRoute.value.name).toBe('login');
-    expect(ensureSession).not.toHaveBeenCalled();
+    await router.push('/wachtwoord-vergeten');
+    ensureSession.mockRejectedValueOnce(new Error('offline'));
+    await router.push('/inloggen');
+    expect(router.currentRoute.value.name).toBe('login');
+  });
+
+  it('sends someone who is logged in already from the login screen to the page they wanted', async () => {
+    router.addRoute({ path: '/bestemming', name: 'target', component: { template: '<p/>' }, meta: { public: true } });
+    await router.push('/wachtwoord-vergeten');
+    ensureSession.mockResolvedValue({ id: 'x', two_factor_required: false });
+    await router.push('/inloggen?terug=/bestemming');
+    expect(router.currentRoute.value.name).toBe('target');
   });
 
   it('sends a visitor of a private route to the login screen', async () => {

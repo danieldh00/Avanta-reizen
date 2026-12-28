@@ -18,6 +18,12 @@ const CLARITY_ID_PATTERN = /^[a-z0-9]{6,20}$/;
  */
 const CLARITY_EXCLUDED_PREFIXES = ['/app/', '/account/', '/aanmelden/', '/betalen/'];
 
+/**
+ * Pagina's waar Google Analytics nooit meet: het CRM, Mijn Avanta en online betalen. Het adres daarvan kan een vast token
+ * bevatten (de betaallink uit een mail) en Analytics stuurt het volledige adres mee. Het aanmeldformulier telt wel mee.
+ */
+const ANALYTICS_EXCLUDED_PREFIXES = ['/app/', '/account/', '/betalen/'];
+
 /** Adressen die Google Analytics nodig heeft, per richtlijn van de policy. */
 const ANALYTICS_SOURCES = {
   'script-src': ['https://www.googletagmanager.com'],
@@ -59,14 +65,33 @@ function activeClarityId(projectId) {
 }
 
 /**
- * Of Clarity op dit pad mag meekijken (zie `CLARITY_EXCLUDED_PREFIXES`). Hoofdletterongevoelig, net als de routes
- * van Express, en ook het pad zonder slash aan het eind telt mee.
+ * Of een pad onder een van de voorvoegsels valt. Hoofdletterongevoelig, net als de routes van Express, en ook het pad
+ * zonder slash aan het eind telt mee.
+ * @param {string} path Pad van het verzoek.
+ * @param {string[]} prefixes Voorvoegsels met een slash aan het eind.
+ * @returns {boolean} Waar als het pad eronder valt.
+ */
+function startsWithAny(path, prefixes) {
+  const lowerPath = `${String(path || '/').toLowerCase()}/`;
+  return prefixes.some((prefix) => lowerPath.startsWith(prefix));
+}
+
+/**
+ * Of Clarity op dit pad mag meekijken (zie `CLARITY_EXCLUDED_PREFIXES`).
  * @param {string} path Pad van het verzoek.
  * @returns {boolean} Waar als Clarity hier mag laden.
  */
 function clarityAllowedOn(path) {
-  const lowerPath = `${String(path || '/').toLowerCase()}/`;
-  return !CLARITY_EXCLUDED_PREFIXES.some((prefix) => lowerPath.startsWith(prefix));
+  return !startsWithAny(path, CLARITY_EXCLUDED_PREFIXES);
+}
+
+/**
+ * Of Google Analytics op dit pad mag meten (zie `ANALYTICS_EXCLUDED_PREFIXES`).
+ * @param {string} path Pad van het verzoek.
+ * @returns {boolean} Waar als Analytics hier mag laden.
+ */
+function analyticsAllowedOn(path) {
+  return !startsWithAny(path, ANALYTICS_EXCLUDED_PREFIXES);
 }
 
 /**
@@ -101,5 +126,5 @@ function cspWith(baseCsp, measurementId, clarityId = '') {
 }
 
 module.exports = {
-  MEASUREMENT_ID_PATTERN, CLARITY_ID_PATTERN, activeMeasurementId, activeClarityId, clarityAllowedOn, cspWith,
+  MEASUREMENT_ID_PATTERN, CLARITY_ID_PATTERN, activeMeasurementId, activeClarityId, clarityAllowedOn, analyticsAllowedOn, cspWith,
 };

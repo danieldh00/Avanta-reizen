@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../http';
-import { acceptInvite, inviteUser, listUsers, resendInvite, resetTwoFactor, setBlocked, updateUser } from '../users';
+import {
+  acceptInvite,
+  changeUserEmail,
+  inviteUser,
+  listUsers,
+  managedUserSchema,
+  resendInvite,
+  resetTwoFactor,
+  setBlocked,
+  updateUser,
+} from '../users';
 
 const USER = {
   id: '0b5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11',
@@ -67,6 +77,20 @@ describe('users api', () => {
       `/api/gebruikers/${USER.id}/deblokkeren`,
       `/api/gebruikers/${USER.id}/uitnodiging`,
     ]);
+  });
+
+  it('changes the login address', async () => {
+    const answer = { id: USER.id, email: 'nieuw@example.com', invite_pending: false };
+    const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ data: answer });
+    await expect(changeUserEmail(USER.id, ' nieuw@example.com ')).resolves.toEqual(answer);
+    expect(request).toHaveBeenCalledWith(
+      `/api/gebruikers/${USER.id}/e-mailadres`,
+      expect.objectContaining({ method: 'PUT', body: { email: 'nieuw@example.com' } }),
+    );
+  });
+
+  it('accepts an address the browser check finds odd, so one user never hides the list', () => {
+    expect(managedUserSchema.parse({ ...USER, email: 'kim@intranet' }).email).toBe('kim@intranet');
   });
 
   it('accepts an invitation and returns the message', async () => {

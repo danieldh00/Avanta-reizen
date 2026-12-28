@@ -22,6 +22,6 @@ class PublicSiteServiceProvider extends ServiceProvider
         // Per visitor: the server-rendered site calls on behalf of its visitors and, with the shared site token, passes
         // each visitor's address (VisitorAddress), so a flood from one visitor is stopped without hitting the others.
         // Without the token the connecting address counts, so the header cannot be used to dodge the limit.
-        RateLimiter::for('public', fn (Request $request): Limit => Limit::perMinute(self::LIMIT_PER_MINUTE)->by(VisitorAddress::of($request)));
+        RateLimiter::for('public', fn (Request $request): Limit => Limit::perMinute(self::LIMIT_PER_MINUTE)->by(VisitorAddress::limitKey($request)));
     }
 }

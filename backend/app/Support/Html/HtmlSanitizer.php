@@ -65,17 +65,28 @@ final class HtmlSanitizer
             return '';
         }
         // Raw-text elements first, so their content never shows up as text, whichever parser runs.
-        $html = preg_replace('#<(script|style|noscript|template|textarea|title)\b[^>]*>.*?</\1\s*>#is', '', $html) ?? '';
-        $renamed = preg_replace(['/<(\/?)h1\b/i', '/<(\/?)h6\b/i'], ['<$1h2', '<$1h5'], $html) ?? '';
-        $clean = $this->sanitizer->sanitize($renamed);
-        $clean = preg_replace('#<a>(.*?)</a>#s', '$1', $clean) ?? '';
-        $clean = preg_replace('#<img(?![^>]*\ssrc=)[^>]*>#', '', $clean) ?? '';
-        $clean = preg_replace('#<p>(?:\s|&nbsp;|&\#160;|\x{00A0}|<br ?/?>)*</p>#u', '', $clean) ?? '';
+        $html = self::replace('#<(script|style|noscript|template|textarea|title)\b[^>]*>.*?</\1\s*>#is', '', $html);
+        $html = self::replace('/<(\/?)h1\b/i', '<$1h2', $html);
+        $html = self::replace('/<(\/?)h6\b/i', '<$1h5', $html);
+        $clean = $this->sanitizer->sanitize($html);
+        $clean = self::replace('#<a>(.*?)</a>#s', '$1', $clean);
+        $clean = self::replace('#<img(?![^>]*\ssrc=)[^>]*>#', '', $clean);
+        // Possessive and with one way to match each character: a long run of hard spaces must not make PCRE give up.
+        $clean = self::replace('#<p>(?>[\s\x{00A0}]|&nbsp;|&\#160;|<br ?/?>)*+</p>#u', '', $clean);
         foreach (['width', 'height', 'colspan', 'rowspan'] as $numeric) {
-            $clean = preg_replace('/ '.$numeric.'="(?!\d{1,4}")[^"]*"/', '', $clean) ?? '';
+            $clean = self::replace('/ '.$numeric.'="(?!\d{1,4}")[^"]*"/', '', $clean);
         }
 
         return trim($clean);
+    }
+
+    /**
+     * preg_replace that keeps the text when PCRE fails (its limits, invalid UTF-8): these steps only tidy up, what is
+     * safe is decided by the sanitizer itself. An empty text here would silently wipe what someone wrote.
+     */
+    private static function replace(string $pattern, string $replacement, string $html): string
+    {
+        return preg_replace($pattern, $replacement, $html) ?? $html;
     }
 
     /**

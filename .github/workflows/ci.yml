@@ -49,11 +49,6 @@ jobs:
           # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
           files=$(printf '%s\n' "$files" | grep -Ev '\.md$' || true)
           echo "$files"
-          # Schermen voor de design-controle (leeg = geen scherm geraakt, dan draait de job `design` niet). Lukt het
-          # ophalen van de bestanden niet, dan hierboven een kleine vaste set, zodat de controle niet stil wegvalt.
-          screens=$(printf '%s\n' "$files" | node app/tools/design-check/changed-screens.js)
-          echo "screens=$screens" >> "$GITHUB_OUTPUT"
-          echo "Schermen voor de design-controle: ${screens:-geen}"
           if echo "$files" | grep -Eq '^(app/|tools/|tests/|deploy/|\.claude/|docker-compose\.yml|Dockerfile|\.github/workflows/)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -61,16 +56,23 @@ jobs:
             echo "Geen code gewijzigd (alleen docs of changes/): tests overgeslagen."
           fi
           # Nieuwe stack (Laravel + Vue, docs/adr/0001): eigen jobs `backend` en `frontend`.
-          if echo "$files" | grep -Eq '^(backend/|frontend/|ops/|contracts/|\.github/workflows/)'; then
+          # Ook de lijsten met servertaken: een test in backend/ vergelijkt die met backend/config/host-tasks.php.
+          if echo "$files" | grep -Eq '^(backend/|frontend/|ops/|contracts/|\.github/workflows/|deploy/apps01/servertaken\.sh|app/src/system/host-tasks\.js)'; then
             echo "stack=true" >> "$GITHUB_OUTPUT"
           else
             echo "stack=false" >> "$GITHUB_OUTPUT"
           fi
+          # Schermen voor de design-controle (leeg = geen scherm geraakt, dan draait de job `design` niet). Lukt het
+          # ophalen van de bestanden niet, dan hierboven een kleine vaste set, zodat de controle niet stil wegvalt.
+          # Als laatste: dit script komt uit de PR zelf en mag de uitkomsten hierboven niet tegenhouden.
+          screens=$(printf '%s\n' "$files" | node app/tools/design-check/changed-screens.js)
+          echo "screens=$screens" >> "$GITHUB_OUTPUT"
+          echo "Schermen voor de design-controle: ${screens:-geen}"
 
   # De naam `test` is een verplichte controle op main; wijzig hem alleen samen met de ruleset.
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -119,7 +121,7 @@ jobs:
   # Nieuwe stack, backend: codestijl (Pint), PHPStan level max en PHPUnit met dekking op PostgreSQL (nooit SQLite), op PHP 8.5 zoals het image.
   backend:
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.stack == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -164,7 +166,7 @@ jobs:
   # Nieuwe stack, frontend: typecontrole (vue-tsc) en productiebuild.
   frontend:
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.stack == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -191,7 +193,7 @@ jobs:
   # Bouwt het image en controleert of het start (health-check tegen een echte PostgreSQL).
   image:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -238,7 +240,7 @@ jobs:
   # uitsneden) staat in het artefact `design-controle`. Draait niet op main en niet als de PR geen scherm raakt.
   design:
     needs: changes
-    if: needs.changes.outputs.screens != ''
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.screens != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -260,7 +262,7 @@ jobs:
       SITE_URL: http://localhost:3400
       PASSWORD_BREACH_CHECK: "false"
       DESIGN_BASE_URL: http://localhost:3400
-      SCREENS: ${{ needs.changes.outputs.screens }}
+      SCREENS: ${{ needs.changes.outputs.screens || '/,/app/' }}
     defaults:
       run:
         working-directory: app

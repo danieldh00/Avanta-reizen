@@ -49,7 +49,7 @@ jobs:
 
   semgrep:
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.stack == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

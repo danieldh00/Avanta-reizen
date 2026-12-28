@@ -25,6 +25,9 @@ const tripSchema = z.object({
   payment: z.string(),
   payment_choice: z.string(),
   price_cents: z.nullable(z.int()),
+  total_cents: z.nullable(z.int()),
+  paid_cents: z.nullable(z.int()),
+  balance_cents: z.nullable(z.int()),
   booked_at: z.string(),
 });
 export const travellerTripsSchema = z.object({ items: z.array(tripSchema) });
@@ -35,6 +38,23 @@ export type TravellerTrip = z.infer<typeof tripSchema>;
 
 const BASE = '/api/reiziger';
 const options = { handleUnauthorized: false } as const;
+
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Sets what happens when a call inside the account finds that the session has ended (set by the layout). */
+export function onTravellerUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+/** A call that needs the session: a 401 means it ended while a screen was open. */
+async function withSession<Answer>(call: Promise<Answer>): Promise<Answer> {
+  try {
+    return await call;
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 401) unauthorizedHandler?.();
+    throw caught;
+  }
+}
 
 async function post(path: string, body?: unknown): Promise<string> {
   const request = { method: 'POST', schema: messageSchema, ...options } as const;
@@ -59,16 +79,18 @@ export const logoutTraveller = () => post('/uitloggen');
 export const forgotTravellerPassword = (email: string) => post('/wachtwoord-vergeten', { email });
 export const resetTravellerPassword = (input: { token: string; password: string; password_confirmation: string }) =>
   post('/wachtwoord-herstellen', input);
-export const requestTravellerCode = () => post('/code');
+export const requestTravellerCode = () => withSession(post('/code'));
 
 /** Checks the code by e-mail; answers the moment until which sensitive actions are open. */
 export async function checkTravellerCode(code: string): Promise<string> {
-  const answer = await api.request(`${BASE}/code/controleren`, {
-    method: 'POST',
-    body: { code },
-    schema: z.object({ message: z.string(), step_up_until: z.nullable(z.string()) }),
-    ...options,
-  });
+  const answer = await withSession(
+    api.request(`${BASE}/code/controleren`, {
+      method: 'POST',
+      body: { code },
+      schema: z.object({ message: z.string(), step_up_until: z.nullable(z.string()) }),
+      ...options,
+    }),
+  );
   return answer.step_up_until ?? '';
 }
 
@@ -77,12 +99,12 @@ export async function changeTravellerPassword(input: {
   password: string;
   password_confirmation: string;
 }): Promise<string> {
-  return (await api.request(`${BASE}/wachtwoord`, { method: 'PUT', body: input, schema: messageSchema, ...options }))
-    .message;
+  const request = { method: 'PUT', body: input, schema: messageSchema, ...options } as const;
+  return (await withSession(api.request(`${BASE}/wachtwoord`, request))).message;
 }
 
 export function listTravellerTrips(): Promise<z.infer<typeof travellerTripsSchema>> {
-  return api.request(`${BASE}/reizen`, { schema: travellerTripsSchema, ...options });
+  return withSession(api.request(`${BASE}/reizen`, { schema: travellerTripsSchema, ...options }));
 }
 
 /** Address of the Excel file with the account data; only works after the code by e-mail. */

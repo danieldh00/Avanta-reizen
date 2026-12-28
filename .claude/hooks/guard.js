@@ -6,7 +6,7 @@
 'use strict';
 
 const path = require('node:path');
-const { checkCommand, checkFileChange, checkPush, changedFilesSinceMain, existsOnMain, runReleaseNotesCheck } = require('./guard-rules');
+const { branchOf, checkCommand, checkFileChange, checkPush, changedFilesSinceMain, existsOnMain, runReleaseNotesCheck } = require('./guard-rules');
 
 /**
  * Leest stdin helemaal in.
@@ -28,7 +28,7 @@ function evaluate(event) {
   const projectDir = process.env.CLAUDE_PROJECT_DIR || event.cwd || process.cwd();
   if (event.tool_name === 'Bash') {
     const command = String(input.command ?? '');
-    return checkCommand(command) ?? checkPush(command, {
+    return checkCommand(command, { currentBranch: (directory) => branchOf(path.resolve(projectDir, directory)) }) ?? checkPush(command, {
       changedFiles: () => changedFilesSinceMain(projectDir),
       releaseNotesCheck: () => runReleaseNotesCheck(projectDir),
     });

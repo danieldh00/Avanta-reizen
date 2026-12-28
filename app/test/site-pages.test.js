@@ -34,7 +34,7 @@ test('blokken: tekst, losse foto, galerij en YouTube-video uit de opgeschoonde H
   assert.equal(out[1], '<div class="page-content__image"><img src="/media/a.jpg?x=1&amp;y=&quot;2" alt="Tom &amp; Jan" width="600" height="400" loading="lazy"></div>', 'opnieuw opgebouwd, niet dubbel ge-escaped');
   assert.equal(toString(views.contentBlocks('<img src="/media/b.jpg" width="breed" height="1">').blocks[0]), '<div class="page-content__image"><img src="/media/b.jpg" alt="" loading="lazy"></div>');
   assert.equal(out[2], '<div class="page-content__text"><p>Tweede &amp; <strong>derde</strong></p></div>', 'tekst blijft letterlijk');
-  assert.match(out[3], /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/el9qys7UK9A" title="Video: Avanta &quot;in&quot; 2017"/);
+  assert.match(out[3], /data-video-consent data-video-id="el9qys7UK9A" data-video-title="Video bij Avanta &quot;in&quot; 2017"/);
   assert.match(out[4], /class="page-content__gallery"><section class="section page-gallery">/);
   assert.match(out[4], /<img src="\/media\/g1\.jpg" alt="Berg"/);
   assert.equal(out[5], '<div class="page-content__text"><p>Slot</p></div>');

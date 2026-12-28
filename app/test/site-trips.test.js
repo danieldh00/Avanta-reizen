@@ -97,9 +97,11 @@ test('reisdetail: reisleider, kenmerken met iconen, inleiding, gegevens, gegaran
   assert.match(page, /<img src="\/media\/g1.jpg" alt="Olifant" loading="lazy" height="500">/);
   assert.match(toString(views.tripDetail(trip({ fully_booked: true }), { isPast: false })), /btn btn--inactive">Volgeboekt/);
   assert.match(toString(views.tripDetail(trip(), { isPast: true })), /btn btn--inactive">Vertrokken/);
-  // Zonder reisleider, kenmerken, garantie en galerij: geen lege blokken.
+  // Zonder reisleider, kenmerken, garantie en galerij: geen lege blokken; de reisleider volgt nog.
   const bare = toString(views.tripDetail(trip({ guides: [], categories: [], guaranteed: false, gallery: [], tagline: '' }), { isPast: false }));
-  assert.doesNotMatch(bare, /trip__content-header|trip__guaranteed|page-gallery|page-introduction|<dt>Reisleider/);
+  assert.doesNotMatch(bare, /trip__content-header|trip__guaranteed|page-gallery|page-introduction/);
+  assert.match(bare, /<dt>Reisleider<\/dt><dd>Volgt nog<\/dd>/);
+  assert.doesNotMatch(toString(views.tripDetail(trip({ guides: [] }), { isPast: true })), /<dt>Reisleider/, 'een vertrokken reis belooft niets meer');
   assert.doesNotMatch(page, /undefined|NaN|\[object/);
 });
 

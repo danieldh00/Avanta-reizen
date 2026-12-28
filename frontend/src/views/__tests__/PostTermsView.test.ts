@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PostTermDetail, PostTermSummary } from '@/api/cms';
+import { PhotoField } from '@/components';
 import { ApiError, ApiValidationError } from '@/api/errors';
 import PostTermsView from '../cms/PostTermsView.vue';
 import { button, confirmDelete, mountScreen } from './cms-helpers';
@@ -104,6 +105,23 @@ describe('PostTermsView', () => {
     await wrapper.find('#post-term-form').trigger('submit');
     await flushPromises();
     expect(showToast).toHaveBeenCalledWith('Categorie opgeslagen.');
+  });
+
+  it('keeps the typed introduction when the photo is chosen or removed', async () => {
+    const image = { id: 'm1', title: 'Vuur', alt_text: 'Kampvuur', thumbnail_url: null };
+    getPostTerm.mockResolvedValueOnce(detail({ image }));
+    setPostTermImage.mockResolvedValueOnce(detail({ image: null }));
+    const { wrapper } = await mountScreen(
+      PostTermsView,
+      '/app/blog/categorieen-en-tags/:id?',
+      `/app/blog/categorieen-en-tags/${T1}`,
+    );
+    await wrapper.find('#post-term-form textarea').setValue('Een nieuwe inleiding');
+    wrapper.findComponent(PhotoField).vm.$emit('change', null);
+    await flushPromises();
+    expect(setPostTermImage).toHaveBeenCalledWith(T1, null);
+    expect(wrapper.findComponent(PhotoField).props('photo')).toBeNull();
+    expect(wrapper.find<HTMLTextAreaElement>('#post-term-form textarea').element.value).toBe('Een nieuwe inleiding');
   });
 
   it('deletes a term after confirmation', async () => {

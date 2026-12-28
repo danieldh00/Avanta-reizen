@@ -384,7 +384,8 @@ test('analytics: instelling in Beheer en effect op de site', { skip: !DATABASE_U
     for (const path of ['/account/inloggen/', '/aanmelden/']) {
       const excluded = await request(path);
       assert.doesNotMatch(excluded.text, /data-clarity/, `${path} zonder Clarity`);
-      assert.match(excluded.text, /data-analytics="G-ABC123XYZ"/, `${path} houdt Google Analytics met cookiekeuze`);
+      // Het aanmeldformulier telt mee in Google Analytics, Mijn Avanta niet.
+      assert.equal(excluded.text.includes('data-analytics="G-ABC123XYZ"'), path === '/aanmelden/', `${path}: Google Analytics`);
       assert.equal(excluded.headers.get('content-security-policy').includes('clarity.ms'), false, `${path}: policy zonder Clarity`);
     }
     assert.equal((await request('/app/inloggen/')).headers.get('content-security-policy'), BASE_CSP, 'het CRM nooit');

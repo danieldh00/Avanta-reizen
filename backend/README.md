@@ -19,6 +19,8 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - `GET /api/user`: de ingelogde gebruiker (`id`, `name`, `email`, `may_stay_logged_in`), anders 401.
 - "Ingelogd blijven" werkt alleen voor gebruikers zonder `gegevens.*`-rechten (`User::mayStayLoggedIn`), cookie
   `AUTH_REMEMBER_DAYS` dagen.
+- Is er in deze browser al iemand ingelogd, dan antwoorden inloggen en de tweestapscode met 409; de SPA toont dan wie
+  er is ingelogd. Een herstellink aanvragen, een wachtwoord herstellen en een uitnodiging accepteren werken dan wel.
 - Geen registratie: een gebruiker aanmaken met `php artisan user:create naam@example.com --name="Naam"` (wachtwoord
   minimaal 12 tekens en niet bekend uit datalekken; `--password-stdin` voor scripts).
 - Inloggen, mislukte pogingen, blokkades en uitloggen staan in het auditlog (`audit_log`, append-only via een
@@ -28,9 +30,13 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   herstelcodes via `/api/auth/user/two-factor-recovery-codes`. Na een geslaagde login met 2FA antwoordt
   `/api/auth/login` met `two_factor: true`; daarna `POST /api/auth/two-factor-challenge` (`code` of
   `recovery_code`; per gebruiker 5 per minuut, 20 per uur, 50 per dag). Geheim en herstelcodes staan versleuteld met `APP_KEY` in `users`.
+  Een login die op de code wacht vervalt na tien minuten. Staat 2FA al bevestigd aan, dan geven het geheim en de QR-code 409.
 - Verplicht maken via de instelling `two_factor_required_for` (`niemand`, `gegevens`, `iedereen`):
   `RequireTwoFactor` laat dan alleen `/api/user`, `/api/auth/*` en `/api/account*` door (403 `two_factor_required`).
   Een beheerder zet het voor een ander uit met `POST /api/gebruikers/{id}/tweestapsverificatie-uitzetten`.
+- `PUT /api/gebruikers/{id}/e-mailadres` (`email`, recht `gebruikers`) wijzigt het inlogadres van een gebruiker: de
+  sessies (bij je eigen adres niet de huidige) en de links vervallen. Het oude adres krijgt een melding; bij een open
+  uitnodiging gaat in plaats daarvan een nieuwe uitnodiging naar het nieuwe adres (niet als de gebruiker geblokkeerd is).
 
 ## Auditlog (`app/Domains/Audit`)
 - `GET /api/auditlog` (50 per pagina, nieuwste eerst) met de filters `gebruiker` (id of `systeem`), `actie`, `soort`,
@@ -80,7 +86,7 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 ## Bewaartermijnen (`app/Domains/Retention`)
 - Een bewaarregel (`RetentionRule`: `key`, `label`, `count`, `purge`) telt en ruimt op wat over zijn termijn is; een
   domein registreert de zijne met `callAfterResolving(RetentionRules::class, …)`. Nu: verlopen sessies, verlopen
-  links voor wachtwoord en uitnodiging (pas na de langste geldigheid van alle brokers, 72 uur), auditlog na 24
+  links (elk soort na de eigen geldigheid: een herstellink na een uur, een uitnodiging na 72 uur), auditlog na 24
   maanden en mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`).
 - `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled`: staat `retention_enabled`
   (Instellingen > Bewaartermijnen) uit, dan lopen alleen de regels met `alwaysRuns()` (vaste technische termijnen:

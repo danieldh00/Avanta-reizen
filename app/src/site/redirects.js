@@ -175,6 +175,33 @@ function referrerHostOf(referrer, ownHost) {
 }
 
 /**
+ * Wat een 404 aan de lijst toevoegt: het genormaliseerde pad en de host van de verwijzende site, of niets bij een ander
+ * soort verzoek, een adres van het CRM of de API, of ruis van scanners.
+ * @param {any} req Express-verzoek.
+ * @returns {{path: string, referrerHost: string}|null} De regel, of null.
+ */
+function notFoundEntryOf(req) {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || isReservedPath(req.path)) return null;
+  const path = normalizePath(req.path);
+  if (!path || isNoisePath(path)) return null;
+  return { path, referrerHost: referrerHostOf(req.get('referer'), req.hostname) };
+}
+
+/**
+ * Stuurt een bezoeker door, met de querystring van het verzoek als het doel er zelf geen heeft. Een 301 blijft kort en
+ * alleen in de browser: een gecorrigeerde of verwijderde doorverwijzing werkt zo binnen vijf minuten.
+ * @param {any} req Express-verzoek.
+ * @param {any} res Express-antwoord.
+ * @param {{status: number, to: string}} found Doel en soort (301 of 302).
+ * @returns {void}
+ */
+function sendRedirect(req, res, found) {
+  const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  res.set('Cache-Control', found.status === 301 ? 'private, max-age=300' : 'no-store');
+  res.redirect(found.status, found.to.includes('?') || !query ? found.to : found.to + query);
+}
+
+/**
  * Maakt de laag voor doorverwijzingen en de 404-lijst.
  * @param {{db: AvantaDb, settings?: any}} options Database en de instellingen (bewaartermijn van de 404-lijst).
  * @returns {any} Functies: `ready`, `reload`, `middleware`, `recordNotFound`, `flush`, `purge`, `forgetKnownNotFound`,
@@ -229,11 +256,7 @@ function createRedirects(options) {
       const match = table.get(path) || (path && !path.endsWith('/') ? table.get(`${path}/`) : undefined);
       if (!match) return next();
       pendingHits.set(match.id, (pendingHits.get(match.id) || 0) + 1);
-      const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
-      const target = match.toUrl.includes('?') || !query ? match.toUrl : match.toUrl + query;
-      // Kort en alleen in de browser: een gecorrigeerde of verwijderde doorverwijzing werkt zo binnen vijf minuten.
-      res.set('Cache-Control', match.status === 301 ? 'private, max-age=300' : 'no-store');
-      return res.redirect(match.status, target);
+      return sendRedirect(req, res, { status: match.status, to: match.toUrl });
     } catch (error) {
       return next(error);
     }
@@ -245,13 +268,13 @@ function createRedirects(options) {
    * @returns {void}
    */
   const recordNotFound = (req) => {
-    if ((req.method !== 'GET' && req.method !== 'HEAD') || isReservedPath(req.path)) return;
-    const path = normalizePath(req.path);
-    if (!path || isNoisePath(path)) return;
+    const visit = notFoundEntryOf(req);
+    if (!visit) return;
+    const { path } = visit;
     const entry = pendingNotFound.get(path);
     if (entry) entry.hits += 1;
     else if (pendingNotFound.size < MAX_PENDING_PATHS || (knownNotFound && knownNotFound.has(path))) {
-      pendingNotFound.set(path, { hits: 1, referrerHost: referrerHostOf(req.get('referer'), req.hostname) });
+      pendingNotFound.set(path, { hits: 1, referrerHost: visit.referrerHost });
     }
   };
 
@@ -343,6 +366,7 @@ function createRedirects(options) {
 }
 
 module.exports = {
+  notFoundEntryOf, sendRedirect,
   createRedirects, validateRedirect, redirectTarget, normalizePath, MAX_REDIRECT_NOTE_LENGTH, isReservedPath, isNoisePath, referrerHostOf, MAX_NOT_FOUND_ROWS,
   MAX_PENDING_PATHS, NOT_FOUND_RETENTION_DAYS,
 };

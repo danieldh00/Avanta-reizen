@@ -48,6 +48,10 @@ class RetentionTest extends TestCase
         }
         DB::table('password_reset_tokens')->insert([
             ['email' => 'oud@example.org', 'token' => 'x', 'created_at' => $now->subHours(73)],
+            ['email' => 'herstel@example.org', 'token' => 'y', 'created_at' => $now->subMinutes(50)],
+        ]);
+        DB::table('invite_tokens')->insert([
+            ['email' => 'oud@example.org', 'token' => 'x', 'created_at' => $now->subHours(73)],
             // An invitation of two days old is still valid (72 hours), although a reset link expires after 60 minutes.
             ['email' => 'uitnodiging@example.org', 'token' => 'y', 'created_at' => $now->subHours(48)],
         ]);
@@ -62,11 +66,12 @@ class RetentionTest extends TestCase
 
         $run = $this->app->make(RetentionRunner::class)->run(RetentionRun::TRIGGER_SCHEDULE);
 
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $run->counts);
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $run->counts);
         $this->assertFalse($run->failed);
         $this->assertNotNull($run->finished_at);
         $this->assertSame(['sessie-1'], DB::table('sessions')->pluck('id')->all());
-        $this->assertSame(['uitnodiging@example.org'], DB::table('password_reset_tokens')->pluck('email')->all());
+        $this->assertSame(['herstel@example.org'], DB::table('password_reset_tokens')->pluck('email')->all());
+        $this->assertSame(['uitnodiging@example.org'], DB::table('invite_tokens')->pluck('email')->all());
         $this->assertSame(1, DB::table('failed_jobs')->count());
     }
 
@@ -74,8 +79,7 @@ class RetentionTest extends TestCase
     {
         $this->seedExpiredAndCurrent();
         $preview = collect($this->app->make(RetentionRunner::class)->preview())->pluck('count', 'key')->all();
-        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 1, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $preview);
-        $this->assertSame(72 * 60, ExpiredAccountLinksRule::longestValidityMinutes());
+        $this->assertEqualsCanonicalizing(['sessions' => 1, 'account_links' => 2, 'audit_log' => 0, 'failed_jobs' => 1, 'app_logs' => 0, 'contact_messages' => 0], $preview);
     }
 
     public function test_a_failing_rule_marks_the_round_and_the_others_still_run(): void
@@ -222,14 +226,14 @@ class RetentionTest extends TestCase
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->postJson('/api/bewaartermijnen/opschonen')
             ->assertOk()
             ->assertJsonPath('run.trigger', 'manual')
-            ->assertJsonPath('run.total', 3)
+            ->assertJsonPath('run.total', 4)
             ->assertJsonPath('run.failed', false)
             ->assertJsonFragment(['key' => 'failed_jobs', 'label' => 'Mislukte taken ouder dan 30 dagen', 'count' => 1]);
 
         $run = RetentionRun::query()->sole();
         $this->assertSame($admin->id, $run->actor_id);
         $entry = AuditEntry::query()->where('action', 'retention.run')->sole();
-        $this->assertSame(['total' => 3, 'failed' => false], $entry->metadata);
+        $this->assertSame(['total' => 4, 'failed' => false], $entry->metadata);
         $this->assertSame($run->id, $entry->subject_id);
 
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/bewaartermijnen')

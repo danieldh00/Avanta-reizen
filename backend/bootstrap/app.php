@@ -1,12 +1,16 @@
 <?php
 
 use App\Domains\Audit\PurgeAuditLogCommand;
+use App\Domains\Identity\RejectAuthenticated;
 use App\Domains\Identity\RejectBlockedUser;
 use App\Domains\Identity\RequireTwoFactor;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Pure JSON API: no web routes and no Blade. Everything lives under /api, plus the /up health check.
 return Application::configure(basePath: dirname(__DIR__))
@@ -17,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([PurgeAuditLogCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        // A login while logged in answers 409 in JSON instead of a redirect.
+        $middleware->alias(['guest' => RejectAuthenticated::class]);
         // Sanctum SPA mode: requests from the SPA's own origin get the session cookie and CSRF protection.
         $middleware->statefulApi();
         // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.
@@ -28,4 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => true);
+        // A record that is gone: Laravel's own message names the class and the id.
+        $exceptions->render(fn (NotFoundHttpException $exception): ?JsonResponse => $exception->getPrevious() instanceof ModelNotFoundException
+            ? response()->json(['message' => 'Dit bestaat niet (meer).'], 404) : null);
     })->create();

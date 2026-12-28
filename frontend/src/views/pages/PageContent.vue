@@ -4,6 +4,7 @@ import type { BlockCatalogResponse } from '@/api/blocks';
 import type { PageDetail, PageState } from '@/api/pages';
 import { BlockEditor, PhotoField, TextArea, TextInput, type PhotoTile } from '@/components';
 import { loadLibraryTiles, photoTile } from '@/composables/photoLibrary';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 
 // The content of a page in the form: the head of the page (pretitle, title, introduction and photo) and the blocks.
 // Changes stay in the form until the panel saves them as the concept.
@@ -22,7 +23,8 @@ const headPhoto = computed(() => {
   const id = form.value.image_media_id;
   return id === null
     ? null
-    : (picked.value[id] ?? tiles.value[id] ?? { id, title: 'Foto', alt: '', thumbnailUrl: null });
+    : (picked.value[id] ??
+        tiles.value[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null });
 });
 
 async function loadHeadPhotos(search: string): Promise<PhotoTile[]> {
@@ -56,6 +58,7 @@ async function loadHeadPhotos(search: string): Promise<PhotoTile[]> {
       :homepage="page.homepage"
       :photos="tiles"
       :load="loadLibraryTiles"
+      :text-photos="richTextPhotos"
       :field-error="fieldError"
     />
   </div>

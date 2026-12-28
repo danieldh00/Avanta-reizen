@@ -159,6 +159,8 @@ test('blokken: foto-id\'s worden foto\'s, ook in herhaalvelden; ontbrekende foto
   assert.equal(single.data.foto.mediaId, 'id-1');
   assert.equal(single.data.bijschrift, 'Mooi');
   assert.deepEqual(gallery.data.fotos.map((item) => item.alt), ['Foto b1', 'Foto b2']);
+  const [paired] = resolveBlocks([{ id: 'b4', type: 'slider', data: { fotos: ['weg', 'id-2'], dias: [{ titel: 'Een' }, { titel: 'Twee' }] }, style: {} }], photos);
+  assert.deepEqual(paired.data.fotos.map((item) => item && item.alt), [null, 'Foto b2'], 'de foto blijft bij zijn dia');
   assert.equal(slider.data.dia[0].foto.alt, 'Foto b2');
   assert.equal(slider.data.dia[1].foto, null);
   assert.equal(blocks[0].data.foto, 'id-1', 'het origineel blijft ongewijzigd');
@@ -344,6 +346,8 @@ test('bron: valt de API weg nadat de menu\'s zijn geladen, dan blijven ze staan;
   up = false;
   await assert.rejects(() => source.menus.ready(), PublicApiError);
   up = true;
+  await assert.rejects(() => source.menus.ready(), PublicApiError, 'vlak na een fout geen nieuwe poging');
+  time = 15_000;
   await source.menus.ready();
   up = false;
   time = 60_000;
@@ -371,12 +375,17 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
   const calls = [];
   let down = false;
   let redirectsDown = false;
+  const recorded = [];
   const answers = {
     ...ANSWERS,
     '/menus': { main: [{ label: 'Menu uit API', href: '/reis/', children: [] }], footer: [{ label: 'Voet uit API', href: '/faq/' }] },
     '/site': { site_url: 'https://api.example.org', site_name: 'Naam uit API', home_title: 'Home', default_description: 'D', seo_indexing: false },
     '/lijstkoppen': { reis: { key: 'reis', pretitle: 'Voor', title: 'Reisaanbod uit API', introduction: '', image: null } },
     '/doorverwijzing?pad=%2Foud%2F': { to_url: '/reis/', status: 301 },
+    '/doorverwijzing?pad=%2Ftag%2Foude-tag%2F': { to_url: '/tag/reis/', status: 301 },
+    '/paginas?pad=%2Fafgekeurd_adres%2F': 422,
+    '/paginas?pad=%2FOver-Ons%2F': 422,
+    '/paginas?pad=%2Fover-ons%2F': { ...ANSWERS['/paginas?pad=%2Fcontact%2F'], path: '/over-ons/', title: 'Over ons' },
     '/doorverwijzing/treffer': 204,
     '/reizen/kenmerken': { departure_dates: ['2999-01-03'], new_count: 0 },
     '/blog/kenmerken': { tags: [], featured_slug: '' },
@@ -385,13 +394,14 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
   const fetchApi = async (url, init = {}) => {
     const path = String(url).replace(BASE, '');
     calls.push({ path, headers: init.headers });
+    if (path === '/niet-gevonden') recorded.push(JSON.parse(init.body));
     if (redirectsDown && path.startsWith('/doorverwijzing')) return { status: 429, ok: false, json: async () => null };
     if (down) throw new Error('connect ECONNREFUSED http://api.test:9000');
     let answer = answers[path];
     if (answer === undefined && (path === '/reizen' || path.startsWith('/reizen?'))) answer = { items: [trip] };
     if (answer === undefined && path.startsWith('/reistypes?')) answer = { items: [] };
     if (answer === undefined) return { status: 404, ok: false, json: async () => null };
-    if (typeof answer === 'number') return { status: answer, ok: true, json: async () => null };
+    if (typeof answer === 'number') return { status: answer, ok: answer < 400, json: async () => null };
     return { status: 200, ok: true, json: async () => answer };
   };
   const app = createApp({ db, masterKey: Buffer.alloc(32, 3), publicApi: { baseUrl: BASE, token: 'site-token', fetch: fetchApi } });
@@ -448,6 +458,30 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
     assert.equal(calls.length, before, 'geen aanroepen voor het CRM');
   });
 
+  await testContext.test('een onbekend adres telt in het nieuwe CRM, zonder ruis van scanners', async () => {
+    recorded.length = 0;
+    await get('/telt-mee/?mail=a@example.nl');
+    await get('/wp-login.php');
+    assert.deepEqual(recorded, [{ pad: '/telt-mee/' }]);
+    assert.equal((await db.query('SELECT COUNT(*)::int AS total FROM not_found_log'))[0].total, 0);
+  });
+
+  await testContext.test('hoofdletters en een onbruikbaar adres: doorsturen of een 404, nooit een storing', async () => {
+    const upper = await get('/Over-Ons/?reis=x');
+    assert.deepEqual([upper.status, upper.headers.get('location')], [301, '/over-ons/?reis=x']);
+    const post = await get('/EEN/');
+    assert.deepEqual([post.status, post.headers.get('location')], [301, '/een/']);
+    assert.equal((await get('/Weg/')).status, 404);
+    assert.equal((await get('/afgekeurd_adres/')).status, 404);
+  });
+
+  await testContext.test('een hernoemde blogterm volgt de doorverwijzing, een onbekende gaat tijdelijk naar het blog', async () => {
+    const renamed = await get('/tag/oude-tag/');
+    assert.deepEqual([renamed.status, renamed.headers.get('location')], [301, '/tag/reis/']);
+    const unknown = await get('/tag/weg/');
+    assert.deepEqual([unknown.status, unknown.headers.get('location')], [302, '/blog/']);
+  });
+
   await testContext.test('een limiet of storing bij het zoeken naar een doorverwijzing laat een onbekend adres een 404', async () => {
     redirectsDown = true;
     assert.equal((await get('/nog-zo-een-onbekend-pad/')).status, 404);
@@ -463,6 +497,62 @@ test('de hele site op de API: pagina\'s, menu, doorverwijzing, 404 en een foutpa
     assert.match(response.text, /foutcode/);
     assert.doesNotMatch(response.text, /ECONNREFUSED|api\.test|9000/);
     assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('retry-after'), '60');
     down = false;
   });
+});
+
+test('API weg bij de start: bestanden, het CRM en robots.txt werken, een pagina is een 503 zonder te wachten', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {
+  const { createDatabase } = require('../src/database/db');
+  const { createApp } = require('../src/server');
+  const schema = 'site_api_down_test';
+  const admin = createDatabase(DATABASE_URL);
+  await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const parsedUrl = new URL(DATABASE_URL);
+  parsedUrl.searchParams.set('options', `-c search_path=${schema}`);
+  const db = createDatabase(parsedUrl.toString());
+  await db.migrate();
+  let calls = 0;
+  let up = false;
+  const fetchApi = async (url) => {
+    calls += 1;
+    if (!up) throw new Error('weg');
+    return { status: 200, ok: true, json: async () => (String(url).endsWith('/site') ? { site_url: 'https://api.example.org', site_name: 'Naam', seo_indexing: true } : {}) };
+  };
+  const server = createApp({ db, masterKey: Buffer.alloc(32, 3), indexable: true, publicApi: { baseUrl: BASE, token: 't', fetch: fetchApi } }).listen(0);
+  testContext.after(async () => {
+    server.close();
+    await db.close();
+    await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await admin.close();
+  });
+  const get = (path) => fetch(`http://127.0.0.1:${server.address().port}${path}`, { redirect: 'manual' });
+  const style = await get('/css/site.css');
+  assert.equal(style.status, 200);
+  assert.equal(style.headers.get('x-robots-tag'), 'noindex, nofollow', 'zonder instellingen nooit indexeerbaar');
+  // Zonder gebruikers gaat het CRM naar de installatie; het punt is dat het antwoordt.
+  assert.ok((await get('/app/inloggen/')).status < 400);
+  assert.equal(calls, 0, 'bestanden en het CRM vragen de API niets');
+  const robots = await get('/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /Disallow: \/\n/);
+  assert.equal((await get('/.well-known/security.txt')).status, 200);
+  assert.equal((await get('/faq/')).status, 503);
+  const before = calls;
+  assert.equal((await get('/faq/')).status, 503);
+  assert.equal(calls, before, 'vlak na een fout geen nieuwe poging per verzoek');
+  up = true;
+});
+
+test('statische bestanden volgen de laatst bekende instelling voor indexeren', async () => {
+  const { createSiteContext, kindOfPath } = require('../src/site/site-context');
+  assert.deepEqual(['/css/a.css', '/MEDIA/x.jpg', '/css', '/app', '/APP/x', '/apparaat/', '/robots.txt', '/'].map((path) => kindOfPath(path, ['css', 'media'])), ['file', 'file', 'page', 'crm', 'crm', 'page', 'fixed', 'page']);
+  const values = { get: (/** @type {string} */ key) => (key === 'seoIndexing' ? true : '') };
+  const publicSite = { knownSiteSettings: () => values, menus: { current: () => null }, captchaSiteKey: () => '' };
+  const middleware = createSiteContext({ settings: { ready: async () => {} }, listHeaders: {}, menus: {}, captcha: {}, appLog: {}, publicSite, fileFolders: ['css'], baseCsp: '', hstsValue: () => '' });
+  const removed = [];
+  const res = { locals: {}, removeHeader: (/** @type {string} */ name) => removed.push(name), set: () => {}, get: () => '' };
+  await new Promise((resolve) => { middleware(/** @type {any} */ ({ path: '/css/a.css', secure: false }), /** @type {any} */ (res), resolve); });
+  assert.deepEqual(removed, ['X-Robots-Tag']);
 });

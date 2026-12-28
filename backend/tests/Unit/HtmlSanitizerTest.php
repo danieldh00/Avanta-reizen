@@ -59,6 +59,25 @@ class HtmlSanitizerTest extends TestCase
         $this->assertStringNotContainsString('rowspan', $table);
     }
 
+    #[DataProvider('longRuns')]
+    public function test_a_long_run_of_hard_spaces_never_wipes_the_text(int $spaces): void
+    {
+        $run = str_repeat("\u{00A0}", $spaces);
+        $clean = (new HtmlSanitizer)->clean("<p>Begin</p><p>{$run}ingesprongen</p><p>{$run}</p><p>Einde</p>");
+
+        $this->assertStringStartsWith('<p>Begin</p><p>', $clean);
+        $this->assertStringContainsString('ingesprongen</p>', $clean);
+        $this->assertStringEndsWith('ingesprongen</p><p>Einde</p>', $clean);
+    }
+
+    /**
+     * @return array<int, array{int}>
+     */
+    public static function longRuns(): array
+    {
+        return ['19' => [19], '24' => [24], '500' => [500], '20000' => [20_000]];
+    }
+
     public function test_null_is_empty(): void
     {
         $this->assertSame('', (new HtmlSanitizer)->clean(null));

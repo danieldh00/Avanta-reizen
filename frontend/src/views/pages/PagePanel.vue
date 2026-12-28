@@ -16,7 +16,6 @@ import {
 import {
   ActionBar,
   AppButton,
-  ConfirmDialog,
   ErrorState,
   LoadingState,
   NoticeMessage,
@@ -31,6 +30,8 @@ import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import PageAddress from './PageAddress.vue';
 import PageContent from './PageContent.vue';
 import PageNew from './PageNew.vue';
+import DraftDialog from './DraftDialog.vue';
+import { keepDraftVersion, type DraftQuestion } from './draftQuestion';
 import PageVersions from './PageVersions.vue';
 import { editableCopy, stateChanged } from './pageForm';
 
@@ -46,7 +47,7 @@ const form = ref<PageState | null>(null);
 const loadError = ref<unknown>(null);
 const tab = ref('inhoud');
 const note = ref('');
-const confirmDelete = ref(false);
+const question = ref<DraftQuestion | null>(null);
 const newForm = ref<InstanceType<typeof PageNew> | null>(null);
 
 const tabs = computed(() => [
@@ -62,6 +63,18 @@ const release = useUnsavedChanges(() => changed.value);
 function show(loaded: PageDetail): void {
   page.value = loaded;
   form.value = editableCopy(loaded);
+}
+
+/** After an action outside the form: shows the new facts and leaves typed text that is not saved yet alone. */
+function refresh(loaded: PageDetail): void {
+  if (page.value !== null && changed.value) page.value = keepDraftVersion(loaded, page.value);
+  else show(loaded);
+}
+
+/** An answer of the address or categories form: that form saved it itself. */
+function changedElsewhere(loaded: PageDetail): void {
+  refresh(loaded);
+  emit('saved', loaded.id);
 }
 
 async function load(): Promise<void> {
@@ -86,11 +99,11 @@ async function saveIfChanged(current: PageDetail): Promise<PageDetail> {
 }
 
 /** Runs an action on the loaded page, shows the answer and tells the list. */
-function action(run: (current: PageDetail) => Promise<PageDetail>, message: string) {
+function action(run: (current: PageDetail) => Promise<PageDetail>, message: string, after = show) {
   return useSubmit(async () => {
     const current = page.value;
     if (current === null) return;
-    show(await run(current));
+    after(await run(current));
     showToast(message);
     emit('saved', current.id);
   });
@@ -104,7 +117,7 @@ const publish = action(async (current) => {
   return published;
 }, 'Pagina gepubliceerd.');
 const discard = action((current) => discardPageDraft(current.id, current.draft_version), 'Concept weggegooid.');
-const online = action((current) => setPageOnline(current.id, !current.published), 'Status gewijzigd.');
+const online = action((current) => setPageOnline(current.id, !current.published), 'Status gewijzigd.', refresh);
 const restoreId = ref('');
 const restore = action(
   (current) => restorePageRevision(current.id, restoreId.value, current.draft_version),
@@ -112,17 +125,22 @@ const restore = action(
 );
 function restoreVersion(revisionId: string): void {
   restoreId.value = revisionId;
-  void restore.submit();
+  if (page.value?.has_draft === true || changed.value) question.value = 'restore';
+  else void restore.submit();
 }
 
 const remove = useSubmit(async () => {
-  confirmDelete.value = false;
   if (id === null) return;
   await deletePage(id);
   showToast('Pagina verwijderd.');
   release();
   emit('removed');
 });
+
+function confirmed(answer: DraftQuestion): void {
+  question.value = null;
+  void { delete: remove, discard, restore }[answer].submit();
+}
 
 const steps = [save, publish, discard, online, restore, remove];
 const error = computed(() => steps.map((step) => step.error.value).find((message) => message !== null) ?? null);
@@ -158,7 +176,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
                   : 'De pagina staat niet op de site.'
           }}
         </p>
-        <AppButton v-if="page.has_draft && !changed" variant="outline" :disabled="busy" @click="discard.submit">
+        <AppButton v-if="page.has_draft && !changed" variant="outline" :disabled="busy" @click="question = 'discard'">
           Concept weggooien
         </AppButton>
         <AppButton
@@ -187,12 +205,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
           />
         </template>
       </form>
-      <PageAddress
-        v-if="tab === 'adres'"
-        :page="page"
-        :pages="pages"
-        @changed="(show($event), emit('saved', page.id))"
-      />
+      <PageAddress v-if="tab === 'adres'" :page="page" :pages="pages" @changed="changedElsewhere" />
       <template v-if="tab === 'versies'">
         <TextInput v-model="note" label="Notitie bij de volgende publicatie" :maxlength="200" />
         <PageVersions :revisions="page.revisions" :busy="busy" @restore="restoreVersion" />
@@ -201,7 +214,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
     <template #actions>
       <ActionBar>
         <template v-if="page" #start>
-          <AppButton variant="danger" icon="trash" :busy="remove.busy.value" @click="confirmDelete = true">
+          <AppButton variant="danger" icon="trash" :busy="remove.busy.value" @click="question = 'delete'">
             Verwijderen
           </AppButton>
         </template>
@@ -221,16 +234,15 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
       </ActionBar>
     </template>
   </SidePanel>
-  <ConfirmDialog
-    :open="confirmDelete"
-    title="Pagina verwijderen?"
-    confirm-label="Verwijderen"
-    danger
-    @confirm="remove.submit"
-    @cancel="confirmDelete = false"
+  <DraftDialog
+    :question="question"
+    noun="Pagina"
+    :has-publication="page?.can_go_online ?? false"
+    @confirm="confirmed"
+    @cancel="question = null"
   >
     {{ title }} wordt definitief verwijderd, met alle versies. Een pagina met subpagina's of de homepage kan niet weg.
-  </ConfirmDialog>
+  </DraftDialog>
 </template>
 
 <style scoped>

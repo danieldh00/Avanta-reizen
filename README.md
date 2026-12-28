@@ -30,7 +30,7 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
   canonical-URL's, Open Graph-tags, de sitemap en de `Sitemap:`-regel in `robots.txt`.
 - Berichten via het **contactformulier** op `/contact/` komen in de tabel `contact_messages` (status `nieuw`, met de
   reis als de bezoeker via `/contact/?reis=<slug>` komt); kantoor leest en handelt ze af in het CRM onder *Berichten*. Het formulier heeft dezelfde
-  bescherming als aanmelden (`app/src/security/form-guard.js`): herkomstcontrole, 5 per 10 minuten per bezoeker,
+  bescherming als aanmelden (`app/src/security/form-guard.js`): herkomstcontrole, 10 geldige aanmeldingen of 5 berichten per 10 minuten per bezoeker (pogingen met fouten tellen los, tot 40 en 30),
   honeypot en ondertekend tijdstempel. Een ingevulde honeypot wordt stil genegeerd; een ongeldig, verlopen (na 3 uur)
   of te snel (binnen 3 seconden) verstuurd formulier komt terug (422) met de ingevulde waarden en een nieuw token.
 - **Beveiligingskoppen**: CSP, `nosniff`, Referrer- en Permissions-Policy op elk antwoord; via https ook HSTS (met `preload` en `includeSubDomains` alleen na de livegang, als Beheer > Toegang en beveiliging > HSTS-preload aan staat en het verzoek op de host van het basisadres binnenkomt; dan `max-age=63072000; includeSubDomains; preload`). Standaard `max-age=31536000` zonder `includeSubDomains`,
@@ -283,7 +283,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
     link), *banner* (grote foto met titel, tekst en knop), *video* (YouTube, zie hieronder), *veelgestelde vragen* (één
     FAQ-categorie of alle), *reizen* (komende reizen op reistype en/of land, als tegels of lijst, eventueel zonder
     volgeboekte), *reistypes* (tegels met icoon) en *bestemmingen* (fotobanners per land). Elk type heeft een eigen
-    standaardopmaak (bijv. banner volle breedte, reistypes op textuur). **Video met cookiekeuze**: de pagina toont eerst
+    standaardopmaak (bijv. banner volle breedte, reistypes op textuur). **Video met cookiekeuze** (ook voor geïmporteerde
+    video's in de tekst; alleen de homepagevideo laadt meteen): de pagina toont eerst
     een startvlak met uitleg; pas na *Video afspelen* zet `public/js/site.js` de iframe van youtube-nocookie.com neer
     (vinkje *voortaan direct laden* wordt per browser onthouden). Zonder JavaScript blijft een link naar YouTube over.
     `frame-src` voor youtube-nocookie.com staat alleen in de CSP van een pagina met een video. Stijl per blok: achtergrond (geen, wit, lichtgrijs, textuur, terracotta), breedte
@@ -678,7 +679,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
     cookiebalk die de actieve diensten noemt; pas na *Accepteren* wordt Google of Microsoft geladen. Google: Consent
     Mode v2, alleen `analytics_storage`, nooit advertentie-opslag of Google Signals. Clarity: `consentv2` met alleen
     `analytics_Storage`, elk formulier krijgt vooraf `data-clarity-mask`, en Clarity laadt nooit op `/account/`,
-    `/aanmelden/`, `/betalen/` en `/app/` (`clarityAllowedOn` in `site/analytics.js`); de CSP krijgt alleen dan
+    `/aanmelden/`, `/betalen/` en `/app/` (`clarityAllowedOn` in `site/analytics.js`);
+    Google Analytics laadt nooit op `/account/`, `/betalen/` en `/app/` (`analyticsAllowedOn`); de CSP krijgt alleen dan
     `www.clarity.ms`, `scripts.clarity.ms` en `*.clarity.ms` (bewust niet `c.bing.com`). Komt er een dienst bij, dan
     vraagt de balk opnieuw om toestemming (een weigering blijft gelden). Weigeren of intrekken via *Cookie-instellingen*
     in de voettekst wist de `_ga`- en `_clck`/`_clsk`-cookies; liep Clarity al, dan laadt de pagina opnieuw zonder
@@ -765,7 +767,7 @@ Alleen docs/CI zonder effect op de app: label `geen-releasenotes`.
 | Issues > Labels | labels `geen-releasenotes` en `changelog-correctie` aanmaken |
 | Packages (na de eerste release) | package `avanta-reizen` aan deze repo koppelen (*Connect repository*) en de zichtbaarheid kiezen (privé: de server logt in op GHCR met een token met *read:packages*) |
 | GitHub Apps | Claude GitHub App installeren op deze repo (voor de reviews) |
-| Renovate (optioneel) | Renovate-app activeren; config staat in `renovate.json` |
+| Renovate (nodig) | Renovate-app activeren op deze repository (`docs/GITHUB-INSTELLINGEN.md` §3); config staat in `renovate.json`. Zonder de app blijven alle vastgepinde images, acties en pakketten op hun oude versie |
 
 ## Lokaal testen
 ```sh
