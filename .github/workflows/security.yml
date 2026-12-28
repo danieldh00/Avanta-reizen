@@ -68,7 +68,8 @@ jobs:
           detect --source /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1
 
   # Bekende kwetsbaarheden in de afhankelijkheden van de nieuwe stack (backend/ composer, frontend/ npm). Per PR doet
-  # ci.yml dat ook; deze job vangt wekelijks nieuwe adviezen voor ongewijzigde lockfiles.
+  # ci.yml dat ook, maar daar houdt alleen ernst hoog en kritiek de PR tegen; deze job is niet verplicht en faalt voor
+  # composer op elke ernst. Wekelijks vangt hij nieuwe adviezen voor ongewijzigde lockfiles.
   dependencies:
     needs: changes
     if: needs.changes.outputs.code == 'true'
