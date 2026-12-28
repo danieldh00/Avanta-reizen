@@ -235,6 +235,16 @@ describe('PagesView', () => {
     expect(button(wrapper, 'Online zetten').exists()).toBe(true);
   });
 
+  it.each([
+    [true, 'Alle wijzigingen sinds de laatste publicatie gaan weg.'],
+    [false, 'Er is nog nooit iets gepubliceerd'],
+  ])('says what is left after throwing a concept away (published or imported: %s)', async (online, text) => {
+    getPage.mockResolvedValueOnce(detail({ has_draft: true, revisions: [], can_go_online: online }));
+    const { wrapper } = await mountAt(`/app/paginas/${ABOUT}`);
+    await button(wrapper, 'Concept weggooien').trigger('click');
+    expect(wrapper.find('dialog[open]').text()).toContain(text);
+  });
+
   it('keeps typed text after a new address and asks before a version replaces it', async () => {
     movePage.mockResolvedValueOnce(detail({ path: '/over-avanta/', slug: 'over-avanta' }));
     setPageOnline.mockResolvedValueOnce(detail({ published: false }));

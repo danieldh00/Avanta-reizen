@@ -5,12 +5,12 @@ import type { DraftQuestion } from './draftQuestion';
 
 // The question before an action on a page or blog post that wipes work: deleting it, throwing the concept away, or
 // putting an older version in the place of an open concept. The default slot says what deleting means.
-const { question, noun, hasVersions } = defineProps<{
+const { question, noun, hasPublication } = defineProps<{
   question: DraftQuestion | null;
   /** "Pagina" or "Bericht". */
   noun: string;
-  /** Without a published version, throwing the concept away leaves nothing. */
-  hasVersions: boolean;
+  /** Published here or imported; without it, throwing the concept away leaves nothing. */
+  hasPublication: boolean;
 }>();
 const emit = defineEmits<{ confirm: [question: DraftQuestion]; cancel: [] }>();
 
@@ -36,7 +36,7 @@ function confirm(): void {
   >
     <template v-if="question === 'discard'">
       {{
-        hasVersions
+        hasPublication
           ? 'Alle wijzigingen sinds de laatste publicatie gaan weg. Dit kan niet ongedaan worden gemaakt.'
           : 'Er is nog nooit iets gepubliceerd: alle tekst gaat weg. Dit kan niet ongedaan worden gemaakt.'
       }}

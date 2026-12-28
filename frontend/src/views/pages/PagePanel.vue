@@ -237,7 +237,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
   <DraftDialog
     :question="question"
     noun="Pagina"
-    :has-versions="(page?.revisions.length ?? 0) > 0"
+    :has-publication="page?.can_go_online ?? false"
     @confirm="confirmed"
     @cancel="question = null"
   >
