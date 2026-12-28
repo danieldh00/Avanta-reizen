@@ -19,11 +19,8 @@ class RejectBlockedUser
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->hasSession()) {
-            $pending = $request->session()->get('login.id');
-            if (is_string($pending) && User::query()->whereKey($pending)->whereNotNull('blocked_at')->exists()) {
-                // Fortify then answers as if there is no pending login.
-                $request->session()->forget('login.id');
-            }
+            // Fortify then answers as if there is no pending login.
+            PendingLogin::dropWhenStale($request->session());
         }
         $user = $request->user();
         if ($user instanceof User && $user->isBlocked()) {

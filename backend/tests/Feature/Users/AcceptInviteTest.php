@@ -43,6 +43,35 @@ class AcceptInviteTest extends TestCase
         return [$user, $broker->createToken($user)];
     }
 
+    public function test_a_reset_link_is_no_invitation(): void
+    {
+        $user = User::factory()->create(['email' => 'kim@example.com', 'email_verified_at' => null]);
+        $broker = Password::broker('users');
+        assert($broker instanceof PasswordBroker);
+        $body = ['email' => 'kim@example.com', 'token' => $broker->createToken($user), 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+
+        $this->withHeaders(self::SPA)->postJson('/api/auth/uitnodiging', $body)->assertUnprocessable();
+    }
+
+    public function test_an_account_in_use_keeps_its_password(): void
+    {
+        [$user, $token] = $this->invitedUser();
+        $user->forceFill(['last_login_at' => now()])->save();
+        $before = $user->refresh()->password;
+        $body = ['email' => 'kim@example.com', 'token' => $token, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+
+        $this->withHeaders(self::SPA)->postJson('/api/auth/uitnodiging', $body)->assertUnprocessable();
+        $this->assertSame($before, $user->refresh()->password);
+    }
+
+    public function test_an_invitation_works_while_someone_is_logged_in(): void
+    {
+        [, $token] = $this->invitedUser();
+        $body = ['email' => 'kim@example.com', 'token' => $token, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+
+        $this->actingAs(User::factory()->create())->withHeaders(self::SPA)->postJson('/api/auth/uitnodiging', $body)->assertOk();
+    }
+
     public function test_a_valid_token_sets_the_password_once(): void
     {
         [$user, $token] = $this->invitedUser();

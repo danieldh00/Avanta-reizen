@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
-import { ApiValidationError } from '@/api/errors';
+import { ApiError, ApiValidationError } from '@/api/errors';
 import { travellerRoutes } from '../routes';
 import { clearTraveller, takeTokenFromHash, useTraveller } from '../session';
 
@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   checkTravellerCode: vi.fn(),
   changeTravellerPassword: vi.fn(),
   listTravellerTrips: vi.fn(),
+  onTravellerUnauthorized: vi.fn(),
   travellerExportUrl: '/api/reiziger/gegevens.xlsx',
 }));
 vi.mock('@/api/traveller', () => api);
@@ -152,6 +153,9 @@ describe('traveller account screens', () => {
           payment: 'Betaald',
           payment_choice: 'volledig',
           price_cents: 85000,
+          total_cents: 90000,
+          paid_cents: 20000,
+          balance_cents: 70000,
           booked_at: '2026-12-01T10:00:00Z',
         },
       ],
@@ -160,6 +164,7 @@ describe('traveller account screens', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Noorwegen');
     expect(wrapper.text()).toContain('AV-1');
+    expect(wrapper.text().replace(/\s+/g, ' ')).toMatch(/Totaal € 900,00 · betaald € 200,00 · nog te betalen € 700,00/);
     expect(wrapper.find('a[href="/reis/noorwegen/"]').exists()).toBe(true);
     await expectNoAxeViolations(wrapper);
   });
@@ -211,6 +216,60 @@ describe('traveller account screens', () => {
       password_confirmation: next,
     });
     expect(wrapper.text()).toContain('Gewijzigd.');
+  });
+
+  it('asks a new code when the time is up and keeps what was typed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      api.getTravellerMe.mockResolvedValue({ ...me, step_up_until: new Date(Date.now() + 60000).toISOString() });
+      const wrapper = await open('/account/gegevens');
+      await flushPromises();
+      expect(wrapper.find('a[download]').exists()).toBe(true);
+      await vi.advanceTimersByTimeAsync(60001);
+      expect(wrapper.find('a[download]').exists()).toBe(false);
+      expect(wrapper.text()).toContain('De tijd is verlopen');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes back to the code when the server closed the actions, without losing the form', async () => {
+    const later = new Date(Date.now() + 600000).toISOString();
+    api.getTravellerMe.mockResolvedValueOnce({ ...me, step_up_until: later }).mockResolvedValueOnce(me);
+    api.changeTravellerPassword.mockRejectedValueOnce(new ApiError(403, 'Bevestig eerst met de code.'));
+    api.requestTravellerCode.mockResolvedValueOnce('Code verstuurd.');
+    api.checkTravellerCode.mockResolvedValueOnce(later);
+    const wrapper = await open('/account/gegevens');
+    await flushPromises();
+    await wrapper.findAll('input[type="password"]').at(0)?.setValue('o'.repeat(14));
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('De tijd is verlopen');
+
+    await wrapper.get('main button').trigger('click');
+    await flushPromises();
+    api.getTravellerMe.mockResolvedValue({ ...me, step_up_until: later });
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.findAll<HTMLInputElement>('input[type="password"]').at(0)?.element.value).toBe('o'.repeat(14));
+  });
+
+  it('goes to the login screen when the session ended and back to the page after it', async () => {
+    api.getTravellerMe.mockResolvedValue(me);
+    api.loginTraveller.mockResolvedValueOnce('ok');
+    const wrapper = await open('/account/gegevens');
+    await flushPromises();
+    const ended = api.onTravellerUnauthorized.mock.calls[0]?.[0] as () => void;
+    api.getTravellerMe.mockResolvedValue(null);
+    ended();
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Je sessie is verlopen');
+    });
+    api.getTravellerMe.mockResolvedValue(me);
+    await wrapper.get('form').trigger('submit');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Gevoelige acties openen');
+    });
   });
 
   it('logs out and returns to the login screen', async () => {

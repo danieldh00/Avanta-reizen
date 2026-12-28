@@ -5,16 +5,16 @@ import NoAccessView from '../NoAccessView.vue';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 
 describe('NoAccessView', () => {
-  it('explains the missing right and links to the start page', async () => {
+  it('explains the missing right and links to the overview', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/', name: 'start', component: { template: '<div />' } }],
+      routes: [{ path: '/app', name: 'overview', component: { template: '<div />' } }],
     });
-    await router.push('/');
+    await router.push('/app');
     const wrapper = mount(NoAccessView, { global: { plugins: [router] }, attachTo: document.body });
 
     expect(wrapper.get('h1').text()).toBe('Geen toegang');
-    expect(wrapper.get('a').attributes('href')).toBe('/');
+    expect(wrapper.get('a').attributes('href')).toBe('/app');
     await expectNoAxeViolations(wrapper);
     wrapper.unmount();
   });

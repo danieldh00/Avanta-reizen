@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { onUnmounted } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
-import { logoutTraveller } from '@/api/traveller';
+import { logoutTraveller, onTravellerUnauthorized } from '@/api/traveller';
 import { AppButton } from '@/components';
 import { clearTraveller, useTraveller } from './session';
 
@@ -8,6 +9,16 @@ import { clearTraveller, useTraveller } from './session';
 const traveller = useTraveller();
 const route = useRoute();
 const router = useRouter();
+
+// The session ended while a screen was open: to the login screen, and after that back to the same page.
+onTravellerUnauthorized(() => {
+  clearTraveller();
+  if (route.name === 'traveller-login') return;
+  void router.push({ name: 'traveller-login', query: { terug: route.fullPath, verlopen: 'ja' } });
+});
+onUnmounted(() => {
+  onTravellerUnauthorized(null);
+});
 
 async function logout(): Promise<void> {
   try {

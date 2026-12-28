@@ -4,7 +4,7 @@ import { ensureTraveller } from './session';
 /**
  * The screens of the traveller account under /account, in the look of the site (TravellerLayout), apart from the CRM:
  * they are public for the CRM guard and check their own session. Private screens go to the login screen without a
- * session; the login and register screens go to Mijn reizen when someone is logged in already.
+ * session (and back to the page afterwards); the login and register screens go to Mijn reizen when someone is logged in already.
  */
 const privateScreen = { traveller: 'private' } as const;
 const guestScreen = { traveller: 'guest' } as const;
@@ -13,7 +13,7 @@ const guestScreen = { traveller: 'guest' } as const;
 const travellerGuard: NavigationGuard = async (to) => {
   const traveller = await ensureTraveller();
   const kind = to.meta.traveller;
-  if (kind === 'private' && traveller === null) return { name: 'traveller-login' };
+  if (kind === 'private' && traveller === null) return { name: 'traveller-login', query: { terug: to.fullPath } };
   if (kind === 'guest' && traveller !== null) return { name: 'traveller-trips' };
   return true;
 };

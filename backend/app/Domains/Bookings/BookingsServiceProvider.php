@@ -35,7 +35,7 @@ class BookingsServiceProvider extends ServiceProvider
         // site itself lets through (app/src/booking/routes.js). The ceiling for all visitors
         // counts only valid bookings and sits in PublicBookingController, so invalid requests cannot use it up.
         RateLimiter::for('public-booking', fn (Request $request): Limit => Limit::perMinutes(10, 10)
-            ->by('visitor|'.VisitorAddress::of($request))->response(fn () => response()->json(
+            ->by('visitor|'.VisitorAddress::limitKey($request))->response(fn () => response()->json(
                 ['message' => 'Te veel aanmeldingen in korte tijd. Probeer het over tien minuten opnieuw.'], 429)));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions([

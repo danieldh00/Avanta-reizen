@@ -23,10 +23,11 @@ import {
   TextInput,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import UserEmailSection from './UserEmailSection.vue';
 import UserGuideField from './UserGuideField.vue';
 
 // Side panel of Gebruikers: invite a new user (user = null) or change name and role, block, unblock and send a new
-// invitation. The address of an existing user is fixed: it is the login name.
+// invitation. Changing the login address is a section of its own.
 const { user } = defineProps<{ user: ManagedUser | null }>();
 const emit = defineEmits<{ saved: [user: ManagedUser]; close: [] }>();
 
@@ -103,6 +104,7 @@ const blockError = computed(() => block.fieldError('user'));
         :error="save.fieldError('guide_id')"
         @update:model-value="form.guide = $event"
       />
+      <UserEmailSection v-if="user !== null" :user="user" @saved="emit('saved', $event)" />
       <div v-if="user?.invite_pending && !user.blocked" class="user-form__invite">
         <p>
           Nog niet ingelogd of de uitnodiging verlopen? Stuur een nieuwe uitnodiging; de vorige link werkt dan niet

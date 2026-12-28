@@ -3,6 +3,7 @@
 namespace App\Domains\Traveller;
 
 use App\Domains\Audit\AuditLog;
+use App\Support\Auth\TimingEqualiser;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,8 +101,11 @@ class TravellerAuthController
         $request->validate(['email' => ['required', 'string', 'max:200'], 'password' => ['required', 'string', 'max:200']]);
         $account = CustomerAccount::query()->where('email', mb_strtolower(trim($request->string('email')->value())))->first();
         // An unknown address costs the same time as a known one.
-        $passwordOk = Hash::check($request->string('password')->value(), $account === null ? $this->dummyHash() : $account->password);
-        if ($account === null || ! $passwordOk || ! $account->isVerified()) {
+        $password = $request->string('password')->value();
+        if ($account === null) {
+            TimingEqualiser::check($password);
+        }
+        if ($account === null || ! Hash::check($password, $account->password) || ! $account->isVerified()) {
             throw ValidationException::withMessages(['email' => self::BAD_LOGIN]);
         }
 
@@ -153,15 +157,5 @@ class TravellerAuthController
     {
         return new Cookie(TravellerSessions::COOKIE, $token, $maxAgeSeconds === 0 ? 1 : time() + $maxAgeSeconds, '/', null,
             $request->isSecure(), true, false, Cookie::SAMESITE_LAX);
-    }
-
-    private function dummyHash(): string
-    {
-        static $hash = null;
-        if (! is_string($hash)) {
-            $hash = Hash::make('timing-equaliser');
-        }
-
-        return $hash;
     }
 }

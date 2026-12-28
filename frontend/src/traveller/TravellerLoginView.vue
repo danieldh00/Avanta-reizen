@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { loginTraveller } from '@/api/traveller';
 import { AppButton, EmailInput, NoticeMessage, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { safeRedirect } from '@/router/safe-redirect';
 import { refreshTraveller } from './session';
 
 // /account/inloggen: log in as traveller with e-mail address and password.
+const route = useRoute();
 const router = useRouter();
 const form = reactive({ email: '', password: '' });
 
@@ -17,12 +19,21 @@ const { busy, error, fieldError, submit } = useSubmit(async () => {
     form.password = '';
   }
   await refreshTraveller();
-  await router.replace({ name: 'traveller-trips' });
+  await router.replace(returnPath());
 });
+
+/** The page the traveller wanted, only within the account; otherwise Mijn reizen. */
+function returnPath(): string {
+  const path = safeRedirect(route.query.terug, '/account/reizen');
+  return path.startsWith('/account/') ? path : '/account/reizen';
+}
 </script>
 
 <template>
   <form class="traveller-form" novalidate @submit.prevent="submit">
+    <NoticeMessage v-if="route.query.verlopen === 'ja' && !error" tone="info">
+      Je sessie is verlopen. Log opnieuw in; daarna ga je terug naar de pagina waar je was.
+    </NoticeMessage>
     <NoticeMessage v-if="error && !fieldError('email')" tone="error">{{ error }}</NoticeMessage>
     <EmailInput v-model="form.email" required :error="fieldError('email')" />
     <TextInput

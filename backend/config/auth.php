@@ -104,10 +104,11 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
-        // Invitations of new users (user management): same token table, a longer validity.
+        // Invitations of new users (user management): a longer validity, so a table of their own. In a shared table a
+        // link of "wachtwoord vergeten" would also work as an invitation, and so for 72 hours instead of one.
         'invites' => [
             'provider' => 'users',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'table' => 'invite_tokens',
             'expire' => 60 * 72,
             'throttle' => 60,
         ],

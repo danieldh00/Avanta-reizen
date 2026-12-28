@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Http\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -34,8 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('system', fn (Request $request): Limit => Limit::perMinute(60)->by((string) $request->ip()));
+        RateLimiter::for('system', fn (Request $request): Limit => Limit::perMinute(60)->by(LimitKey::address($request)));
         // /sanctum/csrf-cookie (the only route in the web group): every anonymous call writes a session row.
-        RateLimiter::for('csrf-cookie', fn (Request $request): Limit => Limit::perMinute(30)->by((string) $request->ip()));
+        RateLimiter::for('csrf-cookie', fn (Request $request): Limit => Limit::perMinute(30)->by(LimitKey::address($request)));
     }
 }

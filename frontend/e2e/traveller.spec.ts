@@ -6,7 +6,7 @@ import { expectNoAxeViolations, expectNoHorizontalScroll } from './a11y';
 
 test('a private screen sends a visitor to the login screen', async ({ page }) => {
   await page.goto('/account/reizen');
-  await expect(page).toHaveURL(/\/account\/inloggen$/);
+  await expect(page).toHaveURL(/\/account\/inloggen\?terug=(%2F|\/)account(%2F|\/)reizen$/);
   await expect(page.getByRole('heading', { name: 'Inloggen' })).toBeVisible();
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);

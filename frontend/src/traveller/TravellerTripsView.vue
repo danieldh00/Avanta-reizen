@@ -41,8 +41,13 @@ onMounted(load);
       </p>
       <p class="trips__line">
         <StatusBadge :tone="tone(trip.status)">{{ trip.status_label }}</StatusBadge>
-        · {{ trip.payment }}
-        <template v-if="trip.price_cents !== null"> · {{ formatEuro(trip.price_cents) }}</template>
+        <template v-if="trip.payment"> · {{ trip.payment }}</template>
+      </p>
+      <p v-if="trip.total_cents" class="trips__line">
+        Totaal {{ formatEuro(trip.total_cents) }} · betaald {{ formatEuro(trip.paid_cents ?? 0) }}
+        <template v-if="trip.balance_cents !== null && trip.balance_cents > 0">
+          · nog te betalen {{ formatEuro(trip.balance_cents) }}
+        </template>
       </p>
       <a v-if="trip.trip_path" :href="trip.trip_path">Naar de reispagina</a>
     </li>

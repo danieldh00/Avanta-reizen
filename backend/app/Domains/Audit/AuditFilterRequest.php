@@ -9,8 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Filters of the audit log, shared by the list and the export: user (`gebruiker`, a user id or `systeem` for entries
  * without a user), action (`actie`), kind of subject (`soort`), subject id (`record`) and a period of calendar days in
- * Amsterdam (`van`, `tot`, both inclusive), plus a free search (`zoek`) in the action, the record id and the metadata
- * (which only holds ids and reasons).
+ * Amsterdam (`van`, `tot`, both inclusive), plus a free search (`zoek`) in the action (technical name and Dutch label), the record id
+ * and the metadata (which only holds ids and reasons).
  */
 class AuditFilterRequest extends FormRequest
 {
@@ -67,7 +67,10 @@ class AuditFilterRequest extends FormRequest
         $search = $this->text('zoek');
         if ($search !== null && trim($search) !== '') {
             $pattern = '%'.addcslashes(trim($search), '%_\\').'%';
+            // The screen shows Dutch labels, so the search has to find those as well.
+            $actions = app(AuditLabels::class)->actionsLike(trim($search));
             $query->where(fn (Builder $inner) => $inner->where('action', 'ilike', $pattern)
+                ->orWhereIn('action', $actions)
                 ->orWhereRaw('subject_id::text ilike ?', [$pattern])
                 ->orWhereRaw('metadata::text ilike ?', [$pattern]));
         }

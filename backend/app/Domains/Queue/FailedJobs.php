@@ -20,6 +20,7 @@ class FailedJobs
     public const LABELS = [
         'App\Domains\Account\ResetPasswordNotification' => 'Mail: wachtwoord herstellen',
         'App\Domains\Account\PasswordChangedNotification' => 'Mail: wachtwoord gewijzigd',
+        'App\Domains\Users\EmailChangedNotification' => 'Mail: e-mailadres gewijzigd',
         'App\Domains\Users\InviteNotification' => 'Mail: uitnodiging',
         'App\Domains\Identity\TwoFactorChangedNotification' => 'Mail: tweestapsverificatie gewijzigd',
         'App\Domains\Bookings\BookingConfirmationNotification' => 'Mail: bevestiging van een aanmelding',

@@ -7,9 +7,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Expired links to reset a password or accept an invitation (table password_reset_tokens, shared by the brokers
- * "users" and "invites"). A row is only removed after the longest validity of all brokers, so a valid invitation is
- * never removed early.
+ * Expired links to reset a password (password_reset_tokens, one hour) or accept an invitation (invite_tokens, 72
+ * hours), each after the validity of its own broker.
  */
 final class ExpiredAccountLinksRule implements RetentionRule
 {
@@ -25,34 +24,40 @@ final class ExpiredAccountLinksRule implements RetentionRule
 
     public function count(CarbonImmutable $now): int
     {
-        return $this->expired($now)->count();
+        return array_sum(array_map(fn (Builder $expired): int => $expired->count(), $this->expired($now)));
     }
 
     public function purge(CarbonImmutable $now): int
     {
-        return $this->expired($now)->delete();
-    }
-
-    /** Longest validity in minutes of the brokers that use the token table. */
-    public static function longestValidityMinutes(): int
-    {
-        $brokers = config('auth.passwords');
-        $minutes = 60;
-        foreach (is_array($brokers) ? $brokers : [] as $broker) {
-            $expire = is_array($broker) ? ($broker['expire'] ?? 0) : 0;
-            $minutes = max($minutes, is_numeric($expire) ? (int) $expire : 0);
-        }
-
-        return $minutes;
-    }
-
-    private function expired(CarbonImmutable $now): Builder
-    {
-        return DB::table('password_reset_tokens')->where('created_at', '<', $now->subMinutes(self::longestValidityMinutes()));
+        return array_sum(array_map(fn (Builder $expired): int => $expired->delete(), $this->expired($now)));
     }
 
     public function alwaysRuns(): bool
     {
         return true;
+    }
+
+    /**
+     * The expired rows per token table. A table used by more than one broker counts with the longest validity, so a
+     * valid link is never removed early.
+     *
+     * @return list<Builder>
+     */
+    private function expired(CarbonImmutable $now): array
+    {
+        $minutes = [];
+        $brokers = config('auth.passwords');
+        foreach (is_array($brokers) ? $brokers : [] as $broker) {
+            $table = is_array($broker) ? ($broker['table'] ?? null) : null;
+            $expire = is_array($broker) ? ($broker['expire'] ?? null) : null;
+            if (is_string($table)) {
+                $minutes[$table] = max($minutes[$table] ?? 60, is_numeric($expire) ? (int) $expire : 60);
+            }
+        }
+
+        return array_map(
+            fn (string $table): Builder => DB::table($table)->where('created_at', '<', $now->subMinutes($minutes[$table])),
+            array_keys($minutes),
+        );
     }
 }

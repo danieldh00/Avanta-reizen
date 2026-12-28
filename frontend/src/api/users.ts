@@ -10,7 +10,8 @@ import { api } from './http';
 export const managedUserSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  email: z.email(),
+  // Any text: one address this check finds odd must not make the whole list fail.
+  email: z.string(),
   role: z.nullable(z.string()),
   role_label: z.nullable(z.string()),
   guide_id: z.nullable(z.uuid()),
@@ -67,6 +68,16 @@ export async function updateUser(id: string, input: UserInput): Promise<ManagedU
       : { guide_id: input.role === 'reisleider' && input.guide !== '' ? input.guide : null }),
   };
   return (await api.request(`/api/gebruikers/${id}`, { method: 'PATCH', body, schema: oneSchema })).data;
+}
+
+const emailChangeSchema = z.object({
+  data: z.object({ id: z.uuid(), email: z.string(), invite_pending: z.boolean() }),
+});
+
+/** Gives a user another login address; the old address gets a mail, and every session of the user ends. */
+export async function changeUserEmail(id: string, email: string): Promise<{ email: string; invite_pending: boolean }> {
+  const request = { method: 'PUT', body: { email: email.trim() }, schema: emailChangeSchema } as const;
+  return (await api.request(`/api/gebruikers/${id}/e-mailadres`, request)).data;
 }
 
 export async function setBlocked(id: string, blocked: boolean): Promise<ManagedUser> {

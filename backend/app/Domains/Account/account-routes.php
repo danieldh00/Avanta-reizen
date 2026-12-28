@@ -4,8 +4,9 @@ use App\Domains\Account\AccountController;
 use App\Domains\Account\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
-// Forgotten password: public (the token in the mail is the proof), each with its own limit.
-Route::middleware('guest')->prefix('auth')->name('account.')->group(function (): void {
+// Forgotten password: public (the token in the mail is the proof), each with its own limit. Also while
+// someone is logged in in the same browser: the link belongs to the account in the mail.
+Route::prefix('auth')->name('account.')->group(function (): void {
     Route::post('/wachtwoord-vergeten', [PasswordResetController::class, 'requestLink'])
         ->middleware('throttle:password-forgot')->name('password.forgot');
     Route::post('/wachtwoord-herstellen', [PasswordResetController::class, 'reset'])

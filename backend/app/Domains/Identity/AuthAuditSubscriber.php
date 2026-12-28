@@ -10,6 +10,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Events\Dispatcher;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
@@ -43,6 +44,15 @@ class AuthAuditSubscriber
     public function handleLockout(Lockout $event): void
     {
         $this->audit->record('auth.lockout', null, null, ['reason' => 'too_many_attempts']);
+    }
+
+    /** The password was right and the code is asked: remember which password (and until when) this login waits on. */
+    public function handleTwoFactorChallenged(TwoFactorAuthenticationChallenged $event): void
+    {
+        $user = $this->userOf($event);
+        if ($user !== null && request()->hasSession()) {
+            PendingLogin::remember(request()->session(), $user);
+        }
     }
 
     public function handleLogout(Logout $event): void
@@ -121,6 +131,7 @@ class AuthAuditSubscriber
             Failed::class => 'handleFailed',
             Lockout::class => 'handleLockout',
             Logout::class => 'handleLogout',
+            TwoFactorAuthenticationChallenged::class => 'handleTwoFactorChallenged',
             TwoFactorAuthenticationConfirmed::class => 'handleTwoFactorConfirmed',
             TwoFactorAuthenticationDisabled::class => 'handleTwoFactorDisabled',
             RecoveryCodesGenerated::class => 'handleRecoveryCodesGenerated',
