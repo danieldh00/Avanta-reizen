@@ -25,6 +25,7 @@ use App\Domains\Trips\Trip;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -135,10 +136,10 @@ class PublicBookingTest extends BookingsTestCase
         $this->assertSame(0, Person::query()->count());
     }
 
-    public function test_five_bookings_per_visitor_per_ten_minutes(): void
+    public function test_ten_bookings_per_visitor_per_ten_minutes(): void
     {
         $trip = $this->openTrip();
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
         }
         $this->postJson(self::URL, $this->form($trip))->assertStatus(429)
@@ -150,7 +151,7 @@ class PublicBookingTest extends BookingsTestCase
         config(['services.public_site.token' => 'gedeeld-test-token']);
         $trip = $this->openTrip();
         $site = ['X-Avanta-Site-Token' => 'gedeeld-test-token', 'X-Avanta-Visitor-Ip' => '203.0.113.7'];
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
         }
         $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(429);
@@ -172,10 +173,11 @@ class PublicBookingTest extends BookingsTestCase
             CaptchaSettings::ENABLED => true,
             CaptchaSettings::SITE_KEY => '6LabcdefghijklmnopqrstuvwxyzABCDEFGHIJ12',
             CaptchaSettings::SECRET => 'geheime-sleutel-van-google',
+            CaptchaSettings::ON_UNREACHABLE => 'block',
         ], null);
         Http::fake(['*' => Http::sequence()
             ->push(['success' => true, 'score' => 0.1, 'action' => 'aanmelden'])
-            ->push(['success' => true, 'score' => 0.9, 'action' => 'aanmelden'])]);
+            ->push(['success' => true, 'score' => 0.9, 'action' => 'aanmelden'])->pushStatus(500)]);
         $trip = $this->openTrip();
 
         $this->postJson(self::URL, $this->form($trip, ['postal_code' => '!!']))->assertStatus(422);
@@ -185,6 +187,9 @@ class PublicBookingTest extends BookingsTestCase
 
         $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(202);
         $this->assertSame(1, Booking::query()->count());
+
+        // Google does not answer: the code tells the site to show this message instead of a general one.
+        $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(503)->assertJsonPath('code', 'captcha_unavailable');
     }
 
     public function test_the_mails_go_through_the_queue_with_only_ordinary_data(): void
@@ -321,5 +326,42 @@ class PublicBookingTest extends BookingsTestCase
         $this->postJson(self::URL, $this->form($trip))->assertTooManyRequests()
             ->assertJsonPath('message', 'Het aanmelden is even erg druk. Probeer het over een uur opnieuw.');
         $this->assertSame(0, Booking::query()->count());
+    }
+
+    public function test_the_site_shows_a_trip_without_seats_as_full(): void
+    {
+        $trip = $this->openTrip(['capacity' => 1]);
+        $url = '/api/public/reizen/'.$trip->slug;
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', false);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', true);
+        $this->getJson('/api/public/reizen')->assertOk()->assertJsonPath('items.0.fully_booked', true);
+        $this->getJson('/api/public/reizen?beschikbaar=1')->assertOk()->assertJsonPath('items', []);
+
+        Booking::query()->update(['status' => BookingStatus::Cancelled->value]);
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', false);
+        $this->getJson('/api/public/reizen?beschikbaar=1')->assertOk()->assertJsonCount(1, 'items');
+    }
+
+    public function test_after_an_offer_the_old_price_is_shown_and_charged_again(): void
+    {
+        $today = now('Europe/Amsterdam')->format('Y-m-d');
+        $trip = $this->openTrip(['price_cents' => 100_000, 'old_price_cents' => 120_000, 'offer_until' => $today]);
+        $url = '/api/public/reizen/'.$trip->slug;
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 100_000)->assertJsonPath('old_price_cents', 120_000)->assertJsonPath('offer_until', $today);
+
+        $trip->forceFill(['offer_until' => now('Europe/Amsterdam')->subDay()->format('Y-m-d')])->save();
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 120_000)->assertJsonPath('old_price_cents', null)->assertJsonPath('offer_until', null);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->assertSame(120_000, Booking::query()->sole()->price_cents);
+
+        // Without an old price only the text of the offer goes.
+        $trip->forceFill(['old_price_cents' => null])->save();
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 100_000)->assertJsonPath('offer_until', null);
     }
 }

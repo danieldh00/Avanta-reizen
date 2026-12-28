@@ -253,7 +253,10 @@ remote_update_check() {
   local track current target
   track="$(sed -n 's/^AVANTA_TRACK=//p' "$STACK_DIR/.env" 2>/dev/null | tail -n1)"; track="${track:-main}"
   git -C "$BASE_DIR/repo" fetch -q --prune origin || { echo "FOUT: ophalen van GitHub mislukt." >&2; return 1; }
-  current="$(git -C "$BASE_DIR/repo" rev-parse HEAD)"; target="$(git -C "$BASE_DIR/repo" rev-parse "origin/$track")"
+  # Wat er echt draait (zie update.sh); de werkkopie alleen als dat bestand er nog niet is.
+  current="$(head -c 40 "$BASE_DIR/.installed-commit" 2>/dev/null || true)"
+  [[ "$current" =~ ^[0-9a-f]{40}$ ]] || current="$(git -C "$BASE_DIR/repo" rev-parse HEAD)"
+  target="$(git -C "$BASE_DIR/repo" rev-parse "origin/$track")"
   echo "Draait: ${current:0:7} (versie $(health_version)); nieuwste op $track: ${target:0:7}."
   [[ "$current" == "$target" ]] && { echo "Er is niets nieuws: niets te doen."; return 0; }
   return 10

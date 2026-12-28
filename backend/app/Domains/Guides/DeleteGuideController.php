@@ -26,7 +26,7 @@ class DeleteGuideController
             }
             $audit->record('guide.deleted', is_string($userId) ? $userId : null, $locked, ['slug' => $locked->slug]);
             $locked->delete();
-            $redirects->recordMove('/reisleider/'.$locked->slug.'/', '/reisleider/', 'Reisleider verwijderd', is_string($userId) ? $userId : null);
+            $redirects->recordMove('/reisleider/'.$locked->slug.'/', '/reisleider/', 'Reisleider verwijderd', is_string($userId) ? $userId : null, $locked->isOnPublicSite());
         });
 
         return response()->noContent();

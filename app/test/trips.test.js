@@ -349,7 +349,7 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     );
     assert.deepEqual({ ...copy }, {
       slug: 'namibie-juni-kopie', title: '20 dagen Namibië', trip_code: '27-NAM-1', departure_date: null, published: false, guaranteed: false,
-      fully_booked: false, offer_until: null, old_price_cents: null, price_cents: 184900, capacity: 16, hero_image_url: '/media/kop.webp',
+      fully_booked: false, offer_until: null, old_price_cents: null, price_cents: 199900, capacity: 16, hero_image_url: '/media/kop.webp',
       gallery_title: 'Beelden', managed_in_crm: true, legacy_id: null,
     });
     const linksOf = async (id) => (await db.query('SELECT category_id FROM trip_category_links WHERE trip_id = $1 ORDER BY category_id', [id])).map((row) => row.category_id);
@@ -365,6 +365,15 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     assert.match(edit.text, /0 aanmeldingen \(niet geannuleerd\) van 16 plaatsen, 16 vrij\./);
     assert.equal((await request('/reis/namibie-juni-kopie/')).status, 404, 'kopie is een concept');
 
+    // Ook na een aanbieding die voorbij is, krijgt de kopie de gewone prijs.
+    const [before] = await db.query('SELECT price_cents, old_price_cents, offer_until FROM trips WHERE id = $1', [copyId]);
+    await db.query("UPDATE trips SET price_cents = 100000, old_price_cents = 120000, offer_until = '2020-01-01' WHERE id = $1", [copyId]);
+    const afterOffer = await request(`/app/reizen/${copyId}/kopieren/`, { cookie: kantoor.cookie, form: { _csrf: kantoor.csrf } });
+    const afterOfferId = Number(/\/app\/reizen\/(\d+)\//.exec(afterOffer.headers.get('location'))[1]);
+    assert.deepEqual((await db.query('SELECT price_cents, old_price_cents FROM trips WHERE id = $1', [afterOfferId])).map((row) => ({ ...row })), [{ price_cents: 120000, old_price_cents: null }]);
+    await db.query('DELETE FROM trips WHERE id = $1', [afterOfferId]);
+    await db.query('UPDATE trips SET price_cents = $2, old_price_cents = $3, offer_until = $4 WHERE id = $1', [copyId, before.price_cents, before.old_price_cents, before.offer_until]);
+
     // Een tweede kopie krijgt een eigen slug; een oud adres in de doorverwijzingen telt ook als bezet.
     await db.query("INSERT INTO redirects (from_path, to_url, status) VALUES ('/reis/namibie-juni-kopie-2/', '/reis/', 301)");
     const second = await request(`/app/reizen/${tripId}/kopieren/`, { cookie: kantoor.cookie, form: { _csrf: kantoor.csrf } });
@@ -375,7 +384,7 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     assert.deepEqual(both.map((response) => response.status), [303, 303]);
     const slugs = await db.query("SELECT slug FROM trips WHERE slug IN ('namibie-juni-kopie-4', 'namibie-juni-kopie-5') ORDER BY slug");
     assert.equal(slugs.length, 2);
-    assert.equal(await audits('reis.gekopieerd'), 4);
+    assert.equal(await audits('reis.gekopieerd'), 5);
     const [entry] = await db.query("SELECT entity_id FROM audit_log WHERE action = 'reis.gekopieerd' ORDER BY id LIMIT 1");
     assert.equal(entry.entity_id, String(copyId));
     // Een reis heeft één reisleider (de database staat geen tweede toe): kopiëren neemt hem mee, opslaan vervangt hem

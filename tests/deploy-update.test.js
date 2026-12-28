@@ -117,7 +117,9 @@ test('update.sh: automatisch bijwerken, uit, aanvraag, controle en terugval', (t
   const calls = env.takeCalls();
   assert.equal(calls[0], `install ${second} build`);
   assert.ok(calls.some((line) => /docker compose exec -T app node src\/backup\/cli\.js create --update/.test(line)), calls.join('\n'));
+  assert.ok(calls.some((line) => /docker compose exec -T backup avanta-backup now/.test(line)), 'ook een back-up van de nieuwe stack');
   assert.equal(calls[calls.length - 1], `install ${second} volledig`);
+  assert.equal(fs.readFileSync(path.join(env.base, '.installed-commit'), 'utf8').trim(), second);
   assert.equal(env.status('run.json').state, 'geslaagd');
   assert.equal(env.status('run.json').automatic, true);
   assert.equal(env.status('status.json').current, '0.5.1');
@@ -166,6 +168,7 @@ test('update.sh: automatisch bijwerken, uit, aanvraag, controle en terugval', (t
   result = env.run();
   assert.equal(result.status, 1, result.output);
   assert.equal(env.head(), third);
+  assert.equal(fs.readFileSync(path.join(env.base, '.installed-commit'), 'utf8').trim(), third);
   assert.deepEqual(env.takeCalls().filter((line) => line.startsWith('install')), [`install ${fourth} build`, `install ${fourth} volledig`, `install ${third} volledig`]);
   assert.equal(env.status('run.json').state, 'mislukt');
   assert.match(env.status('run.json').message, /vorige versie draait weer/);
@@ -188,7 +191,7 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
   const calls = env.takeCalls();
   assert.deepEqual(calls.filter((line) => !line.includes('config --images')), [
     'docker tag avanta-api:local avanta-api:vorige', `install ${env.first} build`,
-    'docker compose exec -T app node src/backup/cli.js create --update', `install ${env.first} volledig`, 'docker image rm avanta-api:vorige',
+    'docker compose exec -T app node src/backup/cli.js create --update', 'docker compose exec -T backup avanta-backup now', `install ${env.first} volledig`, 'docker image rm avanta-api:vorige',
   ]);
   assert.equal(env.status('run.json').state, 'geslaagd');
   assert.equal(fs.existsSync(path.join(env.base, 'update', 'status', 'maintenance.json')), false);
@@ -244,6 +247,33 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
   fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);
   assert.equal(env.run().status, 0);
   assert.deepEqual(env.takeCalls(), [], 'deze week al gebouwd');
+});
+
+test('update.sh: een onderbroken uitrol telt niet als geïnstalleerd en gaat de volgende keer alsnog door', (t) => {
+  const env = setup(t);
+  const second = env.commit('0.5.1');
+  // Afgebroken tijdens de back-up: de werkkopie staat dan al op de nieuwe commit, de containers nog op de oude.
+  const docker = path.join(path.dirname(env.base), 'bin', 'docker');
+  const original = fs.readFileSync(docker, 'utf8');
+  fs.writeFileSync(docker, '#!/usr/bin/env bash\n[ "$1" = inspect ] && exit 0\npid=$PPID\nwhile tr "\\0" " " < /proc/$pid/cmdline | grep -q "^bash .*update\\.sh"; do parent="$(ps -o ppid= -p $pid | tr -d " ")"; kill -9 $pid; pid=$parent; done\n', { mode: 0o755 });
+  assert.notEqual(env.run().status, 0);
+  assert.equal(env.head(), second, 'de bouwfase heeft de werkkopie al omgezet');
+  assert.equal(fs.readFileSync(path.join(env.base, '.installed-commit'), 'utf8').trim(), env.first);
+  env.takeCalls();
+
+  fs.writeFileSync(docker, original, { mode: 0o755 });
+  const result = env.run();
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(env.takeCalls().filter((line) => line.startsWith('install')), [`install ${second} build`, `install ${second} volledig`]);
+  assert.equal(env.status('status.json').currentCommit, second);
+});
+
+test('restore-backup.sh: eerst ontsleutelen, dan pas de veiligheidsback-up (die ruimt oude back-ups op)', () => {
+  const script = fs.readFileSync(path.join(DEPLOY, 'restore-backup.sh'), 'utf8');
+  const order = ['cli.js decrypt', 'cli.js create --update', 'docker compose stop app', 'docker compose run --rm --no-deps'].map((text) => script.lastIndexOf(text));
+  assert.ok(order.every((position) => position > 0), 'alle stappen staan erin');
+  assert.deepEqual(order, [...order].sort((left, right) => left - right));
+  assert.doesNotMatch(script, /pg_restore --clean --if-exists/, 'een back-up van vóór een nieuwe tabel moet terug te zetten zijn');
 });
 
 test('servertaken.sh: dezelfde taken als HOST_TASKS, met een functie per taak', () => {

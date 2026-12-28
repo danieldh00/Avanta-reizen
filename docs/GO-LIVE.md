@@ -30,8 +30,10 @@ Servertaken) of staat in `docs/DRAAIBOEK-VPS-VERHUIZING.md`.
 | 1.2 | Productiestack: eigen server of container, eigen Cloudflare-tunnel en eigen netwerk, geharde containers (A01, A15) | Code (plan PR 6.1), na 1.1 | stack draait op een tijdelijk adres, `/api/health` geeft `ok` |
 | 1.3 | Bijwerken op releaseversie in plaats van `main`, met onderhoudsvenster (A18) | Code (plan PR 6.1) | Beheer > Updates toont de gevolgde versie, niet `main` |
 | 1.4 | Hoofdsleutel in de wachtwoordkluis, kopie buiten de server (A04) | Daniël | sleutel-id in de kluis gelijk aan Beheer > Back-ups |
+| 1.4b | Sleutels van de nieuwe stack in de wachtwoordkluis: `app_key`, `backup_key` en `vault_master_key` (`docs/DRAAIBOEK-VPS-VERHUIZING.md` §1) | Daniël | alle drie in de kluis, gelijk aan de bestanden op de server |
 | 1.5 | Google Drive koppelen voor de kopie van de back-ups (`docs/GOOGLE-DRIVE.md`) | Daniël | Beheer > Back-ups > Google Drive: laatste upload van vandaag |
 | 1.6 | Hersteltest groen op de productieserver | Daniël | Beheer > Back-ups > Hersteltest: laatste uitslag geslaagd |
+| 1.6b | Hersteltest van de nieuwe stack groen | Daniël | uitslag `geslaagd` in `restore-test.json` (`ops/README.md`, *Hersteltest*) |
 | 1.7 | Afbeeldingen uit de import in de back-up (A14) | Code (gebouwd) | Beheer > Logboek, bron *fotobibliotheek*: geen melding *importfoto('s) zonder bruikbaar bestand* |
 
 ### 1b. E-mail en bewaking

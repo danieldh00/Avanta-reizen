@@ -31,9 +31,10 @@ class BookingsServiceProvider extends ServiceProvider
 
             return Limit::perMinute(120)->by(is_string($id) ? $id : (string) $request->ip());
         });
-        // Public form: as many as the old site allowed per visitor (5 per 10 minutes). The ceiling for all visitors
+        // Public form: 10 per 10 minutes per visitor (a parent books a whole family), as many valid bookings as the
+        // site itself lets through (app/src/booking/routes.js). The ceiling for all visitors
         // counts only valid bookings and sits in PublicBookingController, so invalid requests cannot use it up.
-        RateLimiter::for('public-booking', fn (Request $request): Limit => Limit::perMinutes(10, 5)
+        RateLimiter::for('public-booking', fn (Request $request): Limit => Limit::perMinutes(10, 10)
             ->by('visitor|'.VisitorAddress::limitKey($request))->response(fn () => response()->json(
                 ['message' => 'Te veel aanmeldingen in korte tijd. Probeer het over tien minuten opnieuw.'], 429)));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
