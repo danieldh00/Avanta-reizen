@@ -68,6 +68,20 @@ describe('BookingsView', () => {
     await expectNoAxeViolations(wrapper);
   });
 
+  it('goes to the last page that still exists when a page is empty', async () => {
+    api.listBookings
+      .mockResolvedValueOnce({ ...page(), pages: 2, total: 51 })
+      .mockResolvedValueOnce({ ...page([]), page: 2 })
+      .mockResolvedValueOnce(page());
+    const { wrapper } = await mountBookings();
+    await wrapper
+      .findAll('.list-pagination button')
+      .find((button) => button.text().endsWith('2'))
+      ?.trigger('click');
+    await flushPromises();
+    expect(api.listBookings.mock.calls.map(([query]: { page: number }[]) => query?.page)).toEqual([1, 2, 1]);
+  });
+
   it('filters per status and searches after a pause', async () => {
     vi.useFakeTimers();
     api.listBookings.mockResolvedValue(page());

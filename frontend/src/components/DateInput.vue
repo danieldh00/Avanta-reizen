@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import FormField from './FormField.vue';
 import { INCOMPLETE_DATE } from './format';
 
@@ -25,10 +25,21 @@ const shownError = computed(() =>
   incomplete.value ? (typing.value ? undefined : 'Vul de datum helemaal in.') : error,
 );
 
+// Emptied from outside (filters cleared, a form opened again): the browser still shows the half-typed parts, and Vue
+// sees no difference with the empty value, so they are removed here.
+const input = useTemplateRef<HTMLInputElement>('input');
+watch(
+  model,
+  (value) => {
+    if (value === '' && input.value?.validity.badInput) input.value.value = '';
+  },
+  { flush: 'post' },
+);
+
 function read(event: Event): void {
-  const input = event.target as HTMLInputElement;
+  const { validity, value } = event.target as HTMLInputElement;
   typing.value = event.type === 'input';
-  model.value = input.validity.badInput ? INCOMPLETE_DATE : input.value;
+  model.value = validity.badInput ? INCOMPLETE_DATE : value;
 }
 </script>
 
@@ -37,6 +48,7 @@ function read(event: Event): void {
     <template #default="field">
       <input
         :id="field.id"
+        ref="input"
         :value="incomplete ? '' : model"
         class="av-input"
         type="date"

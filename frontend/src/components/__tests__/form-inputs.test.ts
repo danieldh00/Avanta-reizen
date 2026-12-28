@@ -98,6 +98,21 @@ describe('Text inputs', () => {
     await input.trigger('input');
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['']);
   });
+
+  it('DateInput removes the half-typed parts when the date is emptied from outside', async () => {
+    const wrapper = mount(DateInput, { props: { label: 'Van', modelValue: INCOMPLETE_DATE } });
+    const input = wrapper.find('input').element;
+    const written: string[] = [];
+    Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => '',
+      set: (value: string) => written.push(value),
+    });
+    await wrapper.setProps({ modelValue: '' });
+    expect(written).toContain('');
+    expect(wrapper.text()).not.toContain('Vul de datum helemaal in.');
+  });
 });
 
 describe('Choices', () => {
