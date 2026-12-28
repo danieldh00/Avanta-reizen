@@ -39,6 +39,27 @@ function channelResult(value) {
 }
 
 /**
+ * Melding na een testmelding.
+ * @param {{mail: (boolean|null), webhook: (boolean|null), heartbeat: (boolean|null)}} outcome Uitkomst per kanaal.
+ * @param {boolean} heartbeatElsewhere Of het nieuwe CRM de heartbeat aanroept in plaats van deze bewaking.
+ * @returns {{ok: boolean, message: string}} Of alles aankwam, en de tekst.
+ */
+function describeTest(outcome, heartbeatElsewhere) {
+  const values = [outcome.mail, outcome.webhook, outcome.heartbeat];
+  if (values.every((value) => value === null)) {
+    const message = heartbeatElsewhere
+      ? 'Er is nog geen kanaal ingesteld: vul een meldadres (met mailserver) of een webhook in. De heartbeat loopt via het nieuwe CRM.'
+      : 'Er is nog geen kanaal ingesteld: vul een meldadres (met mailserver), een webhook of een heartbeat in.';
+    return { ok: false, message };
+  }
+  const heartbeat = heartbeatElsewhere ? 'via het nieuwe CRM' : channelResult(outcome.heartbeat);
+  return {
+    ok: !values.includes(false),
+    message: `Testmelding: mail ${channelResult(outcome.mail)}, webhook ${channelResult(outcome.webhook)}, heartbeat ${heartbeat}.`,
+  };
+}
+
+/**
  * Maakt de routes en het paneel van de bewaking.
  * @param {{auth: any, guard: import('express').RequestHandler, monitor: any, renderSettingsSection: Function, now?: () => number}} options
  *   Sessielaag, rechtencontrole, de bewaking (`system/monitor.js`), de weergave van een instellingensectie en (voor
@@ -104,7 +125,7 @@ function createMonitorRoutes(options) {
       </table></div>
       <p class="field__help">De laatste 30; gesloten incidenten blijven een jaar bewaard.</p>` : html`<p>Nog geen gesloten incidenten.</p>`}
       <h2>Laatste meldingen</h2>
-      <p>Heartbeat: ${view.heartbeat ? `${view.heartbeat.ok ? 'gelukt' : 'mislukt'} (${formatDateTime(view.heartbeat.at)}, ${view.heartbeat.message})` : 'sinds de herstart niet aangeroepen'}.</p>
+      <p>Heartbeat: ${view.heartbeatElsewhere ? 'wordt aangeroepen door de bewaking van het nieuwe CRM (Systeem), niet meer vanaf hier' : view.heartbeat ? `${view.heartbeat.ok ? 'gelukt' : 'mislukt'} (${formatDateTime(view.heartbeat.at)}, ${view.heartbeat.message})` : 'sinds de herstart niet aangeroepen'}.</p>
       ${view.deliveries.length ? html`<div class="crm-table-wrap"><table class="crm-table">
         <thead><tr><th scope="col">Tijdstip</th><th scope="col">Kanaal</th><th scope="col">Soort</th><th scope="col">Uitkomst</th></tr></thead>
         <tbody>${view.deliveries.map((entry) => html`<tr>
@@ -136,13 +157,8 @@ function createMonitorRoutes(options) {
       }
       const outcome = await monitor.test();
       await auth.audit(req, { userId: req.user.id, action: 'bewaking.test', entity: 'bewaking', entityId: null });
-      const values = [outcome.mail, outcome.webhook, outcome.heartbeat];
-      const message = `Testmelding: mail ${channelResult(outcome.mail)}, webhook ${channelResult(outcome.webhook)}, heartbeat ${channelResult(outcome.heartbeat)}.`;
-      if (values.every((value) => value === null)) {
-        return res.status(422).send(options.renderSettingsSection(req, section, { extra: { result: { ok: false, message: 'Er is nog geen kanaal ingesteld: vul een meldadres (met mailserver), een webhook of een heartbeat in.' } } }));
-      }
-      const ok = !values.includes(false);
-      return res.status(ok ? 200 : 422).send(options.renderSettingsSection(req, section, { extra: { result: { ok, message } } }));
+      const result = describeTest(outcome, monitor.view().heartbeatElsewhere);
+      return res.status(result.ok ? 200 : 422).send(options.renderSettingsSection(req, section, { extra: { result } }));
     } catch (error) {
       return next(error);
     }
@@ -151,4 +167,4 @@ function createMonitorRoutes(options) {
   return { router, renderPanel };
 }
 
-module.exports = { createMonitorRoutes };
+module.exports = { createMonitorRoutes, describeTest };

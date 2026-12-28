@@ -184,6 +184,14 @@ if $containers; then
   expect "backup -> restore test into the scratch database passes" \
     sh -c "docker compose exec -T backup avanta-backup restore-test >/dev/null 2>&1 && docker compose exec -T backup cat /backups/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
 
+  # The monitoring of the CRM sees that outcome.
+  expect "api: reads the outcome of the back-up" \
+    sh -c "docker compose exec -T api cat /backup-status/backup.json | grep -q '\"ok\":true'"
+  expect "api: reads the outcome of the restore test" \
+    sh -c "docker compose exec -T api cat /backup-status/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
+  expect "api: cannot change the outcome of the back-up" \
+    sh -c "! docker compose exec -T api sh -c 'touch /backup-status/x' >/dev/null 2>&1"
+
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then
     docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
@@ -199,8 +207,13 @@ if $containers; then
     docker compose up -d --no-build --wait --wait-timeout 180 api worker scheduler web >/dev/null 2>&1
     owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')
     expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
-    fetch /up
-    expect "/up -> Laravel healthy after the restore" [ "$status" = 200 ]
+    # api can come back on another address; nginx looks it up again within 10 seconds (resolver ... valid=10s).
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      fetch /up
+      [ "$status" = 200 ] && break
+      sleep 3
+    done
+    expect "/up -> Laravel healthy after the restore ($status)" [ "$status" = 200 ]
   fi
   # Remove only the test's own files; its directory name can never be a variant directory (two hex characters).
   docker compose exec -T api sh -c 'rm -f "$MEDIA_ROOT/_smoke-test/smoke-320.webp" "$MEDIA_ROOT/_smoke-test/.hidden"; rmdir "$MEDIA_ROOT/_smoke-test" 2>/dev/null || true'

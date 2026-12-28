@@ -122,6 +122,7 @@ volumes:
   api-storage:
   api-media:
   api-backups:
+  api-backup-status:
 
 networks:
   internal:

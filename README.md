@@ -588,7 +588,8 @@ Zonder Docker: `cd app && npm install`, dan `DATABASE_URL=… node tools/import-
     herinnering na `monitorRepeatHours`. De heartbeat-URL (`monitorHeartbeatUrl`) wordt aangeroepen zolang er geen
     ernstig incident open staat. Uitgaande verzoeken alleen via https naar openbare adressen
     (`app/src/security/safe-request.js`); URL's staan versleuteld en komen nooit in logboek of uitvoer. Met *Nu
-    controleren* en *Testmelding versturen*.
+    controleren* en *Testmelding versturen*. Draait de site op de API van het nieuwe CRM (`PUBLIC_API_URL`), dan roept
+    alleen de bewaking van het nieuwe CRM de heartbeat-URL aan; de meldingen van de oude bewaking gaan gewoon door.
   - *Systeem > Servertaken*: afvinklijst met taken voor de server (`app/src/system/host-tasks.js`) en het ene vaste
     commando voor de Proxmox-host dat alle openstaande taken uitvoert (`deploy/apps01/servertaken.sh`, op een vaste
     commit van `main`); de server vinkt gelukte taken zelf af, met de hand afvinken kan ook (auditlog). Met `schijf`

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../http';
-import { getLogBook, getSystem, runChecks } from '../monitoring';
+import { getLogBook, getSystem, runChecks, sendTestAlert } from '../monitoring';
 
 describe('monitoring api', () => {
   afterEach(() => {
@@ -13,6 +13,12 @@ describe('monitoring api', () => {
     await runChecks();
     expect(request).toHaveBeenNthCalledWith(1, '/api/systeem', expect.anything());
     expect(request).toHaveBeenNthCalledWith(2, '/api/systeem/bewaking', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('sends a test alert and gives its outcome', async () => {
+    const request = vi.spyOn(api, 'request').mockResolvedValue({ message: 'Testmelding: mail gelukt.' });
+    await expect(sendTestAlert()).resolves.toBe('Testmelding: mail gelukt.');
+    expect(request).toHaveBeenCalledWith('/api/systeem/testmelding', expect.objectContaining({ method: 'POST' }));
   });
 
   it('reads a page of the log book with level, page and a trimmed search', async () => {
