@@ -309,7 +309,7 @@ class ImportWordPressCommandTest extends TestCase
         $page = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/winter-fotochallenge/'];
         FakeWordPressSite::change(['/winter-fotochallenge/' => str_replace('Doe mee', 'Doe weer mee', $page)]);
 
-        $this->import(['--without-photos' => true])->assertSuccessful();
+        $this->import(['--without-photos' => true])->assertSuccessful()->expectsOutputToContain('hier blijft "Eigen bericht" uitgelicht');
 
         $this->assertSame('Doe weer mee', $old->refresh()->intro);
         $this->assertFalse($old->featured);
@@ -422,6 +422,46 @@ class ImportWordPressCommandTest extends TestCase
         $this->import(['--without-photos' => true])->assertSuccessful();
         $this->assertFalse($trip->refresh()->is_new);
         $this->assertSame($categoriesBefore, $categories());
+    }
+
+    public function test_another_change_of_the_featured_post_does_not_hold_back_the_choice_of_the_old_site(): void
+    {
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $first = Post::query()->where('legacy_post', 500)->firstOrFail();
+        $this->changeInCrm($first, ['intro' => 'Typfout verbeterd'], 'post.published');
+        $pages = FakeWordPressSite::pages();
+        FakeWordPressSite::change([
+            '/post-sitemap.xml' => str_replace('/Zonder Titel/', '/tweede-bericht/', $pages[FakeWordPressSite::BASE.'/post-sitemap.xml']),
+            '/tweede-bericht/' => str_replace(['postid-500', 'Winter fotochallenge'], ['postid-502', 'Tweede bericht'], $pages[FakeWordPressSite::BASE.'/winter-fotochallenge/']),
+            '/blog/' => str_replace('/winter-fotochallenge/', '/tweede-bericht/', $pages[FakeWordPressSite::BASE.'/blog/']),
+        ]);
+
+        $this->import(['--without-photos' => true])->assertSuccessful();
+
+        $this->assertTrue(Post::query()->where('legacy_post', 502)->firstOrFail()->featured);
+        $this->assertFalse($first->refresh()->featured);
+        $this->assertSame('Typfout verbeterd', $first->intro);
+    }
+
+    public function test_the_same_question_in_two_categories_stays_two_questions(): void
+    {
+        $sitemap = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/faq-category-sitemap.xml'];
+        $entry = '<url><loc>'.FakeWordPressSite::BASE.'/faq-categorie/jeugd/</loc></url>';
+        FakeWordPressSite::change([
+            '/faq-category-sitemap.xml' => str_replace('</urlset>', $entry.'</urlset>', $sitemap),
+            '/faq-categorie/bagage/' => $this->faqPage(['Wat neem ik mee?' => 'rugzak']),
+            '/faq-categorie/jeugd/' => str_replace('Bagage', 'Jeugd', $this->faqPage(['Wat neem ik mee?' => 'tent'])),
+        ]);
+        $answers = fn (): array => Faq::query()->join('faq_categories', 'faq_categories.id', '=', 'category_id')->pluck('answer_html', 'name')->all();
+
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $this->assertEquals(['Bagage' => '<p>rugzak</p>', 'Jeugd' => '<p>tent</p>'], $answers());
+
+        // Also when the rows are from a run before import_records.
+        ImportRecord::query()->delete();
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $this->assertEquals(['Bagage' => '<p>rugzak</p>', 'Jeugd' => '<p>tent</p>'], $answers());
+        $this->assertSame(2, Faq::query()->count());
     }
 
     /**

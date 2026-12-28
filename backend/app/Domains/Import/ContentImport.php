@@ -175,7 +175,9 @@ final class ContentImport
     {
         $current = Post::query()->where('featured', true)->whereKeyNot($row->id)->first();
         if ($current !== null) {
-            if (! $this->context->update && $this->context->ledger->isChangedInCrm('blogbericht', $current)) {
+            if (! $this->context->update && $this->context->ledger->fieldChangedInCrm('blogbericht', $current, 'post.details_changed', 'featured')) {
+                $this->context->report->warn("Op de oude site is \"{$row->title}\" uitgelicht; hier blijft \"{$current->title}\" uitgelicht, want dat is in het CRM gekozen.", true);
+
                 return;
             }
             $current->forceFill(['featured' => false])->save();

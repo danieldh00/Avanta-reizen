@@ -92,10 +92,18 @@ final class ImportLedger
         return $current !== null && self::sameColumns($current, $existing);
     }
 
-    /** Whether the row was changed in the CRM since the import last wrote it (or was never written by the import). */
-    public function isChangedInCrm(string $kind, Model $row): bool
+    /**
+     * Whether the office changed this one field of the row since the import last wrote it: an audit entry with this
+     * action that names the field in "fields".
+     */
+    public function fieldChangedInCrm(string $kind, Model $row, string $action, string $field): bool
     {
-        return $this->touched($row, ImportRecord::query()->where('kind', $kind)->where('record_id', $row->getKey())->first());
+        $writtenAt = ImportRecord::query()->where('kind', $kind)->where('record_id', $row->getKey())->first()?->written_at;
+
+        return self::auditOf($row)->where('action', $action)
+            ->when($writtenAt !== null, fn (Builder $query) => $query->where('occurred_at', '>=', $writtenAt))
+            ->get(['metadata'])
+            ->contains(fn (AuditEntry $entry): bool => is_string($entry->metadata['fields'] ?? null) && in_array($field, explode(',', $entry->metadata['fields']), true));
     }
 
     /** The id of the row a record became at an earlier run (the row may be gone by now), or null when it is new. */

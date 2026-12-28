@@ -86,9 +86,12 @@ final class CmsImport
         $question = mb_substr(ImportText::line($item['question']), 0, 300);
         $source = new ImportSource('faq-vraag', $key, "FAQ-vraag \"{$question}\"", [...$item, 'position' => $sortOrder]);
         $recordId = $this->context->ledger->recordId($source);
-        // Without a record: a question from an older run, or the same one made in the CRM.
+        // Without a record: a question from an older run, or the same one made in the CRM. A row that belongs to
+        // another record is the same question in another category; the own category goes first.
         $existing = $recordId !== null ? Faq::query()->find($recordId)
-            : Faq::query()->whereRaw('lower(question) = lower(?)', [$question])->orderBy('created_at')->first();
+            : Faq::query()->whereRaw('lower(question) = lower(?)', [$question])
+                ->whereNotIn('id', ImportRecord::query()->where('kind', 'faq-vraag')->select('record_id'))
+                ->orderByRaw('category_id IS NOT DISTINCT FROM ?::uuid DESC', [$categoryId])->orderBy('created_at')->first();
         $outcome = $this->context->ledger->decide($source, $existing, true, managed: $existing?->managed_in_crm === true);
         if (! $outcome->writes()) {
             if ($outcome === ImportOutcome::Kept && $existing !== null && ! $this->context->dryRun) {
