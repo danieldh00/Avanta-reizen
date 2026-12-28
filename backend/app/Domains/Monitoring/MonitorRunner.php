@@ -27,6 +27,15 @@ class MonitorRunner
     /** A round runs every five minutes; an older last round means the planner stands still. */
     private const OUTDATED_AFTER_MINUTES = 15;
 
+    /** Cache key per channel with the lines of an alert that did not get through yet. */
+    private const UNDELIVERED_KEY = 'monitoring:undelivered:';
+
+    /** Rounds in which a failed alert is tried again (an hour); after that the reminder has to do it. */
+    private const RETRY_ROUNDS = 12;
+
+    /** At most this many waiting lines, the newest. */
+    private const MAX_WAITING_LINES = 20;
+
     public function __construct(
         private readonly MonitorChecks $checks,
         private readonly SettingsService $settings,
@@ -59,8 +68,8 @@ class MonitorRunner
             return $shown;
         }
         $lines = $this->updateIncidents($results, $now);
-        if ($lines !== []) {
-            $this->alert($lines);
+        foreach (['mail', 'webhook'] as $channel) {
+            $this->deliver($channel, $lines);
         }
         $this->heartbeat();
 
@@ -128,25 +137,47 @@ class MonitorRunner
     }
 
     /**
+     * Sends the new lines through one channel, together with lines that did not get through in earlier rounds. The
+     * incident is already recorded as reported, so without this a mail server that is away for one round would cost the
+     * alert.
+     *
      * @param  list<string>  $lines
-     * @return array{mail: bool|null, webhook: bool|null} per channel: worked, failed or not set
      */
-    private function alert(array $lines, ?string $subject = null): array
+    private function deliver(string $channel, array $lines): void
     {
-        $mail = null;
-        $hook = null;
-        $subject ??= 'Bewaking Avanta: '.count($lines).' '.(count($lines) === 1 ? 'melding' : 'meldingen');
-        $email = (string) $this->settings->get(MonitoringSettings::EMAIL);
-        $email = $email !== '' ? $email : (string) $this->settings->get('notify_email');
-        if ($email !== '') {
-            $mail = $this->call('mail', fn () => $this->mail($email, $subject, $lines));
+        $key = self::UNDELIVERED_KEY.$channel;
+        $waiting = Cache::get($key);
+        /** @var array{lines: list<string>, rounds: int} $waiting */
+        $waiting = is_array($waiting) ? $waiting : ['lines' => [], 'rounds' => 0];
+        $all = array_slice([...$waiting['lines'], ...$lines], -self::MAX_WAITING_LINES);
+        if ($all === []) {
+            return;
+        }
+        $subject = 'Bewaking Avanta: '.count($all).' '.(count($all) === 1 ? 'melding' : 'meldingen');
+        $rounds = $lines === [] ? $waiting['rounds'] + 1 : 0;
+        if ($this->send($channel, $subject, $all) !== false || $rounds >= self::RETRY_ROUNDS) {
+            Cache::forget($key);
+
+            return;
+        }
+        Cache::put($key, ['lines' => $all, 'rounds' => $rounds], now()->addDay());
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return bool|null worked, failed, or null when the channel is not set
+     */
+    private function send(string $channel, string $subject, array $lines): ?bool
+    {
+        if ($channel === 'mail') {
+            $email = (string) $this->settings->get(MonitoringSettings::EMAIL);
+            $email = $email !== '' ? $email : (string) $this->settings->get('notify_email');
+
+            return $email === '' ? null : $this->call('mail', fn () => $this->mail($email, $subject, $lines));
         }
         $webhook = (string) $this->settings->get(MonitoringSettings::WEBHOOK_URL);
-        if ($webhook !== '') {
-            $hook = $this->call('webhook', fn () => $this->http->to($webhook)->post($webhook, ['text' => $subject, 'content' => implode("\n", $lines)])->throw());
-        }
 
-        return ['mail' => $mail, 'webhook' => $hook];
+        return $webhook === '' ? null : $this->call('webhook', fn () => $this->http->to($webhook)->post($webhook, ['text' => $subject, 'content' => implode("\n", $lines)])->throw());
     }
 
     /**
@@ -158,8 +189,12 @@ class MonitorRunner
     {
         $url = (string) $this->settings->get(MonitoringSettings::HEARTBEAT_URL);
 
+        $subject = 'Bewaking Avanta: testmelding';
+        $lines = ['Dit is een testmelding. Komt deze aan, dan werken de meldingen van de bewaking.'];
+
         return [
-            ...$this->alert(['Dit is een testmelding. Komt deze aan, dan werken de meldingen van de bewaking.'], 'Bewaking Avanta: testmelding'),
+            'mail' => $this->send('mail', $subject, $lines),
+            'webhook' => $this->send('webhook', $subject, $lines),
             'heartbeat' => $url === '' ? null : $this->beat($url),
         ];
     }

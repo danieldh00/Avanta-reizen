@@ -3,7 +3,8 @@ titel: Bewaking die een storing echt meldt
 ---
 
 ## Changelog
-- De alarmmail van de bewaking gaat direct weg, ook als de wachtrij stilstaat.
+- De alarmmail van de bewaking gaat direct weg, ook als de wachtrij stilstaat. Lukt het
+  verzenden niet, dan volgt de volgende ronde een nieuwe poging.
 - Nieuwe controles in Beheer > Systeem: de back-up en de hersteltest van het nieuwe CRM, en de sleutel van de kluis.
 - Een melding zakt weer van Probleem naar Waarschuwing als het minder erg is, zodat de heartbeat weer wordt aangeroepen.
 - Beheer > Systeem waarschuwt als de bewaking zelf stilstaat en heeft een knop *Testmelding*. Onderaan staan links naar

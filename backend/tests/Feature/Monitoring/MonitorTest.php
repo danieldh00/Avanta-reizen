@@ -177,6 +177,38 @@ class MonitorTest extends TestCase
         $this->assertSame(1, MonitorIncident::query()->count());
     }
 
+    public function test_an_alert_that_did_not_get_through_is_sent_again_in_the_next_round(): void
+    {
+        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org', 'monitor_webhook_url' => self::WEBHOOK]);
+        $this->settings('mailserver', ['mail_host' => ''], 'e-mail');
+        $this->result = CheckResult::error('Schijf vol.');
+        $this->round();
+        Notification::assertNothingSent();
+        Http::assertSentCount(1);
+
+        // The mail server is back: the problem and its solution arrive together, the webhook gets only what is new.
+        $this->settings('mailserver', ['mail_host' => 'smtp.example.org'], 'e-mail');
+        $this->result = CheckResult::ok('Goed.');
+        $this->round();
+        Notification::assertSentOnDemand(MonitorAlertNotification::class, fn (MonitorAlertNotification $alert): bool => $alert->lines === ['Probleem: Proefcontrole. Schijf vol.', 'Opgelost: Proefcontrole.']);
+        Http::assertSentCount(2);
+        $this->round();
+        Notification::assertSentTimes(MonitorAlertNotification::class, 1);
+    }
+
+    public function test_an_alert_is_not_tried_again_for_ever(): void
+    {
+        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org']);
+        $this->settings('mailserver', ['mail_host' => ''], 'e-mail');
+        $this->result = CheckResult::error('Schijf vol.');
+        foreach (range(0, 12) as $round) {
+            $this->round();
+        }
+        $this->settings('mailserver', ['mail_host' => 'smtp.example.org'], 'e-mail');
+        $this->round();
+        Notification::assertNothingSent();
+    }
+
     public function test_an_old_round_is_marked_as_outdated(): void
     {
         $admin = User::factory()->role(Role::Administrator)->create();
@@ -282,7 +314,7 @@ class MonitorTest extends TestCase
         $monitor = $events->first(fn (Event $event): bool => str_contains((string) $event->command, 'monitor:run'));
         $this->assertNotNull($monitor);
         $this->assertSame('*/5 * * * *', $monitor->expression);
-        // A lock left behind by a power cut expires within the hour for every task, not after a day.
+        // A lock left behind by a power cut expires within two hours for every task, not after a day.
         foreach ($events->filter(fn (Event $event): bool => $event->withoutOverlapping) as $event) {
             $this->assertLessThanOrEqual(120, $event->expiresAt, (string) $event->command);
         }

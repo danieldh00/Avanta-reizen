@@ -90,7 +90,8 @@ class ChecksTest extends TestCase
         try {
             $this->assertSame(CheckState::Error, $check->run()->state, 'no status at all');
             $backup(2);
-            $this->assertStringContainsString('Nog geen hersteltest', $check->run()->message);
+            $this->assertSame(CheckState::Warn, $check->run()->state, 'no restore test yet');
+            $this->assertStringContainsString('nog geen uitslag van een hersteltest', $check->run()->message);
             $test('geslaagd');
             $this->assertSame(CheckState::Ok, $check->run()->state);
             $test('waarschuwing');

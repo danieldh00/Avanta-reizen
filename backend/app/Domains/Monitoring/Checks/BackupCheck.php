@@ -8,7 +8,7 @@ use App\Domains\Monitoring\MonitorCheck;
 
 /**
  * The daily back-up of the database and the photos, and the weekly restore test: a missed day is a warning, a second
- * missed day an error; a failed or overdue restore test is a warning.
+ * missed day an error; a failed, overdue or missing restore test is a warning.
  */
 final class BackupCheck implements MonitorCheck
 {
@@ -64,11 +64,12 @@ final class BackupCheck implements MonitorCheck
         if ($finished !== null && $finished->lt(now()->subDays(self::RESTORE_TEST_MAX_DAYS))) {
             return CheckResult::warn('De laatste hersteltest is van '.$finished->setTimezone('Europe/Amsterdam')->format('d-m-Y').': de wekelijkse test is overgeslagen.');
         }
-        $test = match ($state) {
-            'geslaagd' => 'Hersteltest geslaagd.',
-            'waarschuwing' => 'Hersteltest gelukt, met een groot verschil in aantallen ten opzichte van nu.',
-            default => 'Nog geen hersteltest gedaan.',
-        };
+        if ($state === null) {
+            return CheckResult::warn("De back-up van {$when} is gemaakt, maar er is nog geen uitslag van een hersteltest. De eerste volgt na de eerstvolgende dagelijkse back-up.");
+        }
+        $test = $state === 'waarschuwing'
+            ? 'Hersteltest gelukt, met een groot verschil in aantallen ten opzichte van nu.'
+            : 'Hersteltest geslaagd.';
 
         return CheckResult::ok("Laatste back-up: {$when}. {$test}");
     }
