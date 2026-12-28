@@ -19,6 +19,11 @@ name: Claude-review
 #   van een volgende push. Leeg = standaardmodel van de action (duurder).
 # - De review van een push beoordeelt alleen wat sinds de vorige review is gewijzigd; --max-turns begrenst de lus;
 #   een nieuwe push annuleert een lopende run; concept-PR's worden overgeslagen.
+#
+# "Sinds de vorige review" is de laatste commit van deze PR waarop deze job de review echt heeft uitgevoerd en
+# afgerond (stap van de action geslaagd). Een afgebroken, mislukte of overgeslagen review telt dus niet: de volgende
+# push neemt die code alsnog mee, en is er nog geen enkele review afgerond, dan geldt de hele PR. Zonder dat kon een
+# push met alleen tekst een lopende review afbreken en de verplichte controle toch groen maken.
 
 on:
   pull_request:
@@ -59,17 +64,40 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.after }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          JOB_NAME: Claude code review
           MODEL_FULL: ${{ vars.CLAUDE_REVIEW_MODEL }}
           MODEL_PUSH: ${{ vars.CLAUDE_REVIEW_MODEL_PUSH }}
         run: |
+          # Laatste commit van deze PR waarop deze job de review echt heeft afgerond; leeg als die er niet is.
+          last_reviewed() {
+            commits=$(gh api "repos/$REPO/pulls/$NUMBER/commits?per_page=100" --paginate --jq '.[].sha') || return 0
+            runs=$(gh api -X GET "repos/$REPO/actions/workflows/claude-review.yml/runs" -f branch="$BRANCH" -f event=pull_request \
+              -F per_page=50 --jq '.workflow_runs[] | "\(.id) \(.head_sha)"') || return 0
+            while read -r run_id sha; do
+              [ -n "$run_id" ] || continue
+              printf '%s\n' "$commits" | grep -Fxq "$sha" || continue
+              done_count=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" --jq "[.jobs[] | select(.name == \"$JOB_NAME\" and .conclusion == \"success\")
+                | .steps[] | select((.name | startswith(\"Run anthropics/claude-code-action@\")) and .conclusion == \"success\")] | length") || continue
+              if [ "$done_count" -gt 0 ]; then
+                echo "$sha"
+                return 0
+              fi
+            done <<< "$runs"
+          }
+          since=""
           if [ "$ACTION" = "synchronize" ]; then
-            objects=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --paginate --jq '.files[]' || gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[]')
+            since=$(last_reviewed)
+          fi
+          if [ -n "$since" ] && objects=$(gh api "repos/$REPO/compare/$since...$HEAD_SHA" --paginate --jq '.files[]'); then
             model="$MODEL_PUSH"
+            echo "Bereik: sinds de laatste afgeronde review ($since)."
           else
+            since=""
             objects=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[]')
             model="$MODEL_FULL"
+            echo "Bereik: de hele PR."
           fi
           echo "$objects" | jq -r '.filename'
           # Review nodig = er is code gewijzigd, behalve als dat alleen het veld "version" in package.json/package-lock.json is
@@ -96,6 +124,7 @@ jobs:
             echo "Geen code gewijzigd (of alleen een versie-bump): review overgeslagen."
           fi
           echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.scope.outputs.review == 'true'
         with:
@@ -108,7 +137,7 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
-            EVENT: ${{ github.event.action }}
+            REVIEWED UNTIL: ${{ steps.scope.outputs.since || 'nog niets' }}
 
             Doe een code review van deze pull request. Lees eerst CLAUDE.md in de root: daar staan de
             projectregels (checklist voor elke nieuwe feature, codestijl, harde regels); raakt de PR backend/ of
@@ -123,9 +152,10 @@ jobs:
             - codestijl: duidelijke namen en een commentaarblok per functie in het Nederlands.
             De software is nog in ontwikkeling: meld geen problemen met gegevens van vóór een migratie.
 
-            Is EVENT `synchronize`, dan is dit een volgende push op een PR die al is gereviewd: lees met
-            `gh pr view --comments` je eerdere opmerkingen, beoordeel alleen de commits sinds die review
-            (`gh pr view --json commits`) en herhaal niets wat al is gemeld.
+            Staat bij REVIEWED UNTIL een commit, dan is de PR tot en met die commit al gereviewd: lees met
+            `gh pr view --comments` je eerdere opmerkingen, beoordeel alleen de commits daarna
+            (`gh pr view --json commits`) en herhaal niets wat al is gemeld. Staat er `nog niets`, beoordeel dan de
+            hele PR, ook als er al opmerkingen staan (een eerdere review kan zijn afgebroken).
 
             Gebruik `gh pr diff` en `gh pr view` om de wijzigingen te lezen en lees alleen de omliggende code die nodig is.
             Werk zuinig met beurten: begin met één `gh pr diff` en plaats al je inline opmerkingen in één keer.
@@ -165,17 +195,40 @@ jobs:
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.after }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          JOB_NAME: Claude security review
           MODEL_FULL: ${{ vars.CLAUDE_REVIEW_MODEL }}
           MODEL_PUSH: ${{ vars.CLAUDE_REVIEW_MODEL_PUSH }}
         run: |
+          # Laatste commit van deze PR waarop deze job de review echt heeft afgerond; leeg als die er niet is.
+          last_reviewed() {
+            commits=$(gh api "repos/$REPO/pulls/$NUMBER/commits?per_page=100" --paginate --jq '.[].sha') || return 0
+            runs=$(gh api -X GET "repos/$REPO/actions/workflows/claude-review.yml/runs" -f branch="$BRANCH" -f event=pull_request \
+              -F per_page=50 --jq '.workflow_runs[] | "\(.id) \(.head_sha)"') || return 0
+            while read -r run_id sha; do
+              [ -n "$run_id" ] || continue
+              printf '%s\n' "$commits" | grep -Fxq "$sha" || continue
+              done_count=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" --jq "[.jobs[] | select(.name == \"$JOB_NAME\" and .conclusion == \"success\")
+                | .steps[] | select((.name | startswith(\"Run anthropics/claude-code-action@\")) and .conclusion == \"success\")] | length") || continue
+              if [ "$done_count" -gt 0 ]; then
+                echo "$sha"
+                return 0
+              fi
+            done <<< "$runs"
+          }
+          since=""
           if [ "$ACTION" = "synchronize" ]; then
-            files=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --paginate --jq '.files[].filename' || gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename')
+            since=$(last_reviewed)
+          fi
+          if [ -n "$since" ] && files=$(gh api "repos/$REPO/compare/$since...$HEAD_SHA" --paginate --jq '.files[].filename'); then
             model="$MODEL_PUSH"
+            echo "Bereik: sinds de laatste afgeronde review ($since)."
           else
+            since=""
             files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate --jq '.[].filename')
             model="$MODEL_FULL"
+            echo "Bereik: de hele PR."
           fi
           echo "$files"
           # Alleen tekstbestanden (.md: docs/, changes/, README's, CLAUDE.md, AGENTS.md, skills) zijn geen code: niet meetellen.
@@ -188,6 +241,7 @@ jobs:
             echo "Geen beveiligingsrelevante code gewijzigd: securityreview overgeslagen."
           fi
           echo "model=$model" >> "$GITHUB_OUTPUT"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.scope.outputs.review == 'true'
         with:
@@ -197,10 +251,13 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           show_full_output: false
+          # PR's van Renovate (updates van vastgepinde pakketten en images) krijgen wel een securityreview; zonder deze regel
+          # weigert de action een PR van een bot en blijft de verplichte controle rood.
+          allowed_bots: "renovate[bot]"
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
-            EVENT: ${{ github.event.action }}
+            REVIEWED UNTIL: ${{ steps.scope.outputs.since || 'nog niets' }}
 
             Doe een securityreview van deze pull request, zoals het commando /security-review: zoek alleen
             kwetsbaarheden die deze wijziging introduceert en die realistisch uitbuitbaar zijn (injectie, autorisatie,
@@ -212,8 +269,10 @@ jobs:
             inhoudscontrole, openbare tokens in URL's en endpoints zonder rate limit.
             Sla vendor-mappen, afbeeldingen en testfixtures over.
 
-            Is EVENT `synchronize`, dan is dit een volgende push: lees met `gh pr view --comments` je eerdere
-            opmerkingen, beoordeel alleen de commits sinds die review en herhaal niets wat al is gemeld.
+            Staat bij REVIEWED UNTIL een commit, dan is de PR tot en met die commit al gereviewd: lees met
+            `gh pr view --comments` je eerdere opmerkingen, beoordeel alleen de commits daarna en herhaal niets wat
+            al is gemeld. Staat er `nog niets`, beoordeel dan de hele PR, ook als er al opmerkingen staan (een eerdere
+            review kan zijn afgebroken).
 
             Gebruik `gh pr diff` en `gh pr view`. Plaats elke bevinding als inline opmerking op de regel
             (mcp__github_inline_comment__create_inline_comment, met confirmed: true) met ernst, aanvalsscenario en

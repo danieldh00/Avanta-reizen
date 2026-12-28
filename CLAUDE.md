@@ -52,7 +52,8 @@ git config core.hooksPath .githooks   # controles vóór elke push
   `version-must-increase` bewaakt dat; alleen docs/CI zonder effect: label `geen-releasenotes`. De push naar `main` gebruikt
   het secret `RELEASE_PUSH_TOKEN` (beheerder-PAT, *Repository admin* als bypass in de ruleset).
 - **Kosten van de Claude-review** zijn begrensd (uitleg bovenin `claude-review.yml`): concept-PR's, docs/tests-only en
-  `.md`-bestanden worden niet gereviewd (alleen `guards` draait dan echt), een volgende push alleen op het nieuwe deel.
+  `.md`-bestanden worden niet gereviewd (alleen `guards` draait dan echt), een volgende push alleen op het deel na de
+  laatste afgeronde review (een afgebroken of mislukte review telt niet mee).
   Wijzig `claude-review.yml` alleen in een eigen PR: de review slaat zichzelf dan over (`guards` bewaakt dat). Model via
   de repository-variabelen `CLAUDE_REVIEW_MODEL` en `CLAUDE_REVIEW_MODEL_PUSH`; secret `CLAUDE_CODE_OAUTH_TOKEN`.
 - **Twee stacks naast elkaar**: `app/` (Node, server-gerenderd) draait tot de overstap; de eerste Vue-poging binnen
