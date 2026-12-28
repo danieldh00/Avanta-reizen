@@ -43,9 +43,9 @@ class PublicTripsController
             'limit' => $request->filled('limiet') ? $request->integer('limiet') : null,
         ], fn (mixed $value): bool => $value !== null);
 
-        // A free-text search is not cached and an empty answer is not either: the number of cache items must follow the
-        // real offer, not what a visitor types (dates and slugs are free input).
-        if (isset($filter['search'])) {
+        // Free values (a search, any end date, any limit) are not cached and an empty answer is not either: the number of
+        // cache items must follow the real offer, not what a visitor types.
+        if (isset($filter['search']) || isset($filter['before']) || isset($filter['limit'])) {
             return response()->json(['items' => $this->trips->cards($filter)]);
         }
 

@@ -37,8 +37,15 @@ const VIEWPORTS = [
 const SEVERITY = { foutpagina: 'hoog', inloggen: 'hoog', ingekort: 'midden', overloop: 'hoog', overlap: 'hoog', afgekapt: 'hoog', afbeelding: 'hoog', knophoogte: 'midden', uitlijning: 'midden', rand: 'midden', 'kleine-tekst': 'laag', klikdoel: 'laag' };
 /** Links onder /app/ die de controle nooit opent: uitloggen, downloads en het mailvoorbeeld van een infobrief (geen CRM-scherm). */
 const SKIP_LINK = /\/uitloggen\/|\/app\/infobrieven\/\d+\/voorbeeld\/|\.xlsx|\/download\/|\/export\/|\/media\/|\/voorbeeld\/.*\.(jpg|webp)$/;
-/** Schermen die met opzet een foutstatus geven (de 404-pagina uit `areas()`). */
-const EXPECTED_ERROR_PAGES = new Set(['/deze-pagina-bestaat-niet/']);
+/**
+ * Schermen die met opzet een foutstatus geven: de 404-pagina uit `areas()`, en een nieuwe aanmelding op een volle of
+ * vertrokken reis (409: het scherm legt uit waarom het niet kan en laat een andere reis kiezen).
+ * @type {{pattern: RegExp, status: number}[]}
+ */
+const EXPECTED_ERROR_PAGES = [
+  { pattern: /^\/deze-pagina-bestaat-niet\/$/, status: 404 },
+  { pattern: /^\/app\/aanmeldingen\/nieuw\/\?reis=\d+$/, status: 409 },
+];
 /** Gelijktijdige pagina's per context. */
 const PARALLEL = 4;
 
@@ -155,7 +162,8 @@ async function bookingFormPath(context) {
  */
 function statusFindings(url, status) {
   const failed = status === 0 || status >= 400;
-  if (!failed || EXPECTED_ERROR_PAGES.has(url)) return [];
+  const expected = EXPECTED_ERROR_PAGES.some((page) => page.status === status && page.pattern.test(url));
+  if (!failed || expected) return [];
   return [{ check: 'foutpagina', rule: String(status), message: status ? `De pagina geeft HTTP ${status}` : 'De pagina laadt niet', selector: '', rect: null }];
 }
 

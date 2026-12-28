@@ -92,6 +92,10 @@ test('bevindingen: dezelfde fout op meerdere pagina\'s wordt één regel, ernsti
 test('een foutpagina of een kapot inlogformulier telt als ernst hoog, de bewuste 404 niet', () => {
   assert.deepEqual(statusFindings('/reis/', 200), []);
   assert.deepEqual(statusFindings('/deze-pagina-bestaat-niet/', 404), []);
+  assert.equal(statusFindings('/deze-pagina-bestaat-niet/', 500).length, 1);
+  assert.deepEqual(statusFindings('/app/aanmeldingen/nieuw/?reis=8', 409), [], 'volle reis: scherm met uitleg');
+  assert.equal(statusFindings('/app/aanmeldingen/nieuw/?reis=8', 500).length, 1);
+  assert.equal(statusFindings('/app/reizen/8/', 409).length, 1);
   assert.deepEqual(loginFindings(null), []);
   assert.deepEqual(loginFindings({ viaForm: true, formStatus: 302 }), []);
   const page = (url, findings) => ({ url, area: 'CRM en Beheer', type: url, findings });

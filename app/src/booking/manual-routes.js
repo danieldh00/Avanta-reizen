@@ -21,6 +21,7 @@ const { createBookingSaver } = require('./save-booking');
 const { BLOCKS, BLOCK_RIGHTS } = require('../persons/persons');
 const { roleHasRight, roleHasGlobalRight } = require('../crm/rights');
 const { fullyBookedSql } = require('../trips/seats');
+const { withCurrentPrice } = require('../trips/current-price');
 const { renderCrmPage, renderAlert } = require('../crm/layout');
 
 /** Adres van het formulier (links) en het pad binnen de router van `/app`. */
@@ -187,13 +188,14 @@ function createManualBookingRoutes(options) {
    */
   const findTrip = async (value) => {
     if (!/^\d{1,9}$/.test(String(value || ''))) return { trip: null, reason: '' };
-    const [trip] = await db.query(
-      `SELECT t.id, t.slug, t.title, t.trip_code, t.departure_date, t.price_cents, t.extra_costs_cents, t.deposit_cents, t.published,
+    const [found] = await db.query(
+      `SELECT t.id, t.slug, t.title, t.trip_code, t.departure_date, t.price_cents, t.old_price_cents, t.offer_until, t.extra_costs_cents, t.deposit_cents, t.published,
               ${fullyBookedSql('t')} AS full
          FROM trips t WHERE t.id = $1`,
       [Number(value)],
     );
-    if (!trip) return { trip: null, reason: 'Deze reis bestaat niet (meer).' };
+    if (!found) return { trip: null, reason: 'Deze reis bestaat niet (meer).' };
+    const trip = withCurrentPrice(found);
     if (isoDate(trip.departure_date) < today()) return { trip, reason: 'Deze reis is al vertrokken.' };
     if (trip.full) return { trip, reason: 'Deze reis is volgeboekt.' };
     return { trip, reason: '' };

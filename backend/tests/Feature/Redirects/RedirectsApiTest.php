@@ -89,7 +89,16 @@ class RedirectsApiTest extends TestCase
             'nul target' => [['from_path' => '/x/', 'to_url' => "/y\0z", 'status' => 301], 'to_url'],
             'status' => [['from_path' => '/x/', 'to_url' => '/y/', 'status' => 307], 'status'],
             'self' => [['from_path' => '/x/', 'to_url' => '/x/', 'status' => 301], 'to_url'],
+            'too long once encoded' => [['from_path' => '/'.str_repeat('é', 60).'/', 'to_url' => '/a/', 'status' => 301], 'from_path'],
             'loop back' => [['from_path' => '/b/', 'to_url' => '/a/', 'status' => 301], 'to_url'],
+            'self without slash' => [['from_path' => '/x/', 'to_url' => '/x', 'status' => 301], 'to_url'],
+            'self with query' => [['from_path' => '/x/', 'to_url' => '/x/?a=1', 'status' => 301], 'to_url'],
+            'self on own domain' => [['from_path' => '/x/', 'to_url' => 'https://avantareizen.nl/x', 'status' => 301], 'to_url'],
+            'self encoded' => [['from_path' => '/café/', 'to_url' => '/caf%c3%a9/', 'status' => 301], 'to_url'],
+            'loop with query' => [['from_path' => '/b', 'to_url' => '/a?x=1', 'status' => 301], 'to_url'],
+            'homepage' => [['from_path' => '/', 'to_url' => '/y/', 'status' => 301], 'from_path'],
+            'crm' => [['from_path' => '/App/x/', 'to_url' => '/y/', 'status' => 301], 'from_path'],
+            'api' => [['from_path' => '/api', 'to_url' => '/y/', 'status' => 301], 'from_path'],
             'loop on' => [['from_path' => '/c/', 'to_url' => '/a/', 'status' => 301], 'to_url'],
         ];
         foreach ($cases as $name => [$body, $field]) {
@@ -215,5 +224,17 @@ class RedirectsApiTest extends TestCase
         $site = ['X-Avanta-Site-Token' => 'site-token-voor-test'];
         $this->postJson('/api/public/niet-gevonden', ['pad' => "/a\0b"], $site)->assertUnprocessable();
         $this->postJson('/api/public/niet-gevonden', ['pad' => '/ok/', 'herkomst' => "x\0y"], $site)->assertUnprocessable();
+    }
+
+    public function test_addresses_are_saved_the_way_the_site_asks_for_them(): void
+    {
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+
+        $this->postJson('/api/doorverwijzingen', ['from_path' => '/café/', 'to_url' => 'https://www.avantareizen.nl/reis/?type=één', 'status' => 301])
+            ->assertCreated()->assertJsonPath('from_path', '/caf%C3%A9/')->assertJsonPath('to_url', '/reis/?type=één');
+        $this->postJson('/api/doorverwijzingen', ['from_path' => '/caf%c3%a9/', 'to_url' => '/x/', 'status' => 301])
+            ->assertUnprocessable()->assertJsonValidationErrors('from_path');
+        $this->postJson('/api/doorverwijzingen', ['from_path' => '/elders/', 'to_url' => 'https://example.org/Pad?x=1', 'status' => 301])
+            ->assertCreated()->assertJsonPath('to_url', 'https://example.org/Pad?x=1');
     }
 }

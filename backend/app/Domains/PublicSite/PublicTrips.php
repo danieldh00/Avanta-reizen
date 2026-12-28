@@ -2,6 +2,8 @@
 
 namespace App\Domains\PublicSite;
 
+use App\Domains\Bookings\BookingDirectory;
+use App\Domains\Trips\CurrentPrice;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -14,13 +16,30 @@ final class PublicTrips
 {
     /** Columns of a trip card (list, homepage, guide page). */
     private const CARD = ['t.slug', 't.title', 't.summary', 't.trip_code', 't.departure_date', 't.duration_label', 't.price_cents',
-        't.old_price_cents', 't.offer_until', 't.extra_costs_cents', 't.status_label', 't.guaranteed', 't.fully_booked', 't.is_new',
+        't.old_price_cents', 't.offer_until', 't.extra_costs_cents', 't.status_label', 't.guaranteed', 't.is_new',
         't.card_media_id as image'];
 
     /** Most cards in one answer. */
     public const MAX_CARDS = 200;
 
     public function __construct(private readonly PublicImages $images) {}
+
+    /**
+     * Whether a trip is full: marked by office, or no seat left. The same rule as BookingWriter, so a visitor never fills
+     * in the whole form for a trip that is full.
+     *
+     * @return literal-string
+     */
+    private static function fullSql(): string
+    {
+        return '(t.fully_booked OR (t.capacity IS NOT NULL AND '.BookingDirectory::seatsTakenSql('t.id').' >= t.capacity))';
+    }
+
+    /** Adds the columns of a trip card, with the computed `fully_booked`. */
+    private static function selectCard(Builder $query): Builder
+    {
+        return $query->select(self::CARD)->addSelect('t.id')->selectRaw(self::fullSql().' AS fully_booked');
+    }
 
     /**
      * Upcoming trips by departure, filtered.
@@ -30,7 +49,7 @@ final class PublicTrips
      */
     public function cards(array $filter): array
     {
-        $query = $this->upcoming()->select(self::CARD)->addSelect('t.id');
+        $query = self::selectCard($this->upcoming());
         foreach (array_filter([$filter['destination'] ?? null, $filter['type'] ?? null]) as $slug) {
             $query->whereExists(fn (Builder $inner) => $inner->from('trip_category_links as l')->join('trip_categories as c', 'c.id', '=', 'l.category_id')
                 ->whereColumn('l.trip_id', 't.id')->where('c.slug', $slug));
@@ -42,7 +61,7 @@ final class PublicTrips
             $query->where('t.departure_date', '<=', $filter['before']);
         }
         if (($filter['available'] ?? false) === true) {
-            $query->where('t.fully_booked', false);
+            $query->whereRaw('NOT '.self::fullSql());
         }
         $search = $filter['search'] ?? '';
         if ($search !== '') {
@@ -82,8 +101,8 @@ final class PublicTrips
      */
     public function trip(string $slug): ?array
     {
-        $row = DB::table('trips as t')->where('t.published', true)->where('t.slug', $slug)
-            ->select([...self::CARD, 't.id', 't.legacy_post', 't.tagline', 't.body_html', 't.duration_days', 't.deposit_cents', 't.price_note',
+        $row = self::selectCard(DB::table('trips as t'))->where('t.published', true)->where('t.slug', $slug)
+            ->addSelect(['t.legacy_post', 't.tagline', 't.body_html', 't.duration_days', 't.deposit_cents', 't.price_note',
                 't.hero_media_id as hero', 't.gallery_title', 't.gallery_subtitle', 't.guide_id'])->first();
         if ($row === null) {
             return null;
@@ -173,7 +192,7 @@ final class PublicTrips
             return null;
         }
         $guide['gallery'] = $this->images->list(self::strings(DB::table('guide_media')->where('guide_id', $id)->orderBy('position')->pluck('media_id')->all()));
-        $guide['trips'] = $this->finishCards(self::rows($this->upcoming()->where('t.guide_id', $id)->select(self::CARD)->addSelect('t.id')
+        $guide['trips'] = $this->finishCards(self::rows(self::selectCard($this->upcoming())->where('t.guide_id', $id)
             ->orderBy('t.departure_date')->get()->all()));
 
         return $guide;
@@ -196,7 +215,7 @@ final class PublicTrips
     }
 
     /**
-     * Adds the destinations (names, in order) and the card photo to trip rows and drops their id.
+     * Adds the destinations (names, in order), the card photo and the price of today to trip rows and drops their id.
      *
      * @param  list<array<string, mixed>>  $trips
      * @return list<array<string, mixed>>
@@ -215,6 +234,11 @@ final class PublicTrips
         foreach ($trips as $index => $trip) {
             $id = is_string($trip['id'] ?? null) ? $trip['id'] : '';
             $trips[$index]['destinations'] = $destinations[$id] ?? [];
+            $trips[$index] = array_replace($trips[$index], CurrentPrice::of(
+                is_int($trip['price_cents'] ?? null) ? $trip['price_cents'] : null,
+                is_int($trip['old_price_cents'] ?? null) ? $trip['old_price_cents'] : null,
+                is_string($trip['offer_until'] ?? null) ? $trip['offer_until'] : null,
+            ));
             $trips[$index]['departure_date'] = substr(is_string($trip['departure_date']) ? $trip['departure_date'] : '', 0, 10);
             if (! array_key_exists('guide_id', $trip)) {
                 unset($trips[$index]['id']);

@@ -3,9 +3,12 @@
 namespace Tests\Feature\Redirects;
 
 use App\Domains\Blog\Post;
+use App\Domains\Blog\PostEditor;
 use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Domains\Pages\Page;
+use App\Domains\Pages\PageEditor;
 use App\Domains\Redirects\ContentMoved;
 use App\Domains\Redirects\Redirect;
 use App\Domains\Redirects\RedirectRegistry;
@@ -128,5 +131,70 @@ class ContentMovesTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $registry->recordMove('https://example.com/', '/a/', 'fout', null);
+    }
+
+    public function test_content_nobody_can_see_leaves_the_redirects_of_visible_content_alone(): void
+    {
+        $guide = Guide::query()->create(['name' => 'Martijn', 'slug' => 'martijn']);
+        $live = new Trip(['title' => 'Noorwegen', 'slug' => 'noorwegen', 'departure_date' => '2027-07-01', 'guide_id' => $guide->id]);
+        $live->published = true;
+        $live->save();
+        $concept = new Trip(['title' => 'Concept', 'slug' => 'concept', 'departure_date' => '2028-07-01']);
+        $concept->save();
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $as->patchJson('/api/reizen/'.$live->id, ['slug' => 'noorwegen-2027'])->assertOk();
+
+        // The concept takes the free address: the old links of the visible trip keep working.
+        $as->patchJson('/api/reizen/'.$concept->id, ['slug' => 'noorwegen'])->assertOk();
+        $this->assertSame('/reis/noorwegen-2027/', self::redirects()['/reis/noorwegen/']);
+        // Back and forth never makes a loop.
+        $as->patchJson('/api/reizen/'.$concept->id, ['slug' => 'concept'])->assertOk();
+        $this->assertSame(['/reis/noorwegen/' => '/reis/noorwegen-2027/'], self::redirects());
+        $as->patchJson('/api/reizen/'.$concept->id, ['slug' => 'noorwegen'])->assertOk();
+        $as->deleteJson('/api/reizen/'.$concept->id)->assertNoContent();
+        $this->assertSame(['/reis/concept/' => '/reis/', '/reis/noorwegen/' => '/reis/noorwegen-2027/'], self::redirects());
+    }
+
+    public function test_a_trip_that_was_online_before_still_leaves_a_redirect(): void
+    {
+        $trip = new Trip(['title' => 'Noorwegen', 'slug' => 'noorwegen', 'departure_date' => '2027-07-01']);
+        $trip->save();
+        $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN)
+            ->deleteJson('/api/reizen/'.$trip->id)->assertNoContent();
+        $this->assertSame(['/reis/noorwegen/' => '/reis/'], self::redirects());
+    }
+
+    public function test_hidden_pages_posts_and_guides_follow_the_same_rule(): void
+    {
+        $registry = app(RedirectRegistry::class);
+        foreach (['/oud/' => '/nieuw/', '/reisleider/jan/' => '/reisleider/jan-2/'] as $from => $to) {
+            $registry->recordMove($from, $to, 'zichtbaar', null);
+        }
+        $page = new Page(['path' => '/verborgen/', 'title' => 'Verborgen']);
+        $page->save();
+        app(PageEditor::class)->move($page, 'oud', null, null);
+        $this->assertSame('/nieuw/', self::redirects()['/oud/']);
+        app(PageEditor::class)->delete($page->refresh(), null);
+        $this->assertSame('/nieuw/', self::redirects()['/oud/']);
+
+        // A page deleted below a concept leaves the redirect on the address of that concept.
+        $registry->recordMove('/over/', '/nieuw-over/', 'zichtbaar', null);
+        (new Page(['path' => '/over/', 'title' => 'Concept']))->save();
+        $child = new Page(['path' => '/over/team/', 'title' => 'Team']);
+        $child->save();
+        app(PageEditor::class)->delete($child->refresh(), null);
+        $this->assertSame('/nieuw-over/', self::redirects()['/over/']);
+
+        $post = new Post(['slug' => 'verborgen-bericht', 'title' => 'Verborgen']);
+        $post->save();
+        app(PostEditor::class)->changeSlug($post, 'oud', null);
+        app(PostEditor::class)->delete($post->refresh(), null);
+        $this->assertSame('/nieuw/', self::redirects()['/oud/']);
+
+        $guide = Guide::query()->create(['name' => 'Jan', 'slug' => 'jan-nieuw']);
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $as->patchJson('/api/reisleiders/'.$guide->id, ['slug' => 'jan'])->assertOk();
+        $as->deleteJson('/api/reisleiders/'.$guide->id)->assertNoContent();
+        $this->assertSame('/reisleider/jan-2/', self::redirects()['/reisleider/jan/']);
     }
 }

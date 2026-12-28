@@ -348,7 +348,7 @@ function createTrips(options) {
 
   /**
    * Kopieert een reis naar een nieuw vertrek: een concept met dezelfde teksten, prijs, landen, reistypes, reisleiders
-   * en foto's, zonder vertrekdatum, aanbieding, statustekst, *gegarandeerd* en *volgeboekt*; aanmeldingen gaan niet mee.
+   * en foto's, zonder vertrekdatum, aanbieding (is die voorbij, dan met de oude prijs), statustekst, *gegarandeerd* en *volgeboekt*; aanmeldingen gaan niet mee.
    * @param {(number|string)} id Id van de originele reis.
    * @param {{userId: number, audit: Function}} context Gebruiker en audit (`(client, newId) => Promise`).
    * @returns {Promise<{status: ('ok'|'weg'), id?: number}>} Uitkomst en het id van de kopie.
@@ -381,7 +381,7 @@ function createTrips(options) {
          fully_booked, is_new, capacity, published, hero_image_url, card_image_url, gallery, gallery_title, gallery_subtitle,
          updated_by, managed_in_crm)
        SELECT $2, title, tagline, summary, body_html, trip_code, NULL, duration_label, duration_days,
-              price_cents, NULL, NULL, extra_costs_cents, deposit_cents, price_note, '', false,
+              CASE WHEN offer_until IS NOT NULL THEN COALESCE(old_price_cents, price_cents) ELSE price_cents END, NULL, NULL, extra_costs_cents, deposit_cents, price_note, '', false,
               false, is_new, capacity, false, hero_image_url, card_image_url, gallery, gallery_title, gallery_subtitle,
               $3, true
          FROM trips WHERE id = $1

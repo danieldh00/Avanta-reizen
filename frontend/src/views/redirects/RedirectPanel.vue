@@ -116,7 +116,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
           label="Oud adres"
           help="Begint met /, bijvoorbeeld /oude-reis/. Staat er inhoud op dit adres, dan wint die inhoud."
           required
-          :maxlength="500"
+          :maxlength="300"
           :error="save.fieldError('from_path')"
         />
         <TextInput

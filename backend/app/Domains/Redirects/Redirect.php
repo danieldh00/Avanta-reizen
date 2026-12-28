@@ -5,6 +5,7 @@ namespace App\Domains\Redirects;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A redirect of the public site (table redirects, migration 0018): an old path that sends visitors to a new address.
@@ -48,13 +49,18 @@ class Redirect extends Model
 
     /**
      * Whether a redirect from `$from` to `$to` would point to itself or form a loop with another redirect.
-     * `$exceptId` is the redirect being changed.
+     * `$exceptId` is the redirect being changed. A slash at the end, a query string and a fragment make no difference:
+     * the visitor ends up on the same page.
      */
     public static function wouldLoop(string $from, string $to, ?string $exceptId): bool
     {
-        return $from === $to || self::query()
+        $fromVariants = SitePath::variants($from);
+        $toVariants = SitePath::variants($to);
+
+        return array_intersect($fromVariants, $toVariants) !== [] || self::query()
             ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
-            ->where(fn ($query) => $query->where('from_path', $to)->orWhere('to_url', $from))->exists();
+            ->where(fn ($query) => $query->whereIn('from_path', $toVariants)
+                ->orWhereIn(DB::raw("regexp_replace(to_url, '[?#].*$', '')"), $fromVariants))->exists();
     }
 
     /** @return array<string, string> */
