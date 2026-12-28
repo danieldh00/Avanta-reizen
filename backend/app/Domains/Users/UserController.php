@@ -4,6 +4,7 @@ namespace App\Domains\Users;
 
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Support\Http\LimitKey;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -29,10 +30,10 @@ class UserController
     public function store(Request $request): JsonResponse
     {
         // Addresses are stored in lower case (CHECK users_email_lower); compare them that way as well.
-        $request->merge(['email' => mb_strtolower($request->string('email')->value())]);
+        $request->merge(['email' => LimitKey::email($request)]);
         $request->validate([
             'name' => ['required', 'string', 'max:200'],
-            'email' => ['required', 'string', 'email:rfc', 'max:254', Rule::unique('users', 'email')],
+            'email' => UserEmailRules::for(),
             'role' => ['nullable', Rule::enum(Role::class)],
         ]);
 

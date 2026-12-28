@@ -22,7 +22,9 @@ een PR die alleen dit bestand (en de test) raakt. Regels van de tabel hebben de 
 | 0130–0149 | Deelnemerslijsten en dashboard (`Lists`, `Dashboard`) | vrij |
 | 0150–0169 | Reizigersaccount (`Traveller`) | vrij |
 | 0170–0189 | Monitoring en bewaking (`Monitoring`) | vrij |
-| 0190–0299 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |
+| 0190–0229 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |
+| 0230–0239 | Herstel na de audit van 28-12: deelnemers, AVG, inloggen; 0230 invite_tokens | in gebruik |
+| 0240–0299 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |
 
 De mapnamen zonder bestaande map (`Contact`, `PublicSite`, `Import`, `Payments`, `Infobrief`, `Lists`, `Dashboard`,
 `Traveller`) zijn voorstellen; het blok hoort bij het domein, niet bij de naam.

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity;
 
+use App\Support\Http\LimitKey;
 use Illuminate\Hashing\BcryptHasher;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -35,7 +36,7 @@ final class LegacyScryptHasher extends BcryptHasher
      */
     public static function userKey(string $hashedValue, ?string $ip = null): string
     {
-        return self::LIMIT_KEY.':'.sha1($hashedValue).':'.($ip ?? request()->ip());
+        return self::LIMIT_KEY.':'.sha1($hashedValue).':'.($ip ?? LimitKey::address(request()));
     }
 
     /**

@@ -8,7 +8,8 @@ const login = vi.hoisted(() => vi.fn());
 const ensureSession = vi.hoisted(() => vi.fn());
 const clearSession = vi.hoisted(() => vi.fn());
 const completeLogin = vi.hoisted(() => vi.fn());
-vi.mock('@/api/auth', () => ({ login }));
+const logout = vi.hoisted(() => vi.fn());
+vi.mock('@/api/auth', () => ({ login, logout }));
 vi.mock('@/api/two-factor', () => ({ completeLogin }));
 vi.mock('@/session', () => ({ ensureSession, clearSession }));
 
@@ -54,6 +55,31 @@ describe('LoginView', () => {
     expect(clearSession).toHaveBeenCalled();
     expect(ensureSession).toHaveBeenCalled();
     expect(router.currentRoute.value.fullPath).toBe('/reizen');
+  });
+
+  it('goes on when the same user is logged in already in another tab', async () => {
+    login.mockRejectedValueOnce(new ApiError(409, 'Je bent al ingelogd.'));
+    ensureSession.mockResolvedValue({ id: 'x', name: 'Kantoor', email: 'kantoor@example.com' });
+    const { wrapper, router } = await mountAt('/inloggen?terug=/reizen');
+    await fillAndSubmit(wrapper);
+    expect(router.currentRoute.value.fullPath).toBe('/reizen');
+  });
+
+  it('asks to log out first when someone else is logged in', async () => {
+    login.mockRejectedValueOnce(new ApiError(409, 'Je bent al ingelogd.'));
+    ensureSession.mockResolvedValue({ id: 'y', name: 'Anna Beheer', email: 'anna@example.com' });
+    const { wrapper, router } = await mountAt('/inloggen');
+    await fillAndSubmit(wrapper);
+    expect(router.currentRoute.value.fullPath).toBe('/inloggen');
+    expect(wrapper.text()).toContain('al ingelogd als Anna Beheer');
+
+    await wrapper
+      .findAll('button')
+      .find((candidate) => candidate.text() === 'Uitloggen')
+      ?.trigger('click');
+    await flushPromises();
+    expect(logout).toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Anna Beheer');
   });
 
   it('never follows a return path to another site', async () => {

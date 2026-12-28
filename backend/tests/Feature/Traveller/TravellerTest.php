@@ -3,9 +3,12 @@
 namespace Tests\Feature\Traveller;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingStatus;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Domains\Payments\Payment;
+use App\Domains\Payments\PaymentMethod;
 use App\Domains\Traveller\CustomerAccount;
 use App\Domains\Traveller\CustomerSession;
 use App\Domains\Traveller\CustomerToken;
@@ -13,9 +16,11 @@ use App\Domains\Traveller\TravellerNotification;
 use App\Domains\Traveller\TravellerSessions;
 use App\Domains\Traveller\TravellerTokens;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Reader\XLSX\Reader;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -174,6 +179,39 @@ class TravellerTest extends BookingsTestCase
         $this->send('GET', '/api/reiziger/ik', [], $token)->assertUnauthorized();
     }
 
+    /** Production keeps sessions in the database: writing the staff session must not see the traveller as its user. */
+    public function test_the_account_works_with_sessions_in_the_database(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->verified();
+        $response = $this->send('POST', '/api/reiziger/inloggen', ['email' => 'anne@example.com', 'password' => self::PASSWORD])->assertOk();
+        $token = (string) $response->getCookie(TravellerSessions::COOKIE, false)?->getValue();
+        $sessionCookie = config()->string('session.cookie');
+        $this->assertSame(1, DB::table('sessions')->count());
+
+        foreach ([['GET', 'ik'], ['GET', 'reizen'], ['POST', 'uitloggen']] as [$method, $path]) {
+            // Like a browser: the staff session cookie goes along, so its row is written again. Every real request also
+            // resolves the default guard anew; the test application would keep the one of the login.
+            $this->withUnencryptedCookie($sessionCookie, (string) $response->getCookie($sessionCookie, false)?->getValue());
+            $this->app->forgetInstance('auth.driver');
+            $this->send($method, '/api/reiziger/'.$path, [], $token)->assertOk();
+        }
+        $this->assertSame([null], DB::table('sessions')->pluck('user_id')->all());
+    }
+
+    public function test_the_limit_counts_per_account_behind_one_address(): void
+    {
+        $this->verified();
+        $this->verified('bea@example.com');
+        $anne = $this->login();
+        $bea = $this->login('bea@example.com');
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $this->send('POST', '/api/reiziger/code/controleren', ['code' => '000000'], $anne)->assertUnprocessable();
+        }
+        $this->send('POST', '/api/reiziger/code/controleren', ['code' => '000000'], $anne)->assertTooManyRequests();
+        $this->send('POST', '/api/reiziger/code/controleren', ['code' => '000000'], $bea)->assertUnprocessable();
+    }
+
     public function test_staff_and_travellers_are_apart(): void
     {
         $account = $this->verified();
@@ -302,7 +340,9 @@ class TravellerTest extends BookingsTestCase
         $trip = $this->trip('Noorwegen', '2999-07-01', ['trip_code' => 'NO27']);
         $past = $this->trip('Schotland', '2020-07-01');
         $mine = $this->booking($trip, $this->person(['email' => 'Anne@example.com', 'last_name' => 'Geheim', 'mobile' => '0698765432']), BookingStatus::DepositPaid);
-        $this->booking($past, $this->person(['email' => 'anne@example.com']), BookingStatus::Paid);
+        $paid = $this->booking($past, $this->person(['email' => 'anne@example.com']), BookingStatus::Paid);
+        $this->lines($mine, 90000, 20000);
+        $this->lines($paid, 50000, 50000);
         $this->booking($trip, $this->person(['email' => 'iemand-anders@example.com']), BookingStatus::Paid);
         $erased = $this->person(['email' => 'anne@example.com']);
         $erased->forceFill(['anonymized_at' => now()])->save();
@@ -315,12 +355,40 @@ class TravellerTest extends BookingsTestCase
             ->assertJsonPath('items.0.trip_title', 'Noorwegen')
             ->assertJsonPath('items.0.status_label', 'Aanbetaald')
             ->assertJsonPath('items.0.payment', 'Aanbetaling ontvangen, restant nog te betalen')
+            ->assertJsonPath('items.0.total_cents', 90000)
+            ->assertJsonPath('items.0.paid_cents', 20000)
+            ->assertJsonPath('items.0.balance_cents', 70000)
             ->assertJsonPath('items.1.trip_title', 'Schotland')
             ->assertJsonPath('items.1.payment', 'Betaald');
         $content = (string) $response->getContent();
         $this->assertStringNotContainsString('Geheim', $content);
         $this->assertStringNotContainsString('0698765432', $content);
         $this->assertStringNotContainsString('@', $content);
+    }
+
+    public function test_the_payment_state_follows_the_payments_not_the_booking_status(): void
+    {
+        $this->verified();
+        $person = $this->person(['email' => 'anne@example.com']);
+        // Paid online, the office has not confirmed the booking yet; partly paid; no price yet; cancelled after paying.
+        $this->lines($this->booking($this->trip('A', '2999-07-04'), $person), 60000, 60000);
+        $partly = $this->booking($this->trip('B', '2999-07-03'), $person, BookingStatus::Confirmed);
+        $partly->forceFill(['deposit_cents' => 20000])->save();
+        $this->lines($partly, 60000, 5000);
+        $this->booking($this->trip('C', '2999-07-02'), $person);
+        $this->lines($this->booking($this->trip('D', '2999-07-01'), $person, BookingStatus::Cancelled), 60000, 60000);
+
+        $items = $this->send('GET', '/api/reiziger/reizen', [], $this->login())->assertOk()->json('items');
+        $this->assertIsArray($items);
+        $this->assertSame(['Betaald', 'Deels betaald', '', ''], array_column($items, 'payment'));
+        $this->assertSame([0, 55000, 0, null], array_column($items, 'balance_cents'));
+    }
+
+    /** One price line and one payment. */
+    private function lines(Booking $booking, int $total, int $paid): void
+    {
+        DB::table('booking_charges')->insert(['id' => (string) Str::uuid(), 'booking_id' => $booking->id, 'kind' => 'reissom', 'description' => 'Reissom', 'amount_cents' => $total]);
+        Payment::query()->create(['booking_id' => $booking->id, 'amount_cents' => $paid, 'method' => PaymentMethod::cases()[0], 'received_on' => '2026-12-01']);
     }
 
     public function test_the_export_is_an_excel_file_after_the_code(): void

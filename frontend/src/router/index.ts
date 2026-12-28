@@ -6,6 +6,7 @@ import { devRoutes } from './dev-routes';
 import { travellerRoutes } from '@/traveller/routes';
 import { domainRoutes } from './domains';
 import { authGuard, LOGIN_ROUTE, NO_ACCESS_ROUTE } from './guard';
+import { guestGuard } from './guest-guard';
 import { preloadRouteComponents } from './preload';
 import { isChunkLoadError, refreshShell, reloadForNewRelease } from '@/service-worker';
 
@@ -21,6 +22,7 @@ const routes: RouteRecordRaw[] = [
     path: '/inloggen',
     name: LOGIN_ROUTE,
     component: () => import('@/views/LoginView.vue'),
+    beforeEnter: guestGuard,
     meta: { public: true },
   },
   {

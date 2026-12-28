@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import { ApiError } from '@/api/errors';
 import { changeTravellerPassword, checkTravellerCode, requestTravellerCode, travellerExportUrl } from '@/api/traveller';
 import { AppButton, ExportButton, NoticeMessage, TextInput } from '@/components';
 import { formatDate } from '@/components/format';
@@ -14,9 +15,30 @@ const codeSent = ref<string | null>(null);
 const passwordChanged = ref<string | null>(null);
 const form = reactive({ current_password: '', password: '', password_confirmation: '' });
 
-const open = computed(() => {
+// A computed value does not follow the clock, so a timer closes the actions at the end time and the code comes back.
+const now = ref(Date.now());
+const openUntil = computed(() => {
   const until = traveller.value?.step_up_until;
-  return until !== null && until !== undefined && new Date(until).getTime() > Date.now();
+  return until === null || until === undefined ? 0 : new Date(until).getTime();
+});
+const open = computed(() => openUntil.value > now.value);
+const expired = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(
+  openUntil,
+  (until) => {
+    clearTimeout(timer);
+    now.value = Date.now();
+    if (until <= now.value) return;
+    timer = setTimeout(() => {
+      now.value = Date.now();
+      expired.value = true;
+    }, until - now.value);
+  },
+  { immediate: true },
+);
+onUnmounted(() => {
+  clearTimeout(timer);
 });
 
 const send = useSubmit(async () => {
@@ -30,16 +52,29 @@ const check = useSubmit(async () => {
   }
   await refreshTraveller();
   codeSent.value = null;
+  expired.value = false;
 });
 const change = useSubmit(async () => {
   try {
     passwordChanged.value = await changeTravellerPassword({ ...form });
-  } finally {
-    form.current_password = '';
-    form.password = '';
-    form.password_confirmation = '';
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 403) {
+      // The server closed the actions earlier than this screen: ask a new code and keep what was typed.
+      await refreshTraveller();
+      expired.value = true;
+      return;
+    }
+    clearForm();
+    throw caught;
   }
+  clearForm();
 });
+
+function clearForm(): void {
+  form.current_password = '';
+  form.password = '';
+  form.password_confirmation = '';
+}
 </script>
 
 <template>
@@ -52,6 +87,9 @@ const change = useSubmit(async () => {
     <div v-if="!open" class="data__card">
       <h2>Gevoelige acties openen</h2>
       <p>Voor het ophalen van je gegevens en het wijzigen van je wachtwoord vragen we een code die we e-mailen.</p>
+      <NoticeMessage v-if="expired && !codeSent" tone="info">
+        De tijd is verlopen. Vraag een nieuwe code aan; wat je al had ingevuld blijft staan.
+      </NoticeMessage>
       <NoticeMessage v-if="send.error.value" tone="error">{{ send.error.value }}</NoticeMessage>
       <NoticeMessage v-if="codeSent" tone="success">{{ codeSent }}</NoticeMessage>
       <AppButton variant="outline" :busy="send.busy.value" @click="send.submit">Code mailen</AppButton>

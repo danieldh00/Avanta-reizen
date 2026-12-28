@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   setBlocked: vi.fn(),
   resendInvite: vi.fn(),
   resetTwoFactor: vi.fn(),
+  changeUserEmail: vi.fn(),
 }));
 vi.mock('@/api/users', async (original) => ({ ...(await original<typeof UsersApi>()), ...api }));
 const guidesApi = vi.hoisted(() => ({ listGuides: vi.fn() }));
@@ -51,6 +52,23 @@ describe('UserPanel', () => {
     expect(wrapper.find('input[type="email"]').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('Blokkeren');
     await expectNoAxeViolations(wrapper);
+  });
+
+  it('changes the login address in its own section', async () => {
+    api.changeUserEmail
+      .mockRejectedValueOnce(new ApiValidationError('Fout', { email: ['Dit adres is al in gebruik.'] }))
+      .mockResolvedValueOnce({ email: 'nieuw@example.com', invite_pending: false });
+    const wrapper = mount(UserPanel, { props: { user: { ...KIM, invite_pending: false } }, attachTo: document.body });
+    await button(wrapper, 'E-mailadres wijzigen').trigger('click');
+    await expectNoAxeViolations(wrapper);
+    await wrapper.get('input[type="email"]').setValue('nieuw@example.com');
+    await button(wrapper, 'E-mailadres opslaan').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Dit adres is al in gebruik.');
+    await button(wrapper, 'E-mailadres opslaan').trigger('click');
+    await flushPromises();
+    expect(api.changeUserEmail).toHaveBeenLastCalledWith(KIM.id, 'nieuw@example.com');
+    expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...KIM, email: 'nieuw@example.com', invite_pending: false }]);
   });
 
   it('saves name and role of an existing user', async () => {

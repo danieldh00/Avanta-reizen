@@ -8,7 +8,7 @@ import { RouterLink } from 'vue-router';
   <main class="no-access">
     <h1>Geen toegang</h1>
     <p>Je hebt geen recht om dit scherm te openen. Vraag de beheerder om het recht als je het nodig hebt.</p>
-    <p><RouterLink :to="{ name: 'start' }">Naar de startpagina</RouterLink></p>
+    <p><RouterLink :to="{ name: 'overview' }">Naar het overzicht</RouterLink></p>
   </main>
 </template>
 

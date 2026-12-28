@@ -11,7 +11,8 @@ import { SESSION_PATH } from './api/first-load-prefetch';
 export const sessionUserSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  email: z.email(),
+  // Any text: the server decides what an address is; a stricter check here would lock such a user out.
+  email: z.string(),
   role: z.nullable(z.string()),
   role_label: z.nullable(z.string()),
   permissions: z.array(z.string()),

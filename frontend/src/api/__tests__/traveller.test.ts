@@ -9,6 +9,7 @@ import {
   getTravellerMe,
   listTravellerTrips,
   loginTraveller,
+  onTravellerUnauthorized,
   logoutTraveller,
   registerTraveller,
   requestTravellerCode,
@@ -51,6 +52,21 @@ describe('traveller api', () => {
     await expect(getTravellerMe()).rejects.toBeInstanceOf(ApiError);
     request.mockResolvedValueOnce({ email: 'kim@example.com', created_at: 'x', step_up_until: null });
     await expect(getTravellerMe()).resolves.toMatchObject({ email: 'kim@example.com' });
+  });
+
+  it('reports an ended session on a call inside the account, not when it only asks who is logged in', async () => {
+    const ended = vi.fn();
+    onTravellerUnauthorized(ended);
+    const request = vi.spyOn(api, 'request').mockRejectedValue(new ApiError(401, 'Niet ingelogd.'));
+    await getTravellerMe();
+    await expect(loginTraveller({ email: 'kim@example.com', password: 'a' })).rejects.toThrow();
+    expect(ended).not.toHaveBeenCalled();
+    await expect(listTravellerTrips()).rejects.toThrow();
+    expect(ended).toHaveBeenCalledTimes(1);
+    request.mockRejectedValue(new ApiError(500, 'Fout.'));
+    await expect(listTravellerTrips()).rejects.toThrow();
+    expect(ended).toHaveBeenCalledTimes(1);
+    onTravellerUnauthorized(null);
   });
 
   it('checks the code, changes the password and lists the trips', async () => {

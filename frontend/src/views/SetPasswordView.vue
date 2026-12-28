@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { resetPassword } from '@/api/account';
+import { logout } from '@/api/auth';
 import { acceptInvite } from '@/api/users';
 import { AppButton, NoticeMessage, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { cleanAddress } from '@/router/clean-address';
 import { LOGIN_ROUTE } from '@/router/guard';
+import { clearSession, ensureSession, type SessionUser } from '@/session';
 
 // /wachtwoord-instellen#token=…&email=…: the first password of an invited user (purpose invite), and
 // /wachtwoord-herstellen#token=…&email=…: a new password after "Wachtwoord vergeten" (purpose reset). Public routes;
@@ -27,6 +29,7 @@ const TEXT = {
 } as const;
 const text = computed(() => TEXT[props.purpose]);
 const route = useRoute();
+const router = useRouter();
 const token = ref('');
 const email = ref('');
 watch(
@@ -46,6 +49,8 @@ watch(
 const password = ref('');
 const confirmation = ref('');
 const done = ref<string | null>(null);
+// Someone else (for example the administrator who sent the invitation) may be logged in in this browser.
+const loggedInAs = ref<SessionUser | null>(null);
 
 const submit = useSubmit(async () => {
   try {
@@ -60,6 +65,15 @@ const submit = useSubmit(async () => {
     password.value = '';
     confirmation.value = '';
   }
+  clearSession();
+  // The password is saved either way; without a known session the normal link to the login screen is right.
+  loggedInAs.value = await ensureSession().catch(() => null);
+});
+
+const signOut = useSubmit(async () => {
+  await logout();
+  clearSession();
+  await router.push({ name: LOGIN_ROUTE });
 });
 
 const linkError = computed(() => submit.fieldError('email') ?? submit.fieldError('token'));
@@ -74,7 +88,12 @@ const generalError = computed(() =>
     <h1>{{ text.title }}</h1>
     <template v-if="done">
       <NoticeMessage tone="success">{{ done }}</NoticeMessage>
-      <p><RouterLink :to="{ name: LOGIN_ROUTE }">Naar inloggen</RouterLink></p>
+      <template v-if="loggedInAs">
+        <NoticeMessage v-if="signOut.error.value" tone="error">{{ signOut.error.value }}</NoticeMessage>
+        <p>In deze browser is {{ loggedInAs.name }} nog ingelogd. Log uit om met {{ email }} in te loggen.</p>
+        <AppButton :busy="signOut.busy.value" @click="signOut.submit">Uitloggen en naar inloggen</AppButton>
+      </template>
+      <p v-else><RouterLink :to="{ name: LOGIN_ROUTE }">Naar inloggen</RouterLink></p>
     </template>
     <NoticeMessage v-else-if="token === '' || email === ''" tone="error">
       {{ text.incomplete }}
