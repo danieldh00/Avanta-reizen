@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -35,6 +36,9 @@ class MonitorRunner
 
     /** At most this many waiting lines, the newest. */
     private const MAX_WAITING_LINES = 20;
+
+    /** One round at a time sends; longer than the time-out of the mail server or the webhook. */
+    private const SENDING_SECONDS = 120;
 
     public function __construct(
         private readonly MonitorChecks $checks,
@@ -141,27 +145,78 @@ class MonitorRunner
      * incident is already recorded as reported, so without this a mail server that is away for one round would cost the
      * alert. Lines wait until they get through: with reminders switched off nothing else would report the incident.
      *
+     * Two rounds can overlap (planner and "Nu controleren"). New lines are therefore stored first, one round at a time
+     * sends, and only what was sent is removed. A round that finds another one sending leaves its lines for the next.
+     *
      * @param  list<string>  $lines
      */
     private function deliver(string $channel, array $lines): void
     {
         $key = self::UNDELIVERED_KEY.$channel;
-        $waiting = Cache::get($key);
-        /** @var array{lines: list<string>, rounds: int} $waiting */
-        $waiting = is_array($waiting) ? $waiting : ['lines' => [], 'rounds' => 0];
-        $all = array_slice([...$waiting['lines'], ...$lines], -self::MAX_WAITING_LINES);
-        if ($all === []) {
-            return;
-        }
-        $subject = 'Bewaking Avanta: '.count($all).' '.(count($all) === 1 ? 'melding' : 'meldingen');
-        $rounds = $lines === [] ? $waiting['rounds'] + 1 : 0;
-        $due = $rounds <= self::RETRY_ROUNDS || $rounds % self::RETRY_ROUNDS === 0;
-        if ($due && $this->send($channel, $subject, $all) !== false) {
-            Cache::forget($key);
+        $rounds = $this->changeWaiting($key, function (array $waiting) use ($lines): array {
+            foreach ($lines as $line) {
+                $waiting['lines'][] = ['id' => Str::random(16), 'text' => $line];
+            }
 
+            return [
+                'lines' => array_slice($waiting['lines'], -self::MAX_WAITING_LINES),
+                'rounds' => $lines === [] ? $waiting['rounds'] + 1 : 0,
+            ];
+        })['rounds'];
+        if ($rounds > self::RETRY_ROUNDS && $rounds % self::RETRY_ROUNDS !== 0) {
             return;
         }
-        Cache::put($key, ['lines' => $all, 'rounds' => $rounds], now()->addDay());
+        Cache::lock($key.':sending', self::SENDING_SECONDS)->get(function () use ($channel, $key): void {
+            $sending = $this->waiting($key)['lines'];
+            if ($sending === []) {
+                return;
+            }
+            $subject = 'Bewaking Avanta: '.count($sending).' '.(count($sending) === 1 ? 'melding' : 'meldingen');
+            if ($this->send($channel, $subject, array_column($sending, 'text')) === false) {
+                return;
+            }
+            $sent = array_column($sending, 'id');
+            $this->changeWaiting($key, fn (array $waiting): array => [
+                'lines' => array_values(array_filter($waiting['lines'], fn (array $line): bool => ! in_array($line['id'], $sent, true))),
+                'rounds' => 0,
+            ]);
+        });
+    }
+
+    /**
+     * @return array{lines: list<array{id: string, text: string}>, rounds: int} rounds: how often in a row it failed
+     */
+    private function waiting(string $key): array
+    {
+        $waiting = Cache::get($key);
+
+        // @phpstan-ignore return.type (written by changeWaiting() in exactly this shape)
+        return is_array($waiting) ? $waiting : ['lines' => [], 'rounds' => 0];
+    }
+
+    /**
+     * Reads, changes and stores the waiting lines of a channel under a short lock. The lock expires before the wait
+     * for it ends, so a round that was killed never blocks the next one.
+     *
+     * @param  callable(array{lines: list<array{id: string, text: string}>, rounds: int}): array{lines: list<array{id: string, text: string}>, rounds: int}  $change
+     * @return array{lines: list<array{id: string, text: string}>, rounds: int}
+     */
+    private function changeWaiting(string $key, callable $change): array
+    {
+        $lock = Cache::lock($key.':change', 5);
+        $lock->block(10);
+        try {
+            $waiting = $change($this->waiting($key));
+            if ($waiting['lines'] === []) {
+                Cache::forget($key);
+            } else {
+                Cache::put($key, $waiting, now()->addDay());
+            }
+
+            return $waiting;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

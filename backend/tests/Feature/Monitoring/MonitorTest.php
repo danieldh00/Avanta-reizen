@@ -196,6 +196,29 @@ class MonitorTest extends TestCase
         Notification::assertSentTimes(MonitorAlertNotification::class, 1);
     }
 
+    public function test_a_second_round_during_sending_loses_and_doubles_nothing(): void
+    {
+        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org']);
+        $attempts = [];
+        Notification::shouldReceive('sendNow')->andReturnUsing(function (AnonymousNotifiable $notifiable, MonitorAlertNotification $alert) use (&$attempts): void {
+            $attempts[] = $alert->lines;
+            if (count($attempts) === 1) {
+                // While the mail server does not answer, someone starts a round by hand that has news of its own.
+                $this->result = CheckResult::ok('Goed.');
+                $this->round();
+                throw new RuntimeException('geen verbinding');
+            }
+        });
+        $this->result = CheckResult::error('Schijf vol.');
+        $this->round();
+        $this->round();
+        $this->round();
+        $this->assertSame([
+            ['Probleem: Proefcontrole. Schijf vol.'],
+            ['Probleem: Proefcontrole. Schijf vol.', 'Opgelost: Proefcontrole.'],
+        ], $attempts);
+    }
+
     public function test_an_alert_still_arrives_after_a_long_mail_failure_without_reminders(): void
     {
         $this->settings('bewaking', ['monitor_email' => 'beheer@example.org', 'monitor_repeat_hours' => 0]);
