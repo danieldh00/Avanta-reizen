@@ -16,3 +16,4 @@ titel: Import van de oude site is veilig te herhalen
   een onvolledige run geeft een foutcode en de lock verdwijnt vanzelf als een run wordt afgebroken.
 - `avanta:import-node-accounts`: een instelling die hier is gekozen blijft staan en wordt met naam gemeld; een ontbrekend
   reisleiderprofiel wordt bij een gewone herhaling gekoppeld; `--overwrite` heft geen blokkade op en wist geen 2FA van hier.
+- Site: bij een herstart wacht de server hoogstens twee seconden op mails die nog onderweg zijn.

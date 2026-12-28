@@ -109,6 +109,21 @@ test('mailer: niet ingesteld, ongeldige ontvanger en privéadres versturen niets
   assert.equal(events[0].kind, 'testmail');
 });
 
+test('mailer: afsluiten wacht op een mail die onderweg is, maar niet eindeloos', async () => {
+  /** @type {(value?: any) => void} */
+  let deliver = () => {};
+  const settings = fakeSettings({ mailHost: 'smtp.example.nl', mailFromAddress: 'info@example.nl' });
+  const createTransport = () => ({ sendMail: () => new Promise((resolve) => { deliver = resolve; }) });
+  const mailer = createMailer({ settings, createTransport, resolveHost: async () => '8.8.8.8' });
+  await mailer.idle();
+  void mailer.send({ to: 'jan@example.nl', subject: 'x', text: 'x' });
+  await mailer.idle(5);
+  assert.equal(mailer.recent().length, 0, 'de limiet geldt als de mail blijft hangen');
+  setTimeout(() => deliver({}), 5);
+  await mailer.idle();
+  assert.equal(mailer.recent()[0].ok, true);
+});
+
 test('mailer: SMTP met inloggen, STARTTLS verplicht, certificaat op naam, geen kop-injectie', async () => {
   const transport = fakeTransport();
   const settings = fakeSettings({ mailHost: 'smtp.example.nl', mailUser: 'info@example.nl', mailPassword: 'geheim-wachtwoord', mailFromName: 'Avanta Reizen', mailFromAddress: 'info@example.nl', mailReplyTo: 'kantoor@example.nl' });
