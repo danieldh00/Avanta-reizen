@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -269,10 +270,12 @@ class TripsApiTest extends TestCase
         $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => 'morgen'])->assertUnprocessable();
     }
 
-    public function test_a_copy_after_the_offer_has_ended_gets_the_normal_price(): void
+    #[TestWith([-1])]
+    #[TestWith([30])]
+    public function test_a_copy_of_a_trip_with_a_dated_offer_gets_the_normal_price(int $daysLeft): void
     {
         $trip = $this->trip('Noorwegen', '2027-07-01', ['price_cents' => 100000, 'old_price_cents' => 120000,
-            'offer_until' => now('Europe/Amsterdam')->subDay()->toDateString()]);
+            'offer_until' => now('Europe/Amsterdam')->addDays($daysLeft)->toDateString()]);
 
         $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)
             ->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => '2028-07-01'])->assertCreated()

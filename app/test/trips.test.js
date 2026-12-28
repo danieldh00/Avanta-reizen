@@ -349,7 +349,7 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     );
     assert.deepEqual({ ...copy }, {
       slug: 'namibie-juni-kopie', title: '20 dagen Namibië', trip_code: '27-NAM-1', departure_date: null, published: false, guaranteed: false,
-      fully_booked: false, offer_until: null, old_price_cents: null, price_cents: 184900, capacity: 16, hero_image_url: '/media/kop.webp',
+      fully_booked: false, offer_until: null, old_price_cents: null, price_cents: 199900, capacity: 16, hero_image_url: '/media/kop.webp',
       gallery_title: 'Beelden', managed_in_crm: true, legacy_id: null,
     });
     const linksOf = async (id) => (await db.query('SELECT category_id FROM trip_category_links WHERE trip_id = $1 ORDER BY category_id', [id])).map((row) => row.category_id);
@@ -365,7 +365,7 @@ test('reizen in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt'
     assert.match(edit.text, /0 aanmeldingen \(niet geannuleerd\) van 16 plaatsen, 16 vrij\./);
     assert.equal((await request('/reis/namibie-juni-kopie/')).status, 404, 'kopie is een concept');
 
-    // Is de aanbieding voorbij, dan krijgt de kopie de gewone prijs.
+    // Ook na een aanbieding die voorbij is, krijgt de kopie de gewone prijs.
     const [before] = await db.query('SELECT price_cents, old_price_cents, offer_until FROM trips WHERE id = $1', [copyId]);
     await db.query("UPDATE trips SET price_cents = 100000, old_price_cents = 120000, offer_until = '2020-01-01' WHERE id = $1", [copyId]);
     const afterOffer = await request(`/app/reizen/${copyId}/kopieren/`, { cookie: kantoor.cookie, form: { _csrf: kantoor.csrf } });

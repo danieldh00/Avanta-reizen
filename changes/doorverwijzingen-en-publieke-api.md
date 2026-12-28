@@ -16,4 +16,5 @@ titel: Doorverwijzingen, volle reizen en verlopen aanbiedingen kloppen op de sit
 - Publieke API: een paginapad dat niet kan bestaan geeft 404 (was 422), `fully_booked` telt aanmeldingen mee, en
   antwoorden met vrije waarden komen niet meer in de cache. `avanta:prune-cache` ruimt elk uur verlopen regels op.
 - `CurrentPrice` / `withCurrentPrice`: de prijs van vandaag, gelijk in beide stacks.
+- Een kopie van een reis neemt een aanbieding met einddatum niet mee: de kopie krijgt de gewone prijs (beide stacks).
 - Aanmelden via de API: 10 pogingen per 10 minuten (was 5); een captchastoring heeft de code `captcha_unavailable`.
