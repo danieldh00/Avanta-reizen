@@ -123,8 +123,8 @@ services:
 
   worker:
     <<: *api
-    # A failed job (mail server briefly away) is tried again after 1, 10 and 30 minutes, not three times at once.
-    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--backoff=60,600,1800", "--max-time=3600"]
+    # A failed job (mail server briefly away) is tried again after 1, 10 and 30 minutes: four tries, the first included.
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=4", "--backoff=60,600,1800", "--max-time=3600"]
     stop_signal: SIGTERM
     stop_grace_period: 60s
     healthcheck:
