@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 — 2026-12-28 — CRM blijft compleet in een tabblad dat tijdens een update openstaat
+
+- De bestanden van eerdere releases van het nieuwe CRM blijven 14 dagen beschikbaar. Een onderdeel dat pas later laadt,
+  zoals de teksteditor, blijft daardoor werken in een tabblad van vóór de update.
+- Het scherm *Geen toegang* verversen blijft in het nieuwe CRM.
+
 ## 1.8.9 — 2026-12-28 — CRM blijft werken na een update en bij een verlopen sessie, plus voorbeeld van een concept
 
 - Pagina's en Blog: met *Voorbeeld* zie je een concept op de site voordat je publiceert, en *Bekijk op de site* opent de gepubliceerde versie.
