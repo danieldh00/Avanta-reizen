@@ -3,12 +3,17 @@
 namespace App\Domains\Traveller;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Persons\InspectionSheets;
+use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonErased;
+use App\Domains\Retention\RetentionRules;
 use App\Support\Http\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -31,6 +36,10 @@ class TravellerServiceProvider extends ServiceProvider
             'traveller.password_changed' => 'Wachtwoord van reizigersaccount gewijzigd',
             'traveller.exported' => 'Gegevens van reizigersaccount gedownload (.xlsx)',
         ]));
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(UnusedAccountsRule::class)));
+        $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
+            ->register('Reizigersaccount', fn (Person $person): array => $this->app->make(TravellerInspectionSheet::class)->rows($person)));
+        Event::listen(PersonErased::class, DeleteAccountOnErase::class);
         if ($this->app->runningInConsole()) {
             $this->commands([PurgeTravellerCommand::class]);
         }

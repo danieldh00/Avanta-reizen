@@ -7,6 +7,10 @@ use App\Domains\Bookings\BookingConfirmed;
 use App\Domains\Dashboard\DashboardTiles;
 use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Identity\Permission;
+use App\Domains\Persons\InspectionSheets;
+use App\Domains\Persons\Person;
+use App\Domains\Persons\PersonErased;
+use App\Domains\Retention\RetentionRules;
 use App\Domains\Settings\SettingsRegistry;
 use App\Support\Http\LimitKey;
 use App\Support\PublicForms\VisitorAddress;
@@ -29,6 +33,11 @@ class PaymentsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([RemindPaymentsCommand::class]);
         }
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ExpiredBookingsRule::class)));
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(UnpaidCancelledBookingsRule::class)));
+        $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
+            ->register('Betalingen', fn (Person $person): array => $this->app->make(PaymentInspectionSheet::class)->rows($person)));
+        Event::listen(PersonErased::class, ClearPaymentNotesOnErase::class);
         // Every morning; the command itself does nothing while Betaalherinneringen is switched off.
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule
             ->command(RemindPaymentsCommand::class)

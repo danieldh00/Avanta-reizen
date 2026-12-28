@@ -21,7 +21,7 @@ class RevealPersonBlockController
         abort_if($sealed === null, 404);
         abort_unless($viewer->hasGlobalPermission($sealed->permission()), 403);
 
-        $fields = $person->block($sealed);
+        $fields = UnreadableBlock::guard($person->id, fn (): array => $person->block($sealed));
         $audit->record('person.block_viewed', $viewer->id, $person, ['block' => $sealed->slug()]);
 
         return response()->json(['data' => [

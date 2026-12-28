@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getRetention, runRetention, type RetentionOverview, type RetentionRun } from '@/api/retention';
 import {
   AppButton,
@@ -20,6 +20,9 @@ import { useSubmit } from '@/composables/useSubmit';
 const overview = ref<RetentionOverview | null>(null);
 const loadError = ref<unknown>(null);
 const confirming = ref(false);
+// The round just run by hand: only set once the fresh preview is loaded, so the notice never uses old counts.
+const finished = ref<RetentionRun | null>(null);
+const remaining = computed(() => (overview.value?.rules ?? []).reduce((total, rule) => total + rule.count, 0));
 
 const runColumns: DataColumn<RetentionRun>[] = [
   { key: 'started_at', label: 'Ronde', value: (run) => formatDateTime(run.started_at) },
@@ -41,9 +44,12 @@ onMounted(load);
 
 const run = useSubmit(async () => {
   confirming.value = false;
+  finished.value = null;
   const result = await runRetention();
-  showToast(`Opgeschoond: ${String(result.total)} records`);
   await load();
+  // A round by hand stops after a while; the fresh preview tells whether something is left.
+  if (loadError.value === null) finished.value = result;
+  showToast(`Opgeschoond: ${String(result.total)} records`);
 });
 
 const details = (round: RetentionRun): string =>
@@ -70,6 +76,12 @@ const details = (round: RetentionRun): string =>
           <strong>{{ rule.count }}</strong>
         </li>
       </ul>
+      <NoticeMessage v-if="finished?.failed" tone="error">
+        Een deel van de ronde is niet gelukt. Kijk in het logboek welk onderdeel dat is.
+      </NoticeMessage>
+      <NoticeMessage v-else-if="finished && remaining > 0" tone="warning">
+        Nog niet alles is opgeschoond (nog open: {{ remaining }}). Start de ronde nog een keer.
+      </NoticeMessage>
       <NoticeMessage v-if="run.error.value" tone="error">{{ run.error.value }}</NoticeMessage>
       <div>
         <AppButton variant="outline" :busy="run.busy.value" @click="confirming = true">Nu opschonen</AppButton>

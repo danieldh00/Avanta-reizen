@@ -36,7 +36,7 @@ final class PersonPresenter
     public static function detail(Person $person, User $viewer): array
     {
         $canEdit = $viewer->hasGlobalPermission(Permission::ParticipantsEdit) && $person->anonymized_at === null;
-        $consents = $person->consents()->select(['id', 'person_id', 'kind', 'given_by', 'text_version', 'given_at', 'withdrawn_at'])
+        $consents = $person->consents()->select(['id', 'person_id', 'kind', 'given_by', 'given_via', 'text_version', 'given_at', 'withdrawn_at'])
             ->orderByDesc('given_at')->orderByDesc('id')->get();
         $active = $consents->whereNull('withdrawn_at')->map(fn (Consent $consent): string => $consent->kind->value)->all();
 
@@ -67,6 +67,7 @@ final class PersonPresenter
                 'kind' => $consent->kind->value,
                 'label' => $consent->kind->label(),
                 'given_by' => $consent->given_by,
+                'given_via' => $consent->given_via,
                 'text_version' => $consent->text_version,
                 'given_at' => $consent->given_at->toIso8601String(),
                 'withdrawn_at' => $consent->withdrawn_at?->toIso8601String(),

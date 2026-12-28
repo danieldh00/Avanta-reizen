@@ -3,8 +3,11 @@
 namespace App\Domains\Persons;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Retention\RetentionRules;
 use App\Support\Vault\RotateVaultKeysCommand;
 use App\Support\Vault\SealedColumns;
+use App\Support\Vault\Vault;
+use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +32,7 @@ class PersonsServiceProvider extends ServiceProvider
                 'person.updated' => 'Deelnemer gewijzigd',
                 'person.block_viewed' => 'Bijzondere gegevens van deelnemer bekeken',
                 'person.block_updated' => 'Bijzondere gegevens van deelnemer gewijzigd',
+                'person.consent_recorded' => 'Toestemming van deelnemer vastgelegd door kantoor',
                 'person.consent_withdrawn' => 'Toestemming van deelnemer ingetrokken (gegevens gewist)',
                 'person.merged' => 'Deelnemers samengevoegd (dubbel verwijderd)',
                 'person.not_duplicate' => 'Deelnemer: markering mogelijk dubbel weggehaald',
@@ -37,8 +41,14 @@ class PersonsServiceProvider extends ServiceProvider
             ])
             ->subject(Person::class, 'Deelnemer'));
 
+        // The order matters: first the special data, then the whole person, then what is left of erased persons.
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules
+            ->add($this->app->make(SpecialDataRule::class))
+            ->add($this->app->make(InactivePersonsRule::class))
+            ->add($this->app->make(ErasedPersonsRule::class)));
+
         $sealed->register('persons', array_map(fn (PersonBlock $block): string => $block->value, PersonBlock::cases()));
-        $sealed->registerRecompute('persons.match_key', fn (): int => app(PersonMatchKey::class)->recomputeAll());
+        $sealed->registerRecompute('persons.match_key', fn (Vault $vault, Closure $unreadable): int => app(PersonMatchKey::class)->recomputeAll($unreadable));
 
         if ($this->app->runningInConsole()) {
             $this->commands([RotateVaultKeysCommand::class, SeedDemoPersonsCommand::class]);

@@ -8,11 +8,15 @@ use Illuminate\Support\Facades\DB;
  * Seals every registered column again with the current key after a key rotation, then runs the recompute callbacks
  * (derived values such as match keys). Values already sealed with the current key are skipped, so running it twice
  * is safe. Each write is conditional on the value that was read, so a concurrent change by the app is never
- * overwritten. Works in chunks, one transaction per chunk. Reports counts only, never values.
+ * overwritten. Works in chunks, one transaction per chunk. A value that cannot be opened is skipped and listed by
+ * table, column and id (unreadable()); the rest is finished. Reports counts and ids only, never values.
  */
 final class VaultRotator
 {
     private const CHUNK = 200;
+
+    /** @var array<string, array{table: string, column: string, id: string}> */
+    private array $unreadable = [];
 
     public function __construct(private readonly Vault $vault, private readonly SealedColumns $columns) {}
 
@@ -22,16 +26,32 @@ final class VaultRotator
     public function rotate(bool $dryRun = false): array
     {
         $report = [];
+        $this->unreadable = [];
         foreach ($this->columns->tables() as $table => $columns) {
             $report[$table] = $this->rotateTable($table, $columns, $dryRun);
         }
         if (! $dryRun) {
             foreach ($this->columns->recomputes() as $name => $callback) {
-                $report[$name] = $callback($this->vault);
+                $report[$name] = $callback($this->vault, fn (string $id) => $this->skip($name, '', $id));
             }
         }
 
         return $report;
+    }
+
+    /**
+     * What the last run could not open.
+     *
+     * @return list<array{table: string, column: string, id: string}>
+     */
+    public function unreadable(): array
+    {
+        return array_values($this->unreadable);
+    }
+
+    private function skip(string $table, string $column, string $id): void
+    {
+        $this->unreadable["{$table}.{$column}.{$id}"] = ['table' => $table, 'column' => $column, 'id' => $id];
     }
 
     /**
@@ -81,7 +101,14 @@ final class VaultRotator
                 continue;
             }
             $context = SealedJson::contextFor($table, $column, $id);
-            $updates[$column] = $this->vault->seal($this->vault->open($sealed, $context), $context);
+            try {
+                $opened = $this->vault->open($sealed, $context);
+            } catch (VaultException) {
+                $this->skip($table, $column, $id);
+
+                continue;
+            }
+            $updates[$column] = $this->vault->seal($opened, $context);
         }
 
         return $updates;

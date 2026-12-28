@@ -87,7 +87,12 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - Een bewaarregel (`RetentionRule`: `key`, `label`, `count`, `purge`) telt en ruimt op wat over zijn termijn is; een
   domein registreert de zijne met `callAfterResolving(RetentionRules::class, …)`. Nu: verlopen sessies, verlopen
   links (elk soort na de eigen geldigheid: een herstellink na een uur, een uitnodiging na 72 uur), auditlog na 24
-  maanden en mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`).
+  maanden, mislukte taken na 30 dagen (`Domains/Queue/FailedJobsRule`), contactberichten, bijzondere gegevens van
+  deelnemers, inactieve deelnemers (anonimiseren), geannuleerde aanmeldingen zonder betaling, geanonimiseerde
+  aanmeldingen na de fiscale termijn en ongebruikte reizigersaccounts.
+- Een regel die persoonsgegevens wist gebruikt `RecordPurger`: elk record in een eigen transactie, met de termijn opnieuw
+  gecontroleerd onder het slot, hoogstens 5000 per ronde. Met de hand opschonen stopt na 25 seconden (`RoundBudget`), de nacht doet de rest. Lukt een record niet, dan gaat de rest door en is de ronde
+  mislukt (`RetentionPartlyFailed`); het log noemt regel en id.
 - `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled`: staat `retention_enabled`
   (Instellingen > Bewaartermijnen) uit, dan lopen alleen de regels met `alwaysRuns()` (vaste technische termijnen:
   sessies, links, auditlog, mislukte taken); regels met een termijn uit de instellingen wachten. Eén ronde tegelijk (cache-lock), een mislukte regel stopt de andere niet. Elke ronde staat

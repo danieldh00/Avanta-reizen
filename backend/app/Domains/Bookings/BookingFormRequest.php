@@ -18,7 +18,7 @@ use Illuminate\Validation\Validator;
 abstract class BookingFormRequest extends FormRequest
 {
     /** Below this age (on the day of entering) a parent or guardian must give consent. */
-    public const GUARDIAN_AGE = 16;
+    public const GUARDIAN_AGE = Person::GUARDIAN_AGE;
 
     /**
      * @return array<string, mixed>
