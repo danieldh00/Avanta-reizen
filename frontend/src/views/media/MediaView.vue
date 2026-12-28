@@ -134,8 +134,10 @@ async function upload(files: File[]): Promise<void> {
       added += 1;
     } catch (caught) {
       const message = caught instanceof ApiError ? caught.message : 'Uploaden is niet gelukt.';
-      if (caught instanceof ApiValidationError) {
-        const reason = caught.fieldErrors.file?.[0] ?? message;
+      // A file above the limit of the server itself never reaches the checks of the form: that is a 413.
+      const tooLarge = caught instanceof ApiError && caught.status === 413;
+      if (caught instanceof ApiValidationError || tooLarge) {
+        const reason = (caught instanceof ApiValidationError ? caught.fieldErrors.file?.[0] : undefined) ?? message;
         refused.push(several ? `${file.name}: ${reason}` : reason);
         continue;
       }

@@ -237,10 +237,19 @@ describe('MediaView', () => {
     expect(wrapper.text()).toContain('b.jpg: Deze foto is te klein.');
     expect(showToast).toHaveBeenCalledWith("2 foto's toegevoegd; ze worden verwerkt.");
 
+    uploadMedia
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new ApiError(413, 'Het bestand is te groot.'))
+      .mockResolvedValueOnce(detail());
+    await chooseFiles(wrapper, files);
+    await flushPromises();
+    expect(uploadMedia).toHaveBeenCalledTimes(6);
+    expect(wrapper.text()).toContain('b.jpg: Het bestand is te groot.');
+
     uploadMedia.mockResolvedValueOnce(detail()).mockRejectedValueOnce(new ApiError(429, 'Te veel pogingen.'));
     await chooseFiles(wrapper, files);
     await flushPromises();
-    expect(uploadMedia).toHaveBeenCalledTimes(5);
+    expect(uploadMedia).toHaveBeenCalledTimes(8);
     expect(wrapper.text()).toContain("Te veel pogingen. Niet verstuurd: 2 van de 3 foto's, vanaf b.jpg.");
   });
 
