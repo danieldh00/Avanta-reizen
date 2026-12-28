@@ -14,7 +14,7 @@ use Dom\Text;
 final class RichTextAsText
 {
     /** Elements with a blank line before and after them. */
-    private const BLOCKS = ['p', 'h2', 'h3', 'h4', 'h5', 'ul', 'ol', 'blockquote', 'figure', 'table', 'hr'];
+    private const BLOCKS = ['p', 'h2', 'h3', 'h4', 'h5', 'ul', 'ol', 'blockquote', 'figure', 'figcaption', 'table', 'hr'];
 
     public static function convert(string $html): string
     {

@@ -12,9 +12,10 @@ class PublicBookingRequest extends BookingFormRequest
 {
     /**
      * A web address in a name: the confirmation goes to the address in the form, so a stranger could have us mail any
-     * text with a link to anybody. A dot between initials ("J.P.", "Chr. de") is fine.
+     * text with a link to anybody. With a slash one letter before the dot is enough ("t.me/x");
+     * a dot between initials ("J.P.", "Chr. de") is fine.
      */
-    private const WEB_ADDRESS = '~://|www\.|[a-z0-9-]{2,}\.[a-z]{2,}/|[a-z0-9-]{2,}\.(com|net|org|nl|be|eu|info|biz|io|co|me|app|dev|shop|store|online|site|website|xyz|top|club|link|click|live|ru|cn|uk|fr)\b~i';
+    private const WEB_ADDRESS = '~://|www\.|[a-z0-9-]+\.[a-z]{2,}/|[a-z0-9-]{2,}\.(com|net|org|nl|be|eu|info|biz|io|co|nu|pro|me|app|dev|shop|store|online|site|website|xyz|top|club|link|click|live|ru|cn|uk|fr)\b~i';
 
     private const NAME_ONLY = 'Vul hier alleen een naam in, zonder webadres of vreemde tekens.';
 

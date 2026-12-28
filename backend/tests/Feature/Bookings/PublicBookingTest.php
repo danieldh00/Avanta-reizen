@@ -85,7 +85,7 @@ class PublicBookingTest extends BookingsTestCase
     public function test_a_name_with_a_web_address_is_refused(): void
     {
         $trip = $this->openTrip();
-        foreach (['Win nu op www.voorbeeld.nl/prijs', 'https://x.example', 'voorbeeld.nl', 'Klik x-y.com nu', 'bit.ly/abc'] as $name) {
+        foreach (['Win nu op www.voorbeeld.nl/prijs', 'https://x.example', 'voorbeeld.nl', 'Klik x-y.com nu', 'bit.ly/abc', 'Win: t.me/spam', 'casino.pro'] as $name) {
             $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.random_int(1, 250)])->postJson(self::URL, $this->form($trip, ['call_name' => $name]))
                 ->assertUnprocessable()->assertJsonValidationErrors(['call_name' => 'alleen een naam']);
         }

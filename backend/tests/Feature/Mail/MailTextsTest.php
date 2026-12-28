@@ -90,6 +90,7 @@ class MailTextsTest extends TestCase
 
         $this->assertSame("Paklijst\n\nEerste alinea.\n\nZie de paklijst (https://x.example/lijst)\nof a@example.com.\n\n- Tent\n- Slaapzak & mat\n\n1. Een\n2. Twee\n\nA  B\n\nKaart",
             RichTextAsText::convert($html));
+        $this->assertSame("Kaart\n\nRoute dag 1", RichTextAsText::convert('<figure><img src="/x" alt="Kaart"><figcaption>Route dag 1</figcaption></figure>'));
         $this->assertSame('', RichTextAsText::convert(''));
     }
 
