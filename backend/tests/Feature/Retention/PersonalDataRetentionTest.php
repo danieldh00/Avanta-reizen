@@ -299,15 +299,17 @@ class PersonalDataRetentionTest extends BookingsTestCase
 
     public function test_only_anonymised_bookings_go_after_the_fiscal_term(): void
     {
-        // Term 7 years: last day 27-12-2019 is past it, 28-12-2019 is not.
-        $past = $this->anonymised('2019-12-20', 8);
-        Payment::query()->create(['booking_id' => $past->id, 'amount_cents' => 100, 'method' => PaymentMethod::cases()[0], 'received_on' => '2019-12-01', 'note' => '']);
-        $edge = $this->anonymised('2019-12-21', 8);
+        // Term 7 whole calendar years after the year of the last event: 2018 is past it, 2019 is not.
+        $past = $this->anonymised('2018-12-24', 8);
+        Payment::query()->create(['booking_id' => $past->id, 'amount_cents' => 100, 'method' => PaymentMethod::cases()[0], 'received_on' => '2018-12-01', 'note' => '']);
+        $edge = $this->anonymised('2018-12-25', 8);
+        $refunded = $this->anonymised('2018-03-01', 8);
+        Payment::query()->create(['booking_id' => $refunded->id, 'amount_cents' => -100, 'method' => PaymentMethod::cases()[0], 'received_on' => '2019-01-02', 'note' => '']);
         $known = $this->booking($this->tripOn('2010-01-01'), status: BookingStatus::Paid);
 
         $this->assertSame(1, $this->purge('bookings_expired'));
-        $this->assertEqualsCanonicalizing([$edge->id, $known->id], Booking::query()->pluck('id')->all());
-        $this->assertSame(0, Payment::query()->count());
+        $this->assertEqualsCanonicalizing([$edge->id, $refunded->id, $known->id], Booking::query()->pluck('id')->all());
+        $this->assertSame([$refunded->id], Payment::query()->pluck('booking_id')->all());
     }
 
     public function test_an_unused_account_goes_unless_its_person_is_still_active(): void
@@ -362,6 +364,18 @@ class PersonalDataRetentionTest extends BookingsTestCase
 
         $this->assertSame(1, $done);
         $this->assertSame([$one->id], $handled);
+    }
+
+    public function test_a_round_with_a_spent_budget_stops_and_the_next_one_takes_the_rest(): void
+    {
+        $this->personSince('2020-01-01');
+        $runner = $this->app->make(RetentionRunner::class);
+
+        $stopped = $runner->run(RetentionRun::TRIGGER_MANUAL, seconds: 0);
+        $this->assertSame([0, false], [$stopped->counts['persons_inactive'], $stopped->failed]);
+        $this->assertNotNull($stopped->finished_at);
+
+        $this->assertSame(1, $runner->run(RetentionRun::TRIGGER_SCHEDULE)->counts['persons_inactive']);
     }
 
     public function test_a_failing_record_is_rolled_back_and_the_others_go_on(): void

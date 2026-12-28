@@ -91,7 +91,7 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   deelnemers, inactieve deelnemers (anonimiseren), geannuleerde aanmeldingen zonder betaling, geanonimiseerde
   aanmeldingen na de fiscale termijn en ongebruikte reizigersaccounts.
 - Een regel die persoonsgegevens wist gebruikt `RecordPurger`: elk record in een eigen transactie, met de termijn opnieuw
-  gecontroleerd onder het slot, hoogstens 5000 per ronde. Lukt een record niet, dan gaat de rest door en is de ronde
+  gecontroleerd onder het slot, hoogstens 5000 per ronde. Met de hand opschonen stopt na 25 seconden (`RoundBudget`), de nacht doet de rest. Lukt een record niet, dan gaat de rest door en is de ronde
   mislukt (`RetentionPartlyFailed`); het log noemt regel en id.
 - `retention:run` draait elke nacht om 03:15 (Europe/Amsterdam) met `--if-enabled`: staat `retention_enabled`
   (Instellingen > Bewaartermijnen) uit, dan lopen alleen de regels met `alwaysRuns()` (vaste technische termijnen:

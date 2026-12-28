@@ -51,7 +51,9 @@ const refused = computed(() => (preview.value?.blocks ?? []).filter((block) => b
 const unchosen = computed(() =>
   (preview.value?.blocks ?? []).filter((block) => block.differs && block.can_choose && !blockChoices.value[block.slug]),
 );
-const mayMerge = computed(() => refused.value.length === 0 && unchosen.value.length === 0);
+const mayMerge = computed(
+  () => preview.value?.unreadable === false && refused.value.length === 0 && unchosen.value.length === 0,
+);
 
 function blockLabel(block: MergeBlock): string {
   if (block.differs) return `${block.label}: verschilt, kies wat blijft`;
@@ -117,6 +119,10 @@ const notDuplicate = useSubmit(async () => {
       {{ preview.duplicate.consents }} toestemming(en)) wordt samengevoegd met
       <strong>{{ preview.original.name }}</strong>. Toestemmingen gaan mee; het dubbel wordt daarna verwijderd.
     </p>
+    <NoticeMessage v-if="preview.unreadable" tone="warning">
+      De bijzondere gegevens van een van beide deelnemers zijn niet te openen, dus samenvoegen kan nu niet. Meld dit bij
+      de beheerder. Is dit iemand anders, kies dan Geen dubbel.
+    </NoticeMessage>
     <NoticeMessage v-for="trip in preview.same_trips" :key="trip.title + trip.departure_date" tone="warning">
       Beide deelnemers staan op {{ trip.title }} ({{ formatDate(trip.departure_date) }}). Na het samenvoegen heeft één
       persoon twee aanmeldingen op deze reis; annuleer er een:
@@ -140,7 +146,7 @@ const notDuplicate = useSubmit(async () => {
         @update:model-value="fieldChoices[field.name] = $event"
       />
     </section>
-    <section class="merge-section" aria-labelledby="merge-blocks">
+    <section v-if="!preview.unreadable" class="merge-section" aria-labelledby="merge-blocks">
       <h3 id="merge-blocks" class="merge-heading">Bijzondere gegevens</h3>
       <p class="merge-note">De inhoud staat hier niet; bekijk die zo nodig met Toon bij elke deelnemer.</p>
       <p v-if="filledBlocks.length === 0" class="merge-note">Het dubbel heeft geen bijzondere gegevens.</p>

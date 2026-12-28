@@ -54,9 +54,13 @@ final readonly class BlockComparison
     private function filled(): array
     {
         $document = array_flip(self::DOCUMENT);
-        // The document comes from one side as a whole: an old number never gets a new expiry date.
-        $source = isset($this->kept['document_number']) || ! isset($this->removed['document_number']) ? $this->kept : $this->removed;
-        if ($this->block === PersonBlock::Identity && array_intersect_key($source, $document) !== []) {
+        $keptNumber = PersonRegistry::comparable($this->kept['document_number'] ?? '');
+        $removedNumber = PersonRegistry::comparable($this->removed['document_number'] ?? '');
+        // Another number, or a number on one side only: the document comes from one side as a whole, so an old number
+        // never gets a new expiry date. The same document (or none) on both sides: each side completes the other.
+        if ($this->block === PersonBlock::Identity && $keptNumber !== $removedNumber) {
+            $source = $keptNumber !== '' ? $this->kept : $this->removed;
+
             return array_diff_key($this->kept, $document) + array_diff_key($this->removed, $document) + array_intersect_key($source, $document);
         }
 

@@ -50,6 +50,7 @@ function preview() {
         can_choose: true,
       },
     ],
+    unreadable: false,
     same_trips: [],
   };
 }
@@ -180,6 +181,18 @@ describe('PersonMerge', () => {
     expect(wrapper.text()).toContain('Beide deelnemers staan op Noorwegen');
     expect(wrapper.get(`a[href="/app/aanmeldingen/${booking.id}"]`).text()).toBe('AV-2026-1A2B3C4D');
     expect(button(wrapper, 'Samenvoegen').attributes('disabled')).toBeDefined();
+  });
+
+  it('blocks merging but not "Geen dubbel" when a block cannot be opened', async () => {
+    api.getMergePreview.mockResolvedValue({ ...preview(), unreadable: true });
+    api.markNotDuplicate.mockResolvedValue(anne());
+    const wrapper = await mountMerge();
+    expect(wrapper.text()).toContain('niet te openen');
+    expect(button(wrapper, 'Samenvoegen').attributes('disabled')).toBeDefined();
+    await button(wrapper, 'Geen dubbel').trigger('click');
+    await flushPromises();
+    expect(api.markNotDuplicate).toHaveBeenCalledWith(ANNE_ID);
+    await expectNoAxeViolations(wrapper);
   });
 
   it('says when nothing differs and shows a load error', async () => {

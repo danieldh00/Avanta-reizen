@@ -12,8 +12,8 @@ use Throwable;
 /**
  * Handles the records of a retention rule that wipes personal data for good. Every record gets its own transaction:
  * the row is locked and the term is checked again under that lock, so a booking or a change that arrives during the
- * round never loses data. One failing record does not stop the rest. At most MAX_RECORDS per round, the next night
- * takes the rest; the preview counts up to the same maximum.
+ * round never loses data. One failing record does not stop the rest. At most MAX_RECORDS per round (and no longer than
+ * the RoundBudget), the next night takes the rest; the preview counts up to the same maximum.
  *
  * A rule passes its candidates as a query that selects one column `id`; the same query serves the preview, the
  * search and the check under the lock, so they can never disagree.
@@ -23,6 +23,8 @@ final class RecordPurger
     public const MAX_RECORDS = 5000;
 
     private const BATCH = 200;
+
+    public function __construct(private readonly RoundBudget $budget) {}
 
     /** Today as a date in the Netherlands (Y-m-d): every term counts in whole days there. */
     public static function today(CarbonImmutable $now): string
@@ -54,6 +56,9 @@ final class RecordPurger
                 break;
             }
             foreach ($batch as $id) {
+                if ($this->budget->spent()) {
+                    break 2;
+                }
                 $after = $id;
                 if (! is_string($id)) {
                     continue;

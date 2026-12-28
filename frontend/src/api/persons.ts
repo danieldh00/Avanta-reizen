@@ -171,6 +171,8 @@ const mergePreviewSchema = z.object({
         can_choose: z.boolean(),
       }),
     ),
+    // A block of either side cannot be opened: no merge, only "not a duplicate".
+    unreadable: z.boolean(),
     same_trips: z.array(
       z.object({
         title: z.string(),

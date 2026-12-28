@@ -24,9 +24,10 @@ test('controle: antwoord een minuut bewaard, bij een storing het laatste antwoor
   let answer = false;
   let calls = 0;
   const warnings = [];
+  const errors = [];
   const check = createAdminCheck({
     isActiveAdmin: async () => { calls += 1; if (answer instanceof Error) throw answer; return answer; },
-    appLog: { warn: (_source, message) => warnings.push(message) },
+    appLog: { warn: (_source, message) => warnings.push(message), error: (_source, message) => errors.push(message) },
     now: () => time,
   });
   assert.equal(await check('A@example.nl'), false);
@@ -48,6 +49,10 @@ test('controle: antwoord een minuut bewaard, bij een storing het laatste antwoor
 
   answer = Object.assign(new Error('druk'), { status: 429 });
   assert.equal(await check('c@example.nl'), false, 'een limiet die een bezoeker kan uitlokken geeft geen toegang');
+  answer = Object.assign(new Error('token'), { status: 403 });
+  assert.equal(await check('d@example.nl'), false, 'een weigering is geen storing');
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /site-token/);
 });
 
 test('CRM naast de nieuwe stack', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }, async (testContext) => {

@@ -6,9 +6,9 @@
  * - alleen inloggen en Beheer (updates, back-ups) blijven bereikbaar, met hoofdletters in het adres net zo goed;
  * - alleen een beheerder komt erin, en alleen als het nieuwe CRM hem nu ook als actieve beheerder kent.
  *
- * Geeft de API geen antwoord, dan geldt het laatste antwoord; is er geen, dan mag de beheerder erin (met een regel in
- * het logboek), want juist bij een storing zijn updates en back-ups nodig. Bij te veel verzoeken (429) niet: dat kan
- * een bezoeker zelf uitlokken.
+ * Is er een storing (geen antwoord of een 5xx), dan geldt het laatste antwoord; is er geen, dan mag de beheerder erin
+ * (met een regel in het logboek), want juist dan zijn updates en back-ups nodig. Weigert de API de vraag (4xx, zoals een
+ * verkeerd site-token), dan blijft Beheer dicht: anders zou de controle ongemerkt nooit werken.
  */
 const { html } = require('../site/html');
 const { renderCrmPage } = require('./layout');
@@ -48,9 +48,13 @@ function createAdminCheck(options) {
       allowed = await options.isActiveAdmin(key);
     } catch (error) {
       const status = /** @type {any} */ (error).status || 0;
+      // Te veel verzoeken: dat kan een bezoeker zelf uitlokken, dus geen toegang en ook niets bewaren.
       if (status === 429) return false;
-      allowed = known ? known.allowed : true;
-      if (options.appLog) options.appLog.warn('toegang', `Controle van de beheerder bij het nieuwe CRM mislukt (status ${status}); ${known ? 'het laatste antwoord geldt' : 'toegang gegeven zonder controle'}.`);
+      const refused = status >= 400 && status < 500;
+      allowed = refused ? false : (known ? known.allowed : true);
+      if (refused && options.appLog) {
+        options.appLog.error('toegang', `Het nieuwe CRM weigert de controle van de beheerder (status ${status}); Beheer blijft dicht. Controleer het site-token van beide apps.`);
+      } else if (options.appLog) options.appLog.warn('toegang', `Controle van de beheerder bij het nieuwe CRM mislukt (status ${status}); ${known ? 'het laatste antwoord geldt' : 'toegang gegeven zonder controle'}.`);
     }
     answers.set(key, { at: now(), allowed });
     return allowed;

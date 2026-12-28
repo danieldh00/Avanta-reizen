@@ -275,6 +275,7 @@ class RetentionTest extends TestCase
         $entry = AuditEntry::query()->where('action', 'retention.run')->sole();
         $this->assertSame(['total' => 4, 'failed' => false], $entry->metadata);
         $this->assertSame($run->id, $entry->subject_id);
+        $this->assertSame($run->id, AuditEntry::query()->where('action', 'retention.started')->sole()->subject_id);
 
         $this->actingAs($admin)->withHeaders(self::SPA_ORIGIN)->getJson('/api/bewaartermijnen')
             ->assertJsonCount(1, 'runs')

@@ -9,7 +9,6 @@ use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonBookings;
 use App\Domains\Persons\PersonErased;
 use App\Domains\Persons\PersonsMerged;
-use App\Domains\Retention\RetentionRules;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -47,7 +46,6 @@ class BookingsServiceProvider extends ServiceProvider
             ->subject(Booking::class, 'Aanmelding'));
         $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
             ->register('Aanmeldingen', fn (Person $person): array => $this->app->make(BookingInspectionSheet::class)->rows($person)));
-        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ExpiredBookingsRule::class)));
         Event::listen(PersonsMerged::class, MoveBookingsOnMerge::class);
         Event::listen(PersonErased::class, AnonymiseBookingsOnErase::class);
         if ($this->app->runningInConsole()) {

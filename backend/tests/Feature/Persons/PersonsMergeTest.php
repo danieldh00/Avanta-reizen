@@ -236,6 +236,17 @@ class PersonsMergeTest extends PersonsTestCase
         $this->assertEquals(['document_type' => 'paspoort', 'document_number' => 'NX1', 'document_valid_until' => '2035-01-01'], $original->refresh()->block(PersonBlock::Identity));
     }
 
+    public function test_the_same_document_is_completed_with_the_expiry_date_of_the_duplicate(): void
+    {
+        $document = ['document_type' => 'paspoort', 'document_number' => 'NX1'];
+        [$original, $duplicate] = $this->pairWith(
+            ['identity_data' => $document],
+            ['identity_data' => ['document_number' => 'nx1', 'document_valid_until' => '2035-01-01']],
+        );
+        $this->merge(User::factory()->role(Role::Office)->create(), $original, $duplicate)->assertOk();
+        $this->assertEquals($document + ['document_valid_until' => '2035-01-01'], $original->refresh()->block(PersonBlock::Identity));
+    }
+
     public function test_a_differing_block_without_its_right_blocks_the_merge(): void
     {
         [$original, $duplicate] = $this->pairWith(['special_data' => ['church' => 'PKN']], ['special_data' => ['church' => 'CGK']]);
@@ -290,11 +301,14 @@ class PersonsMergeTest extends PersonsTestCase
         $office = User::factory()->role(Role::Office)->create();
 
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->getJson('/api/deelnemers/'.$duplicate->id.'/samenvoegen')
-            ->assertStatus(409)->assertJsonPath('message', UnreadableBlock::MESSAGE);
+            ->assertOk()->assertJsonPath('data.unreadable', true)->assertJsonPath('data.blocks.0.differs', false);
         $this->merge($office, $original, $duplicate)->assertStatus(409);
         $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/deelnemers/'.$original->id.'/blokken/gezondheid/inzien')
             ->assertStatus(409)->assertJsonPath('message', UnreadableBlock::MESSAGE);
         $this->assertNotNull(Person::query()->find($duplicate->id));
         $this->assertSame(0, AuditEntry::query()->count());
+        // It may well be somebody else: that answer stays possible.
+        $this->actingAs($office)->withHeaders(self::SPA_ORIGIN)->postJson('/api/deelnemers/'.$duplicate->id.'/niet-dubbel')->assertOk();
+        $this->assertNull($duplicate->refresh()->duplicate_of);
     }
 }

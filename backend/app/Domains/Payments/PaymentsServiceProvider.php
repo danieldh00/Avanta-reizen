@@ -28,6 +28,7 @@ class PaymentsServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([RemindPaymentsCommand::class]);
         }
+        $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(ExpiredBookingsRule::class)));
         $this->callAfterResolving(RetentionRules::class, fn (RetentionRules $rules) => $rules->add($this->app->make(UnpaidCancelledBookingsRule::class)));
         $this->callAfterResolving(InspectionSheets::class, fn (InspectionSheets $sheets) => $sheets
             ->register('Betalingen', fn (Person $person): array => $this->app->make(PaymentInspectionSheet::class)->rows($person)));
