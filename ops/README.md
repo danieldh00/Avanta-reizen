@@ -40,11 +40,20 @@ geeft de bestaande app alleen het echte adres van de bezoeker door. De bestaande
 het vaste adres van `web` op het interne netwerk (`WEB_PROXY_IP`). Laravel krijgt het adres via FastCGI
 (`REMOTE_ADDR`) en heeft geen eigen proxy-instelling nodig.
 
+**Limieten.** Laravel-paden: 20 verzoeken per seconde per adres (uitschieters tot 40). De publieke site vraagt de API
+namens al haar bezoekers op en valt daarbuiten: nginx herkent haar aan het vaste adres `SITE_APP_IP`. Op alles wat naar
+de bestaande app gaat geldt een eigen limiet per bezoeker (20 per seconde, uitschieters tot 200).
+
+**Logboek.** Het toegangslog bevat ingekorte IP-adressen (/24 en /48), geen querystrings en geen geheim deel van
+betaallinks. Alle services bewaren hoogstens 5 × 10 MB containerlog (`x-logging` in `docker-compose.yml`).
+
 ## Geheimen
 
 Alleen als bestanden in `ops/secrets/` (staat in `.gitignore`), nooit in compose of `.env`:
 `postgres_password`, `app_db_password` (met `app_database_url`, de volledige verbindings-URL voor de bestaande app),
-`api_db_password`, `app_key`, `backup_key` (wachtwoord van de back-ups van de nieuwe stack), `site_token` (gedeeld geheim van de publieke site en de API, header `X-Avanta-Site-Token`). `./init-secrets.sh` maakt ze één keer aan en
+`api_db_password`, `app_key`, `backup_key` (wachtwoord van de back-ups van de nieuwe stack), `site_token` (gedeeld geheim van de publieke site en de API, header `X-Avanta-Site-Token`),
+`vault_master_key` (hoofdsleutel van de kluis voor gevoelige velden, `docs/beveiliging/SLEUTELBELEID.md`). Bewaar `app_key`,
+`backup_key` en `vault_master_key` ook in de wachtwoordkluis. `./init-secrets.sh` maakt ze één keer aan en
 overschrijft nooit iets. De bestaande app leest `DATABASE_URL_FILE` zelf. Het API-image zet elke `NAAM_FILE` bij het starten om in `NAAM` (`app/entrypoint.sh`), zodat
 Laravel gewoon zijn omgevingsvariabelen leest.
 
@@ -70,12 +79,18 @@ De site staat dan op http://127.0.0.1:8080/. Stoppen: `docker compose down` (met
 - **Back-up** (service `backup`, `backup/backup.sh`): dagelijks om `BACKUP_AT` (standaard 03:15) en bij het starten
   als de nieuwste ouder is dan een dag. Per keer twee bestanden in het volume `api-backups`: `pg_dump` van
   `avanta_api` en een tar van `api-media`, elk direct versleuteld met GnuPG (AES-256) met `backup_key`; nooit
-  onversleuteld op schijf. Bewaard: `BACKUP_KEEP_DAYS` dagen (standaard 14).
+  onversleuteld op schijf. Is er sinds de vorige keer geen foto veranderd, dan is de tar een harde link naar de vorige
+  (geen extra ruimte). Bewaard: `BACKUP_KEEP_DAYS` dagen (standaard 14) en altijd minstens de nieuwste drie; opruimen
+  gebeurt vóór de nieuwe back-up. `update.sh` maakt er ook een vóór elke update.
   - Nu een back-up: `docker compose exec backup avanta-backup now`; overzicht: `… avanta-backup list`.
-  - Terugzetten: `docker compose --profile restore run --rm backup-restore restore JJJJMMDD-UUMMSS` (database met
-    `--clean`, media met de oorspronkelijke eigenaar). Dat overschrijft alles van na de back-up.
+  - Terugzetten (overschrijft alles van na de back-up; ook een back-up van vóór een migratie kan):
+    1. `docker compose stop api worker scheduler`
+    2. `docker compose --profile restore run --rm backup-restore restore JJJJMMDD-UUMMSS`: database leeg en gevuld in één
+       transactie (mislukt het, dan blijft ze zoals ze was), media met de oorspronkelijke eigenaar
+    3. `docker compose run --rm migrate` (migraties van na de back-up)
+    4. `docker compose up -d`
   - Controleren zonder iets terug te zetten: `… avanta-backup verify JJJJMMDD-UUMMSS` (de rooktest doet dit elke
-    run). `./smoke-test.sh --containers --restore-test` zet ook terug, alleen voor een wegwerpstack.
+    run). `./smoke-test.sh --containers --restore-test` zet ook terug, alleen voor een wegwerpstack (CI doet dat).
   - Zonder `backup_key` is een back-up onleesbaar: bewaar een kopie in de wachtwoordkluis.
   - **Hersteltest** (`… avanta-backup restore-test`, en vanzelf elke `RESTORE_TEST_EVERY_DAYS` dagen, standaard 7,
     na de dagelijkse back-up): de nieuwste back-up gaat in de wegwerpdatabase `avanta_api_restoretest` (nooit in

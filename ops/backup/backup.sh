@@ -3,13 +3,14 @@
 # copy, see ops/README.md). Every run writes two files to /backups, each encrypted with GnuPG
 # (AES-256, integrity check) using the passphrase in BACKUP_KEY_FILE; nothing is written to disk unencrypted:
 #   api-JJJJMMDD-UUMMSS.dump.gpg        pg_dump (custom format) of avanta_api
-#   api-JJJJMMDD-UUMMSS-media.tar.gpg   tar of the media volume
+#   api-JJJJMMDD-UUMMSS-media.tar.gpg   tar of the media volume (a hard link to the previous one when no photo changed)
 # Commands:
 #   schedule        (default) one back-up at start when the newest is older than a day, then daily at BACKUP_AT
 #   now             one back-up, then stop
 #   list            the back-ups on the volume
 #   verify STAMP    decrypt back-up STAMP and check both archives without writing anything (prints the media files)
-#   restore STAMP   put back-up STAMP (JJJJMMDD-UUMMSS) back: database (--clean) and media; service backup-restore
+#   restore STAMP   put back-up STAMP (JJJJMMDD-UUMMSS) back: database (emptied first, all or nothing) and media; service
+#                   backup-restore, with api, worker and scheduler stopped (ops/README.md)
 #   restore-test    put the newest back-up into the scratch database RESTORE_TEST_DB, compare the rows per table and
 #                   the number of media files with the live ones, empty the scratch database again and write the
 #                   outcome to /backups/restore-test.json; `schedule` runs it every RESTORE_TEST_EVERY_DAYS days
@@ -22,6 +23,9 @@ backup_at="${BACKUP_AT:-03:15}"
 restore_test_db="${RESTORE_TEST_DB:-avanta_api_restoretest}"
 restore_test_every_days="${RESTORE_TEST_EVERY_DAYS:-7}"
 restore_test_file="$backup_dir/restore-test.json"
+media_state_file="$backup_dir/.media-state"
+# Pruning never leaves fewer complete back-ups than this, however old they are.
+keep_minimum=3
 # A table differs when its row count changed by more than both tolerances since the back-up (data keeps changing).
 row_tolerance_pct=25
 row_tolerance_min=20
@@ -55,10 +59,50 @@ decrypt() { # decrypt INPUT: INPUT -> stdout
   gpg --batch --quiet --pinentry-mode loopback --passphrase-file "$BACKUP_KEY_FILE" --decrypt "$1"
 }
 
+complete_stamps() { # stamps of the complete back-ups (database and media), oldest first
+  local media stamp
+  for media in "$backup_dir"/api-*-media.tar.gpg; do
+    stamp="$(basename "$media" -media.tar.gpg)"
+    stamp="${stamp#api-}"
+    if [[ "$stamp" =~ ^[0-9]{8}-[0-9]{6}$ ]] && [ -f "$backup_dir/api-$stamp.dump.gpg" ]; then echo "$stamp"; fi
+  done | sort
+}
+
+# Removes what is older than BACKUP_KEEP_DAYS, except the newest complete back-ups. By the date in the name: linked
+# media archives share one modification time. Runs before a new back-up, so a full disk frees itself.
+prune() {
+  local limit kept file stamp
+  limit="$(date -d "-$keep_days days" +%Y%m%d-%H%M%S)"
+  kept=" $(complete_stamps | tail -n "$keep_minimum" | tr '\n' ' ')"
+  for file in "$backup_dir"/api-*.gpg; do
+    stamp="$(basename "$file" | sed -n 's/^api-\([0-9]\{8\}-[0-9]\{6\}\)[.-].*/\1/p')"
+    [ -n "$stamp" ] && [[ "$stamp" < "$limit" ]] && [[ "$kept" != *" $stamp "* ]] || continue
+    rm -f "$file" && log "verwijderd: $(basename "$file")"
+  done
+  find "$backup_dir" -maxdepth 1 -name '*.part' -type f -mmin +60 -delete
+}
+
+media_state() { # one hash over every media file (path, size, time, owner, mode) and the passphrase in use
+  { find "$media_dir" -printf '%P %y %s %T@ %U:%G %m\n' | LC_ALL=C sort && sha256sum < "$BACKUP_KEY_FILE"; } | sha256sum | cut -d' ' -f1
+}
+
+# Writes the media archive. No photo changed since the newest back-up: a hard link to that archive (no extra space).
+archive_media() { # archive_media OUTPUT STATE
+  local previous
+  previous="$(newest_stamp)"
+  if [ -n "$previous" ] && [ "$(cat "$media_state_file" 2>/dev/null)" = "$previous $2" ] \
+    && ln "$backup_dir/api-$previous-media.tar.gpg" "$1"; then
+    log "media ongewijzigd sinds $previous"
+    return 0
+  fi
+  tar --create --file=- --directory="$media_dir" . | encrypt "$1"
+}
+
 # Every step is checked explicitly: the scheduler calls this in an `||` list, where `set -e` does not apply.
 # Files are written as .part and only get their final name when the whole pipeline succeeded.
 create_backup() {
-  local stamp dump media
+  local stamp dump media state
+  prune
   stamp="$(date +%Y%m%d-%H%M%S)"
   dump="$backup_dir/api-$stamp.dump.gpg"
   media="$backup_dir/api-$stamp-media.tar.gpg"
@@ -70,19 +114,17 @@ create_backup() {
     return 1
   fi
   log "back-up $stamp: media"
-  if ! tar --create --file=- --directory="$media_dir" . | encrypt "$media.part"; then
+  if ! state="$(media_state)" || ! archive_media "$media.part" "$state"; then
     rm -f "$dump.part" "$media.part"
     log "FOUT: media niet leesbaar of tar mislukt"
     return 1
   fi
-  mv "$dump.part" "$dump" && mv "$media.part" "$media" || return 1
-  find "$backup_dir" -maxdepth 1 -name 'api-*.gpg' -type f -mtime +"$keep_days" -print -delete | sed 's/^/[backup] verwijderd: /'
-  find "$backup_dir" -maxdepth 1 -name '*.part' -type f -mmin +60 -delete
+  mv "$dump.part" "$dump" && mv "$media.part" "$media" && echo "$stamp $state" > "$media_state_file" || return 1
   log "back-up $stamp klaar ($(du -ch "$dump" "$media" | tail -n 1 | cut -f1))"
 }
 
 newest_is_recent() { # true when a complete back-up younger than a day exists
-  [ -n "$(find "$backup_dir" -maxdepth 1 -name 'api-*-media.tar.gpg' -type f -mmin -1440 -print -quit)" ]
+  [[ "$(newest_stamp)" > "$(date -d '-1 day' +%Y%m%d-%H%M%S)" ]]
 }
 
 seconds_until_next_run() {
@@ -102,14 +144,37 @@ schedule() {
   done
 }
 
+# Puts a dump into a database in one transaction: schema public is emptied first, so tables that are newer than the
+# back-up do not get in the way (pg_restore --clean only drops what is in the dump). COMMIT is only sent when decrypting
+# and pg_restore both succeeded; otherwise psql reaches the end without it and everything is rolled back.
+restore_database() { # restore_database DUMP DATABASE
+  local contents
+  contents="$(mktemp)"
+  # The dump may create schema public itself; that entry is left out.
+  if ! decrypt "$1" | pg_restore --list | sed '/ SCHEMA - public /d' > "$contents"; then
+    rm -f "$contents"
+    return 1
+  fi
+  {
+    echo "BEGIN; SET LOCAL lock_timeout = '30s'; SET LOCAL client_min_messages = warning;"
+    echo 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;'
+    decrypt "$1" | pg_restore --no-owner --no-acl --use-list="$contents" --file=- && echo 'COMMIT;'
+  } | psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --dbname="$2" > /dev/null
+  local result=$?
+  rm -f "$contents"
+  return "$result"
+}
+
 restore() {
   local stamp=$1 dump media
   [[ "$stamp" =~ ^[0-9]{8}-[0-9]{6}$ ]] || die "verwacht JJJJMMDD-UUMMSS, kreeg: $stamp"
   dump="$backup_dir/api-$stamp.dump.gpg"
   media="$backup_dir/api-$stamp-media.tar.gpg"
   [ -f "$dump" ] && [ -f "$media" ] || die "back-up $stamp is niet compleet op het volume (zie: list)"
+  # Media archive first: a damaged one stops here, before the database changes.
+  decrypt "$media" | tar --list --file=- > /dev/null || die "media-archief $stamp onleesbaar; er is niets veranderd"
   log "terugzetten $stamp: database"
-  decrypt "$dump" | pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --dbname="$PGDATABASE"
+  restore_database "$dump" "$PGDATABASE" || die "database niet teruggezet; de database is ongewijzigd"
   log "terugzetten $stamp: media (bestaande bestanden met dezelfde naam worden overschreven)"
   decrypt "$media" | tar --extract --file=- --directory="$media_dir" --same-owner --same-permissions
   log "terugzetten $stamp klaar"
@@ -127,8 +192,7 @@ verify() {
 }
 
 newest_stamp() { # stamp of the newest complete back-up, empty when there is none
-  find "$backup_dir" -maxdepth 1 -name 'api-*-media.tar.gpg' -type f -printf '%f\n' \
-    | sed -n 's/^api-\([0-9]\{8\}-[0-9]\{6\}\)-media\.tar\.gpg$/\1/p' | sort | tail -n 1
+  complete_stamps | tail -n 1
 }
 
 # True when the last restore test failed (try again at the next daily run), is older than RESTORE_TEST_EVERY_DAYS or
@@ -207,8 +271,7 @@ restore_test() {
   fi
   work="$(mktemp -d)"
   log "hersteltest $stamp: database terugzetten in $restore_test_db"
-  if ! decrypt "$backup_dir/api-$stamp.dump.gpg" \
-    | pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --dbname="$restore_test_db"; then
+  if ! restore_database "$backup_dir/api-$stamp.dump.gpg" "$restore_test_db"; then
     empty_restore_test_db || true
     rm -rf "$work"
     write_restore_result mislukt "$stamp" "$started" 0 0 "" "terugzetten van de database mislukt"
@@ -232,6 +295,8 @@ restore_test() {
   rm -rf "$work"
   log "hersteltest $stamp: media controleren"
   if ! media_files="$(decrypt "$backup_dir/api-$stamp-media.tar.gpg" | tar --list --file=- | { grep -v '/$' || true; } | wc -l | tr -d ' ')"; then
+    # Do not link the next back-up to a damaged archive.
+    rm -f "$media_state_file"
     write_restore_result mislukt "$stamp" "$started" "$tables" 0 "$differences" "media-archief onleesbaar"
     return 1
   fi

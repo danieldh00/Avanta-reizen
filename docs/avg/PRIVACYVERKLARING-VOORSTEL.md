@@ -52,7 +52,9 @@ dat voor de boekhouding verplicht.
 
 **Websitebezoek**
 - Om de site en de formulieren te beschermen tegen misbruik gebruiken we tijdelijke tellers op IP-adres (alleen in het
-  geheugen, enkele minuten). [[Als de captcha aan staat:]] Op het contact- en aanmeldformulier gebruiken we Google
+  geheugen, enkele minuten). De webserver houdt een technisch logboek bij van bezochte pagina's met een ingekort
+  IP-adres; alleen bij een storing kan daar een volledig adres in staan. Oude regels worden automatisch overschreven.
+  [[Als de captcha aan staat:]] Op het contact- en aanmeldformulier gebruiken we Google
   reCAPTCHA, dat het gebruik van de pagina beoordeelt om spam te weren.
 - [[Als Google Analytics aan staat:]] Alleen als je daar toestemming voor geeft, meten we met Google Analytics hoe de
   site wordt gebruikt. Zonder toestemming laden we niets van Google. Je kunt je keuze altijd wijzigen.

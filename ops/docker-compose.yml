@@ -11,6 +11,13 @@
 # see init-secrets.sh).
 name: ${COMPOSE_PROJECT_NAME:-avanta-ops}
 
+# Container logs: at most 5 files of 10 MB per service, so they cannot fill the disk and old lines disappear.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 x-api: &api
   image: ${AVANTA_API_IMAGE:-avanta-api:local}
   build:
@@ -20,6 +27,7 @@ x-api: &api
       # Week number, so the layer with Alpine updates is rebuilt weekly (deploy/apps01/install.sh sets it).
       APK_REFRESH: ${APK_REFRESH:-}
   restart: unless-stopped
+  logging: *logging
   read_only: true
   tmpfs:
     - /tmp
@@ -47,7 +55,9 @@ x-api: &api
     # Shared secret of the public site (header X-Avanta-Site-Token): the API then takes the visitor's address from
     # X-Avanta-Visitor-Ip (limits per visitor) and counts redirect hits only for the site itself.
     AVANTA_SITE_TOKEN_FILE: /run/secrets/site_token
-  secrets: [app_key, api_db_password, site_token]
+    # Master key of the vault for sensitive fields (docs/beveiliging/SLEUTELBELEID.md); keep a copy in the password vault.
+    AVANTA_MASTER_KEY_FILE: /run/secrets/vault_master_key
+  secrets: [app_key, api_db_password, site_token, vault_master_key]
   # Only this image fills a new, empty media volume (owner www-data). The other services mount it with nocopy: compose
   # creates containers in parallel, and whichever came first would otherwise decide who owns the volume.
   volumes:
@@ -59,6 +69,7 @@ services:
   db:
     image: postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: avanta
       POSTGRES_DB: avanta
@@ -76,6 +87,7 @@ services:
   db-init:
     image: postgres:17@sha256:223efeb196329b55b3b9a13db144956411dbc18e727e59f681c3e0aede6475cf
     restart: "no"
+    logging: *logging
     command: ["sh", "/init/init-roles.sh"]
     environment:
       PGHOST: db
@@ -111,7 +123,8 @@ services:
 
   worker:
     <<: *api
-    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    # A failed job (mail server briefly away) is tried again after 1, 10 and 30 minutes, not three times at once.
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--backoff=60,600,1800", "--max-time=3600"]
     stop_signal: SIGTERM
     stop_grace_period: 60s
     healthcheck:
@@ -138,6 +151,7 @@ services:
       context: ..
       dockerfile: ops/backup/Dockerfile
     restart: unless-stopped
+    logging: *logging
     read_only: true
     tmpfs:
       - /tmp
@@ -169,6 +183,7 @@ services:
     image: ${AVANTA_BACKUP_IMAGE:-avanta-backup:local}
     profiles: [restore]
     restart: "no"
+    logging: *logging
     user: root
     read_only: true
     tmpfs:
@@ -193,6 +208,7 @@ services:
       args:
         APK_REFRESH: ${APK_REFRESH:-}
     restart: unless-stopped
+    logging: *logging
     read_only: true
     tmpfs:
       - /tmp
@@ -212,7 +228,10 @@ services:
     secrets: [app_database_url, site_token]
     volumes:
       - app-data:/data
-    networks: [internal]
+    networks:
+      internal:
+        # Fixed, so nginx recognises the calls of the public site to the API (no shared limit for all its visitors).
+        ipv4_address: ${SITE_APP_IP:-172.30.80.20}
     depends_on:
       db-init:
         condition: service_completed_successfully
@@ -225,6 +244,7 @@ services:
       args:
         APK_REFRESH: ${APK_REFRESH:-}
     restart: unless-stopped
+    logging: *logging
     read_only: true
     tmpfs:
       - /tmp
@@ -235,6 +255,8 @@ services:
       WEB_PORT: "${WEB_PORT:-8080}"
       # Address (or CIDR) of the proxy/tunnel in front whose X-Forwarded-For is trusted.
       TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
+      # Address of the public site (service app) on the internal network.
+      SITE_APP_IP: ${SITE_APP_IP:-172.30.80.20}
     volumes:
       # Photo variants, served read-only under /api-media/.
       - api-media:/srv/api-media:ro,nocopy
@@ -280,3 +302,5 @@ secrets:
     file: ${SECRETS_DIR:-./secrets}/backup_key
   site_token:
     file: ${SECRETS_DIR:-./secrets}/site_token
+  vault_master_key:
+    file: ${SECRETS_DIR:-./secrets}/vault_master_key
