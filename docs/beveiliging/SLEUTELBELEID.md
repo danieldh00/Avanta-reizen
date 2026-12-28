@@ -43,7 +43,8 @@ Code: `backend/app/Support/Vault/` (`Vault`, `VaultKeyring`, `SealedJson`, `Seal
   update kwijt en daarmee alle gegevens.
 - **Bewaren**: de hoofdsleutel staat in de wachtwoordkluis van Avanta en apart van de database-back-up. Een back-up
   zonder sleutel is voor de versleutelde velden waardeloos; een sleutel naast de back-up maakt de versleuteling zinloos.
-- Aanmaken en plaatsen op de server gaat via een servertaak (ops), nooit met losse commando's in de chat.
+- Op de server maakt `deploy/apps01/install.sh` hem eenmalig aan als bestand `secrets/vault_master_key` (lokaal:
+  `ops/init-secrets.sh`) en meldt dan dat hij in de wachtwoordkluis hoort; nooit met losse commando's in de chat.
 
 ## Rotatie
 

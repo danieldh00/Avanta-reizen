@@ -95,6 +95,20 @@ function substitutionEnd(source, start) {
 }
 
 /**
+ * Neemt deze optie van een hulpprogramma het volgende woord als waarde? Ook in een bundel (`sudo -nu root`), maar niet
+ * als de waarde er al aan vast zit (`xargs -n1`).
+ * @param {string} prefix Het hulpprogramma.
+ * @param {string} word De optie.
+ * @returns {boolean} Of het volgende woord bij de optie hoort.
+ */
+function takesNextWord(prefix, word) {
+  const takesValue = (option) => PREFIX_VALUE_OPTIONS.has(option) && !PREFIX_FLAGS[prefix]?.has(option);
+  if (word.startsWith('--') || word.length === 2) return takesValue(word);
+  const letters = [...word.slice(1)].map((letter) => `-${letter}`);
+  return letters.findIndex(takesValue) === letters.length - 1;
+}
+
+/**
  * Haalt toewijzingen (`NAAM=waarde`) en hulpprogramma's als `sudo -u root` of `timeout 60` met hun opties vóór het
  * commando weg en laat van een pad de naam over.
  * @param {string[]} words Woorden van één commando.
@@ -108,7 +122,7 @@ function stripPrefixes(words) {
     const name = word.split('/').pop() ?? '';
     if (COMMAND_PREFIXES.has(name)) prefix = name;
     else if (prefix && word.startsWith('-') && word.length > 1) {
-      if (PREFIX_VALUE_OPTIONS.has(word) && !PREFIX_FLAGS[prefix]?.has(word)) start++;
+      if (takesNextWord(prefix, word)) start++;
     } else if (!/^\w+=/.test(word) && !(prefix === 'timeout' && /^[\d.]+[smhd]?$/.test(word))) {
       return [name, ...words.slice(start + 1)];
     }

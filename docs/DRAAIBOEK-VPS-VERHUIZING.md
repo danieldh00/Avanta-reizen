@@ -1,6 +1,6 @@
 # Draaiboek: back-up terugzetten en verhuizen naar een andere server
 
-Stand: 23-11-2026 (pakket C; §7 uit P2.4). Voor apps01 (testomgeving) en elke volgende server (VPS) met dezelfde Docker-stack uit
+Stand: 28-12-2026 (nieuwe stack erbij; §7 uit P2.4). Voor apps01 (testomgeving) en elke volgende server (VPS) met dezelfde Docker-stack uit
 `deploy/apps01`. Alle commando's als root (`sudo -i`) op de server zelf, tenzij anders vermeld.
 
 ## 1. Wat je nodig hebt
@@ -9,6 +9,18 @@ Stand: 23-11-2026 (pakket C; §7 uit P2.4). Voor apps01 (testomgeving) en elke v
 | Een back-up `avanta-JJJJMMDD-UUMMSS.dump.enc` | Beheer > Back-ups en herstel > Back-ups (downloaden), Google Drive (map *Avanta back-ups*) of `/data/backups` in volume `avanta_app-data` | de hele database (pg_dump), versleuteld |
 | De hoofdsleutel `AVANTA_MASTER_KEY` (64 hex-tekens) | `.env` naast `docker-compose.yml`, en een kopie in de wachtwoordkluis | zonder sleutel zijn de back-ups én de versleutelde aanmeldvelden onleesbaar |
 | Het sleutel-id | Beheer > Back-ups (bijv. `3fa1…`) | controle dat je de juiste hoofdsleutel hebt |
+
+Voor de **nieuwe stack** (nieuw CRM, API en reizigersaccount; eigen database `avanta_api`):
+
+| Onderdeel | Waar | Waarom |
+|---|---|---|
+| Een back-up: `api-JJJJMMDD-UUMMSS.dump.gpg` én `api-JJJJMMDD-UUMMSS-media.tar.gpg` | volume `avanta_api-backups` | database en foto's, versleuteld met `backup_key` |
+| `backup_key` | `/opt/apps/avanta/secrets/backup_key` en de wachtwoordkluis | zonder deze sleutel is de back-up onleesbaar |
+| `app_key` | `/opt/apps/avanta/secrets/app_key` en de wachtwoordkluis | zonder deze sleutel zijn de opgeslagen geheimen (Mollie, SMTP) onleesbaar en kan niemand met tweestapsverificatie inloggen |
+| `vault_master_key` | `/opt/apps/avanta/secrets/vault_master_key` en de wachtwoordkluis | zonder deze sleutel zijn de gevoelige gegevens van deelnemers onleesbaar |
+
+`install.sh` meldt het als het een van deze sleutels nieuw aanmaakt. Zet ze dan meteen in de kluis (`cat` op de server);
+de sleutels staan in geen enkele back-up.
 
 **Geüploade foto's** (fotobibliotheek) zitten wél in de back-up: de grootste variant staat in de database (tabel
 `media_files`). Na het terugzetten zet de app bij het starten de bestanden in `/data/media` vanzelf terug, ook de kleinere
@@ -30,8 +42,8 @@ printf %s avanta-back-up-sleutel-id | openssl dgst -sha256 -mac HMAC -macopt hex
 bash /opt/apps/avanta/repo/deploy/apps01/restore-backup.sh avanta-JJJJMMDD-UUMMSS.dump.enc
 ```
 
-`restore-backup.sh` maakt eerst een veiligheidsback-up van de huidige stand, ontsleutelt en controleert de back-up,
-stopt de app, zet alles in één transactie terug (mislukt het, dan blijft de database zoals hij was), wist de
+`restore-backup.sh` ontsleutelt en controleert de back-up, maakt een veiligheidsback-up van de huidige stand,
+stopt de app, maakt de database leeg en zet alles in één transactie terug (mislukt het, dan blijft de database zoals hij was), wist de
 ontsleutelde dump en start de app weer. Een gedownloade back-up: geef het volledige pad
 (`… restore-backup.sh /root/avanta-JJJJMMDD-UUMMSS.dump.enc`). Vraag om bevestiging overslaan: `HERSTEL_JA=1`.
 Mislukt de veiligheidsback-up, dan stopt het script zonder iets te veranderen. Alleen als er echt niets te bewaren is
@@ -40,6 +52,9 @@ Mislukt de veiligheidsback-up, dan stopt het script zonder iets te veranderen. A
 Een back-up van een **nieuwere** versie van de app kan niet in een oudere versie (migraties lopen alleen vooruit); werk
 eerst de app bij. Een oudere back-up in een nieuwere versie kan wel: de app voert bij het starten de ontbrekende
 migraties uit.
+
+Dit gaat over de database van de bestaande app. De nieuwe stack zet je apart terug, in
+`/opt/apps/avanta/repo/deploy/apps01`: de vier stappen staan in `ops/README.md`, *Media en back-up*, *Terugzetten*.
 
 ## 3. Verhuizen: voorbereiden
 1. **Nieuwe server**: Debian 12 of Ubuntu 24.04, minimaal 2 GB RAM en 20 GB schijf, met Docker en de compose-plugin
@@ -52,7 +67,15 @@ migraties uit.
      cloudflare/cloudflared:latest tunnel --no-autoupdate run --token <token>
    ```
    Voeg nog **geen** public hostname toe; dat is de laatste stap (6).
-3. **Hoofdsleutel** uit de kluis bij de hand (stap 1), en controleer het sleutel-id.
+3. **Hoofdsleutel** uit de kluis bij de hand (stap 1), en controleer het sleutel-id. Zet op de nieuwe server ook de drie
+   sleutels van de nieuwe stack klaar, vóór `install.sh` (dat laat bestaande bestanden staan):
+   ```sh
+   install -d -m 700 /opt/apps/avanta/secrets
+   for sleutel in app_key backup_key vault_master_key; do
+     read -rsp "$sleutel: " waarde && printf %s "$waarde" > "/opt/apps/avanta/secrets/$sleutel"; echo
+   done; unset waarde
+   chmod 644 /opt/apps/avanta/secrets/*
+   ```
 4. Kies een rustig moment: wat na de laatste back-up op de oude server verandert, komt niet mee.
 
 ## 4. Verhuizen: uitvoeren
@@ -69,9 +92,20 @@ migraties uit.
    Pas daarna in `/opt/apps/avanta/repo/deploy/apps01/.env` `SITE_URL` aan als het adres verandert, en start opnieuw:
    `cd /opt/apps/avanta/repo/deploy/apps01 && docker compose up -d`.
 3. **Back-up terugzetten**: `HERSTEL_JA=1 bash /opt/apps/avanta/repo/deploy/apps01/restore-backup.sh /root/avanta-….dump.enc`.
+   **Daarna de nieuwe stack.** Maak op de oude server een verse back-up en haal hem uit het volume (stempel uit de laatste regel):
+   ```sh
+   # oude server, in /opt/apps/avanta/repo/deploy/apps01
+   docker compose stop worker scheduler && docker compose exec -T backup avanta-backup now
+   docker run --rm -v avanta_api-backups:/b:ro -v /root:/uit alpine sh -c 'cp /b/api-<stempel>* /uit/'
+   # nieuwe server (na scp van beide bestanden naar /root), in dezelfde map
+   docker run --rm -v avanta_api-backups:/b -v /root:/in:ro alpine sh -c 'cp /in/api-<stempel>* /b/ && chown "$(stat -c %u:%g /b)" /b/api-<stempel>*'
+   ```
+   Zet hem terug met de vier stappen uit `ops/README.md`, *Terugzetten*.
 4. **Controleren** (via `curl -s http://127.0.0.1:3400/api/health` en straks in de browser): inloggen met je bestaande
    account, Beheer > Systeemoverzicht (versie, laatste migratie), Beheer > Back-ups (**sleutel-id gelijk aan de oude
-   server**), een aanmelding openen in het CRM (versleutelde velden leesbaar), **Nu een back-up maken**.
+   server**), een aanmelding openen in het CRM (versleutelde velden leesbaar), **Nu een back-up maken**. In het nieuwe CRM: inloggen met
+   tweestapsverificatie (`app_key` klopt), een deelnemer met gevoelige gegevens openen (`vault_master_key` klopt), foto's
+   zichtbaar, Beheer > Systeem zonder fouten.
 5. **Afbeeldingen**: geüploade foto's zet de app bij het starten zelf terug uit de database (Beheer > Logboek, bron
    *fotobibliotheek*: *foto('s) hersteld uit de database*); dat geldt ook voor de afbeeldingen uit de import. Meldt het
    logboek *importfoto('s) zonder bruikbaar bestand*, haal ze dan opnieuw op met de import uit stap 2 of kopieer het volume van de oude server:
@@ -92,7 +126,9 @@ migraties uit.
    `install.sh` dan nog eens, het zet het IP van de cloudflared-container opnieuw).
 3. **Oude server**: `cd /opt/apps/avanta/repo/deploy/apps01 && docker compose stop` en
    `systemctl disable --now avanta-update.timer avanta-restore-test.timer avanta-restore-test-now.path`.
-   Laat de volumes nog een week staan; daarna `docker compose down -v`.
+   Laat de volumes nog een week staan. Pas als op de nieuwe server beide databases, de foto's en een eigen back-up van beide
+   stacks gecontroleerd zijn: `docker compose down -v` (dat wist ook `avanta_api`, de foto's en de back-ups van de nieuwe
+   stack).
 
 ## 6. Terug naar de oude server (als er iets misgaat)
 Zolang de oude server niet is opgeruimd: zet de public hostname terug op de oude tunnel en start daar de stack

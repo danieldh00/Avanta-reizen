@@ -41,7 +41,7 @@ test('checkCommand herkent elke schrijfwijze van een push naar main', () => {
 });
 
 test('checkCommand kijkt door hulpprogramma\'s en substituties heen', () => {
-  for (const command of ['timeout 60 pkill -f node', 'timeout -k 5 -s KILL 1.5m pkill -f node', 'sudo -u root pkill -f node', 'sudo -n pkill -f node', 'env -i A=1 pkill -f node',
+  for (const command of ['timeout 60 pkill -f node', 'timeout -k 5 -s KILL 1.5m pkill -f node', 'sudo -u root pkill -f node', 'sudo -n pkill -f node', 'sudo -iu root pkill -f node', 'sudo -nu root pkill -f node', 'sudo -uroot pkill -f node', 'xargs -n1 pkill -f node', 'env -i A=1 pkill -f node',
     'echo node | xargs -n 1 pkill -f', 'xargs -I {} pkill -f {}', 'nice -n 10 /usr/bin/pkill -f node', '/usr/bin/sudo pkill -f x', 'stdbuf -o L pkill -f x',
     'echo "$(pkill -f node)"', 'echo "a `pkill -f node` b"', 'echo "$(echo "$(pkill -f node)")"', 'echo $(pkill -f node)']) {
     assert.match(String(checkCommand(command)), /pkill -f/, command);

@@ -9,8 +9,22 @@
 # Scheme as seen by the visitor: the tunnel/proxy in front terminates TLS and says so in X-Forwarded-Proto.
 # Rate limit per client address (after real_ip) for everything Laravel answers; Laravel adds its own throttle per
 # route group on top. Anonymous /sanctum/csrf-cookie starts a database session, so it must not be unlimited.
-limit_req_zone $binary_remote_addr zone=laravel_rate:10m rate=20r/s;
+# The public site (service app, fixed address) calls the API for all its visitors: an empty key keeps those calls out of
+# this limit, otherwise one scanner would block everybody's booking form. Its visitors have their own limit on location /.
+geo $from_site_app {
+    default 0;
+    ${SITE_APP_IP}/32 1;
+}
+map $from_site_app $laravel_rate_key {
+    1 "";
+    default $binary_remote_addr;
+}
+limit_req_zone $laravel_rate_key zone=laravel_rate:10m rate=20r/s;
+# Per visitor of the existing app; the burst leaves room for a page with many photos.
+limit_req_zone $binary_remote_addr zone=site_rate:10m rate=20r/s;
 limit_req_status 429;
+# A refused request is in the access log (429); not in the error log as well, that one has the full address and path.
+limit_req_log_level notice;
 
 map $http_x_forwarded_proto $forwarded_proto {
     default $scheme;
@@ -98,6 +112,7 @@ server {
 
     # Everything else: the existing Node app.
     location / {
+        limit_req zone=site_rate burst=200 nodelay;
         include /etc/nginx/snippets/legacy.conf;
     }
 }

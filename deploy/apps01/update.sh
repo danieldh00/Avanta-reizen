@@ -96,7 +96,13 @@ refresh="$(setting APK_REFRESH)" # week van de laag met Alpine-updates waarmee n
 
 # ---------- Wat staat er klaar? ----------
 git -C "$REPO_DIR" fetch -q --prune origin
-current="$(git -C "$REPO_DIR" rev-parse HEAD)"
+# De draaiende commit staat in .installed-commit (geschreven na een geslaagde start). De werkkopie zelf telt niet: die
+# staat vanaf de bouwfase al op de nieuwe commit, ook als de uitrol daarna wordt onderbroken.
+INSTALLED_FILE="$BASE_DIR/.installed-commit"
+current="$(head -c 40 "$INSTALLED_FILE" 2>/dev/null || true)"
+if ! [[ "$current" =~ ^[0-9a-f]{40}$ ]] || ! git -C "$REPO_DIR" cat-file -e "$current^{commit}" 2>/dev/null; then
+  current="$(git -C "$REPO_DIR" rev-parse HEAD)"
+fi
 target="$(git -C "$REPO_DIR" rev-parse "origin/$track")"
 version_of() { git -C "$REPO_DIR" show "$1:app/package.json" 2>/dev/null | grep -oE '"version":[[:space:]]*"[0-9.]+"' | head -n1 | grep -oE '[0-9.]+' || true; }
 CUR_VER="$(version_of "$current")"; [[ "$CUR_VER" =~ $VERSION_RE ]] || CUR_VER=""
@@ -136,6 +142,12 @@ make_backup() { # versleutelde back-up met de draaiende versie; mislukt dat, dan
     log "Back-up vóór de update gemaakt."
   else
     log "Waarschuwing: geen back-up vóór de update."
+  fi
+  # Ook de database van de nieuwe stack (in de draaiende container, dus vóór de nieuwe migraties).
+  if (cd "$STACK_DIR" && docker compose exec -T backup avanta-backup now); then
+    log "Back-up van de nieuwe stack vóór de update gemaakt."
+  else
+    log "Waarschuwing: geen back-up van de nieuwe stack vóór de update."
   fi
 }
 # De laag met Alpine-updates van deze week niet meer gebruiken: de waarde van vóór deze run terug in .env en de week
@@ -221,6 +233,8 @@ fi
 if [[ "$install" == 1 ]]; then
   RUN_COMMIT="$target"
   log "Update ${current:0:7} (${CUR_VER:-?}) -> ${target:0:7} (${NEW_VER:-?})"
+  # Vastleggen wat er nu draait vóór de werkkopie verandert (een server van vóór dit bestand heeft het nog niet).
+  echo "$current" > "$INSTALLED_FILE"
   # 1. Code ophalen en image bouwen terwijl de site gewoon draait.
   run_put bezig ophalen "Nieuwe versie ophalen en bouwen."
   if ! run_install "$target" build; then
@@ -243,6 +257,7 @@ if [[ "$install" == 1 ]]; then
   run_put bezig controleren "Controleren of de nieuwe versie goed draait."
   if [[ "$started" == 1 ]] && { [[ -z "$NEW_VER" ]] || health_version_is "$NEW_VER"; }; then
     rm -f "$BASE_DIR/.failed-commit"
+    echo "$target" > "$INSTALLED_FILE"
     status_put status.json "{\"current\":\"$NEW_VER\",\"currentCommit\":\"$target\",\"available\":\"$NEW_VER\",\"availableCommit\":\"$target\",\"checkedAt\":\"$(now)\",\"auto\":$(auto_json)}"
     run_put geslaagd klaar "Versie ${NEW_VER:-${target:0:7}} draait."
     log "Bijgewerkt naar ${target:0:7}."
@@ -253,6 +268,7 @@ if [[ "$install" == 1 ]]; then
   echo "$target" > "$BASE_DIR/.failed-commit"
   # Ging met deze versie ook een nieuwe week in, dan kan die laag de oorzaak zijn: de terugval gebruikt de vorige.
   drop_refresh
+  echo "$current" > "$INSTALLED_FILE"
   if run_install "$current"; then
     run_put mislukt klaar "De nieuwe versie startte niet goed; de vorige versie draait weer."
   else
