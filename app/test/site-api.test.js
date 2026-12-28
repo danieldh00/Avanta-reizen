@@ -159,6 +159,8 @@ test('blokken: foto-id\'s worden foto\'s, ook in herhaalvelden; ontbrekende foto
   assert.equal(single.data.foto.mediaId, 'id-1');
   assert.equal(single.data.bijschrift, 'Mooi');
   assert.deepEqual(gallery.data.fotos.map((item) => item.alt), ['Foto b1', 'Foto b2']);
+  const [paired] = resolveBlocks([{ id: 'b4', type: 'slider', data: { fotos: ['weg', 'id-2'], dias: [{ titel: 'Een' }, { titel: 'Twee' }] }, style: {} }], photos);
+  assert.deepEqual(paired.data.fotos.map((item) => item && item.alt), [null, 'Foto b2'], 'de foto blijft bij zijn dia');
   assert.equal(slider.data.dia[0].foto.alt, 'Foto b2');
   assert.equal(slider.data.dia[1].foto, null);
   assert.equal(blocks[0].data.foto, 'id-1', 'het origineel blijft ongewijzigd');

@@ -206,8 +206,8 @@ describe('BlockEditor', () => {
     expect(wrapper.text()).toContain('Te veel blokken.');
     expect(wrapper.text()).toContain('Vul dit veld in.');
     expect(wrapper.text()).toContain('Dit blok kan alleen op de homepage.');
-    // The repeat error only shows when its block is open.
-    expect(wrapper.text()).not.toContain('Gebruik een geldige link.');
+    // An error in a row of a repeat opens the block too.
+    expect(wrapper.text()).toContain('Gebruik een geldige link.');
   });
 
   it('edits rows of a repeat field up to their count', async () => {

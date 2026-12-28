@@ -89,8 +89,39 @@ final class BlockValidator
      */
     public static function mediaIds(array $blocks): array
     {
-        $ids = [];
-        foreach ($blocks as $block) {
+        return array_values(array_unique(array_merge([], ...array_values(self::mediaByField($blocks)))));
+    }
+
+    /**
+     * Refuses blocks with a photo that is not in `$ready` (deleted, or not processed yet), with the message on the
+     * field that holds it, so the editor opens that block.
+     *
+     * @param  list<array<mixed>>  $blocks
+     * @param  list<string>  $ready
+     */
+    public static function checkPhotos(array $blocks, array $ready): void
+    {
+        $errors = [];
+        foreach (self::mediaByField($blocks) as $path => $ids) {
+            if (array_diff($ids, $ready) !== []) {
+                $errors[$path] = 'Een foto in dit blok bestaat niet meer of is nog niet klaar. Haal hem weg of kies een andere foto.';
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * The library ids per field that holds photos, keyed by `blocks.<n>.<field>`.
+     *
+     * @param  list<array<mixed>>  $blocks
+     * @return array<string, list<string>>
+     */
+    private static function mediaByField(array $blocks): array
+    {
+        $byField = [];
+        foreach ($blocks as $index => $block) {
             $data = is_array($block['data'] ?? null) ? $block['data'] : [];
             $fields = is_string($block['type'] ?? null) ? (BlockCatalog::type($block['type'])['fields'] ?? []) : [];
             foreach ($fields as $field) {
@@ -100,15 +131,11 @@ final class BlockValidator
                     'images' => is_array($value) ? $value : [],
                     default => [],
                 };
-                foreach ($found as $id) {
-                    if (is_string($id)) {
-                        $ids[$id] = true;
-                    }
-                }
+                $byField["blocks.$index.{$field['name']}"] = array_values(array_filter($found, 'is_string'));
             }
         }
 
-        return array_map('strval', array_keys($ids));
+        return $byField;
     }
 
     /**

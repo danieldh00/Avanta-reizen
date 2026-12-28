@@ -27,6 +27,7 @@ import {
   TextInput,
   showToast,
 } from '@/components';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 import { useSubmit } from '@/composables/useSubmit';
 import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import CategoryMerge from './CategoryMerge.vue';
@@ -190,7 +191,12 @@ const error = computed(() => save.error.value ?? remove.fieldError('category') ?
           :error="save.fieldError('icon')"
         />
         <TextArea v-model="form.intro" label="Inleiding" :maxlength="2000" :error="save.fieldError('intro')" />
-        <RichTextEditor v-model="form.body_html" label="Tekst" :error="save.fieldError('body_html')" />
+        <RichTextEditor
+          v-model="form.body_html"
+          label="Tekst"
+          :photos="richTextPhotos"
+          :error="save.fieldError('body_html')"
+        />
         <TextInput
           v-model="form.sort"
           label="Volgorde"

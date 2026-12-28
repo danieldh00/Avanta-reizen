@@ -6,6 +6,7 @@ use App\Domains\Blog\Post;
 use App\Domains\Blog\PostState;
 use App\Domains\Cms\PostTerm;
 use App\Domains\Cms\PostTermKind;
+use App\Support\Html\HtmlSanitizer;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
@@ -152,15 +153,16 @@ final class PublicBlog
     }
 
     /**
-     * The summary of a post: its own, or the start of the imported text without markup (same rules as the old site:
-     * the video link and [shortcodes] left out, 197 bytes, then " ..."), so lists look the same.
+     * The summary of a post: its own, or the start of its text without markup (same rules as the old site: the video
+     * link and [shortcodes] left out, 197 bytes, then " ..."), so lists look the same. The text is the first text
+     * block; `body_html` keeps the imported text for ever, so it only counts while the post shows it.
      */
     private function summary(Post $post): string
     {
         if ($post->excerpt !== '') {
             return $post->excerpt;
         }
-        $html = (string) preg_replace('~<a [^>]*>Bekijk de video</a>~u', '', mb_substr($post->body_html, 0, 6000));
+        $html = (string) preg_replace('~<a [^>]*>Bekijk de video</a>~u', '', mb_substr($this->firstText($post), 0, 6000));
         $text = html_entity_decode(strip_tags((string) preg_replace('~<[^>]*(>|$)~u', ' ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace('/\[[^\]]{0,40}\]/u', '', mb_substr(trim((string) preg_replace('/\s+/u', ' ', $text)), 0, 800))));
         if ($text === '') {
@@ -168,5 +170,20 @@ final class PublicBlog
         }
 
         return mb_strcut($text, 0, self::SUMMARY_BYTES).' ...';
+    }
+
+    /**
+     * The HTML of the first block with text as the site shows it, or the introduction when there is none.
+     */
+    private function firstText(Post $post): string
+    {
+        foreach (PostState::published($post)['blocks'] as $block) {
+            $html = is_array($block['data'] ?? null) ? ($block['data']['html'] ?? null) : null;
+            if (is_string($html) && HtmlSanitizer::hasText($html)) {
+                return $html;
+            }
+        }
+
+        return e($post->intro);
     }
 }

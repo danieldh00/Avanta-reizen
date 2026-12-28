@@ -115,6 +115,13 @@ const field = (wrapper: ReturnType<typeof mount>, label: string) => {
   return found;
 };
 
+const answer = async (wrapper: ReturnType<typeof mount>, text: string) => {
+  const found = wrapper.findAll('dialog[open] button').find((candidate) => candidate.text().trim() === text);
+  if (!found) throw new Error(`no answer ${text}`);
+  await found.trigger('click');
+  await flushPromises();
+};
+
 describe('PagesView', () => {
   beforeEach(() => {
     listPages.mockResolvedValue([
@@ -218,13 +225,41 @@ describe('PagesView', () => {
     setPageOnline.mockResolvedValueOnce(detail({ published: false }));
     const { wrapper } = await mountAt(`/app/paginas/${ABOUT}`);
     await button(wrapper, 'Concept weggooien').trigger('click');
-    await flushPromises();
+    expect(discardPageDraft).not.toHaveBeenCalled();
+    await answer(wrapper, 'Concept weggooien');
     expect(discardPageDraft).toHaveBeenCalledWith(ABOUT, 2);
 
     await button(wrapper, 'Offline halen').trigger('click');
     await flushPromises();
     expect(setPageOnline).toHaveBeenCalledWith(ABOUT, false);
     expect(button(wrapper, 'Online zetten').exists()).toBe(true);
+  });
+
+  it('keeps typed text after a new address and asks before a version replaces it', async () => {
+    movePage.mockResolvedValueOnce(detail({ path: '/over-avanta/', slug: 'over-avanta' }));
+    setPageOnline.mockResolvedValueOnce(detail({ published: false }));
+    restorePageRevision.mockResolvedValueOnce(detail({ has_draft: true, draft_version: 3 }));
+    const { wrapper } = await mountAt(`/app/paginas/${ABOUT}`);
+    await field(wrapper, 'Titel').find('input').setValue('Wie zijn wij');
+    await button(wrapper, 'Adres').trigger('click');
+    await button(wrapper, 'Adres wijzigen').trigger('click');
+    await flushPromises();
+    await button(wrapper, 'Offline halen').trigger('click');
+    await flushPromises();
+    await button(wrapper, 'Inhoud').trigger('click');
+    expect(field(wrapper, 'Titel').find('input').element.value).toBe('Wie zijn wij');
+
+    const versions = wrapper.findAll('[role="tab"]').find((tab) => tab.text().startsWith('Versies'));
+    await versions?.trigger('click');
+    await button(wrapper, 'Versie 1 terugzetten').trigger('click');
+    expect(wrapper.find('dialog[open]').text()).toContain('Dat concept wordt niet bewaard.');
+    await answer(wrapper, 'Annuleren');
+    expect(restorePageRevision).not.toHaveBeenCalled();
+    await button(wrapper, 'Versie 1 terugzetten').trigger('click');
+    await answer(wrapper, 'Versie terugzetten');
+    expect(restorePageRevision).toHaveBeenCalledWith(ABOUT, 'r1', 2);
+    await button(wrapper, 'Inhoud').trigger('click');
+    expect(field(wrapper, 'Titel').find('input').element.value).toBe('Over ons');
   });
 
   it('moves the page to a new address and restores a version', async () => {

@@ -10,6 +10,7 @@ import {
   TextInput,
   type SelectOption,
 } from '@/components';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 import type { TripForm } from './tripForm';
 
 // The fields of an existing trip in four groups: the trip, the departure, the price and the gallery texts.
@@ -36,7 +37,12 @@ defineProps<{
     />
     <TextInput v-model="form.tagline" label="Ondertitel" :maxlength="300" :error="fieldError('tagline')" />
     <TextArea v-model="form.summary" label="Samenvatting" :maxlength="1000" :error="fieldError('summary')" />
-    <RichTextEditor v-model="form.body_html" label="Reistekst" :error="fieldError('body_html')" />
+    <RichTextEditor
+      v-model="form.body_html"
+      label="Reistekst"
+      :photos="richTextPhotos"
+      :error="fieldError('body_html')"
+    />
     <MultiSelect
       v-model="form.category_ids"
       label="Reistypes en landen"

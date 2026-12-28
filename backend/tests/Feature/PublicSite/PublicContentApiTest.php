@@ -136,6 +136,21 @@ class PublicContentApiTest extends TestCase
         $this->assertSame('Eén zin. ...', $summaries['kort'] ?? null);
     }
 
+    public function test_a_rewritten_post_without_excerpt_shows_its_own_text_and_not_the_imported_one(): void
+    {
+        $post = Post::query()->create(['slug' => 'herschreven', 'title' => 'Herschreven']);
+        $post->forceFill(['body_html' => '<p>Oude importtekst</p>', 'managed_in_crm' => true, 'published' => true, 'published_at' => now()->subDay()]);
+        $post->blocks = [['id' => 'b0123456789ab', 'type' => 'kop', 'data' => ['titel' => 'K']],
+            ['id' => 'b0123456789ac', 'type' => 'tekst', 'data' => ['html' => '<p>Nieuwe tekst</p>']]];
+        $post->save();
+        $empty = Post::query()->create(['slug' => 'leeg', 'title' => 'Leeg']);
+        $empty->forceFill(['body_html' => '<p>Oude importtekst</p>', 'intro' => 'Vis & friet', 'managed_in_crm' => true, 'published' => true, 'published_at' => now()->subDay()])->save();
+
+        $summaries = array_column((array) $this->getJson(self::URL.'/blog')->assertOk()->json('items'), 'summary', 'slug');
+        $this->assertSame('Nieuwe tekst ...', $summaries['herschreven'] ?? null);
+        $this->assertSame('Vis & friet ...', $summaries['leeg'] ?? null);
+    }
+
     public function test_scheduled_post_becomes_visible_when_its_time_has_come(): void
     {
         $this->makePost('later', true, '2027-07-15 08:00:00');

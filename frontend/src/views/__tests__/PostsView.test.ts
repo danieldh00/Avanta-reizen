@@ -113,6 +113,13 @@ const field = (wrapper: ReturnType<typeof mount>, label: string) => {
   return found;
 };
 
+const answer = async (wrapper: ReturnType<typeof mount>, text: string) => {
+  const found = wrapper.findAll('dialog[open] button').find((candidate) => candidate.text().trim() === text);
+  if (!found) throw new Error(`no answer ${text}`);
+  await found.trigger('click');
+  await flushPromises();
+};
+
 describe('PostsView', () => {
   beforeEach(() => {
     listPosts.mockResolvedValue({
@@ -210,6 +217,36 @@ describe('PostsView', () => {
     expect(showToast).toHaveBeenCalledWith('Kenmerken opgeslagen.');
   });
 
+  it('keeps typed text that is not saved when something outside the form is saved', async () => {
+    const newer = { has_draft: true, draft_version: 9 };
+    changePostSlug.mockResolvedValueOnce(detail({ slug: 'noorwegen-2026' }));
+    setPostDetails.mockResolvedValueOnce(detail({ slug: 'noorwegen-2026', term_ids: [] }));
+    setPostOnline.mockResolvedValueOnce(detail({ slug: 'noorwegen-2026', published: false, ...newer }));
+    savePostDraft.mockRejectedValueOnce(new ApiError(409, 'Iemand anders heeft dit gewijzigd.'));
+    const { wrapper } = await mountAt(`/app/blog/${NORWAY}`);
+    await field(wrapper, 'Titel').find('input').setValue('Een half uur typen');
+
+    await button(wrapper, 'Kenmerken').trigger('click');
+    await button(wrapper, 'Kenmerken opslaan').trigger('click');
+    await flushPromises();
+    await button(wrapper, 'Adres').trigger('click');
+    await field(wrapper, 'Adres').find('input').setValue('noorwegen-2026');
+    await button(wrapper, 'Adres wijzigen').trigger('click');
+    await flushPromises();
+    await button(wrapper, 'Offline halen').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('/noorwegen-2026/');
+    expect(button(wrapper, 'Online zetten').exists()).toBe(true);
+
+    await button(wrapper, 'Inhoud').trigger('click');
+    expect(field(wrapper, 'Titel').find('input').element.value).toBe('Een half uur typen');
+    // Someone else saved meanwhile (version 9): the own version goes along, so the server reports the conflict.
+    await wrapper.find('#post-form').trigger('submit');
+    await flushPromises();
+    expect(savePostDraft).toHaveBeenCalledWith(NORWAY, 2, expect.objectContaining({ title: 'Een half uur typen' }));
+    expect(wrapper.text()).toContain('Iemand anders heeft dit gewijzigd.');
+  });
+
   it('changes the address, goes offline, throws a concept away and deletes', async () => {
     getPost.mockResolvedValueOnce(detail({ has_draft: true }));
     changePostSlug.mockResolvedValueOnce(detail({ slug: 'noorwegen-2026', has_draft: true }));
@@ -226,7 +263,8 @@ describe('PostsView', () => {
     expect(wrapper.text()).toContain('/noorwegen-2026/');
 
     await button(wrapper, 'Concept weggooien').trigger('click');
-    await flushPromises();
+    expect(discardPostDraft).not.toHaveBeenCalled();
+    await answer(wrapper, 'Concept weggooien');
     expect(discardPostDraft).toHaveBeenCalledWith(NORWAY, 2);
     await button(wrapper, 'Offline halen').trigger('click');
     await flushPromises();

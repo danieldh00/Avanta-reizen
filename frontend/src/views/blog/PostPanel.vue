@@ -14,7 +14,6 @@ import {
 import {
   ActionBar,
   AppButton,
-  ConfirmDialog,
   ErrorState,
   LoadingState,
   NoticeMessage,
@@ -26,6 +25,8 @@ import {
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import DraftDialog from '../pages/DraftDialog.vue';
+import { keepDraftVersion, type DraftQuestion } from '../pages/draftQuestion';
 import PageVersions from '../pages/PageVersions.vue';
 import PostAddress from './PostAddress.vue';
 import PostContent from './PostContent.vue';
@@ -46,7 +47,7 @@ const form = ref<PostForm | null>(null);
 const loadError = ref<unknown>(null);
 const tab = ref('inhoud');
 const note = ref('');
-const confirmDelete = ref(false);
+const question = ref<DraftQuestion | null>(null);
 const newForm = ref<InstanceType<typeof PostNew> | null>(null);
 
 const tabs = computed(() => [
@@ -63,6 +64,18 @@ const release = useUnsavedChanges(() => changed.value);
 function show(loaded: PostDetail): void {
   post.value = loaded;
   form.value = postForm(loaded);
+}
+
+/** After an action outside the form: shows the new facts and leaves typed text that is not saved yet alone. */
+function refresh(loaded: PostDetail): void {
+  if (post.value !== null && changed.value) post.value = keepDraftVersion(loaded, post.value);
+  else show(loaded);
+}
+
+/** An answer of the address or categories form: that form saved it itself. */
+function changedElsewhere(loaded: PostDetail): void {
+  refresh(loaded);
+  emit('saved', loaded.id);
 }
 
 async function load(): Promise<void> {
@@ -87,11 +100,11 @@ async function saveIfChanged(current: PostDetail): Promise<PostDetail> {
 }
 
 /** Runs an action on the loaded post, shows the answer and tells the list. */
-function action(run: (current: PostDetail) => Promise<PostDetail>, message: string) {
+function action(run: (current: PostDetail) => Promise<PostDetail>, message: string, after = show) {
   return useSubmit(async () => {
     const current = post.value;
     if (current === null) return;
-    show(await run(current));
+    after(await run(current));
     showToast(message);
     emit('saved', current.id);
   });
@@ -105,7 +118,7 @@ const publish = action(async (current) => {
   return published;
 }, 'Bericht gepubliceerd.');
 const discard = action((current) => discardPostDraft(current.id, current.draft_version), 'Concept weggegooid.');
-const online = action((current) => setPostOnline(current.id, !current.published), 'Status gewijzigd.');
+const online = action((current) => setPostOnline(current.id, !current.published), 'Status gewijzigd.', refresh);
 const restoreId = ref('');
 const restore = action(
   (current) => restorePostRevision(current.id, restoreId.value, current.draft_version),
@@ -113,17 +126,22 @@ const restore = action(
 );
 function restoreVersion(revisionId: string): void {
   restoreId.value = revisionId;
-  void restore.submit();
+  if (post.value?.has_draft === true || changed.value) question.value = 'restore';
+  else void restore.submit();
 }
 
 const remove = useSubmit(async () => {
-  confirmDelete.value = false;
   if (id === null) return;
   await deletePost(id);
   showToast('Bericht verwijderd.');
   release();
   emit('removed');
 });
+
+function confirmed(answer: DraftQuestion): void {
+  question.value = null;
+  void { delete: remove, discard, restore }[answer].submit();
+}
 
 const steps = [save, publish, discard, online, restore, remove];
 const error = computed(() => steps.map((step) => step.error.value).find((message) => message !== null) ?? null);
@@ -161,7 +179,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
                     : 'Het bericht staat niet op de site.'
           }}
         </p>
-        <AppButton v-if="post.has_draft && !changed" variant="outline" :disabled="busy" @click="discard.submit">
+        <AppButton v-if="post.has_draft && !changed" variant="outline" :disabled="busy" @click="question = 'discard'">
           Concept weggooien
         </AppButton>
         <AppButton
@@ -190,8 +208,8 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
           />
         </template>
       </form>
-      <PostDetails v-if="tab === 'kenmerken'" :post="post" @changed="(show($event), emit('saved', post.id))" />
-      <PostAddress v-if="tab === 'adres'" :post="post" @changed="(show($event), emit('saved', post.id))" />
+      <PostDetails v-if="tab === 'kenmerken'" :post="post" @changed="changedElsewhere" />
+      <PostAddress v-if="tab === 'adres'" :post="post" @changed="changedElsewhere" />
       <template v-if="tab === 'versies'">
         <TextInput v-model="note" label="Notitie bij de volgende publicatie" :maxlength="200" />
         <PageVersions :revisions="post.revisions" :busy="busy" @restore="restoreVersion" />
@@ -200,7 +218,7 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
     <template #actions>
       <ActionBar>
         <template v-if="post" #start>
-          <AppButton variant="danger" icon="trash" :busy="remove.busy.value" @click="confirmDelete = true">
+          <AppButton variant="danger" icon="trash" :busy="remove.busy.value" @click="question = 'delete'">
             Verwijderen
           </AppButton>
         </template>
@@ -220,17 +238,16 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
       </ActionBar>
     </template>
   </SidePanel>
-  <ConfirmDialog
-    :open="confirmDelete"
-    title="Bericht verwijderen?"
-    confirm-label="Verwijderen"
-    danger
-    @confirm="remove.submit"
-    @cancel="confirmDelete = false"
+  <DraftDialog
+    :question="question"
+    noun="Bericht"
+    :has-versions="(post?.revisions.length ?? 0) > 0"
+    @confirm="confirmed"
+    @cancel="question = null"
   >
     {{ title }} wordt definitief verwijderd, met alle versies. Bezoekers van het adres komen daarna op het blogoverzicht
     uit.
-  </ConfirmDialog>
+  </DraftDialog>
 </template>
 
 <style scoped>

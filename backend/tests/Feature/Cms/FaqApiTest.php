@@ -3,8 +3,11 @@
 namespace Tests\Feature\Cms;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Blog\Post;
 use App\Domains\Cms\Faq;
 use App\Domains\Cms\FaqCategory;
+use App\Domains\Pages\Page;
+use App\Domains\Pages\PageRevision;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\ApiContract;
@@ -184,6 +187,35 @@ class FaqApiTest extends TestCase
             ->assertOk()->assertJsonPath('name', 'Op reis')->assertJsonPath('sort_order', 5);
         $this->assertSame(1, AuditEntry::query()->where('action', 'faq_category.created')->count());
         $this->assertSame(1, AuditEntry::query()->where('action', 'faq_category.updated')->count());
+    }
+
+    public function test_renaming_a_category_reaches_the_blocks_of_pages_posts_and_versions(): void
+    {
+        $category = $this->category('Voor de reis');
+        $block = fn (string $name): array => ['id' => 'b0123456789ab', 'type' => 'faq', 'data' => ['titel' => 'T', 'categorie' => $name], 'style' => []];
+        $page = Page::query()->create(['path' => '/vragen/', 'title' => 'Vragen']);
+        $page->blocks = [$block('voor de reis'), $block('Algemeen')];
+        $page->draft = ['title' => 'Vragen', 'blocks' => [$block('Voor de reis')]];
+        $page->save();
+        $post = Post::query()->create(['slug' => 'tips', 'title' => 'Tips']);
+        $post->draft = ['title' => 'Tips', 'blocks' => [$block('Voor de reis')]];
+        $post->save();
+        $other = Page::query()->create(['path' => '/anders/', 'title' => 'Anders']);
+        $other->blocks = [$block('Algemeen')];
+        $other->save();
+        PageRevision::query()->create(['page_id' => $page->id, 'version' => 1, 'title' => 'Vragen', 'published_at' => now(), 'blocks' => [$block('Voor de reis')]]);
+
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->patchJson('/api/faq/categorieen/'.$category->id, ['name' => 'Voorbereiding'])
+            ->assertOk()->assertJsonPath('name', 'Voorbereiding');
+
+        $names = fn (mixed $blocks): array => array_column(array_column(is_array($blocks) ? $blocks : [], 'data'), 'categorie');
+        $page->refresh();
+        $this->assertSame(['Voorbereiding', 'Algemeen'], $names($page->blocks));
+        $this->assertSame(['Voorbereiding'], $names($page->draft['blocks'] ?? null));
+        $this->assertSame(1, $page->draft_version);
+        $this->assertSame(['Voorbereiding'], $names($post->refresh()->draft['blocks'] ?? null));
+        $this->assertSame(['Voorbereiding'], $names(PageRevision::query()->firstOrFail()->blocks));
+        $this->assertSame(0, $other->refresh()->draft_version);
     }
 
     public function test_a_category_with_questions_is_not_deleted(): void

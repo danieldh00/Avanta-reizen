@@ -4,6 +4,7 @@ import type { BlockCatalogResponse } from '@/api/blocks';
 import type { PostDetail } from '@/api/posts';
 import { BlockEditor, DateInput, PhotoField, TextArea, TextInput, type PhotoTile } from '@/components';
 import { loadLibraryTiles, photoTile } from '@/composables/photoLibrary';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 import type { PostForm } from './postForm';
 
 // The content of a blog post in the form: title, date, introduction, summary for the overview, featured photo and the
@@ -23,7 +24,8 @@ const photo = computed(() => {
   const id = form.value.image_media_id;
   return id === null
     ? null
-    : (picked.value[id] ?? tiles.value[id] ?? { id, title: 'Foto', alt: '', thumbnailUrl: null });
+    : (picked.value[id] ??
+        tiles.value[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null });
 });
 
 async function loadPhotos(search: string): Promise<PhotoTile[]> {
@@ -66,6 +68,7 @@ async function loadPhotos(search: string): Promise<PhotoTile[]> {
       :catalog="catalog"
       :photos="tiles"
       :load="loadLibraryTiles"
+      :text-photos="richTextPhotos"
       :field-error="fieldError"
     />
   </div>

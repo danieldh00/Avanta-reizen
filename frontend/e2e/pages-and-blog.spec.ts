@@ -31,6 +31,22 @@ test('an editor publishes a page and a blog post with blocks and deletes them', 
   await page.getByLabel('Soort blok').selectOption({ label: 'Kop met subtitel' });
   await page.getByRole('button', { name: 'Blok toevoegen' }).click();
   await page.getByRole('textbox', { name: 'Titel', exact: true }).last().fill('Welkom op de proefpagina');
+
+  // Formatted text: a table and a link without https://, and the spaces of the editor work under the CSP.
+  await page.getByLabel('Soort blok').selectOption({ label: 'Tekst' });
+  await page.getByRole('button', { name: 'Blok toevoegen' }).click();
+  const text = page.getByRole('textbox', { name: 'Tekst', exact: true });
+  await expect(text).toHaveCSS('white-space-collapse', 'break-spaces');
+  await text.pressSequentially('Meer op de site');
+  await text.press('ControlOrMeta+Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByLabel('Adres van de link').fill('www.example.com');
+  await page.getByRole('button', { name: 'Toepassen' }).click();
+  await expect(text.getByRole('link')).toHaveAttribute('href', 'https://www.example.com');
+  await text.press('ControlOrMeta+End');
+  await text.press('Enter');
+  await page.getByRole('button', { name: 'Tabel', exact: true }).click();
+  await expect(text.getByRole('columnheader')).toHaveCount(3);
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
   await page.getByRole('button', { name: 'Publiceren' }).click();

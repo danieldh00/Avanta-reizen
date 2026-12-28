@@ -2,18 +2,24 @@
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import FormField from './FormField.vue';
-import { applyLinkAddress, richTextExtensions, richTextTools } from './rich-text-tools';
+import PhotoPicker from './PhotoPicker.vue';
+import { cleanPastedHtml, editorHtml } from './rich-text-html';
+import { richTextExtensions } from './rich-text-nodes';
+import { applyLinkAddress, LINK_ERROR, linkAddress, richTextTools } from './rich-text-tools';
+import type { RichTextPhotos } from './types';
 
 // Formatted text with a small toolbar (TipTap, Daniël's choice 5 in the plan): headings, bold, italic, underline,
-// lists, quote and links. The model is HTML; an empty editor gives ''. The server always cleans the HTML again
-// (HtmlSanitizer), so this component only limits what can be made; it is no security boundary.
+// lists, quote, links, a line, tables and, when the screen passes `photos`, photos from the library. The model is
+// HTML; an empty editor gives ''. The server always cleans the HTML again (HtmlSanitizer), so this component only
+// limits what can be made; it is no security boundary.
 const model = defineModel<string>({ default: '' });
 
-const { label } = defineProps<{
+const { label, photos } = defineProps<{
   label: string;
   help?: string | undefined;
   error?: string | undefined;
   required?: boolean;
+  photos?: RichTextPhotos | undefined;
 }>();
 
 // The editor itself is not reactive; this counter changes on every transaction so the toolbar state follows.
@@ -22,41 +28,71 @@ const revision = ref(0);
 const editor = useEditor({
   content: model.value,
   extensions: richTextExtensions,
+  // The CSP refuses the <style> TipTap would add; the same rules are in rich-text.css.
+  injectCSS: false,
   editorProps: {
     attributes: { class: 'rich-text__content', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label },
+    transformPastedHTML: (html) => cleanPastedHtml(html, window.location.origin),
   },
   onTransaction: () => {
     revision.value += 1;
   },
   onUpdate: ({ editor: current }) => {
-    model.value = current.isEmpty ? '' : current.getHTML();
+    model.value = editorHtml(current);
   },
 });
 
 watch(model, (html) => {
   const current = editor.value;
-  if (!current) return;
-  const shown = current.isEmpty ? '' : current.getHTML();
-  if (html !== shown) current.commands.setContent(html, { emitUpdate: false });
+  if (current && html !== editorHtml(current)) current.commands.setContent(html, { emitUpdate: false });
 });
 
 onBeforeUnmount(() => editor.value?.destroy());
 
-const tools = computed(() => (editor.value ? richTextTools(editor.value) : []));
-const pressed = (active: () => boolean) => revision.value >= 0 && active();
+const allTools = computed(() => (editor.value ? richTextTools(editor.value) : []));
+const tools = computed(() => allTools.value.filter((tool) => revision.value >= 0 && (tool.shown?.() ?? true)));
+const pressed = (active: (() => boolean) | undefined) => (revision.value >= 0 && active ? active() : undefined);
 const linkActive = () => editor.value?.isActive('link') ?? false;
 
 const linkOpen = ref(false);
-const linkAddress = ref('');
+const linkText = ref('');
+const linkError = ref(false);
 
 function openLink(): void {
-  linkAddress.value = String(editor.value?.getAttributes('link').href ?? '');
+  linkText.value = String(editor.value?.getAttributes('link').href ?? '');
+  linkError.value = false;
   linkOpen.value = true;
 }
 
 function applyLink(): void {
-  if (editor.value) applyLinkAddress(editor.value, linkAddress.value);
+  const address = linkAddress(linkText.value);
+  linkError.value = address === null;
+  if (address === null) return;
+  if (editor.value) applyLinkAddress(editor.value, address);
   linkOpen.value = false;
+}
+
+// The picker is only made after the first use: most texts get no photo.
+const pickerUsed = ref(false);
+const picking = ref(false);
+const photoError = ref(false);
+
+function pickPhoto(): void {
+  pickerUsed.value = true;
+  picking.value = true;
+}
+
+/** Puts the chosen photo at the cursor. */
+async function insertPhoto([id]: string[]): Promise<void> {
+  picking.value = false;
+  photoError.value = false;
+  if (id === undefined || photos === undefined) return;
+  try {
+    const { src, alt } = await photos.source(id);
+    editor.value?.chain().focus().setImage({ src, alt }).run();
+  } catch {
+    photoError.value = true;
+  }
 }
 </script>
 
@@ -79,78 +115,39 @@ function applyLink(): void {
           <button type="button" class="rich-text__tool" :aria-pressed="pressed(linkActive)" @click="openLink">
             Link
           </button>
+          <button v-if="photos" type="button" class="rich-text__tool" @click="pickPhoto">Foto</button>
         </div>
         <div v-if="linkOpen" class="rich-text__link">
           <label class="visually-hidden" :for="`${field.id}-link`">Adres van de link</label>
           <input
             :id="`${field.id}-link`"
-            v-model="linkAddress"
+            v-model="linkText"
             class="av-input"
             type="text"
             placeholder="https://… of /pagina/ (leeg = link weghalen)"
+            :aria-invalid="linkError || undefined"
+            :aria-describedby="linkError ? `${field.id}-link-error` : undefined"
             @keydown.enter.prevent="applyLink"
           />
           <button type="button" class="rich-text__tool" @click="applyLink">Toepassen</button>
           <button type="button" class="rich-text__tool" @click="linkOpen = false">Annuleren</button>
+          <p v-if="linkError" :id="`${field.id}-link-error`" class="rich-text__error" role="alert">{{ LINK_ERROR }}</p>
         </div>
+        <p v-if="photoError" class="rich-text__error" role="alert">
+          De foto kon niet worden geladen. Probeer het opnieuw.
+        </p>
         <EditorContent v-if="editor" :id="field.id" :editor="editor" :aria-describedby="field.describedBy" />
       </div>
     </template>
   </FormField>
+  <PhotoPicker
+    v-if="photos && pickerUsed"
+    :open="picking"
+    title="Foto in de tekst"
+    :load="photos.load"
+    @choose="insertPhoto"
+    @cancel="picking = false"
+  />
 </template>
 
-<style scoped>
-.rich-text {
-  border: 1px solid var(--av-line-strong);
-  border-radius: var(--av-radius);
-  background: var(--av-surface);
-}
-.rich-text--invalid {
-  border-color: var(--av-danger);
-}
-.rich-text__toolbar,
-.rich-text__link {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.35rem;
-  border-bottom: 1px solid var(--av-line);
-  background: var(--av-surface-alt);
-}
-.rich-text__link .av-input {
-  flex: 1 1 14rem;
-}
-.rich-text__tool {
-  min-height: 32px;
-  padding: 0 0.6rem;
-  border: 1px solid transparent;
-  border-radius: var(--av-radius);
-  background: none;
-  color: var(--av-ink);
-  font: 600 13px/1 var(--av-font);
-  cursor: pointer;
-}
-.rich-text__tool:hover,
-.rich-text__tool[aria-pressed='true'] {
-  border-color: var(--av-line-strong);
-  background: var(--av-surface);
-}
-.rich-text__tool--bold {
-  font-weight: 800;
-}
-.rich-text__tool--italic {
-  font-style: italic;
-}
-.rich-text__tool--underline {
-  text-decoration: underline;
-}
-.rich-text :deep(.rich-text__content) {
-  min-height: 8rem;
-  padding: 0.6rem 0.75rem;
-  line-height: 1.55;
-  color: var(--av-ink);
-}
-.rich-text :deep(.rich-text__content p) {
-  margin: 0 0 0.6rem;
-}
-</style>
+<style scoped src="./rich-text.css"></style>

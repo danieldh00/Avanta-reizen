@@ -5,6 +5,7 @@ namespace App\Domains\Pages;
 use App\Domains\Identity\UserDirectory;
 use App\Domains\Media\MediaCatalog;
 use App\Domains\Pages\Blocks\BlockValidator;
+use App\Domains\Pages\Blocks\StoredBlocks;
 
 /**
  * The JSON shape of a page for the CRM: the editable state, whether a concept is open, the versions and small tiles of
@@ -53,7 +54,7 @@ final class PagePresenter
             'parent_path' => PagePath::parentOf($page->path),
             'can_go_online' => $page->hasPublication(),
             'draft_version' => $page->draft_version,
-            'state' => $state,
+            'state' => ['blocks' => StoredBlocks::present($state['blocks'])] + $state,
             'photos' => (object) $this->media->tiles(array_values(array_unique($photoIds))),
             'revisions' => $revisions->map(fn (PageRevision $revision): array => [
                 'id' => $revision->id,
