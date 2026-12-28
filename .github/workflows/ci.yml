@@ -156,8 +156,10 @@ jobs:
           DB_USERNAME: postgres
           DB_PASSWORD: postgres
         run: php artisan test --coverage --min=80
-      - name: Kwetsbaarheden in afhankelijkheden
-        run: composer audit --no-dev --locked
+      # Deze job is verplicht: alleen ernst hoog en kritiek houdt een PR tegen (gelijk aan npm --audit-level=high).
+      # Adviezen met een lagere ernst blijven zichtbaar in security.yml (job dependencies), die op alles faalt.
+      - name: Kwetsbaarheden in afhankelijkheden (hoog en kritiek)
+        run: composer audit --no-dev --locked --ignore-severity=low --ignore-severity=medium
 
   # Nieuwe stack, frontend: typecontrole (vue-tsc) en productiebuild.
   frontend:

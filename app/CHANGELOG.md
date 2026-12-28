@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.7 — 2026-12-28 — PHP-pakket bijgewerkt
+
+`nesbot/carbon` in `backend/composer.lock` van 3.15.2 naar 3.17.0 (twee adviezen, ernst middel en laag). De verplichte
+CI-job `backend` faalt voortaan alleen op adviezen met ernst hoog of kritiek; `security.yml` blijft op elke ernst falen.
+
 ## 1.7.6 — 2026-12-25 — Doorlichting van de nieuwe schermen
 
 - Sluit je een scherm met wijzigingen die nog niet zijn opgeslagen, dan vraagt het nieuwe CRM eerst of je dat zeker weet.
