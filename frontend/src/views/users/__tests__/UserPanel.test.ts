@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ApiValidationError } from '@/api/errors';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
+import { activeToasts } from '@/components/toast';
 import UserPanel from '../UserPanel.vue';
 
 const api = vi.hoisted(() => ({
@@ -69,6 +70,22 @@ describe('UserPanel', () => {
     await flushPromises();
     expect(api.changeUserEmail).toHaveBeenLastCalledWith(KIM.id, 'nieuw@example.com');
     expect(wrapper.emitted('saved')?.[0]).toEqual([{ ...KIM, email: 'nieuw@example.com', invite_pending: false }]);
+  });
+
+  it('does not promise an invitation for a blocked user', async () => {
+    api.changeUserEmail.mockResolvedValueOnce({ email: 'nieuw@example.com', invite_pending: true });
+    const user = { ...KIM, invite_pending: true, blocked: true };
+    const wrapper = mount(UserPanel, { props: { user }, attachTo: document.body });
+
+    await button(wrapper, 'E-mailadres wijzigen').trigger('click');
+    expect(wrapper.text()).toContain('gaat er geen nieuwe weg');
+    await wrapper.get('input[type="email"]').setValue('nieuw@example.com');
+    await button(wrapper, 'E-mailadres opslaan').trigger('click');
+    await flushPromises();
+
+    expect(activeToasts.value.map((toast) => toast.message)).not.toContain(
+      'Uitnodiging verstuurd naar nieuw@example.com',
+    );
   });
 
   it('saves name and role of an existing user', async () => {

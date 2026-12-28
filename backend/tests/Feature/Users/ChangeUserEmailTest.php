@@ -80,6 +80,18 @@ class ChangeUserEmailTest extends TestCase
         Notification::assertSentOnDemandTimes(EmailChangedNotification::class, 0);
     }
 
+    public function test_a_blocked_user_with_an_open_invitation_gets_no_mail(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'typfout@example.com', 'email_verified_at' => null, 'blocked_at' => now()]);
+        DB::table('invite_tokens')->insert(['email' => 'typfout@example.com', 'token' => 'x', 'created_at' => now()]);
+
+        $this->change($this->admin(), $user->id, 'goed@example.com')->assertOk();
+
+        $this->assertSame(0, DB::table('invite_tokens')->count());
+        Notification::assertNothingSent();
+    }
+
     public function test_wrong_addresses_are_refused(): void
     {
         $admin = $this->admin();

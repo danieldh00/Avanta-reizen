@@ -18,7 +18,9 @@ function start(): void {
 
 const save = useSubmit(async () => {
   const changed = await changeUserEmail(user.id, email.value);
-  showToast(changed.invite_pending ? `Uitnodiging verstuurd naar ${changed.email}` : 'E-mailadres gewijzigd');
+  showToast(
+    changed.invite_pending && !user.blocked ? `Uitnodiging verstuurd naar ${changed.email}` : 'E-mailadres gewijzigd',
+  );
   editing.value = false;
   emit('saved', { ...user, ...changed });
 });
@@ -31,7 +33,11 @@ const save = useSubmit(async () => {
         save.error.value
       }}</NoticeMessage>
       <EmailInput v-model="email" label="Nieuw e-mailadres" required :error="save.fieldError('email')" />
-      <p v-if="user.invite_pending">De gebruiker krijgt op het nieuwe adres een nieuwe uitnodiging.</p>
+      <p v-if="user.invite_pending && user.blocked">
+        De oude uitnodiging vervalt. Zolang de gebruiker geblokkeerd is, gaat er geen nieuwe weg: verstuur die na het
+        deblokkeren met de knop Nieuwe uitnodiging.
+      </p>
+      <p v-else-if="user.invite_pending">De gebruiker krijgt op het nieuwe adres een nieuwe uitnodiging.</p>
       <p v-else>
         De gebruiker wordt overal uitgelogd en logt daarna in met het nieuwe adres. Het oude adres krijgt een melding.
       </p>
