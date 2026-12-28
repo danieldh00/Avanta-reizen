@@ -379,7 +379,7 @@ test('blog in het CRM', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbreekt' }
     assert.equal((await request(`${termsUrl}nieuw/`, { cookie: redactie.cookie, form: { _csrf: redactie.csrf, kind: 'categorie', name: '' } })).status, 422);
     const [category] = await db.query("SELECT id FROM post_terms WHERE kind = 'categorie' AND slug = 'reisverslagen'");
     assert.equal((await request('/category/reisverslagen/')).status, 200);
-    assert.equal((await request('/category/bestaat-niet/')).status, 301);
+    assert.equal((await request('/category/bestaat-niet/')).status, 302);
 
     // Bericht koppelen en uitgelicht weghalen; onbekende id's worden genegeerd, onzin geweigerd.
     assert.equal((await request(`${postUrl}indeling/`, { cookie: redactie.cookie, form: { _csrf: redactie.csrf, term: 'x' } })).status, 422);

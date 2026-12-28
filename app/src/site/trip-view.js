@@ -153,6 +153,8 @@ function tripDetail(trip, state) {
   if (trip.fully_booked) action = html`<span class="btn btn--inactive">Volgeboekt</span>`;
   else if (state.isPast) action = html`<span class="btn btn--inactive">Vertrokken</span>`;
   const guides = Array.isArray(trip.guides) ? trip.guides : [];
+  // Een reis mag online staan voordat de reisleider bekend is.
+  const guideToFollow = state.isPast ? '' : html`<dt>Reisleider</dt><dd>Volgt nog</dd>`;
   const guide = guides.map((item) => html`<div class="block-ghost block-ghost--guide">
     <div class="guide-widget">
       <figure class="guide-widget__thumb">${item.photo_url ? html`<img${imageAttributes(item.photo_url, IMAGE_SIZES.guideWidget, 400)} alt="" width="70" height="70">` : ''}</figure>
@@ -183,7 +185,7 @@ function tripDetail(trip, state) {
                 <dt>Vertrek</dt><dd>${formatDate(trip.departure_date)}</dd>
                 ${trip.duration_label ? html`<dt>Reisduur</dt><dd>${trip.duration_label}</dd>` : ''}
                 ${destinations.length ? html`<dt>Bestemming</dt><dd>${destinations.map((destination, index) => html`${index ? ', ' : ''}<a href="${categoryPath(destination.slug)}">${destination.name}</a>`)}</dd>` : ''}
-                ${guides.length ? html`<dt>${guides.length > 1 ? 'Reisleiders' : 'Reisleider'}</dt><dd>${guides.map((item, index) => html`${index ? ', ' : ''}<a href="${guidePath(item.slug)}">${item.name}</a>`)}</dd>` : ''}
+                ${guides.length ? html`<dt>${guides.length > 1 ? 'Reisleiders' : 'Reisleider'}</dt><dd>${guides.map((item, index) => html`${index ? ', ' : ''}<a href="${guidePath(item.slug)}">${item.name}</a>`)}</dd>` : guideToFollow}
               </dl>
               ${trip.guaranteed ? html`<div class="trip__guaranteed"><h3>Gegarandeerd vertrek</h3></div>` : ''}
               ${trip.status_label && !trip.fully_booked ? html`<p class="trip__status">${trip.status_label}</p>` : ''}

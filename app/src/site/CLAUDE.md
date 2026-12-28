@@ -13,8 +13,10 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 - `format.js`
 - `seo.js` (JSON-LD, sitemap, robots.txt, llms.txt)
 - `site-settings.js` (`res.locals.site`)
+- `site-context.js` (middleware die `res.locals.site` per verzoek zet, met menu's, noindex, HSTS-preload en CSP; bepaalt welke adressen op de API wachten: alleen pagina's, nooit bestanden, foto's of het CRM)
+- `video-consent.js` (startvlak van een YouTube-video: pas na een klik verbinding; ook voor het blok Video in `cms/block-render.js`)
 - `redirects.js` (doorverwijzingen + 404-tellers; formulier van een nieuwe doorverwijzing als Zod-schema `REDIRECT_SCHEMA`)
-- `analytics.js` (GA4-meet-ID, Clarity-project en de pagina's zonder Clarity, CSP; de cookiebalk zelf staat in `public/js/analytics.js`)
+- `analytics.js` (GA4-meet-ID, Clarity-project en de pagina's zonder Clarity of zonder Analytics, CSP; de cookiebalk zelf staat in `public/js/analytics.js`)
 - `icons.js` (eigen SVG-iconen, inline)
 - `homepage.js` (standaardinhoud van de vaste homepage en de controle van `DATA_DIR/homepage.json`, alleen nog bron voor de overname) en `home-view.js` (HTML van de homepage)
 - `trip-view.js` (reizen en reisleiders)

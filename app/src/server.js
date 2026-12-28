@@ -10,7 +10,8 @@ const path = require('node:path');
 const net = require('node:net');
 const { createDatabase } = require('./database/db');
 const { createSiteRouter } = require('./site/routes');
-const { isReservedPath } = require('./site/redirects');
+const { isReservedPath, notFoundEntryOf, sendRedirect } = require('./site/redirects');
+const { createSiteContext } = require('./site/site-context');
 const { PublicApiError } = require('./site/api/public-api-client');
 const { createBookingRouter } = require('./booking/routes');
 const { createAccountRouter } = require('./account/routes');
@@ -18,9 +19,6 @@ const { createContactForm } = require('./contact/routes');
 const { createCrmRouter, generateSetupCode } = require('./crm/routes');
 const seo = require('./site/seo');
 const { loadMasterKey, loadPreviousKeys } = require('./security/vault');
-const { siteSettingsOf } = require('./site/site-settings');
-const { cspWith, clarityAllowedOn } = require('./site/analytics');
-const { cspWith: captchaCspWith, isFormPath } = require('./security/captcha');
 const crypto = require('node:crypto');
 const { PUBLIC_DIR, MEDIA_DIR, DATA_DIR } = require('./paths');
 const { readSiteContentFile } = require('./site/site-content');
@@ -37,6 +35,13 @@ const { normalizePath, describeError, newErrorCode, newRequestId } = require('./
 const { html } = require('./site/html');
 const { useImageIndex } = require('./media/formats');
 const { createHealthRoute } = require('./system/health');
+const { createShutdown } = require('./system/shutdown');
+
+/** Mappen met bestanden: die van `public/` (css, js, …) en de foto's. */
+const FILE_FOLDERS = [...fs.readdirSync(PUBLIC_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name), 'media'];
+
+/** Na zoveel seconden mag een browser of zoekmachine het opnieuw proberen als de inhoud niet te laden is. */
+const RETRY_AFTER_SECONDS = '60';
 
 /**
  * De standaard Content-Security-Policy: alleen eigen bestanden, geen inline scripts en geen inline `<style>`-blokken.
@@ -116,6 +121,35 @@ function parseTrustProxy(value) {
 }
 
 /**
+ * Of een fout aan het verzoek zelf ligt (een kapotte codering in het adres, een te grote of onleesbare inhoud): Express
+ * en de lezers van formulieren geven zo'n fout een status 4xx mee. Een fout van de API is altijd onze storing.
+ * @param {any} error Fout.
+ * @returns {number} De status, of 0 als het een onverwachte fout is.
+ */
+function requestProblemOf(error) {
+  if (!error || error instanceof PublicApiError) return 0;
+  const status = Number(error.status || error.statusCode);
+  return Number.isInteger(status) && status >= 400 && status < 500 ? status : 0;
+}
+
+/**
+ * De pagina bij een verzoek dat niet klopt. Geen foutcode en geen regel in het logboek: scanners vullen dat anders met fouten
+ * waar niemand iets mee kan.
+ * @param {any} res Express-antwoord.
+ * @param {number} status Status 4xx.
+ * @returns {void}
+ */
+function sendRequestProblem(res, status) {
+  const title = status === 413 ? 'Te veel gegevens' : 'Dit verzoek klopt niet';
+  const text = status === 413 ? 'Wat je verstuurde is te groot. Maak het kleiner en probeer het opnieuw.' : 'We konden dit adres of formulier niet lezen. Controleer het adres, of ga terug en probeer het opnieuw.';
+  res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
+  res.status(status).send(renderPage({
+    title, path: '/', site: res.locals.site, header: renderPageHeader({ title }),
+    body: html`<div class="container section"><p>${text}</p><p><a href="/">Naar de homepage</a></p></div>`,
+  }));
+}
+
+/**
  * Bouwt de Express-app.
  * @param {{db: AvantaDb, masterKey: Buffer, previousKeys?: Buffer[], settings?: any, appLog?: any, systemUpdate?: any, updateStatusDir?: string, updateRequestDir?: string, mailer?: any, wanIp?: any, captcha?: any, captchaFetch?: Function, backups?: any, databaseUrl?: string, backupDir?: string, pgDumpPath?: string, googleFetch?: Function, statfs?: Function, monitorRequest?: Function, monitorDataDir?: string, retentionToday?: () => string, indexable?: boolean, siteUrl?: string, trustProxy?: string, setupCode?: string, secureCookies?: boolean, passwordCheckFetch?: Function, now?: () => number,
  *   mediaLimits?: any, paymentOverviewMaxRows?: number, paymentOverviewPageSize?: number, auditExportMax?: number}} options Database,
@@ -165,57 +199,9 @@ function createApp(options) {
   // Gezondheid voor Docker en het updatescript; de versie alleen voor verzoeken van binnen de server (`system/health.js`).
   app.get('/api/health', createHealthRoute({ db: options.db, version: require('../package.json').version, trustedProxy }));
 
-  // Site-instellingen per verzoek (`res.locals.site`), HSTS-preload, de noindex-kop en de CSP voor de statistieken en de captcha.
-  app.use(async (req, res, next) => {
-    try {
-      await settings.ready();
-      await listHeaders.load();
-      // Express routeert hoofdletterongevoelig, dus ook `/APP/…` is het CRM: dat blijft altijd noindex.
-      const lowerPath = req.path.toLowerCase();
-      const inCrm = lowerPath.startsWith('/app/') || lowerPath === '/app';
-      // Op de publieke site komen de instellingen uit de API; het CRM houdt die van Beheer.
-      res.locals.site = siteSettingsOf(publicSite && !inCrm ? await publicSite.siteSettings() : settings);
-      // HSTS-preload pas hier, met de geladen waarden uit Beheer (zie `hstsValue`).
-      if (req.secure) res.set('Strict-Transport-Security', hstsValue(req, settings));
-      if (res.locals.site.indexable && !inCrm) res.removeHeader('X-Robots-Tag');
-      // Statistieken alleen op de publieke site en alleen met een actieve ID; het CRM blijft op de standaardpolicy.
-      // Clarity ook niet op Mijn Avanta, het aanmeldformulier en online betalen (`clarityAllowedOn`).
-      const analytics = res.locals.site.analytics;
-      if (!clarityAllowedOn(req.path)) analytics.clarityId = '';
-      if ((analytics.measurementId || analytics.clarityId) && !inCrm) res.set('Content-Security-Policy', cspWith(BASE_CSP, analytics.measurementId, analytics.clarityId));
-      // Captcha: de sitesleutel voor de pagina, en alleen op de formulierpagina's de adressen van Google in de CSP.
-      // Alleen op de formulierpagina's: daar laadt de layout het script en krijgt de CSP de Google-adressen.
-      // Met de API-bron komt de sleutel van de captcha uit de API (Beheer van de nieuwe stack), anders uit de eigen instellingen.
-      res.locals.site.captchaSiteKey = !inCrm && isFormPath(req.path) ? (publicSite ? publicSite.captchaSiteKey() : captcha.siteKey()) : '';
-      if (res.locals.site.captchaSiteKey) res.set('Content-Security-Policy', captchaCspWith(res.get('Content-Security-Policy')));
-      return next();
-    } catch (error) {
-      // Geen antwoord van de API: de foutpagina tekent met de instellingen van Beheer (nooit zonder `site`).
-      if (!res.locals.site) res.locals.site = siteSettingsOf(settings);
-      return next(error);
-    }
-  });
-
-  // Menu's van de site uit het CRM (`cms/menus.js`), één keer geladen; lukt dat niet, dan toont de site het vaste menu.
-  app.use(async (req, res, next) => {
-    if (publicSite && !/^\/app(\/|$)/i.test(req.path)) {
-      // Menu's uit de API: lukt dat niet, dan toont de site een foutpagina (geen verouderd of leeg menu).
-      try {
-        await publicSite.menus.ready();
-        res.locals.site.menus = publicSite.menus.current();
-        return next();
-      } catch (error) {
-        return next(error);
-      }
-    }
-    try {
-      await menus.ready();
-    } catch (error) {
-      appLog.error('menu', `Menu's laden mislukt (${describeError(error).message}); de site toont het vaste menu.`);
-    }
-    res.locals.site.menus = menus.current();
-    next();
-  });
+  // Site-instellingen en menu's per verzoek (`res.locals.site`), HSTS-preload, de noindex-kop en de CSP voor de
+  // statistieken en de captcha; wat niet op de API hoeft te wachten, wacht er niet op (`site/site-context.js`).
+  app.use(createSiteContext({ settings, listHeaders: databaseListHeaders, menus, captcha, appLog, publicSite, fileFolders: FILE_FOLDERS, baseCsp: BASE_CSP, hstsValue }));
 
   // Onderhoudsmodus (update of met de hand): de stand per verzoek in de context (voor de balk in de layouts), daarna
   // weigert de bewaker schrijfverzoeken met 503.
@@ -270,25 +256,38 @@ function createApp(options) {
   const formCaptcha = publicSite ? { siteKey: () => publicSite.captchaSiteKey() } : captcha;
   app.use(createBookingRouter({ db: options.db, vault, formKey, notifications, captcha: formCaptcha, now: options.now, listHeaders, prefill: publicSite ? undefined : accountRouter.prefillFor, customerFor: publicSite ? undefined : accountRouter.customerFor, publicSite: publicSite || undefined }));
   app.use(accountRouter);
+  /**
+   * Zoekt een doorverwijzing in de API. Een storing of limiet daarbij maakt van een onbekend adres geen 503.
+   * @param {string} requestPath Pad van het verzoek.
+   * @returns {Promise<({status: number, to: string}|null)>} Doel, of null.
+   */
+  const apiRedirectFor = async (requestPath) => {
+    try {
+      return publicSite ? await publicSite.redirectFor(requestPath) : null;
+    } catch (error) {
+      if (error instanceof PublicApiError) return null;
+      throw error;
+    }
+  };
   const contactForm = createContactForm({ db: options.db, formKey, notifications, captcha: formCaptcha, now: options.now, publicSite: publicSite || undefined });
-  app.use(createSiteRouter({ db: options.db, contactForm, listHeaders, content: publicSite ? publicSite.content : undefined }));
+  app.use(createSiteRouter({ db: options.db, contactForm, listHeaders, content: publicSite ? publicSite.content : undefined, redirectFor: publicSite ? apiRedirectFor : undefined }));
 
-  // 404: telt mee in de 404-lijst van Beheer; altijd noindex (kop en renderPage zonder indexable), met een canonical
+  // 404: telt mee in de 404-lijst van Beheer (met de API-bron die van het nieuwe CRM); altijd noindex (kop en renderPage zonder indexable), met een canonical
   // naar het gevraagde pad.
   app.use(async (req, res, next) => {
+    // Met de API-bron pas hier (na de zichtbare inhoud) zoeken naar een doorverwijzing: een gepland bericht houdt zo zijn 301.
     try {
-      // Met de API-bron pas hier (na de zichtbare inhoud) zoeken naar een doorverwijzing: een gepland bericht houdt zo zijn 301.
-      const found = publicSite && (req.method === 'GET' || req.method === 'HEAD') && !isReservedPath(req.path) ? await publicSite.redirectFor(req.path) : null;
-      if (found) {
-        const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
-        res.set('Cache-Control', found.status === 301 ? 'private, max-age=300' : 'no-store');
-        return res.redirect(found.status, found.to.includes('?') || !query ? found.to : found.to + query);
-      }
+      const found = publicSite && (req.method === 'GET' || req.method === 'HEAD') && !isReservedPath(req.path) ? await apiRedirectFor(req.path) : null;
+      if (found) return sendRedirect(req, res, found);
     } catch (error) {
-      // Een storing of limiet van de API bij het zoeken naar een doorverwijzing maakt van een onbekend adres geen 503.
-      if (!(error instanceof PublicApiError)) return next(error);
+      return next(error);
     }
-    redirects.recordNotFound(req);
+    if (publicSite) {
+      const visit = notFoundEntryOf(req);
+      if (visit) publicSite.recordNotFound(visit);
+    } else {
+      redirects.recordNotFound(req);
+    }
     res.set('X-Robots-Tag', 'noindex, nofollow');
     res.status(404).send(renderPage({
       title: 'Pagina niet gevonden',
@@ -306,6 +305,8 @@ function createApp(options) {
     // Elke onverwachte fout krijgt een foutcode: in het logboek (zonder geheimen of persoonsgegevens) en op de pagina,
     // zodat een beheerder hem terugvindt. Details alleen in de debugmodus en alleen voor een beheerder (recht systeem).
     if (res.headersSent) return next(error);
+    const requestProblem = requestProblemOf(error);
+    if (requestProblem) return sendRequestProblem(res, requestProblem);
     const errorCode = newErrorCode();
     const { requestId } = currentContext();
     const described = describeError(error);
@@ -318,6 +319,7 @@ function createApp(options) {
     res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
     // De inhoud komt uit de API en die geeft geen antwoord: 503 met een vriendelijke tekst, zonder iets van de API-kant.
     const apiDown = error instanceof PublicApiError;
+    if (apiDown) res.set('Retry-After', RETRY_AFTER_SECONDS);
     res.status(apiDown ? 503 : 500).send(renderPage({
       title: apiDown ? 'Even niet beschikbaar' : 'Er ging iets mis',
       path: req.path,
@@ -385,7 +387,11 @@ async function start() {
   const [{ present }] = await db.query('SELECT EXISTS (SELECT 1 FROM users) AS present');
   // Eenmalige installatiecode voor de eerste beheerder; alleen bruikbaar zolang er geen enkele CRM-gebruiker is.
   if (!present) console.log(`CRM: nog geen gebruikers. Maak de eerste beheerder aan op /app/installatie/ met installatiecode ${setupCode}`);
-  return app.listen(port, () => console.log(`Avanta Reizen luistert op poort ${port}`));
+  const server = app.listen(port, () => console.log(`Avanta Reizen luistert op poort ${port}`));
+  const shutdown = createShutdown({ server, finish: [() => app.locals.redirects.flush(), () => app.locals.appLog.stop(), () => db.close()] });
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+  return server;
 }
 
 /**

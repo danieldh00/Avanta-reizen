@@ -99,6 +99,11 @@ test('formatPrice en formatDate', () => {
   assert.equal(formatPrice(184950), '€1.849,50');
   assert.equal(formatPrice(null), '');
   assert.equal(formatDate('2026-12-03'), '03-12-2026');
+  // Een tijdstip is de Nederlandse dag, ook als de server op UTC draait (middernacht in Nederland is daar nog gisteren).
+  assert.equal(formatDate(new Date('2026-12-02T23:30:00Z')), '03-12-2026');
+  assert.equal(formatDate('2026-12-02T23:30:00+00:00'), '03-12-2026');
+  assert.equal(formatDate('2026-12-03T00:15:00+01:00'), '03-12-2026');
+  assert.equal(formatDate(new Date('ongeldig')), formatDate(''));
   assert.equal(isoDate(new Date(2026, 11, 3)), '2026-12-03');
 });
 
@@ -236,6 +241,36 @@ test('form-guard: token per formulier, minimale en maximale invultijd, honeypot'
   assert.equal(contactGuard.checkToken('abc.def'), false);
   clock += MAX_FILL_MS;
   assert.equal(contactGuard.checkToken(token), false, 'te oud');
+});
+
+test('formulierbeveiliging: geldige inzendingen en pogingen hebben elk hun limiet', () => {
+  const { createFormGuard } = require('../src/security/form-guard');
+  const guard = createFormGuard({ purpose: 'x', formKey: Buffer.alloc(32, 9), limit: 2, attemptLimit: 3, windowMs: 1000, limitMessage: 'te veel', now: () => 1 });
+  const visitor = { ip: '203.0.113.1' };
+  assert.deepEqual([1, 2, 3].map(() => guard.allowSubmission(visitor)), [true, true, false]);
+  assert.equal(guard.allowSubmission({ ip: '203.0.113.2' }), true, 'per bezoeker');
+  assert.equal(guard.limitMessage, 'te veel');
+});
+
+test('netjes stoppen: eerst de lopende verzoeken, dan elke stap (ook na een fout), en één keer', async () => {
+  const { createShutdown } = require('../src/system/shutdown');
+  const events = [];
+  const stop = createShutdown({
+    server: { close: (done) => { events.push('server'); setImmediate(done); } },
+    finish: [async () => { events.push('tellers'); throw new Error('database weg'); }, async () => { events.push('logboek'); }],
+    exit: (code) => { events.push(`exit ${code}`); },
+  });
+  await Promise.all([stop(), stop()]);
+  assert.deepEqual(events, ['server', 'tellers', 'logboek', 'exit 0']);
+  const stuck = [];
+  createShutdown({ server: { close: () => {} }, finish: [], exit: (code) => { stuck.push(code); }, limitMs: 5 })();
+  await new Promise((resolve) => { setTimeout(resolve, 30); });
+  assert.deepEqual(stuck, [0], 'hangt een verzoek, dan stopt het proces na de limiet');
+});
+
+test('Google Analytics meet niet op Mijn Avanta, online betalen en het CRM', () => {
+  const { analyticsAllowedOn } = require('../src/site/analytics');
+  assert.deepEqual(['/betalen/abc/', '/BETALEN/abc', '/account', '/app/', '/aanmelden/', '/reis/', '/accountants/'].map(analyticsAllowedOn), [false, false, false, false, true, true, true]);
 });
 
 test('contactformulier: validatie en normalisatie', () => {

@@ -118,7 +118,7 @@ test('blokken: tekst uit de import blijft gelijk, ook na opnieuw opschonen', () 
   for (const source of [imported, sanitizeHtml(imported)]) {
     const result = renderBlocks([{ id: 'b000000000005', type: 'tekst', data: { html: source } }], { title: 'Test' });
     assert.equal(result.hasVideo, true, 'de video blijft een video');
-    assert.match(toString(result.body), /<iframe src="https:\/\/www.youtube-nocookie.com\/embed\/abcdefghijk"/);
+    assert.match(toString(result.body), /data-video-consent data-video-id="abcdefghijk"/);
   }
   assert.deepEqual(publishedBlocks({ blocks: [], body_html: '<p>Oud</p>', managed_in_crm: false }).map((block) => block.data.html), ['<p>Oud</p>']);
   assert.deepEqual(publishedBlocks({ blocks: [], body_html: '<p>Oud</p>', managed_in_crm: true }), [], 'in het CRM leeggemaakt blijft leeg');

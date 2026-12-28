@@ -6,6 +6,7 @@
  * reis als `guide`); die vertaling staat hier en in `api-photos.js`.
  */
 const { photoUrl, galleryOf, resolveBlocks } = require('./api-photos');
+const { PublicApiError } = require('./public-api-client');
 
 /** Meer berichten per aanroep staat de API niet toe. */
 const API_PAGE_MAX = 50;
@@ -62,6 +63,22 @@ function postTeaser(teaser) {
  * @returns {any} Dezelfde methoden als `createContent` in `site/content.js`.
  */
 function createApiContent(client) {
+  /**
+   * Haalt inhoud op een adres dat een bezoeker intikte. Een adres dat de API afkeurt (422: hoofdletters, een underscore,
+   * een accent, te lang) bestaat niet: null, zodat de site nog naar een doorverwijzing zoekt en anders een 404 geeft.
+   * @param {string} path Pad onder `/api/public`.
+   * @param {Record<string, any>} [query] Parameters.
+   * @returns {Promise<any>} De inhoud, of null.
+   */
+  const getTyped = async (path, query) => {
+    try {
+      return await client.get(path, query);
+    } catch (error) {
+      if (error instanceof PublicApiError && error.status === 422) return null;
+      throw error;
+    }
+  };
+
   const content = {
     /**
      * Toekomstige reizen, op vertrekdatum, optioneel gefilterd.
@@ -214,7 +231,7 @@ function createApiContent(client) {
      * @returns {Promise<(any|null)>} Bericht of null.
      */
     async postBySlug(slug) {
-      const post = await client.get(`/blog/bericht/${encodeURIComponent(slug)}`);
+      const post = await getTyped(`/blog/bericht/${encodeURIComponent(slug)}`);
       if (!post) return null;
       return {
         slug: post.slug,
@@ -269,7 +286,7 @@ function createApiContent(client) {
      * @returns {Promise<(any|null)>} Pagina of null.
      */
     async pageByPath(path) {
-      const page = await client.get('/paginas', { pad: path });
+      const page = await getTyped('/paginas', { pad: path });
       if (!page) return null;
       return {
         path: page.path,

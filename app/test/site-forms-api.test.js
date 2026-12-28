@@ -19,10 +19,11 @@ test('outcomeOf: gelukt, fouten per veld (eerste melding), een losse melding en 
   const rejected = outcomeOf({ status: 422, json: { message: 'The given data was invalid.', errors: { email: ['Ongeldig e-mailadres.', 'Tweede'], consent: 'Ga akkoord.' } } });
   assert.equal(rejected.ok, false);
   assert.deepEqual(rejected.formErrors, { email: 'Ongeldig e-mailadres.', consent: 'Ga akkoord.' }, 'bij veldfouten geen losse melding bovenaan');
-  const captcha = outcomeOf({ status: 503, json: { message: 'De controle is niet bereikbaar.' } });
+  const captcha = outcomeOf({ status: 503, json: { code: 'captcha_unavailable', message: 'De controle is niet bereikbaar.' } });
   assert.deepEqual(captcha.formErrors, { _form: 'De controle is niet bereikbaar.' });
   assert.equal(captcha.status, 503);
   assert.equal(outcomeOf({ status: 500, json: null }).message, UNREACHABLE);
+  assert.equal(outcomeOf({ status: 500, json: { message: 'Server Error' } }).message, UNREACHABLE, 'nooit een technische melding');
 });
 
 test('contact en aanmelden: velden omgezet voor de API (ja/nee, vinkjes en de reis)', async () => {
@@ -130,7 +131,7 @@ test('de site op de API: contactformulier en aanmeldformulier gaan naar de API',
     assert.match(result.text, /Dit e-mailadres klopt niet\./);
     assert.match(result.text, /value="Test Persoon"/, 'de ingevulde waarden blijven staan');
 
-    postAnswer = { status: 503, json: { message: 'De controle is niet bereikbaar.' } };
+    postAnswer = { status: 503, json: { code: 'captcha_unavailable', message: 'De controle is niet bereikbaar.' } };
     ({ form } = await contactFields());
     result = await post('/contact/', form);
     assert.equal(result.status, 503);

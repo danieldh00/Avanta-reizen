@@ -10,7 +10,7 @@
 const { html, raw } = require('./html');
 const { icon } = require('./icons');
 const { postTeaser } = require('./home-view');
-const { YOUTUBE_ORIGIN } = require('./homepage');
+const { videoConsentPanel } = require('./video-consent');
 const { renderGallery } = require('./trip-view');
 const { imageAttributes } = require('../media/formats');
 const { slugBase } = require('../trips/slugs');
@@ -30,18 +30,6 @@ const VIDEO_PARAGRAPH = /^<p><a href="https:\/\/www\.youtube(?:-nocookie)?\.com\
 const MAX_BLOCK_SOURCE = 500000;
 
 /**
- * Een iframe met een YouTube-video via youtube-nocookie.com, in de verhouding 16:9 zoals de huidige site.
- * @param {string} videoId YouTube-id (11 tekens, gecontroleerd door `VIDEO_PARAGRAPH`).
- * @param {string} title Titel voor schermlezers.
- * @returns {any} HTML.
- */
-function videoBlock(videoId, title) {
-  return html`<div class="page-content__video-wrapper"><div class="page-content__video">
-    <iframe src="${`${YOUTUBE_ORIGIN}/embed/${videoId}`}" title="${`Video: ${title}`}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
-  </div></div>`;
-}
-
-/**
  * Een losse foto uit opgeschoonde tekst opnieuw opgebouwd, met `srcset` als er lichtere versies zijn.
  * @param {{getAttribute: (name: string) => (string|undefined)}} node Het `<img>`-element uit de opgeschoonde HTML.
  * @returns {any} HTML.
@@ -56,7 +44,7 @@ function bodyImage(node) {
 /**
  * Zet opgeschoonde HTML om in de blokken van de huidige site: tekst in `page-content__text`, een losse foto in
  * `page-content__image` (gecentreerd, breder dan de tekst), een fotogalerij als strook en een YouTube-video op volle
- * breedte. De blokken zijn letterlijke stukken van de opgeschoonde HTML (geen nieuwe opmaak); alleen galerij en video
+ * breedte, met een startvlak (`video-consent.js`). De blokken zijn letterlijke stukken van de opgeschoonde HTML (geen nieuwe opmaak); alleen galerij en video
  * worden opnieuw opgebouwd uit gecontroleerde waarden.
  * @param {(string|undefined)} bodyHtml Opgeschoonde HTML uit de import (ontbrekend: geen inhoud).
  * @param {string} title Titel van het bericht of de pagina (voor de video).
@@ -99,7 +87,7 @@ function contentBlocks(bodyHtml, title) {
       blocks.push(html`<div class="page-content__gallery">${renderGallery({ images })}</div>`);
     } else if (video) {
       flushText();
-      blocks.push(videoBlock(video[1], title));
+      blocks.push(videoConsentPanel({ videoId: video[1], title: `Video bij ${title}` }));
       hasVideo = true;
     } else {
       if (textStart < 0) textStart = from;
