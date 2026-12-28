@@ -12,7 +12,6 @@ import { useSubmit } from '@/composables/useSubmit';
 const props = withDefaults(defineProps<{ returned?: boolean }>(), { returned: false });
 const route = useRoute();
 const link = computed(() => (typeof route.params.link === 'string' ? route.params.link : ''));
-const KIND_LABEL: Record<string, string> = { aanbetaling: 'Aanbetaling', restant: 'Restant' };
 
 const page = ref<PayPage | null>(null);
 const status = ref<PayStatus | null>(null);
@@ -40,6 +39,10 @@ const pay = useSubmit(async () => {
 
 const paid = computed(() => status.value?.state === 'paid');
 const nothingOpen = computed(() => page.value !== null && page.value.kind === '');
+// The visitor left the bank page, or never got there: Mollie has a payment that nobody has paid (or none at all).
+const unpaid = computed(
+  () => props.returned && !nothingOpen.value && [null, 'starting', 'open'].includes(status.value?.state ?? null),
+);
 </script>
 
 <template>
@@ -52,12 +55,15 @@ const nothingOpen = computed(() => page.value !== null && page.value.kind === ''
       <dl class="pay__facts">
         <dt>Aanmelding</dt>
         <dd>{{ page.reference }}</dd>
-        <dt>Reis</dt>
-        <dd>
-          {{ page.trip_title }}<template v-if="page.departure_date"> ({{ formatDate(page.departure_date) }})</template>
-        </dd>
+        <template v-if="page.trip_title">
+          <dt>Reis</dt>
+          <dd>
+            {{ page.trip_title
+            }}<template v-if="page.departure_date"> ({{ formatDate(page.departure_date) }})</template>
+          </dd>
+        </template>
         <template v-if="!nothingOpen">
-          <dt>{{ KIND_LABEL[page.kind] ?? 'Bedrag' }}</dt>
+          <dt>{{ page.kind_label }}</dt>
           <dd>{{ formatEuro(page.amount_cents) }}</dd>
           <template v-if="page.due_on">
             <dt>Uiterlijk</dt>
@@ -66,12 +72,14 @@ const nothingOpen = computed(() => page.value !== null && page.value.kind === ''
         </template>
       </dl>
 
-      <NoticeMessage v-if="paid" tone="success">
-        Bedankt, je betaling is ontvangen. Je ontvangt een bevestiging van Avanta Reizen.
+      <NoticeMessage v-if="paid" tone="success"> Bedankt, je betaling is ontvangen. </NoticeMessage>
+      <NoticeMessage v-else-if="unpaid" tone="info">
+        We hebben nog geen betaling ontvangen. Heb je niet betaald, probeer het dan opnieuw. Heb je wel betaald, laad
+        deze pagina dan over een paar minuten opnieuw.
       </NoticeMessage>
       <NoticeMessage v-else-if="status && !status.retry && returned" tone="info">
-        Je betaling wordt nog verwerkt ({{ status.label ?? 'in behandeling' }}). Dit kan even duren; je hoeft niets meer
-        te doen.
+        Je betaling wordt nog verwerkt ({{ status.label ?? 'in behandeling' }}). Dit kan even duren; laad deze pagina
+        later opnieuw om te zien of hij is ontvangen.
       </NoticeMessage>
       <NoticeMessage v-else-if="status?.retry" tone="warning">
         De betaling is niet gelukt ({{ status.label }}). Je kunt het opnieuw proberen.

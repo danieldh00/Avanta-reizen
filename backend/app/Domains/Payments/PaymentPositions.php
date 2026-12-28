@@ -25,7 +25,7 @@ final class PaymentPositions
             return [];
         }
         $charges = DB::table('booking_charges')->whereIn('booking_id', $bookingIds)->whereNull('removed_at')->groupBy('booking_id')
-            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees")
+            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees, coalesce(bool_or(kind NOT IN ('boekingskosten', 'sgr', 'korting')), false) AS priced")
             ->get()->keyBy('booking_id');
         $payments = DB::table('payments')->whereIn('booking_id', $bookingIds)->groupBy('booking_id')
             ->selectRaw('booking_id, sum(amount_cents) AS paid')->get()->keyBy('booking_id');
@@ -39,7 +39,7 @@ final class PaymentPositions
             $lines = $charges->get($booking->id);
             $positions[$booking->id] = PaymentSummary::calculate(
                 $booking->status, $booking->payment_choice, $booking->deposit_cents, $booking->created_at, $trips[$booking->trip_id]['departure_date'] ?? null,
-                self::cents($lines->total ?? 0), self::cents($lines->fees ?? 0), self::cents($payments->get($booking->id)->paid ?? 0),
+                self::cents($lines->total ?? 0), self::cents($lines->fees ?? 0), (bool) ($lines->priced ?? false), self::cents($payments->get($booking->id)->paid ?? 0),
                 $terms, $today,
             );
         }

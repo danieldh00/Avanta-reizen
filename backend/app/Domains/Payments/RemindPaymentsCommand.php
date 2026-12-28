@@ -16,7 +16,7 @@ class RemindPaymentsCommand extends Command
     public function handle(PaymentReminders $reminders): int
     {
         $counts = $reminders->runDaily();
-        $this->info($counts['sent'].' herinneringen in de wachtrij gezet, '.$counts['skipped'].' overgeslagen.');
+        $this->info($counts['sent'].' herinneringen in de wachtrij gezet, '.$counts['skipped'].' overgeslagen, '.$counts['check'].' te controleren (status past niet bij de betalingen).');
 
         return self::SUCCESS;
     }

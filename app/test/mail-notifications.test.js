@@ -142,7 +142,7 @@ test('bevestiging aan de reiziger: bedragen, betaalinstructie, alleen als hij aa
   assert.equal(message.kind, 'bevestiging-aanmelding');
   assert.equal(message.subject, 'Bevestiging van je aanmelding AV-2027-0000000A: 8 dagen Albanië');
   assert.match(message.text, /Beste Anna,/);
-  assert.match(message.text, /Reissom: €1\.099,-\nSGR-garantie: €5,-\nBoekingskosten: €15,-\nTotaal: €1\.119,-\nNu te betalen \(aanbetaling\): €300,-\nBijkomende kosten \(ter plaatse\): €150,-/);
+  assert.match(message.text, /Reissom: €1\.099,-\nSGR-garantie: €5,-\nBoekingskosten: €15,-\nTotaal: €1\.119,-\nNu te betalen \(aanbetaling\): €320,-\nBijkomende kosten \(ter plaatse\): €150,-/);
   assert.match(message.text, /NL94 RABO 0385 3731 55\.\n\nReferentie voor de omschrijving: AV-2027-0000000A/);
   assert.doesNotMatch(message.text + message.html, /PKN|Notenallergie|1999|NX1234567|0687654321|Anna Maria/, 'nooit bijzondere gegevens of paspoortnaam');
 

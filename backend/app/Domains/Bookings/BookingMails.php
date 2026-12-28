@@ -84,8 +84,9 @@ final class BookingMails
     }
 
     /**
-     * Trip price, SGR guarantee, booking fee (deposit only), total, the deposit to pay now and costs on the spot.
-     * Without a deposit on the trip no amount is guessed: office sends it.
+     * Trip price, SGR guarantee, booking fee (deposit only), total, the amount to pay now and costs on the spot. The
+     * amount to pay now is what the CRM expects (BookingCharge::depositRequired), with how it is made up. Without a
+     * deposit or price on the trip no amount is guessed: office sends it.
      *
      * @param  array{price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null}  $trip
      * @return list<array{0: string, 1: string}>
@@ -106,14 +107,29 @@ final class BookingMails
             $rows[] = ['Totaal', MailText::euro($price + ChargeKind::GUARANTEE_CENTS + $fee)];
         }
         if ($paymentChoice === 'aanbetaling') {
-            $deposit = $trip['deposit_cents'] ?? 0;
-            $rows[] = ['Nu te betalen (aanbetaling)', $deposit > 0 ? MailText::euro($deposit) : 'het bedrag ontvang je van kantoor'];
+            $rows[] = ['Nu te betalen (aanbetaling)', self::depositText($trip['deposit_cents'] ?? 0, $price, $fee)];
         }
         if (($trip['extra_costs_cents'] ?? 0) > 0) {
             $rows[] = ['Bijkomende kosten (ter plaatse)', MailText::euro((int) $trip['extra_costs_cents'])];
         }
 
         return $rows;
+    }
+
+    /** The amount to pay now with its parts; the parts are left out when the total is lower than their sum. */
+    private static function depositText(int $deposit, int $price, int $fee): string
+    {
+        $parts = $deposit + $fee + ChargeKind::GUARANTEE_CENTS;
+        $required = BookingCharge::depositRequired($deposit, $fee + ChargeKind::GUARANTEE_CENTS, $price + $fee + ChargeKind::GUARANTEE_CENTS, $price > 0);
+        if ($required === 0) {
+            return 'het bedrag ontvang je van kantoor';
+        }
+        if ($required < $parts) {
+            return MailText::euro($required);
+        }
+
+        return MailText::euro($required).' ('.MailText::euro($deposit).' aanbetaling + '.MailText::euro($fee).' boekingskosten + '
+            .MailText::euro(ChargeKind::GUARANTEE_CENTS).' SGR-garantie)';
     }
 
     /**

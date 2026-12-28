@@ -2,6 +2,7 @@
 
 use App\Domains\Payments\ExportPaymentsController;
 use App\Domains\Payments\ListPaymentsController;
+use App\Domains\Payments\ListPaymentTripsController;
 use App\Domains\Payments\MollieWebhookController;
 use App\Domains\Payments\OnlinePaymentStatusController;
 use App\Domains\Payments\RemoveChargeController;
@@ -23,6 +24,7 @@ Route::middleware(['auth:sanctum', 'can:betalingen', EnsureGlobalPermission::cla
         Route::get('/', ListPaymentsController::class)->name('index');
         // The path ends in .xlsx: the SPA's ExportButton only links to Excel files.
         Route::get('/overzicht.xlsx', ExportPaymentsController::class)->middleware('throttle:payments-export')->name('export');
+        Route::get('/vertrekken', ListPaymentTripsController::class)->name('trip-options');
         Route::get('/{booking}', ShowPaymentsController::class)->whereUuid('booking')->name('show');
         Route::post('/{booking}/betalingen', StorePaymentController::class)->whereUuid('booking')->name('store');
         Route::post('/{booking}/bedragen', StoreChargeController::class)->whereUuid('booking')->name('charge.store');

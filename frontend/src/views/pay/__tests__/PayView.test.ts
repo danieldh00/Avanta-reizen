@@ -16,6 +16,7 @@ const page: PayPage = {
   trip_title: 'Noorwegen',
   departure_date: '2027-07-10',
   kind: 'aanbetaling',
+  kind_label: 'aanbetaling',
   amount_cents: 25000,
   due_on: '2027-01-15',
   can_pay: true,
@@ -76,6 +77,15 @@ describe('PayView', () => {
 
     expect(wrapper.text()).toContain('Deze betaallink klopt niet.');
     expect(wrapper.find('button').exists()).toBe(false);
+  });
+
+  it('does not promise a payment that never started', async () => {
+    getPayPage.mockResolvedValue(page);
+    getPayStatus.mockResolvedValue({ state: 'open', label: 'Open', retry: true });
+    const wrapper = await mountView('/betalen/abc.def/klaar');
+
+    expect(wrapper.text()).not.toContain('je betaling is ontvangen');
+    expect(wrapper.get('button').text()).toContain('Betalen met iDEAL');
   });
 
   it('thanks the visitor after a paid return and offers a retry after a failed one', async () => {

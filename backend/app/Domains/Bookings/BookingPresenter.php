@@ -7,6 +7,7 @@ use App\Domains\Identity\User;
 use App\Domains\Identity\UserDirectory;
 use App\Domains\Persons\PersonDirectory;
 use App\Domains\Trips\TripDirectory;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The JSON shape of bookings: explicitly chosen fields only, with the person and the trip from their directories (one
@@ -50,6 +51,7 @@ final class BookingPresenter
         $internal = $viewer->hasGlobalPermission(Permission::Bookings);
         $canEdit = $internal && $booking->anonymized_at === null;
         $events = $booking->events()->when(! $internal, fn ($none) => $none->whereRaw('false'))->orderBy('created_at')->orderBy('id')->get();
+        $charges = $booking->charges()->when(! $internal, fn ($none) => $none->whereRaw('false'))->orderBy('created_at')->orderBy('id')->get();
         $names = $this->users->namesFor($events->map(fn (BookingEvent $event): ?string => $event->actor_id)->all());
 
         return $this->summaries([$booking])[0] + [
@@ -64,6 +66,8 @@ final class BookingPresenter
             'payment_choice' => $internal ? $booking->payment_choice : '',
             'price_cents' => $booking->price_cents,
             'deposit_cents' => $booking->deposit_cents,
+            // What must be paid first, the same amount as on the payment page; null without a deposit term.
+            'deposit_required_cents' => $internal ? self::depositRequired($booking, $charges) : null,
             'consent_at' => $booking->consent_at->toIso8601String(),
             'confirmed_at' => $booking->confirmed_at?->toIso8601String(),
             'cancelled_at' => $booking->cancelled_at?->toIso8601String(),
@@ -82,7 +86,7 @@ final class BookingPresenter
                 'actor_name' => $event->actor_id === null ? null : ($names[$event->actor_id] ?? 'Verwijderde gebruiker'),
                 'created_at' => $event->created_at->toIso8601String(),
             ])->values()->all(),
-            'charges' => ! $internal ? [] : $booking->charges()->orderBy('created_at')->orderBy('id')->get()->map(fn (BookingCharge $charge): array => [
+            'charges' => $charges->map(fn (BookingCharge $charge): array => [
                 'id' => $charge->id,
                 'kind' => $charge->kind->value,
                 'label' => $charge->kind->label(),
@@ -91,6 +95,27 @@ final class BookingPresenter
                 'removed' => $charge->removed_at !== null,
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, BookingCharge>  $charges
+     */
+    private static function depositRequired(Booking $booking, Collection $charges): ?int
+    {
+        if ($booking->payment_choice === 'totaal') {
+            return null;
+        }
+        $fees = 0;
+        $total = 0;
+        $priced = false;
+        foreach ($charges->whereNull('removed_at') as $charge) {
+            $total += $charge->amount_cents;
+            $fees += $charge->kind->isFee() ? $charge->amount_cents : 0;
+            $priced = $priced || $charge->kind->saysPrice();
+        }
+        $required = BookingCharge::depositRequired($booking->deposit_cents, $fees, $total, $priced);
+
+        return $required === 0 ? null : $required;
     }
 
     /**

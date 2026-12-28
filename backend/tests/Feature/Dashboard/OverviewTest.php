@@ -49,7 +49,7 @@ class OverviewTest extends BookingsTestCase
         $response = $this->overview($office)->assertOk();
         ApiContract::assertMatches($response, 'overview.show');
 
-        $response->assertJsonPath('todo.*.key', ['new-bookings', 'duplicates', 'draft-trips'])
+        $response->assertJsonPath('todo.*.key', ['new-bookings', 'duplicates', 'draft-trips', 'late-payments', 'cancelled-payments'])
             ->assertJsonPath('todo.0.count', 1)
             ->assertJsonPath('todo.1.count', 1)
             ->assertJsonPath('todo.2.count', 1)
@@ -67,7 +67,7 @@ class OverviewTest extends BookingsTestCase
     public function test_every_role_only_gets_its_own_parts(): void
     {
         $accounting = $this->overview(User::factory()->role(Role::Accounting)->create())->assertOk();
-        $accounting->assertJsonPath('todo.*.key', ['duplicates'])->assertJsonPath('departures', null)->assertJsonPath('activity', null);
+        $accounting->assertJsonPath('todo.*.key', ['duplicates', 'late-payments', 'cancelled-payments'])->assertJsonPath('departures', null)->assertJsonPath('activity', null);
 
         $editor = $this->overview(User::factory()->role(Role::Editor)->create())->assertOk();
         $editor->assertJsonPath('todo', [])->assertJsonPath('departures', null)->assertJsonPath('activity', null)->assertJsonPath('guide', null);
@@ -80,8 +80,8 @@ class OverviewTest extends BookingsTestCase
 
         $this->overview($office)->assertOk()
             ->assertJsonPath('failed', ['todo.broken'])
-            ->assertJsonPath('todo.3.key', 'broken')
-            ->assertJsonPath('todo.3.count', null)
+            ->assertJsonPath('todo.5.key', 'broken')
+            ->assertJsonPath('todo.5.count', null)
             ->assertJsonPath('todo.0.count', 0);
         $this->assertStringNotContainsString('secret value', (string) file_get_contents(storage_path('logs/laravel.log')));
     }

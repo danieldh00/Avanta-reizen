@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, shallowRef, type DeepReadonly, type Ref } from 'vue';
 import { ApiError } from '@/api/errors';
 import {
   addCharge,
@@ -79,6 +79,16 @@ const canSeeBooking = computed(() => can(user.value, 'aanmeldingen'));
 const methodOptions = paymentMethods.map((value) => ({ value, label: METHOD_LABEL[value] }));
 const kindOptions = manualChargeKinds.map((value) => ({ value, label: KIND_LABEL[value] }));
 const summary = computed(() => data.value?.summary ?? null);
+// After a cancellation office may have taken the price away on purpose: then there is nothing to add or to ask.
+const cancelled = computed(() => data.value?.booking.status === 'geannuleerd');
+const priceMissing = computed(() => summary.value !== null && !summary.value.priced && !cancelled.value);
+const asksDeposit = computed(
+  () =>
+    !cancelled.value &&
+    summary.value?.priced === true &&
+    (summary.value.deposit_required_cents > 0 || (!payInFull.value && summary.value.total_cents > 0)),
+);
+const payInFull = computed(() => data.value?.booking.payment_choice === 'totaal');
 
 async function load(): Promise<void> {
   loadError.value = null;
@@ -155,10 +165,13 @@ const reminderSubmit = useSubmit(async () => {
   emit('changed');
 });
 
-const failure = computed(
-  () =>
-    registerSubmit.error.value ?? chargeSubmit.error.value ?? removeSubmit.error.value ?? reminderSubmit.error.value,
-);
+// One message at a time: a new action clears what an earlier one said, also when that was another form.
+const latest = shallowRef<{ error: DeepReadonly<Ref<string | null>>; submit: () => Promise<unknown> } | null>(null);
+function run(action: NonNullable<typeof latest.value>): void {
+  latest.value = action;
+  void action.submit();
+}
+const failure = computed(() => latest.value?.error.value ?? null);
 </script>
 
 <template>
@@ -196,16 +209,27 @@ const failure = computed(
           <dd>{{ formatEuro(summary.paid_cents) }}</dd>
           <dt>Openstaand</dt>
           <dd>{{ formatEuro(summary.balance_cents) }}</dd>
-          <dt>Aanbetaling</dt>
-          <dd>
+          <dt v-if="priceMissing">Reissom</dt>
+          <dt v-else-if="asksDeposit">
+            {{ payInFull ? 'Totaalbedrag' : 'Aanbetaling' }}
+          </dt>
+          <dd v-if="priceMissing">
+            Onbekend. Voeg hem bij Bedragen toe als Overig, met de omschrijving Reissom; tot dan wordt er niets gevraagd
+          </dd>
+          <dd v-else-if="asksDeposit && summary.deposit_required_cents === 0">
+            Geen aanbetaling; de betaalpagina vraagt het hele openstaande bedrag
+          </dd>
+          <dd v-else-if="asksDeposit">
             {{ formatEuro(summary.deposit_required_cents) }} uiterlijk {{ formatDate(summary.deposit_due_on) }}
             <template v-if="summary.deposit_open_cents > 0"
               >(nog {{ formatEuro(summary.deposit_open_cents) }})</template
             >
             <template v-else>(voldaan)</template>
           </dd>
-          <dt>Restant uiterlijk</dt>
-          <dd>{{ summary.balance_due_on ? formatDate(summary.balance_due_on) : 'geen vertrekdatum' }}</dd>
+          <template v-if="!payInFull && summary.priced && !cancelled">
+            <dt>Restant uiterlijk</dt>
+            <dd>{{ summary.balance_due_on ? formatDate(summary.balance_due_on) : 'geen vertrekdatum' }}</dd>
+          </template>
         </dl>
       </section>
 
@@ -237,7 +261,7 @@ const failure = computed(
             </li>
           </ul>
         </details>
-        <form class="payment-form" aria-label="Bedrag toevoegen" @submit.prevent="chargeSubmit.submit">
+        <form class="payment-form" aria-label="Bedrag toevoegen" @submit.prevent="run(chargeSubmit)">
           <SelectInput
             v-model="charge.kind"
             label="Soort"
@@ -301,7 +325,7 @@ const failure = computed(
             icon="mail"
             :disabled="!data.reminders.can_send"
             :busy="reminderSubmit.busy.value"
-            @click="reminderSubmit.submit"
+            @click="run(reminderSubmit)"
           >
             Herinnering sturen
           </AppButton>
@@ -325,7 +349,7 @@ const failure = computed(
             <span class="payment-line__amount">{{ formatEuro(line.amount_cents) }}</span>
           </li>
         </ul>
-        <form class="payment-form" aria-label="Betaling registreren" @submit.prevent="registerSubmit.submit">
+        <form class="payment-form" aria-label="Betaling registreren" @submit.prevent="run(registerSubmit)">
           <MoneyInput
             v-model="payment.amount"
             v-model:invalid="paymentAmountInvalid"
@@ -362,7 +386,7 @@ const failure = computed(
       title="Bedrag weghalen?"
       confirm-label="Weghalen"
       danger
-      @confirm="removeSubmit.submit"
+      @confirm="run(removeSubmit)"
       @cancel="removing = null"
     >
       Het bedrag telt niet meer mee, maar blijft zichtbaar onder de weggehaalde bedragen.
