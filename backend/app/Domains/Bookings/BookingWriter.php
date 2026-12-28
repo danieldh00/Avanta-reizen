@@ -19,6 +19,9 @@ final class BookingWriter
     /** Version of the consent texts of the booking form. */
     public const CONSENT_TEXT_VERSION = '2026-11-23';
 
+    /** On a full trip the same person counts as a repeat for this long after the first booking. */
+    private const REPEAT_MINUTES = 60;
+
     public function __construct(
         private readonly TripDirectory $trips,
         private readonly PersonDirectory $persons,
@@ -54,17 +57,21 @@ final class BookingWriter
                 return ['status' => 'unknown_trip'];
             }
             $booked = $this->bookings->activeCounts([$tripId])[$tripId] ?? 0;
-            if ($trip['fully_booked'] || ($trip['capacity'] !== null && $booked >= $trip['capacity'])) {
-                return ['status' => 'full'];
-            }
+            $full = $trip['fully_booked'] || ($trip['capacity'] !== null && $booked >= $trip['capacity']);
             if ($refuseExisting) {
+                // On a full trip only a booking of the last hour counts (a double click by whoever took the last seat):
+                // an older one would tell a stranger who is booked, by the difference with the answer "full".
                 $existing = $this->persons->whereIdentity(
-                    Booking::query()->where('trip_id', $tripId)->where('status', '!=', BookingStatus::Cancelled->value),
+                    Booking::query()->where('trip_id', $tripId)->where('status', '!=', BookingStatus::Cancelled->value)
+                        ->when($full, fn ($query) => $query->where('created_at', '>', now()->subMinutes(self::REPEAT_MINUTES))),
                     'person_id', $plain['email'] ?? '', $plain['first_names'] ?? '', $plain['last_name'] ?? '',
                 )->orderByDesc('created_at')->value('reference');
                 if (is_string($existing)) {
                     return ['status' => 'existing', 'reference' => $existing];
                 }
+            }
+            if ($full) {
+                return ['status' => 'full'];
             }
 
             $person = $this->registry->register($plain, $blocks, dropGuardian: ! $byGuardian);

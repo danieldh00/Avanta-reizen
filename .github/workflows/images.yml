@@ -75,7 +75,7 @@ jobs:
         run: docker compose up -d --no-build --wait --wait-timeout 180
       - name: Rooktest
         if: steps.present.outputs.build == 'true'
-        run: ./smoke-test.sh --containers
+        run: ./smoke-test.sh --containers --restore-test
       - name: Status en logs bij een fout
         if: failure() && steps.present.outputs.build == 'true'
         run: |

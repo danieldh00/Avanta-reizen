@@ -1,5 +1,78 @@
 # Changelog
 
+## 1.8.4 — 2026-12-28 — Aanmeldingen en betalingen hersteld
+
+- Een aanmelding op een reis zonder prijs of aanbetaling is weer te openen.
+- De bevestigingsmail noemt nu hetzelfde bedrag voor de aanbetaling als de betaalpagina, met boekingskosten en SGR.
+- Een bedrag als -12.50 wordt goed gelezen, en een onduidelijk bedrag wordt geweigerd in plaats van gegokt.
+- Aanmeldingen en Betalingen hebben een filter op reis.
+- Betalingen heeft een weergave *Geannuleerd met betaling*; wordt er na een annulering nog betaald, dan krijgt kantoor bericht.
+- Het overzicht toont tegels voor te late betalingen en geannuleerde aanmeldingen met een betaling.
+
+- `price_cents` en `deposit_cents` van een aanmelding mogen leeg zijn; nieuw veld `deposit_required_cents`.
+- Eén regel voor de eerste betaling (`BookingCharge::depositRequired`), gebruikt door mail, aanmelding en betalingen. Zonder
+  reissom of aanbetaling bij de reis vraagt het CRM nooit alleen om de kosten. Ook de bevestigingsmail van de oude app is gelijkgetrokken.
+- Onbeantwoorde ja/nee-vragen bij handmatig aanmelden geven een veldfout in plaats van "nee".
+- Een al betaalde aanmelding schuift bij het bevestigen meteen door naar aanbetaald of betaald.
+- Een automatische herinnering gaat niet uit zolang betaalstand en status elkaar tegenspreken; de dagelijkse taak telt ze.
+- Een dubbele verzending op een net vol geraakte reis geeft de bestaande aanmelding terug in plaats van "vol".
+- Betaalpagina: de term *totaalbedrag* waar alles ineens wordt betaald, geen reis of bedrag bij een geannuleerde aanmelding,
+  en geen dankwoord bij een betaling die niet is afgerond.
+- Betalingen: geannuleerde aanmeldingen tellen niet mee in het openstaande bedrag; geanonimiseerde staan alleen nog
+  in *Alle aanmeldingen*, zonder naam.
+- Nieuw: `GET /api/aanmeldingen/vertrekken` en `GET /api/betalingen/vertrekken` voor het filter op reis.
+- Betalingen: is de reissom onbekend, dan zeggen het paneel en de betaalpagina dat, en een nieuwe actie wist de foutmelding
+  van de vorige.
+
+## 1.8.3 — 2026-12-28 — Doorverwijzingen, volle reizen en verlopen aanbiedingen kloppen op de site
+
+- Is de einddatum van een aanbieding voorbij, dan geldt vanzelf weer de oude prijs, op de site en bij het aanmelden.
+- Een reis zonder vrije plaatsen staat op de site meteen als volgeboekt.
+- Een concept of offline reis, pagina of bericht maakt de doorverwijzing van een zichtbare pagina niet meer stuk.
+- Een doorverwijzing die nooit kan werken of in een kring loopt wordt geweigerd.
+
+- `RedirectRegistry::recordMove` weet of de inhoud zichtbaar was en is: onzichtbare inhoud overschrijft of verwijdert geen
+  doorverwijzing van een ander, en vult hoogstens een leeg oud adres.
+- `SitePath`: oud en nieuw adres worden opgeslagen in de schrijfwijze die de site opvraagt; `/`, `/app/`, `/api/`, het eigen
+  domein, een ontbrekende slash en een querystring tellen mee bij de controle op een lus.
+- Publieke API: een paginapad dat niet kan bestaan geeft 404 (was 422), `fully_booked` telt aanmeldingen mee, en
+  antwoorden met vrije waarden komen niet meer in de cache. `avanta:prune-cache` ruimt elk uur verlopen regels op.
+- `CurrentPrice` / `withCurrentPrice`: de prijs van vandaag, gelijk in beide stacks.
+- Een kopie van een reis neemt een aanbieding met einddatum niet mee: de kopie krijgt de gewone prijs (beide stacks).
+- Aanmelden via de API: 10 pogingen per 10 minuten (was 5); een captchastoring heeft de code `captcha_unavailable`.
+
+## 1.8.2 — 2026-12-28 — Back-ups terugzetten, kluissleutel en updates op de server
+
+- De nieuwe stack krijgt op de server een eigen hoofdsleutel voor gevoelige gegevens (`vault_master_key`); zonder die
+  sleutel mislukten aanmelden en deelnemers met een fout 500. Zet hem in de wachtwoordkluis.
+- Een back-up van vóór een nieuwe tabel is weer terug te zetten, in beide databases; dat gaat in één transactie.
+- Vóór een update komt er ook een back-up van de database van het nieuwe CRM. Een onderbroken update wordt de volgende keer
+  alsnog geïnstalleerd in plaats van als geslaagd gezien.
+- Mail die door een storing niet weg kan, gaat na 1, 10 en 30 minuten opnieuw.
+- Een scanner op de publieke site blokkeert de aanmeldingen van andere bezoekers niet meer; elke bezoeker heeft een eigen
+  limiet.
+- Het logboek van de webserver bevat alleen ingekorte IP-adressen en geen betaallinks, en containerlogs hebben een maximum.
+- Back-ups worden opgeruimd vóór de nieuwe wordt gemaakt, en onveranderde foto's nemen geen extra ruimte in.
+- Een ontbrekend bestand van een andere release blijft niet meer een jaar in de browser bewaard.
+
+## 1.8.1 — 2026-12-28 — Inloggen, gebruikers en reizigersaccount hersteld
+
+- Het reizigersaccount werkt weer na het inloggen. Mijn reizen toont nu wat er echt betaald is en wat nog open staat.
+- Verloopt de sessie van een reiziger, dan komt het inlogscherm en gaat de reiziger daarna terug naar dezelfde pagina.
+- Een beheerder kan het e-mailadres van een gebruiker wijzigen. De gebruiker wordt overal uitgelogd en het oude adres krijgt een melding.
+- Een uitnodiging of een link voor een nieuw wachtwoord werkt ook als er in dezelfde browser al iemand is ingelogd.
+- In het auditlog kun je zoeken op de Nederlandse omschrijving van een actie.
+
+- H1: `RequireTraveller` verandert de standaardguard niet meer; `sessions.user_id` kreeg de id van het reizigersaccount en dat gaf een 500. Test met sessies in de database.
+- M57: `PaymentPositions` geeft de berekende stand per aanmelding aan andere domeinen; `/api/reiziger/reizen` geeft `total_cents`, `paid_cents` en `balance_cents`.
+- M56, L78: een 401 in het account gaat naar het inlogscherm met terugpad; de code voor gevoelige acties wordt opnieuw gevraagd zodra de tijd om is.
+- M40: `/inloggen` stuurt een ingelogde gebruiker door; de API antwoordt met 409 in JSON in plaats van een doorverwijzing.
+- M41: uitnodigingen in een eigen tabel `invite_tokens` (migratie 0230), zodat een herstellink niet 72 uur als uitnodiging werkt; een account in gebruik kan geen uitnodiging meer accepteren.
+- M42: één afwijkend e-mailadres laat de gebruikerslijst en de sessie niet meer mislukken; nieuwe adressen hebben een domein met een punt nodig.
+- M45, L58, L79: limieten tellen IPv6 per /64 (`LimitKey`), het reizigersaccount telt per account, en een lijst als e-mailadres geeft geen serverfout.
+- L54 tot en met L57: gelijke rekentijd bij een onbekend adres, een wachtende tweestapslogin vervalt na tien minuten of een nieuw wachtwoord, blokkades en getoonde herstelcodes staan in het auditlog, en een bevestigd tweestapsgeheim wordt niet meer getoond of vervangen.
+- L59 tot en met L62: zoeken op omschrijving in het auditlog, knop naar het overzicht bij Geen toegang, foutmeldingen bij het instellen van tweestapsverificatie, e-mailadres van een gebruiker wijzigen.
+
 ## 1.8.0 — 2026-12-28 — Releases werken weer
 
 - `release.yml` stopte sinds 1.6.8 op de image-scan, omdat de laag met Alpine-updates uit de buildcache kwam. Die laag

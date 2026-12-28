@@ -48,7 +48,8 @@ class PublicBookingController
         // The captcha last: only an otherwise valid booking costs a check at Google.
         $verdict = $captcha->verify($request->input('captcha_token'), 'aanmelden', VisitorAddress::of($request));
         if (! $verdict->passed) {
-            return response()->json(['message' => $verdict->message], $verdict->unavailable ? 503 : 422);
+            // The code tells the site that this message is meant for the visitor, unlike other answers with 503.
+            return response()->json(['message' => $verdict->message] + ($verdict->unavailable ? ['code' => 'captcha_unavailable'] : []), $verdict->unavailable ? 503 : 422);
         }
         // Checked here, counted only for a stored booking (a small overshoot under concurrency is acceptable).
         if (RateLimiter::tooManyAttempts(self::CEILING_KEY, self::CEILING_PER_HOUR)) {

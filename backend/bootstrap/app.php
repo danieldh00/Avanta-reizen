@@ -4,6 +4,7 @@ use App\Domains\Audit\PurgeAuditLogCommand;
 use App\Domains\Identity\RejectAuthenticated;
 use App\Domains\Identity\RejectBlockedUser;
 use App\Domains\Identity\RequireTwoFactor;
+use App\Domains\System\PruneCacheCommand;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withCommands([PurgeAuditLogCommand::class])
+    ->withCommands([PurgeAuditLogCommand::class, PruneCacheCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         // A login while logged in answers 409 in JSON instead of a redirect.
         $middleware->alias(['guest' => RejectAuthenticated::class]);

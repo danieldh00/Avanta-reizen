@@ -8,7 +8,8 @@ namespace App\Domains\Trips;
 final class TripDirectory
 {
     /**
-     * Short descriptions of the given trips, keyed by id; an unknown id is left out.
+     * Short descriptions of the given trips, keyed by id; an unknown id is left out. The price is the one that counts
+     * today (CurrentPrice): the old price again once an offer has ended.
      *
      * @param  list<string>  $ids
      * @return array<string, array{id: string, title: string, slug: string, code: string|null, departure_date: string, duration_days: int|null, capacity: int|null, fully_booked: bool, price_cents: int|null, deposit_cents: int|null, extra_costs_cents: int|null, guide_id: string|null, published: bool}>
@@ -20,7 +21,7 @@ final class TripDirectory
         }
         $summaries = [];
         $trips = Trip::query()->whereKey(array_values(array_unique($ids)))->get(['id', 'title', 'slug', 'trip_code', 'departure_date',
-            'duration_days', 'capacity', 'fully_booked', 'price_cents', 'deposit_cents', 'extra_costs_cents', 'guide_id', 'published']);
+            'duration_days', 'capacity', 'fully_booked', 'price_cents', 'old_price_cents', 'offer_until', 'deposit_cents', 'extra_costs_cents', 'guide_id', 'published']);
         foreach ($trips as $trip) {
             $summaries[$trip->id] = [
                 'id' => $trip->id,
@@ -31,7 +32,7 @@ final class TripDirectory
                 'duration_days' => $trip->duration_days,
                 'capacity' => $trip->capacity,
                 'fully_booked' => $trip->fully_booked,
-                'price_cents' => $trip->price_cents,
+                'price_cents' => CurrentPrice::of($trip->price_cents, $trip->old_price_cents, $trip->offer_until?->format('Y-m-d'))['price_cents'],
                 'deposit_cents' => $trip->deposit_cents,
                 'extra_costs_cents' => $trip->extra_costs_cents,
                 'guide_id' => $trip->guide_id,

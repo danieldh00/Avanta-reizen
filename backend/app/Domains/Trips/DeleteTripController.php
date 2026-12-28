@@ -26,7 +26,7 @@ class DeleteTripController
             }
             $audit->record('trip.deleted', is_string($userId) ? $userId : null, $locked, ['slug' => $locked->slug]);
             $locked->delete();
-            $redirects->recordMove($locked->ownPublicPath(), '/reis/', 'Reis verwijderd', is_string($userId) ? $userId : null);
+            $redirects->recordMove($locked->ownPublicPath(), '/reis/', 'Reis verwijderd', is_string($userId) ? $userId : null, $locked->isOnPublicSite());
         });
 
         return response()->noContent();

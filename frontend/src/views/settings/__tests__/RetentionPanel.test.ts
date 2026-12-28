@@ -71,6 +71,7 @@ describe('RetentionPanel', () => {
     await flushPromises();
     expect(runRetention).toHaveBeenCalledOnce();
     expect(getRetention).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Nog niet alles is opgeschoond');
   });
 
   it('shows why a round could not run', async () => {

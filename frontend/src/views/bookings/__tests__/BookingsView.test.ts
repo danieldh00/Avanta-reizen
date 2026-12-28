@@ -1,12 +1,18 @@
 import type * as BookingsApi from '@/api/bookings';
+import type { TripOption } from '@/api/bookings';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
+import { formatDate } from '@/components';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import BookingsView from '../BookingsView.vue';
 import { BOOKING_ID, booking, summary } from './fixtures';
 
-const api = vi.hoisted(() => ({ listBookings: vi.fn(), getBooking: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listBookings: vi.fn(),
+  listBookingTrips: vi.fn(() => Promise.resolve<TripOption[]>([])),
+  getBooking: vi.fn(),
+}));
 vi.mock('@/api/bookings', async (original) => ({ ...(await original<typeof BookingsApi>()), ...api }));
 
 const COUNTS = [
@@ -76,6 +82,31 @@ describe('BookingsView', () => {
     vi.advanceTimersByTime(300);
     await flushPromises();
     expect(api.listBookings).toHaveBeenLastCalledWith({ status: 'geannuleerd', trip: '', search: 'bakker', page: 1 });
+  });
+
+  it('filters on the trip from the address and on a chosen trip', async () => {
+    api.listBookings.mockResolvedValue(page());
+    api.listBookingTrips.mockResolvedValue([
+      { id: 'trip-1', title: 'Voorbeeldreis', code: null, departure_date: '2027-07-01' },
+      { id: 'trip-2', title: 'Andere reis', code: null, departure_date: '2027-08-01' },
+    ]);
+    const { wrapper } = await mountBookings('/app/aanmeldingen?reis=trip-1');
+    expect(api.listBookings).toHaveBeenLastCalledWith({ status: '', trip: 'trip-1', search: '', page: 1 });
+    expect(wrapper.findAll('option').map((option) => option.text())).toContain(
+      `Andere reis · ${formatDate('2027-08-01')}`,
+    );
+
+    await wrapper.find('select').setValue('trip-2');
+    await flushPromises();
+    expect(api.listBookings).toHaveBeenLastCalledWith({ status: '', trip: 'trip-2', search: '', page: 1 });
+  });
+
+  it('keeps the list and the filter from the address when the trips cannot be loaded', async () => {
+    api.listBookings.mockResolvedValue(page());
+    api.listBookingTrips.mockRejectedValue(new Error('weg'));
+    const { wrapper } = await mountBookings('/app/aanmeldingen?reis=trip-9');
+    expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
+    expect(wrapper.findAll('option').map((option) => option.text())).toContain('Gekozen reis');
   });
 
   it('shows an error with a retry', async () => {

@@ -339,6 +339,30 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
     assert.deepEqual(charges.map((row) => [row.kind, row.amount_cents]), [['boekingskosten', 1500], ['reissom', 79900], ['sgr', 500]]);
   });
 
+  await testContext.test('na de einddatum van een aanbieding toont en rekent de site weer de oude prijs', async () => {
+    const setOffer = (until, oldPrice) => db.query('UPDATE trips SET old_price_cents = $1, offer_until = $2 WHERE legacy_id = 1001', [oldPrice, until]);
+    await setOffer(daysFromNow(3), 99900);
+    const during = (await get('/reis/8-dagen-albanie/')).text;
+    assert.match(during, /trip__price--old/);
+    assert.match(during, /Bij boeking voor/);
+    await setOffer(daysFromNow(-3), 99900);
+    const after = (await get('/reis/8-dagen-albanie/')).text;
+    assert.match(after, /999/);
+    assert.doesNotMatch(after, /trip__price--old|Bij boeking voor|799/);
+    const form = await formFor(1001);
+    clock += 5000;
+    assert.equal((await post(form, { 'x-forwarded-for': '203.0.113.41' })).status, 303);
+    const [booking] = await db.query('SELECT id, price_cents FROM bookings ORDER BY id DESC LIMIT 1');
+    assert.equal(booking.price_cents, 99900);
+    await db.query('DELETE FROM bookings WHERE id = $1', [booking.id]);
+    // Zonder oude prijs verdwijnt alleen de tekst van de aanbieding.
+    await setOffer(daysFromNow(-3), null);
+    const withoutOldPrice = (await get('/reis/8-dagen-albanie/')).text;
+    assert.match(withoutOldPrice, /799/);
+    assert.doesNotMatch(withoutOldPrice, /Bij boeking voor/);
+    await setOffer(null, null);
+  });
+
   await testContext.test('art. 9: kerkgenootschap of bijzonderheden zonder eigen toestemming geeft 422; leeg laten mag', async () => {
     const withoutConsent = await formFor(1001);
     withoutConsent.delete('consent_religion');

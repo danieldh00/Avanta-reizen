@@ -163,6 +163,7 @@ final class PageEditor
             $tree = Page::query()->where('path', 'like', addcslashes($oldPath, '%_\\').'%')->lockForUpdate()->get();
             /** @var array<string, string> $oldPaths old path per page id */
             $oldPaths = $tree->mapWithKeys(fn (Page $row): array => [$row->id => $row->path])->all();
+            $visible = $tree->mapWithKeys(fn (Page $row): array => [$row->path => $row->isOnPublicSite()])->all();
             $newPaths = array_map(fn (string $path): string => $target.substr($path, strlen($oldPath)), $oldPaths);
             if (max([0, ...array_map('strlen', array_values($newPaths))]) > PagePath::MAX) {
                 throw ValidationException::withMessages(['slug' => 'Het adres wordt te lang.']);
@@ -175,7 +176,7 @@ final class PageEditor
             foreach ($newPaths as $id => $path) {
                 DB::table('pages')->where('id', $id)->update(['path' => $path, 'updated_by' => $actorId, 'updated_at' => now()]);
             }
-            $this->redirects->recordTreeMove(array_values($oldPaths), $oldPath, $target, 'Pagina verplaatst', $actorId);
+            $this->redirects->recordTreeMove($visible, $oldPath, $target, 'Pagina verplaatst', $actorId);
             $this->audit->record('page.moved', $actorId, $locked, ['from' => $oldPath, 'to' => $target]);
 
             return $locked->refresh();
@@ -198,7 +199,9 @@ final class PageEditor
             $this->audit->record('page.deleted', $actorId, $locked, ['path' => $locked->path]);
             $locked->delete();
             // The old address (and every redirect that led to it) goes to the page above, never to a 404.
-            $this->redirects->recordMove($locked->path, PagePath::parentOf($locked->path), 'Pagina verwijderd', $actorId);
+            $parent = PagePath::parentOf($locked->path);
+            $parentVisible = Page::query()->where('path', $parent)->first(['id', 'published'])?->isOnPublicSite() ?? false;
+            $this->redirects->recordMove($locked->path, $parent, 'Pagina verwijderd', $actorId, $locked->isOnPublicSite(), $parentVisible);
         });
     }
 

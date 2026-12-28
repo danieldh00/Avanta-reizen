@@ -109,10 +109,19 @@ app_db_password="$(sed -n 's/^APP_DB_PASSWORD=//p' .env | tail -n 1)"
 write_secret app_db_password "$app_db_password"
 write_secret app_database_url "postgres://avanta_app:$app_db_password@db:5432/avanta"
 unset app_db_password
+# new_key NAAM WAARDE WAARVOOR: maakt een sleutel als hij er nog niet is en meldt dat hij in de wachtwoordkluis hoort (de
+# waarde zelf komt nooit in beeld of in het logboek).
+new_key() {
+  [ -s "$secrets_dir/$1" ] && return 0
+  write_secret "$1" "$2"
+  echo "LET OP: nieuwe sleutel $1 gemaakt ($3). Bewaar $secrets_dir/$1 ook in de wachtwoordkluis (docs/DRAAIBOEK-VPS-VERHUIZING.md §1)."
+}
 [ -s "$secrets_dir/api_db_password" ] || write_secret api_db_password "$(openssl rand -hex 32)"
-[ -s "$secrets_dir/app_key" ] || write_secret app_key "base64:$(openssl rand -base64 32 | tr -d '\n')"
+new_key app_key "base64:$(openssl rand -base64 32 | tr -d '\n')" "opgeslagen geheimen en tweestapsverificatie van de nieuwe stack"
 # Wachtwoord van de back-ups van de nieuwe stack (service backup); kopie in de wachtwoordkluis, zie ops/README.md.
-[ -s "$secrets_dir/backup_key" ] || write_secret backup_key "$(openssl rand -hex 32)"
+new_key backup_key "$(openssl rand -hex 32)" "back-ups van de nieuwe stack"
+# Hoofdsleutel van de kluis van de nieuwe stack (gevoelige velden van deelnemers, docs/beveiliging/SLEUTELBELEID.md).
+new_key vault_master_key "$(openssl rand -hex 32)" "gevoelige gegevens van deelnemers in de nieuwe stack"
 # Gedeeld geheim tussen de publieke site en de API (X-Avanta-Site-Token); de site gebruikt de API als SITE_API_URL in .env staat.
 [ -s "$secrets_dir/site_token" ] || write_secret site_token "$(openssl rand -hex 32)"
 # nginx luistert op 3400 en neemt de alias avanta-app in het tunnelnetwerk over (de tunnelregel blijft gelijk); zijn
@@ -288,6 +297,8 @@ for _ in $(seq 1 45); do
         || echo "WAARSCHUWING: ophalen vaste inhoud mislukt; de site toont de standaardteksten, volgende run probeert het opnieuw." >&2
     fi
     docker compose ps
+    # Wat er nu echt draait; update.sh en servertaken.sh vergelijken hiermee (de werkkopie loopt tijdens een uitrol voor).
+    git -C "$REPO_DIR" rev-parse HEAD > "$BASE_DIR/.installed-commit"
     # Alleen oude images van deze stack opruimen, niet die van andere stacks op apps01.
     docker image prune -f --filter label=nl.avantareizen.stack=avanta >/dev/null
     exit 0

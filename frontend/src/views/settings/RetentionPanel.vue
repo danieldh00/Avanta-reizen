@@ -20,6 +20,7 @@ import { useSubmit } from '@/composables/useSubmit';
 const overview = ref<RetentionOverview | null>(null);
 const loadError = ref<unknown>(null);
 const confirming = ref(false);
+const remaining = ref(0);
 
 const runColumns: DataColumn<RetentionRun>[] = [
   { key: 'started_at', label: 'Ronde', value: (run) => formatDateTime(run.started_at) },
@@ -42,8 +43,10 @@ onMounted(load);
 const run = useSubmit(async () => {
   confirming.value = false;
   const result = await runRetention();
-  showToast(`Opgeschoond: ${String(result.total)} records`);
   await load();
+  // A round by hand stops after a while; the fresh preview tells whether something is left.
+  remaining.value = (overview.value?.rules ?? []).reduce((total, rule) => total + rule.count, 0);
+  showToast(`Opgeschoond: ${String(result.total)} records`);
 });
 
 const details = (round: RetentionRun): string =>
@@ -70,6 +73,9 @@ const details = (round: RetentionRun): string =>
           <strong>{{ rule.count }}</strong>
         </li>
       </ul>
+      <NoticeMessage v-if="remaining > 0" tone="warning">
+        Nog niet alles is opgeschoond: er staan nog {{ remaining }} records open. Start de ronde nog een keer.
+      </NoticeMessage>
       <NoticeMessage v-if="run.error.value" tone="error">{{ run.error.value }}</NoticeMessage>
       <div>
         <AppButton variant="outline" :busy="run.busy.value" @click="confirming = true">Nu opschonen</AppButton>

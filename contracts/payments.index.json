@@ -20,6 +20,7 @@
         "deposit_open_cents": 0,
         "deposit_due_on": "2027-01-17",
         "balance_due_on": "2027-05-20",
+        "priced": true,
         "state": "aanbetaald",
         "state_label": "Aanbetaald",
         "overdue": ""
@@ -35,6 +36,7 @@
     { "value": "open", "label": "Nog te betalen" },
     { "value": "te-laat", "label": "Te laat" },
     { "value": "teveel", "label": "Te veel betaald" },
+    { "value": "geannuleerd", "label": "Geannuleerd met betaling" },
     { "value": "alles", "label": "Alle aanmeldingen" }
   ]
 }

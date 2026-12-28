@@ -40,6 +40,8 @@ final class TravellerTrips
             $trip = $trips[$booking['trip_id']] ?? null;
             // A cancelled booking shows no amounts: what is due or paid back then is for the office to tell.
             $position = $booking['status'] === BookingStatus::Cancelled ? null : ($positions[$booking['id']] ?? null);
+            // Without a price only the booking fee is known; that is not what the traveller has to pay.
+            $position = $position?->priced === true ? $position : null;
 
             return [
                 'reference' => $booking['reference'],

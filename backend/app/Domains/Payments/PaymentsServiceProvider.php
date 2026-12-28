@@ -3,6 +3,9 @@
 namespace App\Domains\Payments;
 
 use App\Domains\Audit\AuditLabels;
+use App\Domains\Bookings\BookingConfirmed;
+use App\Domains\Dashboard\DashboardTiles;
+use App\Domains\Identity\Permission;
 use App\Domains\Persons\InspectionSheets;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonErased;
@@ -18,7 +21,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Payments: the settings group Betalingen, the limits and the audit labels.
+ * Payments: the settings group Betalingen, the limits, the audit labels, the tiles of the overview and the status step
+ * of a booking that was paid before it was confirmed.
  */
 class PaymentsServiceProvider extends ServiceProvider
 {
@@ -47,6 +51,12 @@ class PaymentsServiceProvider extends ServiceProvider
         // Public payment pages: per visitor (the real address through the site token, see VisitorAddress).
         RateLimiter::for('public-pay', fn (Request $request): Limit => Limit::perMinute(60)->by(VisitorAddress::limitKey($request)));
         RateLimiter::for('public-pay-hook', fn (Request $request): Limit => Limit::perMinute(120)->by(LimitKey::address($request)));
+        Event::listen(BookingConfirmed::class, AdvanceConfirmedBooking::class);
+        $this->callAfterResolving(DashboardTiles::class, fn (DashboardTiles $tiles) => $tiles
+            ->add('late-payments', Permission::Payments, 'Te late betalingen', '/app/betalingen?weergave=te-laat',
+                fn (): array => app(PaymentOverview::class)->count('te-laat'))
+            ->add('cancelled-payments', Permission::Payments, 'Geannuleerd met betaling', '/app/betalingen?weergave=geannuleerd',
+                fn (): array => app(PaymentOverview::class)->count('geannuleerd')));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels->actions([
             'payment.registered' => 'Betaling geregistreerd',
             'payment.charge_added' => 'Bedrag toegevoegd bij een aanmelding',

@@ -46,6 +46,13 @@ describe('BookingPanel', () => {
     await expectNoAxeViolations(wrapper);
   });
 
+  it('opens a booking on a trip without a price or deposit', async () => {
+    api.getBooking.mockResolvedValue(booking({ price_cents: null, deposit_cents: null, deposit_required_cents: null }));
+    const wrapper = await mountPanel();
+    expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
+    expect(wrapper.text()).not.toContain('NaN');
+  });
+
   it('changes the status and asks a reason for cancelling', async () => {
     api.getBooking.mockResolvedValue(booking());
     const confirmed = booking({ status: 'bevestigd', status_label: 'Bevestigd', next_statuses: [] });

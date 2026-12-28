@@ -30,6 +30,7 @@
     "payment_choice": "aanbetaling",
     "price_cents": 129500,
     "deposit_cents": 30000,
+    "deposit_required_cents": 32000,
     "consent_at": "2026-12-12T08:00:00+01:00",
     "confirmed_at": null,
     "cancelled_at": null,

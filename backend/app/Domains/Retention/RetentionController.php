@@ -17,7 +17,7 @@ class RetentionController
     /** Rounds shown on the screen. */
     private const SHOWN_RUNS = 30;
 
-    /** A round by hand stops after this time; PHP and nginx cut a request off at 60 seconds. The night takes the rest. */
+    /** A round by hand stops after this time; PHP and nginx cut a request off at 60 seconds. The screen says what is left. */
     private const MANUAL_SECONDS = 25;
 
     public function __construct(private readonly RetentionRunner $runner, private readonly RetentionRules $rules) {}

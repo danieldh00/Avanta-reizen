@@ -5,11 +5,17 @@ namespace Tests\Feature\Bookings;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingConfirmationNotification;
 use App\Domains\Bookings\BookingMails;
+use App\Domains\Bookings\BookingPresenter;
 use App\Domains\Bookings\BookingReceivedNotification;
 use App\Domains\Bookings\BookingSource;
+use App\Domains\Bookings\BookingStatus;
 use App\Domains\Bookings\GuardianConfirmationNotification;
 use App\Domains\Bookings\PublicBookingController;
 use App\Domains\Captcha\CaptchaSettings;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
+use App\Domains\Mail\MailText;
+use App\Domains\Payments\OnlinePayments;
 use App\Domains\Persons\Consent;
 use App\Domains\Persons\Person;
 use App\Domains\Persons\PersonBlock;
@@ -19,6 +25,7 @@ use App\Domains\Trips\Trip;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -129,10 +136,10 @@ class PublicBookingTest extends BookingsTestCase
         $this->assertSame(0, Person::query()->count());
     }
 
-    public function test_five_bookings_per_visitor_per_ten_minutes(): void
+    public function test_ten_bookings_per_visitor_per_ten_minutes(): void
     {
         $trip = $this->openTrip();
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
         }
         $this->postJson(self::URL, $this->form($trip))->assertStatus(429)
@@ -144,7 +151,7 @@ class PublicBookingTest extends BookingsTestCase
         config(['services.public_site.token' => 'gedeeld-test-token']);
         $trip = $this->openTrip();
         $site = ['X-Avanta-Site-Token' => 'gedeeld-test-token', 'X-Avanta-Visitor-Ip' => '203.0.113.7'];
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(422);
         }
         $this->withHeaders($site)->postJson(self::URL, ['trip_id' => $trip->id])->assertStatus(429);
@@ -166,10 +173,11 @@ class PublicBookingTest extends BookingsTestCase
             CaptchaSettings::ENABLED => true,
             CaptchaSettings::SITE_KEY => '6LabcdefghijklmnopqrstuvwxyzABCDEFGHIJ12',
             CaptchaSettings::SECRET => 'geheime-sleutel-van-google',
+            CaptchaSettings::ON_UNREACHABLE => 'block',
         ], null);
         Http::fake(['*' => Http::sequence()
             ->push(['success' => true, 'score' => 0.1, 'action' => 'aanmelden'])
-            ->push(['success' => true, 'score' => 0.9, 'action' => 'aanmelden'])]);
+            ->push(['success' => true, 'score' => 0.9, 'action' => 'aanmelden'])->pushStatus(500)]);
         $trip = $this->openTrip();
 
         $this->postJson(self::URL, $this->form($trip, ['postal_code' => '!!']))->assertStatus(422);
@@ -179,6 +187,9 @@ class PublicBookingTest extends BookingsTestCase
 
         $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(202);
         $this->assertSame(1, Booking::query()->count());
+
+        // Google does not answer: the code tells the site to show this message instead of a general one.
+        $this->postJson(self::URL, $this->form($trip, ['captcha_token' => 'token']))->assertStatus(503)->assertJsonPath('code', 'captcha_unavailable');
     }
 
     public function test_the_mails_go_through_the_queue_with_only_ordinary_data(): void
@@ -203,7 +214,7 @@ class PublicBookingTest extends BookingsTestCase
             $text = $this->linesOf($mail->toMail($to));
 
             return $to->routes['mail'] === 'anne@example.com' && str_contains($text, 'Totaal: € 1.315,00')
-                && str_contains($text, 'Nu te betalen (aanbetaling): € 250,00') && str_contains($text, 'Bijkomende kosten (ter plaatse): € 50,00')
+                && str_contains($text, 'Nu te betalen (aanbetaling): € 270,00 (€ 250,00 aanbetaling + € 15,00 boekingskosten + € 5,00 SGR-garantie)') && str_contains($text, 'Bijkomende kosten (ter plaatse): € 50,00')
                 && ! str_contains($text, 'Notenallergie');
         });
         Notification::assertSentTo(new AnonymousNotifiable, GuardianConfirmationNotification::class, function (GuardianConfirmationNotification $mail, array $channels, AnonymousNotifiable $to): bool {
@@ -249,6 +260,58 @@ class PublicBookingTest extends BookingsTestCase
         $this->assertContains('Opnieuw aangemeld via de website; niet opnieuw opgeslagen. Neem contact op als de gegevens kunnen afwijken.', $notes);
     }
 
+    public function test_a_double_click_for_the_last_seat_is_not_told_the_trip_is_full(): void
+    {
+        $trip = $this->published('Laatste plek', 9, ['capacity' => 1]);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->postJson(self::URL, $this->form($trip, ['first_names' => 'Bert']))->assertStatus(409);
+        $this->assertSame(1, Booking::query()->count());
+
+        // Later the answer is the same for everyone, so it does not tell who is booked.
+        $this->travel(2)->hours();
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(409);
+    }
+
+    public function test_the_amount_to_pay_now_is_what_the_crm_expects(): void
+    {
+        $now = function (?int $price, ?int $deposit): string {
+            foreach (BookingMails::amountRows(['price_cents' => $price, 'deposit_cents' => $deposit, 'extra_costs_cents' => null], 'aanbetaling') as [$label, $value]) {
+                if (str_starts_with($label, 'Nu te betalen')) {
+                    return $value;
+                }
+            }
+
+            return '';
+        };
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, null));
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, 0));
+        $this->assertSame('€ 120,00', $now(10000, 25000));
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(null, 25000));
+    }
+
+    public function test_the_mail_and_the_booking_agree_on_the_first_payment(): void
+    {
+        $office = User::factory()->role(Role::Office)->create();
+        foreach ([[129500, 25000], [10000, 25000], [null, 25000], [129500, null], [null, null]] as $index => [$price, $deposit]) {
+            $trip = $this->published('Reis '.$index, 60, ['price_cents' => $price, 'deposit_cents' => $deposit]);
+            $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+            $booking = Booking::query()->where('trip_id', $trip->id)->sole();
+            $rows = array_column(BookingMails::amountRows(['price_cents' => $price, 'deposit_cents' => $deposit, 'extra_costs_cents' => null], 'aanbetaling'), 1, 0);
+            $required = app(BookingPresenter::class)->detail($booking, $office)['deposit_required_cents'];
+            $state = app(OnlinePayments::class)->stateOf($booking);
+
+            $this->assertTrue($required === null || is_int($required));
+            $this->assertStringContainsString($required === null ? 'het bedrag ontvang je van kantoor' : MailText::euro($required), $rows['Nu te betalen (aanbetaling)']);
+            $this->assertSame($required ?? 0, $state['summary']->depositRequiredCents);
+            if ($price === null) {
+                // Only the fees are known: nothing to pay online, and paying more never makes the booking "betaald".
+                $this->assertSame(0, $state['amount_cents']);
+                $this->assertNull($state['summary']->nextBookingStatus(BookingStatus::Confirmed));
+            }
+        }
+    }
+
     public function test_the_overall_ceiling_counts_only_valid_bookings(): void
     {
         $trip = $this->openTrip();
@@ -263,5 +326,42 @@ class PublicBookingTest extends BookingsTestCase
         $this->postJson(self::URL, $this->form($trip))->assertTooManyRequests()
             ->assertJsonPath('message', 'Het aanmelden is even erg druk. Probeer het over een uur opnieuw.');
         $this->assertSame(0, Booking::query()->count());
+    }
+
+    public function test_the_site_shows_a_trip_without_seats_as_full(): void
+    {
+        $trip = $this->openTrip(['capacity' => 1]);
+        $url = '/api/public/reizen/'.$trip->slug;
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', false);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', true);
+        $this->getJson('/api/public/reizen')->assertOk()->assertJsonPath('items.0.fully_booked', true);
+        $this->getJson('/api/public/reizen?beschikbaar=1')->assertOk()->assertJsonPath('items', []);
+
+        Booking::query()->update(['status' => BookingStatus::Cancelled->value]);
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('fully_booked', false);
+        $this->getJson('/api/public/reizen?beschikbaar=1')->assertOk()->assertJsonCount(1, 'items');
+    }
+
+    public function test_after_an_offer_the_old_price_is_shown_and_charged_again(): void
+    {
+        $today = now('Europe/Amsterdam')->format('Y-m-d');
+        $trip = $this->openTrip(['price_cents' => 100_000, 'old_price_cents' => 120_000, 'offer_until' => $today]);
+        $url = '/api/public/reizen/'.$trip->slug;
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 100_000)->assertJsonPath('old_price_cents', 120_000)->assertJsonPath('offer_until', $today);
+
+        $trip->forceFill(['offer_until' => now('Europe/Amsterdam')->subDay()->format('Y-m-d')])->save();
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 120_000)->assertJsonPath('old_price_cents', null)->assertJsonPath('offer_until', null);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->assertSame(120_000, Booking::query()->sole()->price_cents);
+
+        // Without an old price only the text of the offer goes.
+        $trip->forceFill(['old_price_cents' => null])->save();
+        Cache::flush();
+        $this->getJson($url)->assertOk()->assertJsonPath('price_cents', 100_000)->assertJsonPath('offer_until', null);
     }
 }

@@ -111,6 +111,7 @@ fi
 
 fetch /spa-assets/does-not-exist.js
 expect "/spa-assets/ unknown file -> 404 from nginx" [ "$status" = 404 ]
+expect "/spa-assets/ unknown file -> not cached for a year" header_absent Cache-Control
 
 # Burst of 80 parallel requests: nginx must start answering 429 (limit 20/s, burst 40). An unknown path, so Laravel's
 # own per-route throttle (e.g. on /api/status) is not used up for the next run.
@@ -130,6 +131,20 @@ if $containers; then
   # avanta-entrypoint, which turns the *_FILE secrets into environment variables; plain `exec` skips it.
   expect "api: artisan via exec + avanta-entrypoint reaches the database" \
     sh -c "docker compose exec -T api avanta-entrypoint php artisan migrate:status >/dev/null 2>&1"
+
+  # The vault for sensitive fields has its master key (secret vault_master_key); without one this command fails.
+  expect "api: the vault has a working master key" \
+    sh -c "docker compose exec -T api avanta-entrypoint php artisan vault:rotate --dry-run >/dev/null 2>&1"
+
+  # The public site calls the API for all its visitors: its fixed address is outside the limit per visitor.
+  site_limited=$(docker compose exec -T app node -e "Promise.all(Array.from({ length: 80 }, () => fetch('http://web:${WEB_PORT:-8080}/api/smoke-test-burst').then((r) => r.status))).then((s) => console.log(s.filter((c) => c === 429).length))" 2>/dev/null | tr -d '\r')
+  expect "app -> API calls of the public site are not rate limited (${site_limited:-?} x 429)" [ "$site_limited" = 0 ]
+
+  # Access log: shortened addresses and no secret part of a payment link.
+  fetch /api/public/betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv
+  web_log=$(docker compose logs --no-log-prefix web 2>/dev/null)
+  expect "web log -> payment token masked" sh -c "printf '%s' \"\$1\" | grep -q 'betalen/00000000-0000-4000-8000-000000000000.\*\*\*' && ! printf '%s' \"\$1\" | grep -q abcdefghijklmnopqrstuv" sh "$web_log"
+  expect "web log -> addresses shortened" sh -c "! printf '%s' \"\$1\" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.([1-9][0-9]*) - '" sh "$web_log"
 
   # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart
   # from the real variants.
@@ -151,6 +166,13 @@ if $containers; then
   expect "web cannot write the media volume" \
     sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
 
+  # Throwaway stack only: a table with about 700 kB of random text, so the dump is larger than a pipe buffer (as on a
+  # real server) in the back-up, restore test and restore below.
+  if $restore_test; then
+    api_sql() { docker compose exec -T db psql -U avanta -d avanta_api -tAc "SET ROLE avanta_api; $1" | tail -n 1; }
+    api_sql "CREATE TABLE smoke_test_filler AS SELECT gen_random_uuid()::text AS filler FROM generate_series(1, 20000)" >/dev/null
+  fi
+
   # Back-up: make one now and check that both archives decrypt and contain the test file (writes nothing back).
   backup_output=$(docker compose exec -T backup avanta-backup now 2>&1)
   stamp=$(printf '%s\n' "$backup_output" | sed -n 's/.*back-up \([0-9]\{8\}-[0-9]\{6\}\) klaar.*/\1/p' | tail -n 1)
@@ -165,8 +187,16 @@ if $containers; then
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then
     docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
+    # A table that is newer than the back-up (as after an update with a migration), pointing at a table in it.
+    api_sql "CREATE TABLE smoke_test_newer (user_id uuid REFERENCES users (id))" >/dev/null
+    docker compose stop api worker scheduler >/dev/null 2>&1
     expect "backup-restore -> database and media put back" \
       docker compose --profile restore run --rm -T backup-restore restore "$stamp"
+    expect "backup-restore -> table newer than the back-up is gone" [ "$(api_sql "SELECT to_regclass('public.smoke_test_newer') IS NULL")" = t ]
+    expect "backup-restore -> large table is complete" [ "$(api_sql "SELECT count(*) FROM smoke_test_filler")" = 20000 ]
+    api_sql "DROP TABLE IF EXISTS smoke_test_filler" >/dev/null
+    expect "migrate after the restore" docker compose run --rm -T migrate
+    docker compose up -d --no-build --wait --wait-timeout 180 api worker scheduler web >/dev/null 2>&1
     owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')
     expect "backup-restore -> media file back with its owner (${owner:-missing})" [ "$owner" = www-data ]
     fetch /up

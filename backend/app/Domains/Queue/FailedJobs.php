@@ -27,6 +27,7 @@ class FailedJobs
         'App\Domains\Bookings\BookingReceivedNotification' => 'Mail aan kantoor: nieuwe aanmelding',
         'App\Domains\Bookings\GuardianConfirmationNotification' => 'Mail: bevestiging aan ouder of voogd',
         'App\Domains\Contact\ContactMessageNotification' => 'Mail aan kantoor: contactbericht',
+        'App\Domains\Payments\PaidAfterCancellingNotification' => 'Mail: betaald na annuleren',
         'App\Domains\Payments\PaymentReminderNotification' => 'Mail: betaalherinnering',
         'App\Domains\Infobrief\InfobriefNotification' => 'Mail: infobrief',
         'App\Domains\Infobrief\SendInfobriefMail' => 'Infobrief versturen',

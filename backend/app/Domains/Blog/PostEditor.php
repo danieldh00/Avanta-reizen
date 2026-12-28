@@ -156,7 +156,7 @@ final class PostEditor
             $old = $locked->slug;
             $locked->slug = $slug;
             $this->saveUnique($locked);
-            $this->redirects->recordMove(Post::publicPath($old), Post::publicPath($slug), 'Blogbericht kreeg een ander adres', $actorId);
+            $this->redirects->recordMove(Post::publicPath($old), Post::publicPath($slug), 'Blogbericht kreeg een ander adres', $actorId, $locked->isOnPublicSite(), $locked->isOnPublicSite());
             $this->audit->record('post.moved', $actorId, $locked, ['from' => $old, 'to' => $slug]);
         }, $actorId);
     }
@@ -215,7 +215,7 @@ final class PostEditor
             $this->audit->record('post.deleted', $actorId, $locked, ['slug' => $locked->slug]);
             $locked->delete();
             // The old address (and every redirect that led to it) goes to the blog overview, never to a 404.
-            $this->redirects->recordMove(Post::publicPath($locked->slug), Post::OVERVIEW, 'Blogbericht verwijderd', $actorId);
+            $this->redirects->recordMove(Post::publicPath($locked->slug), Post::OVERVIEW, 'Blogbericht verwijderd', $actorId, $locked->isOnPublicSite());
         });
     }
 

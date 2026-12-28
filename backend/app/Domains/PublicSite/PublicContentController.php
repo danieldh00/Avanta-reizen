@@ -2,6 +2,7 @@
 
 namespace App\Domains\PublicSite;
 
+use App\Domains\Pages\PagePath;
 use App\Domains\Redirects\NotFoundLog;
 use App\Domains\Redirects\Redirect;
 use App\Support\PublicForms\VisitorAddress;
@@ -18,7 +19,7 @@ class PublicContentController
     /** Most slugs one selection answers. */
     private const SELECTION_MAX = 50;
 
-    private const PAGE_PATH = 'regex:#^/([a-z0-9]+(-[a-z0-9]+)*/)*$#';
+    private const PAGE_PATH = '#^/([a-z0-9]+(-[a-z0-9]+)*/)*\z#';
 
     public function __construct(
         private readonly PublicPages $pages,
@@ -32,12 +33,16 @@ class PublicContentController
     ) {}
 
     /**
-     * GET /api/public/paginas?pad=/over/avanta/: one published page (`/` is the homepage).
+     * GET /api/public/paginas?pad=/over/avanta/: one published page (`/` is the homepage). An address no page can have
+     * (capitals, an underscore, an accent, too long) is simply not found: the site then looks for a redirect.
      */
     public function page(Request $request): JsonResponse
     {
-        $request->validate(['pad' => ['required', 'string', 'max:200', self::PAGE_PATH]]);
+        $request->validate(['pad' => ['required', 'string', 'starts_with:/']]);
         $path = $request->string('pad')->value();
+        if (strlen($path) > PagePath::MAX || preg_match(self::PAGE_PATH, $path) !== 1) {
+            return $this->notFound();
+        }
         $page = $this->cache->rememberFound('page', ['path' => $path], fn (): ?array => $this->pages->page($path));
 
         return $page === null ? $this->notFound() : response()->json($page);
@@ -52,9 +57,9 @@ class PublicContentController
             'pagina' => ['sometimes', 'integer', 'min:1', 'max:10000'],
             'aantal' => ['sometimes', 'integer', 'min:1', 'max:'.PublicBlog::PER_PAGE_MAX],
         ]);
-        $input = ['page' => $request->integer('pagina', 1), 'per_page' => $request->integer('aantal', 12)];
 
-        return response()->json($this->cache->remember('posts', $input, fn (): array => $this->blog->posts($input['page'], $input['per_page'])));
+        // Free numbers: not cached, so the number of cache items does not follow what a visitor types.
+        return response()->json($this->blog->posts($request->integer('pagina', 1), $request->integer('aantal', 12)));
     }
 
     /**
