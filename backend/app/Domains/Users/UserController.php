@@ -44,7 +44,7 @@ class UserController
             $this->role($request->input('role')),
         );
 
-        return response()->json(['data' => $this->present($user)], 201);
+        return response()->json(['data' => $this->present($user) + ['mail_sent' => $this->users->canMail()]], 201);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -82,7 +82,7 @@ class UserController
     {
         $this->users->resendInvite($this->actor($request), $user);
 
-        return response()->json(['data' => $this->present($user)]);
+        return response()->json(['data' => $this->present($user) + ['mail_sent' => $this->users->canMail()]]);
     }
 
     public function resetTwoFactor(Request $request, User $user): JsonResponse

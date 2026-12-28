@@ -18,6 +18,7 @@ use App\Domains\Infobrief\SendInfobriefMail;
 use App\Domains\Persons\PersonBlock;
 use App\Domains\Settings\Setting;
 use App\Domains\Trips\Trip;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Feature\Bookings\BookingsTestCase;
+use Tests\Feature\Mail\ConfiguresMail;
 use Tests\Support\ApiContract;
 
 /**
@@ -37,6 +39,14 @@ use Tests\Support\ApiContract;
  */
 class InfobriefTest extends BookingsTestCase
 {
+    use ConfiguresMail;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configureMailServer();
+    }
+
     private function office(): User
     {
         return User::factory()->role(Role::Office)->create(['name' => 'Kantoor Een']);
@@ -379,6 +389,59 @@ class InfobriefTest extends BookingsTestCase
     {
         $trip = $this->trip('Noorwegen', '2999-07-01');
         $infobrief = $this->draft($trip);
+        $this->configureMailServer(['mail_host' => '']);
         $this->api($this->office(), 'POST', '/api/infobrieven/'.$infobrief->id.'/testmail')->assertUnprocessable();
+    }
+
+    public function test_without_a_mail_server_nothing_is_sent_or_marked_as_sent(): void
+    {
+        Notification::fake();
+        $this->configureMailServer(['mail_host' => '']);
+        $trip = $this->trip('Noorwegen', '2999-07-01');
+        $this->booking($trip, $this->person(['email' => 'a@example.com']), BookingStatus::Confirmed);
+        $infobrief = $this->draft($trip);
+        $office = $this->office();
+        $url = '/api/infobrieven/'.$infobrief->id;
+
+        $this->api($office, 'POST', $url.'/verzenden', ['confirm' => true])->assertUnprocessable()->assertJsonPath('message', InfobriefSender::NO_SERVER);
+        $this->assertSame(InfobriefStatus::Draft, $infobrief->fresh()?->status);
+
+        // Emptied while the mailing runs: the mail counts as failed and can be sent later.
+        Queue::fake();
+        $this->configureMailServer();
+        $this->api($office, 'POST', $url.'/verzenden', ['confirm' => true])->assertStatus(202);
+        $this->configureMailServer(['mail_host' => '']);
+        $recipient = InfobriefRecipient::query()->sole();
+        app(InfobriefSender::class)->sendOne($infobrief->id, $recipient->id);
+        $this->assertSame(RecipientStatus::Failed, $recipient->refresh()->status);
+        $this->assertSame(InfobriefSender::NO_SERVER, $recipient->note);
+        $this->api($office, 'POST', $url.'/opnieuw')->assertUnprocessable();
+        Notification::assertNothingSent();
+
+        $this->configureMailServer();
+        $this->api($office, 'POST', $url.'/opnieuw')->assertOk();
+        app(InfobriefSender::class)->sendOne($infobrief->id, $recipient->id);
+        $this->assertSame(RecipientStatus::Sent, $recipient->refresh()->status);
+    }
+
+    public function test_a_name_never_becomes_a_link_and_the_text_version_is_readable(): void
+    {
+        $infobrief = $this->draft($this->trip('Noorwegen', '2999-07-01'), ['body_html' => '<p>Eerste alinea.</p><p>Tweede met <a href="/paklijst/">de paklijst</a>.</p><ul><li>Tent</li></ul>']);
+        $mail = app(InfobriefSender::class)->notification($infobrief, RecipientRole::Participant, '[Klik hier](https://x.example)')->toMail(new AnonymousNotifiable);
+
+        $this->assertStringNotContainsString('href="https://x.example"', (string) $mail->render());
+        $text = (string) app(Markdown::class)->renderText($mail->markdown ?? '', $mail->data());
+        $this->assertStringContainsString('Beste [Klik hier](https://x.example),', $text);
+        $this->assertStringContainsString("Eerste alinea.\n\nTweede met de paklijst (https://www.avantareizen.nl/paklijst/).\n\n- Tent", $text);
+    }
+
+    public function test_a_trip_can_be_chosen_until_sixty_days_after_departure(): void
+    {
+        $this->trip('Later', '2999-07-01');
+        $this->trip('Net terug', now('Europe/Amsterdam')->subDays(60)->format('Y-m-d'));
+        $this->trip('Onderweg', now('Europe/Amsterdam')->subDays(3)->format('Y-m-d'));
+        $this->trip('Lang geleden', now('Europe/Amsterdam')->subDays(61)->format('Y-m-d'));
+
+        $this->api($this->office(), 'GET', '/api/infobrieven/reizen')->assertOk()->assertJsonPath('items.*.title', ['Later', 'Onderweg', 'Net terug']);
     }
 }

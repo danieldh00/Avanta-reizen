@@ -7,6 +7,8 @@ use App\Domains\Identity\Role;
 use App\Domains\Identity\TwoFactorChangedNotification;
 use App\Domains\Identity\User;
 use App\Domains\Identity\UserSessions;
+use App\Domains\Mail\MailServer;
+use App\Domains\Settings\SettingsService;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -19,7 +21,13 @@ use Illuminate\Validation\ValidationException;
  */
 class UserManager
 {
-    public function __construct(private readonly AuditLog $audit, private readonly UserSessions $sessions) {}
+    public function __construct(private readonly AuditLog $audit, private readonly UserSessions $sessions, private readonly SettingsService $settings) {}
+
+    /** Whether an invitation really goes out; without a mail server the screen says so. */
+    public function canMail(): bool
+    {
+        return MailServer::fromSettings($this->settings)->isConfigured();
+    }
 
     /** Creates a user without a usable password and sends the invitation (queued mail). */
     public function invite(User $actor, string $name, string $email, ?Role $role): User

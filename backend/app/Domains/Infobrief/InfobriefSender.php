@@ -4,6 +4,7 @@ namespace App\Domains\Infobrief;
 
 use App\Domains\Mail\MailFailure;
 use App\Domains\Mail\MailHostRejected;
+use App\Domains\Mail\MailServer;
 use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\TripDirectory;
 use App\Support\Html\HtmlSanitizer;
@@ -25,6 +26,9 @@ final class InfobriefSender
     /** A recipient that stays "bezig" longer than this many minutes is "onzeker": the worker stopped in the middle. */
     public const STALE_MINUTES = 15;
 
+    /** Without a mail server the transport skips a mail without an error, so it must be checked before each mail. */
+    public const NO_SERVER = 'Vul eerst de mailserver en het e-mailadres van de afzender in (Beheer > Instellingen > E-mail).';
+
     private const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
 
     public function __construct(
@@ -41,6 +45,7 @@ final class InfobriefSender
      */
     public function start(string $infobriefId, string $actorId): bool
     {
+        $this->requireServer();
         $queued = DB::transaction(function () use ($infobriefId, $actorId): ?array {
             $infobrief = Infobrief::query()->whereKey($infobriefId)->lockForUpdate()->first();
             if ($infobrief === null || $infobrief->status !== InfobriefStatus::Draft) {
@@ -95,6 +100,18 @@ final class InfobriefSender
         $perMinute = $this->perMinute();
         foreach ($recipientIds as $index => $recipientId) {
             SendInfobriefMail::dispatch($infobriefId, $recipientId)->delay(now()->addMinutes(intdiv($index, $perMinute)))->afterCommit();
+        }
+    }
+
+    private function hasServer(): bool
+    {
+        return MailServer::fromSettings($this->settings)->isConfigured();
+    }
+
+    private function requireServer(): void
+    {
+        if (! $this->hasServer()) {
+            throw new InfobriefNotSendable(self::NO_SERVER);
         }
     }
 
@@ -156,9 +173,12 @@ final class InfobriefSender
      * failed, or restart of jobs that got lost). A waiting row keeps its own job until the whole mailing should have been
      * done at the pace of the setting, plus the stale limit; only then its job counts as lost. "onzeker" is never sent
      * again on its own. Returns the number.
+     *
+     * @throws InfobriefNotSendable
      */
     public function retry(string $infobriefId): int
     {
+        $this->requireServer();
         $ids = DB::transaction(function () use ($infobriefId): array {
             $infobrief = Infobrief::query()->whereKey($infobriefId)->lockForUpdate()->first();
             if ($infobrief === null || $infobrief->status === InfobriefStatus::Draft) {
@@ -246,6 +266,10 @@ final class InfobriefSender
         $address = $recipient->booking_id === null ? null : $this->resolver->addressFor($recipient->booking_id, $recipient->role);
         if ($address === null) {
             return ['status' => RecipientStatus::Skipped, 'note' => 'geen bruikbaar e-mailadres meer'];
+        }
+        if (! $this->hasServer()) {
+            // The setting was emptied while the mailing runs: failed, so "Opnieuw" sends it after all.
+            return ['status' => RecipientStatus::Failed, 'note' => self::NO_SERVER];
         }
         try {
             Notification::sendNow((new AnonymousNotifiable)->route('mail', $address['email']),

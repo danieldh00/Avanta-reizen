@@ -141,14 +141,14 @@ class ContactTest extends TestCase
     {
         $this->configureMailServer();
         $this->saveMailSettings('meldingen', ['notify_email' => 'kantoor@example.com']);
-        $this->postJson(self::PUBLIC_URL, $this->form(['message' => 'Zie [hier](https://x.example)']))->assertStatus(202);
+        $this->postJson(self::PUBLIC_URL, $this->form(['subject' => 'Hulp! Vraag over [Noorwegen]', 'message' => 'Zie [hier](https://x.example)']))->assertStatus(202);
 
         Notification::assertSentTo(new AnonymousNotifiable, ContactMessageNotification::class, function (ContactMessageNotification $mail, array $channels, AnonymousNotifiable $to): bool {
             $message = $mail->toMail($to);
             $text = implode("\n", array_map(fn (mixed $line): string => $line instanceof Htmlable ? $line->toHtml() : (is_string($line) ? $line : ''), $message->introLines));
 
             return $to->routes['mail'] === 'kantoor@example.com' && $message->replyTo[0][0] === 'anne@example.com'
-                && str_contains($text, 'Zie \[hier\](https://x.example)') && $message->subject === 'Nieuw bericht via de website: Vraag';
+                && str_contains($text, 'Zie \[hier\](https://x.example)') && $message->subject === 'Nieuw bericht via de website: Hulp! Vraag over [Noorwegen]';
         });
 
         $this->saveMailSettings('meldingen', ['notify_contact' => false]);

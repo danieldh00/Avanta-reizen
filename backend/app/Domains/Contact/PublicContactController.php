@@ -56,7 +56,7 @@ class PublicContactController
         $office = trim((string) $settings->get('notify_email'));
         if ($office !== '' && $settings->get('notify_contact') === true && MailServer::fromSettings($settings)->isConfigured()) {
             Notification::route('mail', $office)->notify(new ContactMessageNotification(
-                MailText::plain($message->subject !== '' ? $message->subject : $message->name),
+                MailText::subject($message->subject !== '' ? $message->subject : $message->name),
                 $message->email,
                 [['Naam', $message->name], ['E-mail', $message->email], ['Telefoon', $message->phone], ['Onderwerp', $message->subject], ['Reis', $trip['title'] ?? '']],
                 $message->message,

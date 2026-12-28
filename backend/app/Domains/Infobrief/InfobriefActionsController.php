@@ -26,7 +26,7 @@ class InfobriefActionsController
         $model = Infobrief::query()->findOrFail($infobrief);
         $own = $request->user()?->getAttribute('email');
         if (! $transport->server()->isConfigured()) {
-            return response()->json(['message' => 'Vul eerst de mailserver en het e-mailadres van de afzender in (Beheer > Instellingen > E-mail).'], 422);
+            return response()->json(['message' => InfobriefSender::NO_SERVER], 422);
         }
         try {
             $this->sender->sendTest($model, is_string($own) ? $own : '', 'Anna');
@@ -66,7 +66,11 @@ class InfobriefActionsController
     {
         $model = Infobrief::query()->findOrFail($infobrief);
         abort_if($model->status === InfobriefStatus::Draft, 409, 'Deze infobrief is nog niet verstuurd.');
-        $count = $this->sender->retry($model->id);
+        try {
+            $count = $this->sender->retry($model->id);
+        } catch (InfobriefNotSendable $reason) {
+            return response()->json(['message' => $reason->getMessage()], 422);
+        }
         $this->audit->record('infobrief.retried', InfobriefController::actor($request), $model, ['count' => $count]);
 
         return response()->json(['message' => $count === 0 ? 'Er is niets om opnieuw te proberen.' : "{$count} mail(s) opnieuw in de wachtrij gezet."]);

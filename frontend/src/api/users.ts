@@ -20,6 +20,8 @@ export const managedUserSchema = z.object({
   two_factor_enabled: z.boolean(),
   last_login_at: z.nullable(z.string()),
   created_at: z.string(),
+  /** Only in the answer to an invitation: false when no mail server is set, so nothing went out. */
+  mail_sent: z.optional(z.boolean()),
 });
 
 export type ManagedUser = z.infer<typeof managedUserSchema>;
@@ -85,8 +87,8 @@ export async function setBlocked(id: string, blocked: boolean): Promise<ManagedU
   return (await api.request(`/api/gebruikers/${id}/${action}`, { method: 'POST', schema: oneSchema })).data;
 }
 
-export async function resendInvite(id: string): Promise<void> {
-  await api.request(`/api/gebruikers/${id}/uitnodiging`, { method: 'POST', schema: oneSchema });
+export async function resendInvite(id: string): Promise<ManagedUser> {
+  return (await api.request(`/api/gebruikers/${id}/uitnodiging`, { method: 'POST', schema: oneSchema })).data;
 }
 
 /** Switches off two-factor authentication of another user (lost phone); they set it up again under Mijn account. */

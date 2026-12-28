@@ -11,11 +11,24 @@ use Illuminate\Validation\Validator;
 class PublicBookingRequest extends BookingFormRequest
 {
     /**
+     * A web address in a name: the confirmation goes to the address in the form, so a stranger could have us mail any
+     * text with a link to anybody. A dot between initials ("J.P.", "Chr. de") is fine.
+     */
+    private const WEB_ADDRESS = '~://|www\.|[a-z0-9-]{2,}\.[a-z]{2,}/|[a-z0-9-]{2,}\.(com|net|org|nl|be|eu|info|biz|io|co|me|app|dev|shop|store|online|site|website|xyz|top|club|link|click|live|ru|cn|uk|fr)\b~i';
+
+    private const NAME_ONLY = 'Vul hier alleen een naam in, zonder webadres of vreemde tekens.';
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
-        return parent::rules() + [
+        $rules = parent::rules();
+        foreach (['first_names', 'call_name', 'last_name', 'guardian_name'] as $name) {
+            $rules[$name] = [...(array) ($rules[$name] ?? []), 'not_regex:'.self::WEB_ADDRESS];
+        }
+
+        return $rules + [
             'email_confirm' => ['required', 'string', 'max:200'],
             'captcha_token' => ['nullable', 'string', 'max:4096'],
         ];
@@ -27,6 +40,10 @@ class PublicBookingRequest extends BookingFormRequest
     public function messages(): array
     {
         return array_merge(parent::messages(), [
+            'first_names.not_regex' => self::NAME_ONLY,
+            'call_name.not_regex' => self::NAME_ONLY,
+            'last_name.not_regex' => self::NAME_ONLY,
+            'guardian_name.not_regex' => self::NAME_ONLY,
             'consent.accepted' => 'Ga akkoord met de voorwaarden en de privacyverklaring.',
         ]);
     }

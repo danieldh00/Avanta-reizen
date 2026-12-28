@@ -151,7 +151,7 @@ describe('UserPanel', () => {
   });
 
   it('sends a new invitation and shows a general error', async () => {
-    api.resendInvite.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
+    api.resendInvite.mockResolvedValueOnce(KIM).mockRejectedValueOnce(new Error('offline'));
     const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
 
     await button(wrapper, 'Nieuwe uitnodiging').trigger('click');
@@ -161,6 +161,17 @@ describe('UserPanel', () => {
     await button(wrapper, 'Nieuwe uitnodiging').trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('Er ging iets mis');
+  });
+
+  it('says that no invitation goes out without a mail server', async () => {
+    api.resendInvite.mockResolvedValueOnce({ ...KIM, mail_sent: false });
+    const wrapper = mount(UserPanel, { props: { user: KIM }, attachTo: document.body });
+    await button(wrapper, 'Nieuwe uitnodiging').trigger('click');
+    await flushPromises();
+    expect(activeToasts.value.at(-1)).toMatchObject({
+      tone: 'error',
+      message: expect.stringContaining('geen uitnodiging verstuurd') as string,
+    });
   });
 
   it('offers a new invitation only for an account that is not in use and not blocked', () => {

@@ -9,5 +9,5 @@
 **Reis:** {{ $tripTitle }}  
 **Vertrek:** {{ $tripDeparture }}
 
-{!! $bodyHtml !!}
+<x-mail::rich :html="$bodyHtml" />
 </x-mail::message>

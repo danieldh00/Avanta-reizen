@@ -40,9 +40,22 @@ const form = ref<UserInput>({
 const confirmBlock = ref(false);
 const confirmReset = ref(false);
 
+/** Says that the invitation went out, or that it did not because there is no mail server yet. */
+function reportInvite(result: ManagedUser, sent: string): void {
+  if (result.mail_sent === false) {
+    showToast(
+      'Er is geen uitnodiging verstuurd: stel eerst de mailserver in (Instellingen > E-mail) en kies daarna Nieuwe uitnodiging.',
+      'error',
+    );
+  } else {
+    showToast(sent);
+  }
+}
+
 const save = useSubmit(async () => {
   const result = user === null ? await inviteUser(form.value) : await updateUser(user.id, form.value);
-  showToast(user === null ? `Uitnodiging verstuurd naar ${result.email}` : 'Gebruiker opgeslagen');
+  if (user === null) reportInvite(result, `Uitnodiging verstuurd naar ${result.email}`);
+  else showToast('Gebruiker opgeslagen');
   emit('saved', result);
 });
 
@@ -56,8 +69,7 @@ const block = useSubmit(async () => {
 
 const invite = useSubmit(async () => {
   if (user === null) return;
-  await resendInvite(user.id);
-  showToast(`Nieuwe uitnodiging verstuurd naar ${user.email}`);
+  reportInvite(await resendInvite(user.id), `Nieuwe uitnodiging verstuurd naar ${user.email}`);
 });
 
 const reset = useSubmit(async () => {
