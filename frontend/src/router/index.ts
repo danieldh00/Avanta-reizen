@@ -1,7 +1,12 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { clearSession } from '@/session';
 import { onUnauthorized } from '@/api/http';
-import { unsavedGuard } from '@/composables/useUnsavedChanges';
+import { showToast } from '@/components/toast';
+import { hasUnsaved, unsavedGuard } from '@/composables/useUnsavedChanges';
+import { handleUncaughtError } from '@/error-reporting';
+import { ApiError } from '@/api/errors';
+import { askLogin } from '@/relogin';
+import { firstNavigationFailed } from './navigation-failure';
 import { devRoutes } from './dev-routes';
 import { travellerRoutes } from '@/traveller/routes';
 import { domainRoutes } from './domains';
@@ -71,6 +76,7 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Mijn account' },
       },
       ...domainRoutes,
+      { path: ':unknown(.*)*', name: 'app-not-found', component: () => import('@/views/NotFoundView.vue') },
     ],
   },
   {
@@ -80,6 +86,12 @@ const routes: RouteRecordRaw[] = [
   },
   ...travellerRoutes,
   ...(import.meta.env.DEV ? devRoutes : []),
+  {
+    path: '/:unknown(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { public: true },
+  },
 ];
 
 export const router = createRouter({
@@ -93,20 +105,34 @@ router.beforeEach(unsavedGuard);
 router.beforeEach(preloadRouteComponents);
 router.beforeEach(authGuard);
 
-// A 401 on any request: forget the session and go to the login screen, then back to where the user was.
-onUnauthorized(() => {
-  clearSession();
+// A 401 on any request. With work on the screen (something typed, or the request itself saves it) the login comes on top
+// of it and the request is sent again. Otherwise: forget the session, go to the login screen, then back to where the
+// user was.
+onUnauthorized((changesData) => {
   const current = router.currentRoute.value;
+  const inCrm = current.matched[0]?.path === '/app';
+  if (inCrm && (changesData || hasUnsaved())) return askLogin(changesData);
+  clearSession();
   if (current.name !== LOGIN_ROUTE) void router.push({ name: LOGIN_ROUTE, query: { terug: current.fullPath } });
+  return Promise.resolve(false);
 });
 
-// The code of a screen could not be loaded (a file of an older release, gone after an update): let the service worker
-// store the current shell, then load the page again, so it comes with the files of the new release. Once per path per minute; after that the error is reported as usual.
+// A navigation failed. The code of a screen is gone after an update (a file of an older release): let the service worker
+// store the current shell, then load the page again, so it comes with the files of the new release; once per path per
+// minute. Anything else, or a second failure: full screen when there is no screen yet, otherwise a message.
 router.onError((error: unknown, to) => {
-  if (!isChunkLoadError(error)) return;
-  reloadForNewRelease(to.fullPath, Date.now(), window.sessionStorage, (path) => {
-    void refreshShell(navigator.serviceWorker).then(() => {
-      window.location.assign(path);
+  const reloading =
+    isChunkLoadError(error) &&
+    reloadForNewRelease(to.fullPath, Date.now(), window.sessionStorage, (path) => {
+      void refreshShell(navigator.serviceWorker).then(() => {
+        window.location.assign(path);
+      });
     });
-  });
+  if (reloading) return;
+  if (error instanceof ApiError) {
+    if (!firstNavigationFailed(router, error, to.fullPath)) showToast(error.message, 'error');
+    return;
+  }
+  firstNavigationFailed(router, error, to.fullPath);
+  handleUncaughtError(error, 'promise', router);
 });

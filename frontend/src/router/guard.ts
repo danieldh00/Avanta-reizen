@@ -1,5 +1,5 @@
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router';
-import { can } from '@/permissions';
+import { can, canEverywhere } from '@/permissions';
 import { ensureSession } from '@/session';
 
 export const LOGIN_ROUTE = 'login';
@@ -20,6 +20,7 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
   if (user.two_factor_required && !user.two_factor_enabled && to.name !== ACCOUNT_ROUTE) {
     return { name: ACCOUNT_ROUTE, query: { tweestap: 'verplicht' } };
   }
-  if (to.meta.permission !== undefined && !can(user, to.meta.permission)) return { name: NO_ACCESS_ROUTE };
+  const allowed = to.meta.everywhere === true ? canEverywhere : can;
+  if (to.meta.permission !== undefined && !allowed(user, to.meta.permission)) return { name: NO_ACCESS_ROUTE };
   return true;
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod/mini';
 import { ApiContractError, ApiError, ApiValidationError } from './errors';
+import { errorMessage } from './error-messages';
 import { API_HEADERS, forgetPrefetched, takePrefetched } from './first-load-prefetch';
 
 /**
@@ -25,10 +26,16 @@ export interface RequestOptions<Schema extends z.core.$ZodType> {
 const SAFE_METHODS: ReadonlySet<Method> = new Set(['GET']);
 const CSRF_COOKIE = 'XSRF-TOKEN';
 
-let unauthorizedHandler: (() => void) | undefined;
+/**
+ * What happens on a 401; `changesData` says whether the request saves something. Resolves to true when the user logged
+ * in again and the request can be sent once more.
+ */
+type UnauthorizedHandler = (changesData: boolean) => Promise<boolean>;
+
+let unauthorizedHandler: UnauthorizedHandler | undefined;
 
 /** Register what happens on a 401 (set once by the router). */
-export function onUnauthorized(handler: (() => void) | undefined): void {
+export function onUnauthorized(handler: UnauthorizedHandler | undefined): void {
   unauthorizedHandler = handler;
 }
 
@@ -58,8 +65,21 @@ async function send(path: string, method: Method, body: unknown, signal: AbortSi
   const init: RequestInit = { method, headers, credentials: 'same-origin' };
   if (body !== undefined) init.body = isForm ? body : JSON.stringify(body);
   if (signal !== undefined) init.signal = signal;
-  return fetch(path, init);
+  try {
+    return await fetch(path, init);
+  } catch (error) {
+    // fetch rejects with a TypeError when there is no answer at all; an aborted request keeps its own error.
+    throw error instanceof TypeError ? new ApiError(0, NO_CONNECTION) : error;
+  }
 }
+
+/** A 419: the CSRF token belongs to an older session; fetch a new one and send the request again. */
+async function sendWithNewToken(...request: Parameters<typeof send>): Promise<Response> {
+  await refreshCsrfCookie();
+  return send(...request);
+}
+
+const NO_CONNECTION = 'Geen verbinding met de server. Controleer je internet en probeer het opnieuw.';
 
 const laravelErrorSchema = z.object({
   message: z.optional(z.string()),
@@ -76,14 +96,9 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-const TOO_MANY_REQUESTS = 'Te veel pogingen. Wacht een minuut en probeer het opnieuw.';
-
 async function failure(response: Response): Promise<ApiError> {
-  // The rate limiter answers in English without a field; the SPA shows its own Dutch sentence.
-  if (response.status === 429) return new ApiError(429, TOO_MANY_REQUESTS);
   const parsed = z.safeParse(laravelErrorSchema, await readJson(response));
-  const message =
-    parsed.success && parsed.data.message !== undefined ? parsed.data.message : `Fout ${String(response.status)}`;
+  const message = errorMessage(response, parsed.success ? parsed.data.message : undefined);
   if (response.status === 422) {
     return new ApiValidationError(message, parsed.success ? (parsed.data.errors ?? {}) : {});
   }
@@ -102,11 +117,12 @@ export async function request<Schema extends z.core.$ZodType>(
   if (method !== 'GET') forgetPrefetched();
   const prefetched = method === 'GET' ? takePrefetched(path, performance.now()) : undefined;
   let response = await (prefetched ?? send(path, method, options.body, options.signal));
-  if (response.status === 419) {
-    await refreshCsrfCookie();
-    response = await send(path, method, options.body, options.signal);
+  if (response.status === 419) response = await sendWithNewToken(path, method, options.body, options.signal);
+  if (response.status === 401 && options.handleUnauthorized !== false) {
+    if ((await unauthorizedHandler?.(!SAFE_METHODS.has(method))) === true) {
+      response = await send(path, method, options.body, options.signal);
+    }
   }
-  if (response.status === 401 && options.handleUnauthorized !== false) unauthorizedHandler?.();
   if (!response.ok) throw await failure(response);
 
   const parsed = z.safeParse(options.schema, response.status === 204 ? undefined : await readJson(response));

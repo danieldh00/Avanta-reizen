@@ -15,6 +15,12 @@ describe('permissions', () => {
     expect(can(null, 'reizen')).toBe(false);
   });
 
+  it('leaves out a screen over all trips for someone with rights on their own trips only', () => {
+    const items = [{ label: 'Deelnemers', to: '/x', icon: 'users', permission: 'reizen', everywhere: true }] as const;
+    expect(visibleNav([{ items }], OFFICE)).toHaveLength(1);
+    expect(visibleNav([{ items }], { ...OFFICE, trip_scoped: true })).toHaveLength(0);
+  });
+
   it('leaves out links without the right and groups that end up empty', () => {
     const groups: GuardedNavGroup[] = [
       { items: [{ label: 'Overzicht', to: '/app', icon: 'home' }] },

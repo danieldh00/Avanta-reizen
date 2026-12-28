@@ -23,6 +23,8 @@ const CHUNK_ERRORS = [
   'Failed to fetch dynamically imported module',
   'error loading dynamically imported module',
   'Importing a module script failed',
+  // Vite loads the CSS of a screen before its code.
+  'Unable to preload CSS',
 ];
 
 /** The code of a screen could not be loaded, for example a file of an older release that is gone after an update. */

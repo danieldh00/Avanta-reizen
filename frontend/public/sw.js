@@ -7,22 +7,25 @@
  * - The SPA tells the worker on every full page load at which path it was loaded (message "spa-path"); during the
  *   strangler phase nginx decides per path which stack answers, so the worker only learns paths that really are the
  *   SPA and leaves every other page (the existing app, the public site) alone.
- * - Opening such a path again: the worker answers at once with the stored index.html and fetches the current one in
- *   the background (stale-while-revalidate). Is that no longer the SPA (the path went back to the existing app), the
- *   path is forgotten; is it a new release, the new index.html is stored and used from the next page load on.
- * - /spa-assets/ files are immutable (their name holds a hash): cache first, so a stored older index.html can still
- *   load its own files after a release. A screen of an older release whose file is gone makes the SPA load the page
- *   again (router onError); it first asks the worker to store the current shell (message "refresh-shell"), so that
- *   page load gets the new release.
+ * - Opening such a path again: the worker asks the network first. Only when that fails, answers with a server error or
+ *   takes longer than NETWORK_WAIT_MS does the page open from the stored shell. Is the answer no longer the SPA (the
+ *   path went back to the existing app), the path is forgotten.
+ * - A shell is only stored once every /spa-assets/ file it names is in the asset cache, so a stored shell can always
+ *   start, also when the server no longer has the files of that release. It keeps the headers of the server
+ *   (Content-Security-Policy, X-Frame-Options): a page from a worker has only the headers of this answer.
+ * - /spa-assets/ files are immutable (their name holds a hash): cache first. A screen of an older release whose file is
+ *   gone makes the SPA load the page again (router onError); it first asks the worker to store the current shell
+ *   (message "refresh-shell"), so that page load gets the new release.
  * - A new version of this file replaces the old one at once (skipWaiting, clients.claim); the caches carry a version.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `avanta-shell-${VERSION}`;
 const ASSET_CACHE = `avanta-assets-${VERSION}`;
 const SHELL_KEY = '/__avanta-shell';
 const PATHS_KEY = '/__avanta-spa-paths';
 const MAX_PATHS = 200;
 const MAX_ASSETS = 300;
+const NETWORK_WAIT_MS = 4000;
 const SPA_MARKER = '<meta name="avanta-spa"';
 
 self.addEventListener('install', () => {
@@ -57,13 +60,39 @@ async function writePaths(cache, paths) {
   await cache.put(PATHS_KEY, new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } }));
 }
 
-/** Store index.html when the answer is the SPA shell; returns whether it was. */
-async function storeIfShell(cache, response) {
-  if (!response.ok || response.redirected) return false;
+/** Whether an answer is index.html of the SPA; gives its text, or undefined. */
+async function shellText(response) {
+  if (!response.ok || response.redirected) return undefined;
   const text = await response.clone().text();
-  if (!text.includes(SPA_MARKER)) return false;
-  await cache.put(SHELL_KEY, new Response(text, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
-  return true;
+  return text.includes(SPA_MARKER) ? text : undefined;
+}
+
+/** Store the shell with the headers of the server, after the files it needs to start; without all of them, not at all. */
+async function storeShell(cache, response, text) {
+  const assets = await caches.open(ASSET_CACHE);
+  const paths = new Set([...text.matchAll(/(?:href|src)="(\/spa-assets\/[^"]+)"/g)].map((match) => match[1]));
+  const stored = await Promise.all([...paths].map((path) => keepAsset(assets, path)));
+  if (stored.includes(false)) return;
+  const headers = new Headers(response.headers);
+  // The text is already unpacked, so these two no longer fit it.
+  headers.delete('Content-Encoding');
+  headers.delete('Content-Length');
+  await cache.put(SHELL_KEY, new Response(text, { headers }));
+}
+
+/** Have one build file in the cache; false when the server does not have it. */
+async function keepAsset(assets, path) {
+  if (await assets.match(path)) return true;
+  const response = await fetch(path);
+  if (response.ok) await assets.put(path, response);
+  return response.ok;
+}
+
+/** Fetch the current shell and store it. */
+async function refreshShell(cache) {
+  const response = await fetch('/app', { credentials: 'same-origin', cache: 'no-store' });
+  const text = await shellText(response);
+  if (text !== undefined) await storeShell(cache, response, text);
 }
 
 self.addEventListener('message', (event) => {
@@ -73,8 +102,7 @@ self.addEventListener('message', (event) => {
   if (data && data.type === 'refresh-shell') {
     event.waitUntil(
       (async () => {
-        const cache = await caches.open(SHELL_CACHE);
-        await storeIfShell(cache, await fetch('/app', { credentials: 'same-origin', cache: 'no-store' }));
+        await refreshShell(await caches.open(SHELL_CACHE));
       })()
         .catch(() => undefined)
         .finally(() => event.ports[0]?.postMessage('done')),
@@ -89,28 +117,36 @@ self.addEventListener('message', (event) => {
       paths.delete(data.path);
       paths.add(data.path);
       await writePaths(cache, paths);
-      if (!(await cache.match(SHELL_KEY))) {
-        await storeIfShell(cache, await fetch('/app', { credentials: 'same-origin', cache: 'no-store' }));
-      }
+      if (!(await cache.match(SHELL_KEY))) await refreshShell(cache);
     })(),
   );
 });
 
-/** Answer a page load of a known SPA path from the stored shell, and refresh the shell in the background. */
+/** Answer a page load of a known SPA path: from the network, and from the stored shell when that does not work. */
 async function shellResponse(event, url) {
   const cache = await caches.open(SHELL_CACHE);
   const [paths, shell] = await Promise.all([readPaths(cache), cache.match(SHELL_KEY)]);
-  if (!shell || !paths.has(url.pathname)) return fetch(event.request);
-  event.waitUntil(
-    (async () => {
-      const fresh = await fetch(event.request);
-      if (!(await storeIfShell(cache, fresh))) {
-        paths.delete(url.pathname);
-        await writePaths(cache, paths);
-      }
-    })().catch(() => undefined),
-  );
-  return shell;
+  const network = fetch(event.request);
+  if (!shell || !paths.has(url.pathname)) return network;
+  event.waitUntil(network.then((fresh) => learn(cache, paths, url.pathname, fresh.clone())).catch(() => undefined));
+  const waited = new Promise((resolve) => {
+    setTimeout(resolve, NETWORK_WAIT_MS);
+  });
+  const answer = await Promise.race([network.catch(() => undefined), waited]);
+  return answer === undefined || answer.status >= 500 ? shell : answer;
+}
+
+/** What a fresh answer teaches: a newer shell to store, or a path that is no longer the SPA. */
+async function learn(cache, paths, path, fresh) {
+  // An error of the server says nothing about whose path it is.
+  if (fresh.status >= 500) return;
+  const text = await shellText(fresh);
+  if (text !== undefined) {
+    await storeShell(cache, fresh, text);
+    return;
+  }
+  paths.delete(path);
+  await writePaths(cache, paths);
 }
 
 /** A hashed build file: from the cache, or from the network and then kept. */

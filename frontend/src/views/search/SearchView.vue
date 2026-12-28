@@ -10,15 +10,19 @@ const route = useRoute();
 const result = ref<SearchResult | null>(null);
 const loadError = ref<unknown>(null);
 const MIN_LENGTH = 2;
+// Counts searches: an answer that arrives after a newer search is ignored.
+let ticket = 0;
 
 async function load(): Promise<void> {
+  const current = ++ticket;
   loadError.value = null;
   result.value = null;
   const term = typeof route.query.q === 'string' ? route.query.q.trim() : '';
   try {
-    result.value = await searchCrm(term);
+    const found = await searchCrm(term);
+    if (current === ticket) result.value = found;
   } catch (caught) {
-    loadError.value = caught;
+    if (current === ticket) loadError.value = caught;
   }
 }
 

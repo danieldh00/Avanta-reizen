@@ -6,7 +6,8 @@ use App\Domains\Pages\Page;
 use App\Domains\Pages\PageState;
 
 /**
- * Read model of the pages (/api/public/paginas): only published pages, in their published state (never the concept).
+ * Read model of the pages (/api/public/paginas): only published pages, in their published state. The
+ * concept only leaves through preview(), for a temporary address (PreviewLinks).
  */
 final class PublicPages
 {
@@ -23,8 +24,26 @@ final class PublicPages
         if ($page === null) {
             return null;
         }
-        $state = PageState::published($page);
 
+        return $this->present($page, PageState::published($page));
+    }
+
+    /**
+     * A page as the editor has it: the concept when one is open. Only for the preview behind a temporary address.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(Page $page): array
+    {
+        return $this->present($page, PageState::editable($page));
+    }
+
+    /**
+     * @param  array{title: string, pretitle: string, intro: string, image_media_id: string|null, seo_title: string, seo_description: string, blocks: list<array<mixed>>}  $state
+     * @return array<string, mixed>
+     */
+    private function present(Page $page, array $state): array
+    {
         return [
             'path' => $page->path,
             'homepage' => $page->isHomepage(),

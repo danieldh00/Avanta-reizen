@@ -2,8 +2,11 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import { testRouter } from '@/components/__tests__/router';
+import { activeToasts } from '@/components/toast';
 import { devRoutes } from '@/router/dev-routes';
 import ComponentShowcase from '../ComponentShowcase.vue';
+
+const messages = () => activeToasts.value.map((toast) => toast.message).join(' ');
 
 async function mountShowcase() {
   const router = await testRouter('/reizen');
@@ -58,7 +61,7 @@ describe('ComponentShowcase', () => {
     const buttons = () => wrapper.findAll('.action-bar button');
     await buttons().at(-1)?.trigger('click');
     await flushPromises();
-    expect(wrapper.find('.toast-host').text()).toContain('Reis opgeslagen');
+    expect(messages()).toContain('Reis opgeslagen');
     await wrapper.findAll('[role="tab"]')[1]?.trigger('click');
     expect(wrapper.find('.side-panel__body').text()).toContain('Dit tabblad');
     await buttons()[0]?.trigger('click');
@@ -66,7 +69,7 @@ describe('ComponentShowcase', () => {
     await wrapper.findAll('dialog button')[1]?.trigger('click');
     await flushPromises();
     expect(wrapper.find('.side-panel').exists()).toBe(false);
-    expect(wrapper.find('.toast-host').text()).toContain('Reis verwijderd');
+    expect(messages()).toContain('Reis verwijderd');
   });
 
   it('blocks Opslaan while the amount is invalid', async () => {

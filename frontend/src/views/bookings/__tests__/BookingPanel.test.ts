@@ -2,6 +2,7 @@ import type * as BookingsApi from '@/api/bookings';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { ref } from 'vue';
 import { ApiError } from '@/api/errors';
 import { expectNoAxeViolations } from '@/components/__tests__/axe';
 import BookingPanel from '../BookingPanel.vue';
@@ -9,6 +10,9 @@ import { BOOKING_ID, booking } from './fixtures';
 
 const api = vi.hoisted(() => ({ getBooking: vi.fn(), changeBookingStatus: vi.fn(), addBookingNote: vi.fn() }));
 vi.mock('@/api/bookings', async (original) => ({ ...(await original<typeof BookingsApi>()), ...api }));
+
+const session = vi.hoisted((): { user: unknown } => ({ user: null }));
+vi.mock('@/session', () => ({ useSession: () => ({ user: ref(session.user) }) }));
 
 async function mountPanel() {
   const router = createRouter({
@@ -34,6 +38,7 @@ describe('BookingPanel', () => {
   });
 
   it('shows the booking with its costs and passes axe', async () => {
+    session.user = { permissions: ['deelnemers'], trip_scoped: false };
     api.getBooking.mockResolvedValue(booking());
     const wrapper = await mountPanel();
 
@@ -51,6 +56,14 @@ describe('BookingPanel', () => {
     const wrapper = await mountPanel();
     expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
     expect(wrapper.text()).not.toContain('NaN');
+  });
+
+  it('shows a tour leader the name without a link: the participants screen is closed for them', async () => {
+    session.user = { permissions: ['deelnemers'], trip_scoped: true };
+    api.getBooking.mockResolvedValue(booking());
+    const wrapper = await mountPanel();
+    expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
+    expect(wrapper.find('a').exists()).toBe(false);
   });
 
   it('changes the status and asks a reason for cancelling', async () => {

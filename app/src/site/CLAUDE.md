@@ -6,6 +6,7 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 
 ## Bestanden
 - `routes.js` (alle publieke URL's)
+- `preview-routes.js` (`/voorbeeld/<token>/`: het voorbeeld van een concept uit het nieuwe CRM, alleen met de API-bron; nooit bewaard, geïndexeerd of gemeten)
 - `content.js` (queries)
 - `layout.js` (kop/voet)
 - `page-view.js` (blog, tags, pagina's, FAQ, contact)

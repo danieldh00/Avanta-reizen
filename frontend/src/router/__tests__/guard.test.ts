@@ -44,6 +44,14 @@ describe('authGuard', () => {
     });
   });
 
+  it('closes a screen over all trips for a tour leader', async () => {
+    const persons = route('/app/deelnemers', { permission: 'deelnemers', everywhere: true });
+    ensureSession.mockResolvedValueOnce({ permissions: ['deelnemers'], trip_scoped: true });
+    await expect(authGuard(persons)).resolves.toEqual({ name: NO_ACCESS_ROUTE });
+    ensureSession.mockResolvedValueOnce({ permissions: ['deelnemers'], trip_scoped: false });
+    await expect(authGuard(persons)).resolves.toBe(true);
+  });
+
   it('asks a visitor to log in before checking the right', async () => {
     ensureSession.mockResolvedValueOnce(null);
     await expect(authGuard(route('/app/reizen', { permission: 'reizen' }))).resolves.toMatchObject({

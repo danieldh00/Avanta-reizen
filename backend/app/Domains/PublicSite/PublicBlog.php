@@ -54,7 +54,26 @@ final class PublicBlog
         if ($post === null) {
             return null;
         }
-        $state = PostState::published($post);
+
+        return $this->present($post, PostState::published($post));
+    }
+
+    /**
+     * A post as the editor has it: the concept when one is open. Only for the preview behind a temporary address.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(Post $post): array
+    {
+        return $this->present($post, PostState::editable($post));
+    }
+
+    /**
+     * @param  array{title: string, intro: string, excerpt: string, image_media_id: string|null, seo_title: string, seo_description: string, post_date: string|null, blocks: list<array<mixed>>}  $state
+     * @return array<string, mixed>
+     */
+    private function present(Post $post, array $state): array
+    {
         $terms = PostTerm::query()->whereIn('id', fn (QueryBuilder $query) => $query->select('post_term_id')->from('post_term_links')->where('post_id', $post->id))
             ->orderBy('kind')->orderBy('sort_order')->orderBy('name')->get();
 

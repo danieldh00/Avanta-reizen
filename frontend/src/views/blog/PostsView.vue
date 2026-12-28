@@ -14,6 +14,7 @@ import {
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import PostPanel from './PostPanel.vue';
 
 // Blog (right `content`): the posts newest first, with a search on title and address and quick filters on status.
@@ -62,7 +63,9 @@ async function load(): Promise<void> {
   loadError.value = null;
   try {
     const loaded = await listPosts({ search: search.value.trim(), status: status.value, page: page.value });
-    if (current === ticket) result.value = loaded;
+    if (current !== ticket) return;
+    result.value = loaded;
+    page.value = existingPage(page.value, loaded);
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
   } finally {

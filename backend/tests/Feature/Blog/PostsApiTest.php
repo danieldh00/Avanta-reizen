@@ -92,6 +92,7 @@ class PostsApiTest extends TestCase
         $as->putJson($url.'/concept', self::draft(0))->assertForbidden();
         $as->postJson($url.'/publiceren', ['draft_version' => 0])->assertForbidden();
         $as->patchJson($url.'/adres', ['slug' => 'nieuw'])->assertForbidden();
+        $as->postJson($url.'/voorbeeld')->assertForbidden();
         $as->patchJson($url.'/kenmerken', ['featured' => true])->assertForbidden();
         $as->patchJson($url.'/online', ['online' => true])->assertForbidden();
         $as->deleteJson($url)->assertForbidden();

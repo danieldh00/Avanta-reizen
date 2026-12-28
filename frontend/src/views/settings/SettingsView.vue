@@ -36,6 +36,8 @@ const groups = ref<SettingGroup[] | null>(null);
 const section = ref<SettingSection | null>(null);
 const loadError = ref<unknown>(null);
 const saving = ref(false);
+// Counts saves: the panels under the form show what the saved settings do, so they load again.
+const saves = ref(0);
 const saveError = ref<string | null>(null);
 const fieldErrors = ref<Record<string, string[]>>({});
 // A setting with confirm_on that is being switched on (search engines): the save waits for the user's password.
@@ -140,6 +142,7 @@ async function save(values: Record<string, SettingValue>, clear: string[], confi
     );
     showToast('Instellingen opgeslagen.');
     if (ticket === sectionTicket) section.value = saved;
+    saves.value += 1;
   } catch (caught) {
     if (ticket !== sectionTicket) {
       showToast('Opslaan is niet gelukt.', 'error');
@@ -178,8 +181,8 @@ async function save(values: Record<string, SettingValue>, clear: string[], confi
           <NoticeMessage v-if="saveError" tone="error">{{ saveError }}</NoticeMessage>
           <SettingsForm :fields="section.fields" :errors="fieldErrors" :busy="saving" @save="requestSave" />
           <TestMailForm v-if="section.group.id === 'e-mail' && section.section.id === 'mailserver'" />
-          <CaptchaPanel v-if="isCaptcha" />
-          <RetentionPanel v-if="section.group.id === 'bewaartermijnen'" :key="section.section.id" />
+          <CaptchaPanel v-if="isCaptcha" :key="saves" />
+          <RetentionPanel v-if="section.group.id === 'bewaartermijnen'" :key="`${section.section.id}-${saves}`" />
         </template>
       </section>
     </div>

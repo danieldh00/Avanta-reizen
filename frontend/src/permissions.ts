@@ -30,6 +30,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 /** The part of the session user that rights depend on. */
 export interface PermissionHolder {
   permissions: readonly string[];
+  /** The rights only cover the user's own trips (tour leader). */
+  trip_scoped?: boolean;
 }
 
 /** True when the user holds the right. No user (not logged in) holds no right. */
@@ -37,9 +39,16 @@ export function can(user: PermissionHolder | null, permission: Permission): bool
   return user?.permissions.includes(permission) ?? false;
 }
 
+/** True when the user holds the right for everything, not only for their own trips; some screens need that. */
+export function canEverywhere(user: PermissionHolder | null, permission: Permission): boolean {
+  return can(user, permission) && user?.trip_scoped !== true;
+}
+
 /** A menu link that is only shown with a right; without `permission` every logged-in user sees it. */
 export interface GuardedNavItem extends NavItem {
   permission?: Permission;
+  /** The server refuses this screen to a user whose rights only cover their own trips. */
+  everywhere?: boolean;
 }
 
 export interface GuardedNavGroup {
@@ -52,7 +61,10 @@ export function visibleNav(groups: readonly GuardedNavGroup[], user: PermissionH
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.permission === undefined || can(user, item.permission)),
+      items: group.items.filter(
+        ({ permission, everywhere }) =>
+          permission === undefined || (everywhere === true ? canEverywhere : can)(user, permission),
+      ),
     }))
     .filter((group) => group.items.length > 0);
 }

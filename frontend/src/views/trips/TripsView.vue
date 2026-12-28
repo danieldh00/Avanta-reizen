@@ -15,6 +15,7 @@ import {
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import TripPanel from './TripPanel.vue';
 
 // Reizen (right `reizen`): one row per departure, quick filters komend/voorbij/concept/alle with counts, a search on
@@ -77,7 +78,9 @@ async function load(): Promise<void> {
   loadError.value = null;
   try {
     const loaded = await listTrips({ search: search.value.trim(), status: status.value, page: page.value });
-    if (current === ticket) result.value = loaded;
+    if (current !== ticket) return;
+    result.value = loaded;
+    page.value = existingPage(page.value, loaded);
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
   } finally {

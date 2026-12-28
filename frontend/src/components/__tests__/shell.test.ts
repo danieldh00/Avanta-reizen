@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppIcon from '../AppIcon.vue';
 import AppShell from '../AppShell.vue';
+import ModalDialog from '../ModalDialog.vue';
+import ToastHost from '../ToastHost.vue';
 import type { NavGroup } from '../navigation';
 import { activeToasts, dismissToast, showToast } from '../toast';
 import { expectNoAxeViolations } from './axe';
@@ -87,7 +89,7 @@ describe('AppShell', () => {
 describe('toasts', () => {
   it('shows a success toast that disappears and an error toast that stays', async () => {
     vi.useFakeTimers();
-    const { wrapper } = await mountShell();
+    const wrapper = mount(ToastHost);
     showToast('Reis opgeslagen');
     const errorId = showToast('Opslaan mislukt', 'error');
     await flushPromises();
@@ -99,6 +101,28 @@ describe('toasts', () => {
     expect(activeToasts.value).toHaveLength(0);
     dismissToast(errorId);
     vi.useRealTimers();
+  });
+});
+
+describe('ModalDialog', () => {
+  it('opens with its title, tells when it is there and closes on request', async () => {
+    const wrapper = mount(ModalDialog, {
+      props: { open: false, title: 'Je sessie is verlopen' },
+      slots: { default: '<p>Tekst</p>' },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+    expect(wrapper.emitted('opened')).toHaveLength(1);
+    await expectNoAxeViolations(wrapper);
+    await wrapper.find('dialog').trigger('cancel');
+    expect(wrapper.emitted('cancel')).toHaveLength(1);
+    await wrapper.setProps({ open: false });
+    await flushPromises();
+    expect(wrapper.find('dialog[open]').exists()).toBe(false);
+    wrapper.unmount();
   });
 });
 

@@ -50,6 +50,18 @@ describe('search', () => {
     expect(wrapper.text()).toContain('Alleen de eerste 1');
   });
 
+  it('ignores an answer that arrives after a newer search', async () => {
+    let first: (answer: object) => void = () => undefined;
+    api.searchCrm.mockImplementationOnce(() => new Promise((resolve) => (first = resolve)));
+    api.searchCrm.mockResolvedValueOnce({ ...EMPTY, q: 'pieters' });
+    const { wrapper, router } = await mountAt('/app/zoeken?q=jansen', SearchView);
+    await router.push('/app/zoeken?q=pieters');
+    await flushPromises();
+    first({ ...EMPTY, q: 'jansen' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Zoeken: pieters');
+  });
+
   it('says what to do for an empty, a short and a fruitless search', async () => {
     api.searchCrm.mockResolvedValueOnce(EMPTY);
     expect((await mountAt('/app/zoeken', SearchView)).wrapper.text()).toContain('Zoek op naam');

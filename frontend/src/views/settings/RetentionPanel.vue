@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getRetention, runRetention, type RetentionOverview, type RetentionRun } from '@/api/retention';
 import {
   AppButton,
@@ -46,6 +46,15 @@ const run = useSubmit(async () => {
   await load();
 });
 
+const total = computed(() => (overview.value?.rules ?? []).reduce((sum, rule) => sum + rule.count, 0));
+
+/** Asks with the count of this moment: the settings or the records may have changed since the panel opened. */
+const ask = useSubmit(async () => {
+  overview.value = await getRetention();
+  confirming.value = true;
+});
+const error = computed(() => ask.error.value ?? run.error.value);
+
 const details = (round: RetentionRun): string =>
   round.counts
     .filter((count) => count.count > 0)
@@ -70,9 +79,11 @@ const details = (round: RetentionRun): string =>
           <strong>{{ rule.count }}</strong>
         </li>
       </ul>
-      <NoticeMessage v-if="run.error.value" tone="error">{{ run.error.value }}</NoticeMessage>
+      <NoticeMessage v-if="error" tone="error">{{ error }}</NoticeMessage>
       <div>
-        <AppButton variant="outline" :busy="run.busy.value" @click="confirming = true">Nu opschonen</AppButton>
+        <AppButton variant="outline" :busy="ask.busy.value || run.busy.value" @click="ask.submit"
+          >Nu opschonen</AppButton
+        >
       </div>
       <DataList
         :columns="runColumns"
@@ -105,7 +116,8 @@ const details = (round: RetentionRun): string =>
       @confirm="run.submit"
       @cancel="confirming = false"
     >
-      Alles wat over de bewaartermijn is, wordt nu gewist of geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
+      Deze ronde ruimt {{ total }} records op. Alles wat over de bewaartermijn is, wordt nu gewist of geanonimiseerd.
+      Dat kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
   </section>
 </template>

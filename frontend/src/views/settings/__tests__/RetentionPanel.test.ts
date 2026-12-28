@@ -56,21 +56,26 @@ describe('RetentionPanel', () => {
   });
 
   it('runs a round only after confirming and reloads', async () => {
-    getRetention.mockResolvedValue({ ...OVERVIEW, enabled: true, runs: [] });
+    getRetention.mockResolvedValueOnce({ ...OVERVIEW, enabled: true, runs: [] });
+    // Someone shortened a period meanwhile: the question names the count of this moment.
+    const more = [{ key: 'bookings', label: 'Aanmeldingen', count: 137 }];
+    getRetention.mockResolvedValue({ ...OVERVIEW, enabled: true, runs: [], rules: more });
     runRetention.mockResolvedValueOnce({ ...RUN, trigger: 'manual', failed: false });
     const wrapper = mount(RetentionPanel, { attachTo: document.body });
     await flushPromises();
     expect(wrapper.text()).toContain('Nog geen rondes');
 
     await button(wrapper, 'Nu opschonen');
+    await flushPromises();
     expect(runRetention).not.toHaveBeenCalled();
+    expect(wrapper.get('dialog').text()).toContain('Deze ronde ruimt 137 records op.');
     await wrapper
       .findAll('dialog button')
       .find((candidate) => candidate.text() === 'Opschonen')
       ?.trigger('click');
     await flushPromises();
     expect(runRetention).toHaveBeenCalledOnce();
-    expect(getRetention).toHaveBeenCalledTimes(2);
+    expect(getRetention).toHaveBeenCalledTimes(3);
   });
 
   it('shows why a round could not run', async () => {
@@ -79,6 +84,7 @@ describe('RetentionPanel', () => {
     const wrapper = mount(RetentionPanel, { attachTo: document.body });
     await flushPromises();
     await button(wrapper, 'Nu opschonen');
+    await flushPromises();
     await wrapper
       .findAll('dialog button')
       .find((candidate) => candidate.text() === 'Opschonen')

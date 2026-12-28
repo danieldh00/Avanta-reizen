@@ -48,8 +48,10 @@ final class PostPresenter
         if ($state['image_media_id'] !== null) {
             $photoIds[] = $state['image_media_id'];
         }
-        $revisions = PostRevision::query()->where('post_id', $post->id)->orderByDesc('version')->limit(self::REVISIONS)
-            ->get(['id', 'version', 'note', 'published_by', 'published_at']);
+        // The imported state (version 0) always stays in the list, however often the content was published since.
+        $revisions = PostRevision::query()->where('post_id', $post->id)
+            ->orderByRaw('version = 0 DESC')->orderByDesc('version')->limit(self::REVISIONS)
+            ->get(['id', 'version', 'note', 'published_by', 'published_at'])->sortByDesc('version')->values();
         $names = $this->users->namesFor($revisions->map(fn (PostRevision $revision): ?string => $revision->published_by));
 
         return self::summary($post) + [

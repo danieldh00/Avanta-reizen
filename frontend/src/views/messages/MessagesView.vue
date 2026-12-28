@@ -20,6 +20,7 @@ import {
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import MessagePanel from './MessagePanel.vue';
 
 // Berichten (right `berichten`): the messages from the contact form, new ones first in the filter, search on sender,
@@ -61,7 +62,9 @@ async function load(): Promise<void> {
   loadError.value = null;
   try {
     const loaded = await listMessages({ status: chosenStatus(), search: search.value, page: page.value });
-    if (current === ticket) result.value = loaded;
+    if (current !== ticket) return;
+    result.value = loaded;
+    page.value = existingPage(page.value, loaded);
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
   } finally {
