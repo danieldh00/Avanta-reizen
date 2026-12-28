@@ -49,7 +49,7 @@ jobs:
   # De naam `ops-images` is bedoeld als verplichte controle op main (docs/GITHUB-INSTELLINGEN.md).
   ops-images:
     needs: changes
-    if: needs.changes.outputs.images == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.images == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:

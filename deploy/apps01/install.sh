@@ -124,6 +124,13 @@ for setting in "SECRETS_DIR=$secrets_dir" "WEB_PORT=3400" "WEB_HOST_PORT="; do
 done
 export SECRETS_DIR="$secrets_dir" WEB_PORT=3400 WEB_HOST_PORT=
 
+# Weeknummer als build-argument: de laag met Alpine-updates (`apk upgrade`) wordt zo elke week opnieuw gebouwd in plaats
+# van uit de buildcache te komen. In .env, zodat elke `docker compose`-opdracht dezelfde waarde gebruikt.
+apk_refresh="$(date +%G-%V)"
+grep -q '^APK_REFRESH=' .env || echo 'APK_REFRESH=' >> .env
+sed -i "s|^APK_REFRESH=.*|APK_REFRESH=$apk_refresh|" .env
+export APK_REFRESH="$apk_refresh"
+
 if [ "${INSTALL_PHASE:-}" = "build" ]; then
   docker compose build
   echo "Images gebouwd voor $(git -C "$REPO_DIR" rev-parse --short HEAD); nog niet gestart."

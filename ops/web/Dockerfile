@@ -14,7 +14,10 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
 USER root
-RUN apk upgrade --no-cache && rm -f /etc/nginx/conf.d/default.conf
+# APK_REFRESH (week number, set by deploy/apps01/install.sh) rebuilds this layer; without it the build cache keeps the
+# old Alpine packages.
+ARG APK_REFRESH=""
+RUN echo "Alpine updates ${APK_REFRESH:-undated}" && apk upgrade --no-cache && rm -f /etc/nginx/conf.d/default.conf
 COPY ops/web/nginx.conf /etc/nginx/nginx.conf
 COPY ops/web/default.conf.template /etc/nginx/templates/default.conf.template
 COPY ops/web/snippets/ /etc/nginx/snippets/
