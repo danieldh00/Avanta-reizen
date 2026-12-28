@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The small CMS content of the old site: FAQ (per category page), the headers of the five list pages and the blog
- * categories and tags. A question changed in the CRM (managed_in_crm) is never overwritten; a list header only gets
+ * categories and tags. A question or term changed in the CRM is never overwritten; a list header only gets
  * its photo (the seeded texts stay) unless --update is given.
  */
 final class CmsImport
@@ -55,12 +55,17 @@ final class CmsImport
     private function faq(string $slug, array $item, ?string $categoryId, int $sortOrder): void
     {
         $existing = Faq::query()->where('slug', $slug)->first();
-        $outcome = $existing?->managed_in_crm === true ? 'bestaat al' : $this->context->outcome($existing, true);
-        $this->context->report->count('faq-vraag', $outcome);
-        if ($outcome === 'bestaat al') {
+        $source = new ImportSource('faq-vraag', $slug, "FAQ-vraag {$slug}", $item);
+        $outcome = $this->context->ledger->decide($source, $existing, true, managed: $existing?->managed_in_crm === true);
+        if (! $outcome->writes()) {
+            if ($outcome === ImportOutcome::Kept && $existing !== null && ! $this->context->dryRun) {
+                $this->context->ledger->kept($source, $existing->id);
+            }
+
             return;
         }
-        $answer = $this->context->html->clean($item['answer_html']);
+        $missingBefore = $this->context->photos->missing();
+        $answer = $this->context->html->clean($item['answer_html'], $source->name);
         if ($this->context->dryRun || $categoryId === null) {
             return;
         }
@@ -78,6 +83,7 @@ final class CmsImport
             'sort_order' => $sortOrder,
             'managed_in_crm' => false,
         ])->save();
+        $this->context->ledger->written($source, $row->id, $this->context->photos->missing() === $missingBefore);
     }
 
     /**
@@ -126,11 +132,19 @@ final class CmsImport
                 continue;
             }
             $existing = $this->context->find(PostTerm::query()->where('kind', $kind->value), 'legacy_term', $term['legacy_id'], 'slug', $slug);
-            $outcome = $this->context->outcome($existing, $existing?->legacy_term !== null);
-            $this->context->report->count($label, $outcome);
-            if ($outcome === 'bestaat al') {
+            $source = new ImportSource($label, (string) ($term['legacy_id'] ?? $slug), "{$label} {$slug}", $term);
+            $outcome = $this->context->ledger->decide($source, $existing, $existing?->legacy_term !== null);
+            if (! $outcome->writes()) {
+                if ($existing !== null && ! $this->context->dryRun && $outcome !== ImportOutcome::Unchanged) {
+                    if ($outcome === ImportOutcome::Linked) {
+                        $existing->forceFill(['legacy_term' => $term['legacy_id']])->save();
+                    }
+                    $this->context->ledger->kept($source, $existing->id);
+                }
+
                 continue;
             }
+            $missingBefore = $this->context->photos->missing();
             $imageId = $this->context->photos->id($term['image']);
             if ($this->context->dryRun) {
                 continue;
@@ -140,7 +154,8 @@ final class CmsImport
 
                 continue;
             }
-            DB::transaction(function () use ($existing, $kind, $slug, $term, $position, $imageId): void {
+            $complete = $this->context->photos->missing() === $missingBefore;
+            DB::transaction(function () use ($existing, $kind, $slug, $term, $position, $imageId, $source, $complete): void {
                 $row = $existing ?? new PostTerm(['kind' => $kind, 'slug' => $this->context->freeSlug(PostTerm::query()->where('kind', $kind->value), 'slug', $slug, $kind->prefix().$term['slug'].'/')]);
                 $row->forceFill([
                     'legacy_term' => $term['legacy_id'],
@@ -150,6 +165,7 @@ final class CmsImport
                     'sort_order' => $position * 10,
                 ])->save();
                 $this->context->moved($kind->prefix().$term['slug'].'/', $kind->prefix().$row->slug.'/');
+                $this->context->ledger->written($source, $row->id, $complete);
             });
         }
     }

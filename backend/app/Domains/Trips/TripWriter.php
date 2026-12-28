@@ -41,14 +41,11 @@ final class TripWriter
 
     /**
      * Rules over more fields, checked on the locked trip with the new values, so two requests that each pass the
-     * form check cannot together save an online trip without a guide (the database checks that one too).
+     * form check cannot together save prices that contradict each other.
      */
     private static function checkConsistency(Trip $trip): void
     {
         $errors = [];
-        if ($trip->published && $trip->guide_id === null) {
-            $errors['guide_id'] = 'Kies een reisleider voordat de reis online gaat.';
-        }
         if ($trip->price_cents !== null && $trip->deposit_cents !== null && $trip->deposit_cents > $trip->price_cents) {
             $errors['deposit_cents'] = 'De aanbetaling kan niet hoger zijn dan de prijs.';
         }

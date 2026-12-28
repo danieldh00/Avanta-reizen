@@ -3,9 +3,11 @@
 namespace Tests\Feature\NodeTransfer;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Audit\AuditLog;
 use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
+use App\Domains\NodeTransfer\NodeSettingKeys;
 use App\Domains\Settings\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -143,6 +145,60 @@ class ImportNodeAccountsCommandTest extends TestCase
         $this->assertTrue($bram->isBlocked(), 'an inactive user stays blocked');
         $this->assertFalse($bram->hasTwoFactor());
         $this->assertStringContainsString('1 reisleider(s) zonder reisleiderprofiel', Artisan::output());
+    }
+
+    public function test_a_normal_second_run_links_a_guide_profile_that_was_missing(): void
+    {
+        $leader = $this->user(['email' => 'anna@example.com', 'role' => 'reisleider', 'guideSlug' => 'anna-de-vries', 'twoFactor' => null]);
+        $this->run_([$leader]);
+        $this->assertStringContainsString('1 reisleider(s) zonder reisleiderprofiel', Artisan::output());
+        $user = User::query()->where('email', 'anna@example.com')->sole();
+        $user->forceFill(['name' => 'Eigen naam'])->save();
+        $guide = Guide::query()->create(['slug' => 'anna-de-vries', 'name' => 'Anna de Vries']);
+
+        $this->run_([$leader], [], ['--dry-run' => true]);
+        $this->assertNull($user->refresh()->guide_id);
+        $this->run_([$leader]);
+
+        $this->assertSame($guide->id, $user->refresh()->guide_id);
+        $this->assertSame('Eigen naam', $user->name);
+    }
+
+    public function test_overwrite_never_lifts_a_block_or_removes_two_factor_set_up_here(): void
+    {
+        $this->run_([$this->user()]);
+        $user = User::query()->where('email', 'daniel@example.com')->sole();
+        $user->forceFill(['blocked_at' => now(), 'two_factor_secret' => encrypt('NIEUWGEHEIM')])->save();
+
+        $this->run_([$this->user(['name' => 'Oude naam', 'twoFactor' => null])], [], ['--overwrite' => true]);
+
+        $user->refresh();
+        $this->assertSame('Oude naam', $user->name);
+        $this->assertTrue($user->isBlocked());
+        $this->assertTrue($user->hasTwoFactor());
+        $this->assertSame('NIEUWGEHEIM', decrypt((string) $user->two_factor_secret));
+    }
+
+    public function test_a_setting_chosen_here_stays_unless_overwrite_is_given(): void
+    {
+        $this->run_([], ['siteName' => 'Oude naam', 'seoIndexing' => true]);
+        $key = NodeSettingKeys::localKey('siteName');
+        $settings = app(SettingsService::class);
+        $this->assertSame('Oude naam', $settings->get($key));
+        $settings->restore($key, 'Nieuwe naam', true);
+        // Back to the default leaves no row, only the audit entry of the administrator.
+        $settings->restore('seo_indexing', false, true);
+        app(AuditLog::class)->record('settings.updated', null, null, ['keys' => 'other,seo_indexing']);
+
+        $this->run_([], ['siteName' => 'Oude naam', 'seoIndexing' => true]);
+
+        $this->assertSame('Nieuwe naam', $settings->get($key));
+        $this->assertFalse($settings->get('seo_indexing'));
+        $this->assertStringContainsString('(blijft staan): siteName, seoIndexing', Artisan::output());
+        $this->assertTrue(AuditEntry::query()->where('action', 'node_transfer.imported')->where('metadata->settings_kept_keys', 'siteName,seoIndexing')->exists());
+
+        $this->run_([], ['siteName' => 'Oude naam'], ['--overwrite' => true]);
+        $this->assertSame('Oude naam', $settings->get($key));
     }
 
     public function test_unusable_users_are_counted_and_skipped(): void
