@@ -9,12 +9,16 @@ use Illuminate\Http\Request;
 
 /**
  * Instellingen > Bewaartermijnen (right "systeem"): GET /api/bewaartermijnen shows per rule what a round would clean up
- * now and the last rounds; POST /api/bewaartermijnen/opschonen runs a round at once (audit with counts only).
+ * now and the last rounds; POST /api/bewaartermijnen/opschonen runs a round at once (audit with counts only,
+ * the start before anything is wiped).
  */
 class RetentionController
 {
     /** Rounds shown on the screen. */
     private const SHOWN_RUNS = 30;
+
+    /** A round by hand stops after this time; PHP and nginx cut a request off at 60 seconds. The screen says what is left. */
+    private const MANUAL_SECONDS = 25;
 
     public function __construct(private readonly RetentionRunner $runner, private readonly RetentionRules $rules) {}
 
@@ -38,7 +42,10 @@ class RetentionController
         $id = $request->user()?->getAuthIdentifier();
         $actorId = is_string($id) ? $id : null;
         try {
-            $run = $this->runner->run(RetentionRun::TRIGGER_MANUAL, $actorId);
+            $run = $this->runner->run(RetentionRun::TRIGGER_MANUAL, $actorId, seconds: self::MANUAL_SECONDS,
+                started: function (RetentionRun $run) use ($audit, $actorId): void {
+                    $audit->record('retention.started', $actorId, $run);
+                });
         } catch (RetentionBusy $busy) {
             return response()->json(['message' => $busy->getMessage().' Probeer het over een paar minuten opnieuw.'], 409);
         }

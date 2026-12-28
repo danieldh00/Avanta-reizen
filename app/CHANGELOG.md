@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.8.6 — 2026-12-28 — Bewaking die een storing echt meldt
+
+- De alarmmail van de bewaking gaat direct weg, ook als de wachtrij stilstaat. Lukt het
+  verzenden niet, dan volgt de volgende ronde een nieuwe poging.
+- Nieuwe controles in Beheer > Systeem: de back-up en de hersteltest van het nieuwe CRM, en de sleutel van de kluis.
+- Een melding zakt weer van Probleem naar Waarschuwing als het minder erg is, zodat de heartbeat weer wordt aangeroepen.
+- Beheer > Systeem waarschuwt als de bewaking zelf stilstaat en heeft een knop *Testmelding*. Onderaan staan links naar
+  de schermen die alleen het oude beheer heeft: updates, back-ups, Google Drive en hersteltest.
+- De livegang-controle kijkt nu ook naar mailserver, bewaking, meldadres, heartbeat en betalingen.
+- Een webhook- of heartbeatadres dat geen volledig https-adres is, wordt bij het opslaan geweigerd.
+- Een afgebroken opschoonronde telt niet meer als gelukt, en een geplande taak start na een harde stop van de server
+  weer binnen tien minuten tot twee uur in plaats van na een dag.
+- Na de overstap roept alleen het nieuwe CRM het heartbeatadres aan, zodat uitval daarvan opvalt.
+
+## 1.8.5 — 2026-12-28 — Import van de oude site is veilig te herhalen
+
+- Een reis mag online staan zonder reisleider; de site toont dan "reisleider volgt". Bij de import komen zulke reizen gewoon in het aanbod.
+- De import van de oude site neemt gewijzigde prijzen, data en teksten mee, maar laat staan wat in het nieuwe CRM is aangepast en noemt wat daar verschilt. Wat in het CRM is verwijderd komt niet terug.
+- YouTube-video's in pagina's en berichten en de volledige tekst van reisleiders komen mee.
+- Gebruikers en instellingen opnieuw overzetten draait geen keuzes in het nieuwe CRM meer terug.
+
+- Migratie 0240: `trips_published_has_guide` vervalt (hoogstens één reisleider). Migratie 0241: `import_records` met per
+  oude rij de rij hier, een hash per veld en het moment van schrijven.
+- `ImportLedger` beslist per rij: nieuw, bijwerken, bestaat al, aangepast in CRM, alleen gekoppeld of verwijderd in CRM.
+- Een wijziging in het CRM tijdens de import gaat niet verloren, een onleesbare pagina haalt niets weg bij bestaande rijen,
+  samengevoegde reistypes en landen worden gevolgd en FAQ-vragen worden herkend aan hun tekst.
+- `avanta:import-wordpress`: elke run leest de site opnieuw (`--cache` alleen op verzoek), leesfouten tellen als mislukt,
+  een onvolledige run geeft een foutcode en de lock verdwijnt vanzelf als een run wordt afgebroken.
+- `avanta:import-node-accounts`: een instelling die hier is gekozen blijft staan en wordt met naam gemeld; een ontbrekend
+  reisleiderprofiel wordt bij een gewone herhaling gekoppeld; `--overwrite` heft geen blokkade op en wist geen 2FA van hier.
+- Site: bij een herstart wacht de server hoogstens twee seconden op mails die nog onderweg zijn.
+
 ## 1.8.4 — 2026-12-28 — Aanmeldingen en betalingen hersteld
 
 - Een aanmelding op een reis zonder prijs of aanbetaling is weer te openen.

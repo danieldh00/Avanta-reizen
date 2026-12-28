@@ -55,7 +55,9 @@ Roteren bij een vermoeden van een lek, bij vertrek van iemand met toegang tot de
 2. De app leest daarna oude en nieuwe waarden; nieuwe waarden krijgen de nieuwe sleutel.
 3. `VaultRotator` (artisan-commando `vault:rotate`, komt met de eerste tabel met versleutelde kolommen) versleutelt alle
    geregistreerde kolommen opnieuw en berekent afgeleide waarden (zoals `match_key`) opnieuw. Hij slaat waarden met de
-   huidige sleutel over, dus nogmaals draaien is veilig. `--dry-run` telt alleen.
+   huidige sleutel over, dus nogmaals draaien is veilig. `--dry-run` telt alleen. Een waarde die niet te openen is, slaat
+   hij over en meldt hij met tabel, kolom en id (nooit de inhoud); de rest maakt hij af en hij eindigt met een foutcode.
+   Haal de oude sleutel pas weg als er niets meer is overgeslagen.
 4. De oude sleutel blijft in `AVANTA_MASTER_KEY_PREVIOUS` zolang er back-ups van vóór de rotatie bestaan.
 
 Een domein met versleutelde kolommen registreert ze in zijn service provider bij `SealedColumns` (en een

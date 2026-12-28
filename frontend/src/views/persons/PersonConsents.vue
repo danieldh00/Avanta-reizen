@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { withdrawConsent, type Consent, type Person } from '@/api/persons';
+import { CONSENT_VIA, withdrawConsent, type Consent, type Person } from '@/api/persons';
 import { AppButton, ConfirmDialog, formatDateTime, NoticeMessage, showToast, StatusBadge } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import PersonConsentForm from './PersonConsentForm.vue';
 
 // The consents of a person with the text version. An art. 9 consent can be withdrawn here; that wipes the block it
 // covers, so it asks for confirmation first. The terms and the parent's consent belong to the booking.
@@ -10,6 +11,13 @@ const { person } = defineProps<{ person: Person }>();
 const emit = defineEmits<{ changed: [person: Person] }>();
 
 const GIVEN_BY: Record<string, string> = { deelnemer: 'Deelnemer', ouder_voogd: 'Ouder of voogd' };
+
+/** Where the consent comes from: the text version of the form, or how it reached office. */
+function origin(consent: Consent): string {
+  if (consent.given_via === '') return `tekstversie ${consent.text_version}`;
+  const via = CONSENT_VIA.find((option) => option.value === consent.given_via)?.label ?? consent.given_via;
+  return `${via.toLowerCase()}, vastgelegd door kantoor`;
+}
 
 const pending = ref<Consent | null>(null);
 
@@ -33,7 +41,7 @@ const withdraw = useSubmit(async () => {
           <strong class="consent-label">{{ consent.label }}</strong>
           <span class="consent-sub"
             >{{ GIVEN_BY[consent.given_by] ?? consent.given_by }} · gegeven {{ formatDateTime(consent.given_at) }} ·
-            tekstversie {{ consent.text_version }}</span
+            {{ origin(consent) }}</span
           >
         </div>
         <StatusBadge :tone="consent.withdrawn_at ? 'cancelled' : 'success'">{{
@@ -44,6 +52,7 @@ const withdraw = useSubmit(async () => {
         >
       </li>
     </ul>
+    <PersonConsentForm :person="person" @saved="emit('changed', $event)" />
     <ConfirmDialog
       :open="pending !== null"
       title="Toestemming intrekken?"

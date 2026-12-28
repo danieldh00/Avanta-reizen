@@ -15,7 +15,6 @@ use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
 use App\Domains\Trips\TripDirectory;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -169,8 +168,8 @@ class TripsApiTest extends TestCase
             ->assertJsonPath('errors.departure_date.0', 'Vul een geldige vertrekdatum in.');
         $as->postJson(self::URL, ['title' => 'Noorwegen 2027-07-01', 'departure_date' => '2027-07-01'])->assertUnprocessable()
             ->assertJsonPath('errors.slug.0', 'Dit adres is al in gebruik; vul een ander in.');
-        $as->postJson(self::URL, ['title' => 'Online', 'departure_date' => '2027-07-01', 'published' => true])->assertUnprocessable()
-            ->assertJsonPath('errors.guide_id.0', 'Kies een reisleider voordat de reis online gaat.');
+        $as->postJson(self::URL, ['title' => 'Online', 'departure_date' => '2027-07-01', 'published' => true])->assertCreated()
+            ->assertJsonPath('guide', null)->assertJsonPath('published', true);
     }
 
     public function test_a_change_saves_fields_guide_and_categories_and_only_a_change_is_audited(): void
@@ -193,8 +192,8 @@ class TripsApiTest extends TestCase
         $as->patchJson(self::URL.'/'.$trip->id, ['category_ids' => [$country->id, $type->id], 'deposit_cents' => 25000])->assertOk();
         $this->assertSame(1, AuditEntry::query()->where('action', 'trip.updated')->count());
 
-        // Online without a guide is refused; offline the guide may go.
-        $as->patchJson(self::URL.'/'.$trip->id, ['guide_id' => null])->assertUnprocessable()->assertJsonValidationErrors(['guide_id']);
+        // A trip that is online may lose its guide ("reisleider volgt").
+        $as->patchJson(self::URL.'/'.$trip->id, ['guide_id' => null])->assertOk()->assertJsonPath('guide', null)->assertJsonPath('published', true);
         $as->patchJson(self::URL.'/'.$trip->id, ['guide_id' => null, 'published' => false, 'category_ids' => []])->assertOk()
             ->assertJsonPath('guide', null)->assertJsonPath('categories', []);
     }
@@ -317,14 +316,7 @@ class TripsApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['old_price_cents'])->assertJsonMissingValidationErrors(['deposit_cents']);
 
         $as->patchJson(self::URL.'/'.$trip->id, ['published' => true])
-            ->assertUnprocessable()->assertJsonValidationErrors(['guide_id']);
-        $guide = $this->guide();
-        $as->patchJson(self::URL.'/'.$trip->id, ['published' => true, 'guide_id' => $guide->id, 'price_cents' => 150000])
-            ->assertOk()->assertJsonPath('published', true);
-
-        // The database refuses an online trip without a guide as well, whatever path the change takes.
-        $this->expectException(QueryException::class);
-        DB::table('trips')->where('id', $trip->id)->update(['published' => true, 'guide_id' => null]);
+            ->assertOk()->assertJsonPath('published', true)->assertJsonPath('guide', null);
     }
 
     public function test_delete_removes_the_trip_and_a_used_guide_or_category_cannot_be_deleted(): void

@@ -15,7 +15,7 @@ final class SealedColumns
     /** @var array<string, list<string>> table => sealed columns */
     private array $tables = [];
 
-    /** @var array<string, \Closure(Vault): int> name => recompute callback, returns the number of changed rows */
+    /** @var array<string, \Closure(Vault, \Closure(string): mixed): int> name => recompute callback, returns the number of changed rows */
     private array $recomputes = [];
 
     /**
@@ -27,7 +27,7 @@ final class SealedColumns
     }
 
     /**
-     * @param  \Closure(Vault): int  $callback
+     * @param  \Closure(Vault, \Closure(string): mixed): int  $callback  returns the number of changed rows; calls its second argument with the id of a row it cannot open
      */
     public function registerRecompute(string $name, \Closure $callback): void
     {
@@ -43,7 +43,7 @@ final class SealedColumns
     }
 
     /**
-     * @return array<string, \Closure(Vault): int>
+     * @return array<string, \Closure(Vault, \Closure(string): mixed): int>
      */
     public function recomputes(): array
     {

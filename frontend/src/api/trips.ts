@@ -4,7 +4,7 @@ import { CATEGORY_KINDS } from './categories';
 
 /**
  * Reizen (right "reizen"): one trip is one departure, shown at /reis/<slug>/ on the site. Amounts are in cents, dates
- * are YYYY-MM-DD, an empty text is '' (never null). A published trip has exactly one guide; the server checks that.
+ * are YYYY-MM-DD, an empty text is '' (never null). A trip has at most one guide, also when published.
  */
 
 const photoSchema = z.object({

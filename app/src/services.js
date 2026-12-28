@@ -93,6 +93,7 @@ function createServices(options) {
   const monitor = createMonitor({
     db: options.db, settings, mailer, appLog, backups, drive, restoreTests, systemUpdate,
     dataDir: options.monitorDataDir || DATA_DIR, now: options.now, statfs: options.statfs, request: options.monitorRequest,
+    heartbeatElsewhere: Boolean(process.env.PUBLIC_API_URL),
   });
   // AVG-opschoning (Beheer > AVG en bewaartermijnen): de dagelijkse ronde start pas in `start()`.
   const retention = createRetention({ db: options.db, persons: createPersons({ vault }), settings, today: options.retentionToday });

@@ -19,6 +19,9 @@ class PhotoImporter
     /** @var array<string, string|null> media id (or null) per address, for this run */
     private array $seen = [];
 
+    /** Photos of the old site this run could not hand over (failed, or skipped by --without-photos). */
+    private int $missing = 0;
+
     /**
      * @param  bool  $skipNew  only reuse photos imported before; download nothing (--without-photos)
      */
@@ -42,7 +45,21 @@ class PhotoImporter
     {
         $url = $this->absolute($url);
 
-        return $url === null ? null : $this->byUrl($url, $alt, false);
+        if ($url === null) {
+            return null;
+        }
+        $id = $this->byUrl($url, $alt, false);
+        if ($id === null) {
+            $this->missing++;
+        }
+
+        return $id;
+    }
+
+    /** How many photos are missing so far; a caller compares before and after to know whether its photos all came. */
+    public function missing(): int
+    {
+        return $this->missing;
     }
 
     /**

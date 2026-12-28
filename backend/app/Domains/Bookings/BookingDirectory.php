@@ -11,7 +11,8 @@ namespace App\Domains\Bookings;
 final class BookingDirectory
 {
     /**
-     * The number of active (not cancelled) bookings per trip, for trips that have any.
+     * The number of active (not cancelled, not anonymised) bookings per trip, for trips that have any. The one count of
+     * occupied places: the booking form, the list of bookable trips and the participant lists all use it.
      *
      * @param  list<string>|null  $tripIds  only these trips; null = every trip
      * @return array<string, int> trip id => count

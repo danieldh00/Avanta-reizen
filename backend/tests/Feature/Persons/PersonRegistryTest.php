@@ -112,4 +112,37 @@ class PersonRegistryTest extends PersonsTestCase
 
         return $command;
     }
+
+    public function test_a_known_person_with_an_unreadable_block_never_refuses_a_booking(): void
+    {
+        $known = $this->register();
+        $other = $this->person(['email' => 'ander@example.com'], ['emergency_data' => ['emergency_phone' => '0611111111']]);
+        Person::query()->whereKey($known->id)->toBase()->update(['emergency_data' => $other->getRawOriginal('emergency_data')]);
+
+        $again = $this->register();
+
+        $this->assertNotSame($known->id, $again->id);
+        $this->assertSame($known->id, $again->duplicate_of);
+        $this->assertSame($other->getRawOriginal('emergency_data'), $known->refresh()->getRawOriginal('emergency_data'));
+    }
+
+    public function test_the_key_rotation_skips_and_names_a_damaged_block_and_finishes_the_rest(): void
+    {
+        $broken = $this->person(['email' => 'stuk@example.com'], ['identity_data' => ['birth_date' => '2001-02-03']]);
+        $fine = $this->person(['email' => 'heel@example.com'], ['identity_data' => ['birth_date' => '2001-02-03']]);
+        Person::query()->whereKey($broken->id)->toBase()->update(['identity_data' => $fine->getRawOriginal('identity_data')]);
+        $oldKey = $fine->match_key;
+        config(['vault.key' => str_repeat('ab', 32), 'vault.previous_keys' => self::KEY]);
+        $this->app->forgetInstance(Vault::class);
+
+        $command = $this->artisan('vault:rotate');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutputToContain('Niet te openen: persons.identity_data '.$broken->id)->assertFailed()->run();
+
+        config(['vault.previous_keys' => '']);
+        $this->app->forgetInstance(Vault::class);
+        $fine->refresh();
+        $this->assertSame('2001-02-03', $fine->birthDate());
+        $this->assertNotSame($oldKey, $fine->match_key);
+    }
 }

@@ -40,6 +40,20 @@ describe('ParticipantListsView', () => {
     expect(link()).toContain(`/api/deelnemerslijsten/${TRIP.id}.xlsx?identiteit=1`);
   });
 
+  it('shows the earlier trips on request, for office only', async () => {
+    const lists = { items: [TRIP], earlier: false, limited: false, window: null, categories };
+    api.listParticipantLists.mockResolvedValueOnce(lists);
+    api.listParticipantLists.mockResolvedValueOnce({ ...lists, earlier: true, items: [] });
+    const wrapper = mount(ParticipantListsView);
+    await flushPromises();
+    const chip = wrapper.findAll('button').find((candidate) => candidate.text() === 'Eerdere reizen');
+    await chip?.trigger('click');
+    await flushPromises();
+
+    expect(api.listParticipantLists).toHaveBeenLastCalledWith(true);
+    expect(wrapper.text()).toContain('Geen eerdere reizen met aanmeldingen.');
+  });
+
   it('tells a trip leader about the window and shows an empty text', async () => {
     api.listParticipantLists.mockResolvedValue({
       items: [],
@@ -52,5 +66,6 @@ describe('ParticipantListsView', () => {
 
     expect(wrapper.text()).toContain('vanaf 14 dagen vóór vertrek');
     expect(wrapper.text()).toContain('reisleidersprofiel');
+    expect(wrapper.text()).not.toContain('Eerdere reizen');
   });
 });

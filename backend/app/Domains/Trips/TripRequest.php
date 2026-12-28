@@ -12,7 +12,7 @@ use Illuminate\Validation\Validator;
 /**
  * Input of POST /api/reizen and PATCH /api/reizen/{trip}. A new trip needs a title and a departure date; a change
  * sends only the fields that change. An empty slug is made from the title. Money is in whole cents. `category_ids`
- * replaces the categories of the trip. A trip only goes online with a guide (one guide per trip).
+ * replaces the categories of the trip. A trip has at most one guide and may be online before that guide is known ("reisleider volgt").
  */
 class TripRequest extends FormRequest
 {
@@ -91,7 +91,7 @@ class TripRequest extends FormRequest
     }
 
     /**
-     * The derived slug must be free and not empty; a trip online needs a guide.
+     * The derived slug must be free and not empty.
      *
      * @return array<int, callable(Validator): void>
      */
@@ -102,11 +102,6 @@ class TripRequest extends FormRequest
                 return;
             }
             $current = $this->current();
-            $published = $this->exists('published') ? $this->boolean('published') : ($current->published ?? false);
-            $guideId = $this->exists('guide_id') ? $this->input('guide_id') : $current?->guide_id;
-            if ($published && ! is_string($guideId)) {
-                $validator->errors()->add('guide_id', 'Kies een reisleider voordat de reis online gaat.');
-            }
             if (! $this->derivesSlug()) {
                 return;
             }

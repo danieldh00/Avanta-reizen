@@ -24,13 +24,13 @@ final class WordPressImport
             $this->context->report->count($kind, 'op de site', count($groups[$group] ?? []));
         }
 
-        $categories = array_column($this->context->readAll($groups['journey-category'] ?? [], WordPressPages::category(...)), 'item');
+        $categories = array_column($this->context->readAll('reistype of land', $groups['journey-category'] ?? [], WordPressPages::category(...)), 'item');
         $guides = array_values(array_filter(
-            array_column($this->context->readAll($groups['guide'] ?? [], WordPressPages::guide(...)), 'item'),
-            fn (array $guide): bool => $guide['slug'] !== 'reisleider' && $guide['name'] !== ''));
+            array_column($this->context->readAll('reisleider', $groups['guide'] ?? [], WordPressPages::guide(...)), 'item'),
+            fn (array $guide): bool => $guide['slug'] !== 'reisleider' && $this->hasTitle('reisleider', $guide['slug'], $guide['name'])));
         $trips = array_values(array_filter(
-            array_column($this->context->readAll($groups['journey'] ?? [], WordPressPages::trip(...)), 'item'),
-            fn (array $trip): bool => $trip['slug'] !== 'reis' && $trip['title'] !== ''));
+            array_column($this->context->readAll('reis', $groups['journey'] ?? [], WordPressPages::trip(...)), 'item'),
+            fn (array $trip): bool => $trip['slug'] !== 'reis' && $this->hasTitle('reis', $trip['slug'], $trip['title'])));
 
         $typeSlugs = [];
         $destinationSlugs = [];
@@ -47,26 +47,40 @@ final class WordPressImport
 
         $categoryIds = (new CategoryImport($this->context))->run($categories, $typeSlugs, $destinationSlugs);
         $guideIds = (new GuideImport($this->context))->run($guides, $this->guideOrder());
-        (new TripImport($this->context))->run($trips, $guideIds, $categoryIds, $teasers);
+        (new TripImport($this->context))->run($trips, $guideIds, $categoryIds, $teasers, count($categories) === count($groups['journey-category'] ?? []));
 
         $cms = new CmsImport($this->context);
-        $cms->faqs(array_column($this->context->readAll($groups['faq-category'] ?? [], WordPressPages::faqCategory(...)), 'item'));
+        $cms->faqs(array_column($this->context->readAll('faq-categorie', $groups['faq-category'] ?? [], WordPressPages::faqCategory(...)), 'item'));
         $this->context->report->count('lijstkop', 'op de site', count(self::LIST_PAGES));
         $cms->listHeaders($this->listHeaders());
-        $cms->terms(PostTermKind::Category, array_column($this->context->readAll($groups['category'] ?? [], WordPressPages::term(...)), 'item'));
-        $cms->terms(PostTermKind::Tag, array_column($this->context->readAll($groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
+        $terms = $cms->terms(PostTermKind::Category, array_column($this->context->readAll('blogcategorie', $groups['category'] ?? [], WordPressPages::term(...)), 'item'));
+        $terms += $cms->terms(PostTermKind::Tag, array_column($this->context->readAll('blogtag', $groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
 
         $validator = app(BlockValidator::class);
         $content = new ContentImport($this->context, $validator);
-        $content->pages(array_column($this->context->readAll($groups['page'] ?? [], WordPressPages::page(...)), 'item'));
+        $content->pages(array_column($this->context->readAll('pagina', $groups['page'] ?? [], WordPressPages::page(...)), 'item'));
 
         $this->homepage($validator);
 
+        $termUrls = array_merge($groups['category'] ?? [], $groups['post_tag'] ?? []);
+        $termPosts = $this->termPosts($termUrls, $groups);
         $content->posts(
-            array_column($this->context->readAll($groups['post'] ?? [], WordPressPages::post(...)), 'item'),
-            $this->termPosts(array_merge($groups['category'] ?? [], $groups['post_tag'] ?? []), $groups),
+            array_column($this->context->readAll('blogbericht', $groups['post'] ?? [], WordPressPages::post(...)), 'item'),
+            $termPosts,
             $this->featuredPost(),
+            $terms,
+            count($termPosts) === count($termUrls),
         );
+    }
+
+    /** A page without a title is an error page the old site sent with status 200: counted as not read. */
+    private function hasTitle(string $kind, string $slug, string $title): bool
+    {
+        if ($title === '') {
+            $this->context->failed($kind, $slug, 'pagina zonder titel');
+        }
+
+        return $title !== '';
     }
 
     /**
@@ -138,7 +152,7 @@ final class WordPressImport
             try {
                 $headers[$key] = WordPressPages::archiveHeader($this->context->site->page($this->context->site->url($path)));
             } catch (Throwable $failure) {
-                $this->context->report->warn("{$path}: {$failure->getMessage()}");
+                $this->context->failed('lijstkop', $path, $failure->getMessage());
             }
         }
 

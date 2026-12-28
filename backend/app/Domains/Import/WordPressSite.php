@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * Reads the old WordPress site: pages through a cache on disk (a second run reads the cache, the site is spared), with
+ * Reads the old WordPress site: pages through a cache on disk (a page that is needed twice is fetched once), with
  * a pause between requests, and the sitemaps grouped by kind. Only addresses on the site itself are fetched.
  */
 class WordPressSite

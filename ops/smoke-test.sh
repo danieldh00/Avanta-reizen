@@ -186,6 +186,14 @@ if $containers; then
   expect "backup -> restore test into the scratch database passes" \
     sh -c "docker compose exec -T backup avanta-backup restore-test >/dev/null 2>&1 && docker compose exec -T backup cat /backups/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
 
+  # The monitoring of the CRM sees that outcome.
+  expect "api: reads the outcome of the back-up" \
+    sh -c "docker compose exec -T api cat /backup-status/backup.json | grep -q '\"ok\":true'"
+  expect "api: reads the outcome of the restore test" \
+    sh -c "docker compose exec -T api cat /backup-status/restore-test.json | grep -q '\"state\":\"geslaagd\"'"
+  expect "api: cannot change the outcome of the back-up" \
+    sh -c "! docker compose exec -T api sh -c 'touch /backup-status/x' >/dev/null 2>&1"
+
   # Optional, destructive: put the back-up back into the running stack (see the header).
   if $restore_test; then
     docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"

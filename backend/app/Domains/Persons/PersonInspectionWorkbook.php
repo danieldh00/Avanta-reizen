@@ -33,12 +33,13 @@ class PersonInspectionWorkbook
                 $consents[] = [
                     $consent->kind->label(),
                     $consent->given_by === 'ouder_voogd' ? 'Ouder of voogd' : 'Deelnemer',
+                    $consent->given_via === '' ? 'aanmeldformulier' : $consent->given_via,
                     $consent->text_version,
                     $this->local($consent->given_at),
                     $consent->withdrawn_at === null ? '' : $this->local($consent->withdrawn_at),
                 ];
             }
-            $workbook->sheet('Toestemmingen', ['Toestemming', 'Gegeven door', 'Tekstversie', 'Gegeven', 'Ingetrokken'], $consents);
+            $workbook->sheet('Toestemmingen', ['Toestemming', 'Gegeven door', 'Hoe gegeven', 'Tekstversie', 'Gegeven', 'Ingetrokken'], $consents);
             foreach ($extraSheets as $name => $rows) {
                 // The first row of a sheet of another domain holds its headers.
                 $workbook->sheet($name, array_map(strval(...), $rows[0] ?? []), array_slice($rows, 1));

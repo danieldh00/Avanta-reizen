@@ -216,8 +216,9 @@ async function runChecks(sources) {
  * Maakt de bewaking.
  * @param {{db: AvantaDb, settings: any, mailer?: any, appLog?: any, backups?: any, drive?: any,
  *   restoreTests?: any, systemUpdate?: any, dataDir: string, now?: () => number, statfs?: Function,
- *   request?: Function}} options Database, instellingen, de bronnen van de controles, de datamap en voor tests een
- *   eigen klok, `statfs` en verzendfunctie (standaard `safeRequest`).
+ *   request?: Function, heartbeatElsewhere?: boolean}} options Database, instellingen, de bronnen van de controles, de datamap en voor tests een
+ *   eigen klok, `statfs` en verzendfunctie (standaard `safeRequest`);
+ *   `heartbeatElsewhere`: het nieuwe CRM roept de heartbeat-URL aan, deze bewaking niet.
  * @returns {any} `run`, `test`, `view`, `incidents`, `start`, `stop`.
  */
 function createMonitor(options) {
@@ -330,12 +331,13 @@ function createMonitor(options) {
   };
 
   /**
-   * Roept de heartbeat-URL aan. Gooit nooit.
+   * Roept de heartbeat-URL aan. Gooit nooit. Draait de site op de API van het nieuwe CRM, dan niet: dat CRM heeft bij de
+   * overstap hetzelfde adres gekregen, en een aanroep van hier zou verbergen dat zijn bewaking stilstaat.
    * @returns {Promise<(boolean|null)>} Gelukt, mislukt of niet ingesteld (null).
    */
   const heartbeat = async () => {
     const url = settings.get('monitorHeartbeatUrl');
-    if (!url) return null;
+    if (!url || options.heartbeatElsewhere) return null;
     let beat;
     try {
       const response = await request(url, { method: 'GET' });
@@ -464,10 +466,11 @@ function createMonitor(options) {
 
   /**
    * De stand voor de pagina.
-   * @returns {{enabled: boolean, lastRunAt: (Date|null), checks: any[], deliveries: any[], heartbeat: (any|null), open: any[], closed: any[]}}
+   * @returns {{heartbeatElsewhere: boolean, enabled: boolean, lastRunAt: (Date|null), checks: any[], deliveries: any[], heartbeat: (any|null), open: any[], closed: any[]}}
    *   De stand, met de incidenten van de laatste ronde.
    */
   const view = () => ({
+    heartbeatElsewhere: Boolean(options.heartbeatElsewhere),
     enabled: settings.get('monitorEnabled'),
     lastRunAt,
     open: cached.open.map((incident) => ({ ...incident })),

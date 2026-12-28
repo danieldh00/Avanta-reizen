@@ -19,10 +19,11 @@ final class PersonExportReader
     /**
      * @param  list<string>  $ids
      * @param  list<PersonBlock>  $blocks
+     * @param  string  $guardianOn  the departure (Y-m-d): parent or guardian only of who is under the guardian age then
      * @return array<string, array{plain: array<string, string>, blocks: array<string, array<string, string>|string|null>}>
      *                                                                                                                      per person id; a block is its fields, a note, or null when the person holds nothing in it
      */
-    public function read(array $ids, array $blocks): array
+    public function read(array $ids, array $blocks, string $guardianOn): array
     {
         if ($ids === []) {
             return [];
@@ -32,7 +33,8 @@ final class PersonExportReader
         foreach (Person::query()->whereKey(array_values(array_unique($ids)))->get() as $person) {
             $opened = [];
             foreach ($blocks as $block) {
-                $opened[$block->value] = $this->open($person, $block, $withdrawn[$person->id] ?? []);
+                $opened[$block->value] = $block === PersonBlock::Guardian && ! $person->needsGuardianOn($guardianOn)
+                    ? null : $this->open($person, $block, $withdrawn[$person->id] ?? []);
             }
             $plain = [];
             foreach (Person::PLAIN_FIELDS as $name) {

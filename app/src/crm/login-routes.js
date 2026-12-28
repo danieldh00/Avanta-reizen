@@ -89,13 +89,14 @@ function failedLoginAction(user, blocked) {
 
 /**
  * Bouwt de routes voor inloggen, uitloggen, installatie en wachtwoord wijzigen.
- * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: any, setupCode?: string, now?: () => number}} options
+ * @param {{db: AvantaDb, auth: any, twoFactor: any, passwordCheck: any, setupCode?: string, homePath?: string, now?: () => number}} options
  *   Database, sessies (`crm/auth.js`), tweestapsverificatie, de wachtwoordcontrole, de installatiecode voor de eerste
- *   beheerder (zonder code geen installatie) en (voor tests) de klok van de limieten.
+ *   beheerder (zonder code geen installatie), waar iemand na het inloggen komt en (voor tests) de klok van de limieten.
  * @returns {express.Router} Router, te koppelen binnen `/app`.
  */
 function createLoginRoutes(options) {
   const { db, auth, twoFactor, passwordCheck } = options;
+  const homePath = options.homePath || '/app/';
   /** Schema van de installatie: het wachtwoord mag niet het opgegeven e-mailadres zijn. */
   const setupSchema = schemaFromFields(SETUP_FIELDS).superRefine(newPasswordRule(passwordCheck, (values) => (values.email || '').toLowerCase()));
   const router = express.Router();
@@ -150,7 +151,7 @@ function createLoginRoutes(options) {
 
   router.get('/inloggen/', async (req, res, next) => {
     try {
-      if (req.user) return res.redirect(303, '/app/');
+      if (req.user) return res.redirect(303, homePath);
       if (req.pending) return res.redirect(303, auth.pendingPath(req));
       return res.send(renderLogin({ setupOpen: Boolean(setupCodeHash) && !(await hasUsers()) }));
     } catch (error) {
@@ -215,7 +216,7 @@ function createLoginRoutes(options) {
         await auth.startSession(res, user.id, client);
         await auth.audit(req, { userId: user.id, action: 'inloggen', entity: 'users', entityId: user.id }, client);
       });
-      return res.redirect(303, '/app/');
+      return res.redirect(303, homePath);
     } catch (error) {
       return next(error);
     }
@@ -305,7 +306,7 @@ function createLoginRoutes(options) {
         return user;
       });
       if (!created) return setupClosed(res);
-      return res.redirect(303, '/app/');
+      return res.redirect(303, homePath);
     } catch (error) {
       return next(error);
     }

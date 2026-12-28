@@ -20,6 +20,9 @@ import { useSubmit } from '@/composables/useSubmit';
 const overview = ref<RetentionOverview | null>(null);
 const loadError = ref<unknown>(null);
 const confirming = ref(false);
+// The round just run by hand: only set once the fresh preview is loaded, so the notice never uses old counts.
+const finished = ref<RetentionRun | null>(null);
+const remaining = computed(() => (overview.value?.rules ?? []).reduce((total, rule) => total + rule.count, 0));
 
 const runColumns: DataColumn<RetentionRun>[] = [
   { key: 'started_at', label: 'Ronde', value: (run) => formatDateTime(run.started_at) },
@@ -41,12 +44,13 @@ onMounted(load);
 
 const run = useSubmit(async () => {
   confirming.value = false;
+  finished.value = null;
   const result = await runRetention();
-  showToast(`Opgeschoond: ${String(result.total)} records`);
   await load();
+  // A round by hand stops after a while; the fresh preview tells whether something is left.
+  if (loadError.value === null) finished.value = result;
+  showToast(`Opgeschoond: ${String(result.total)} records`);
 });
-
-const total = computed(() => (overview.value?.rules ?? []).reduce((sum, rule) => sum + rule.count, 0));
 
 /** Asks with the count of this moment: the settings or the records may have changed since the panel opened. */
 const ask = useSubmit(async () => {
@@ -79,6 +83,12 @@ const details = (round: RetentionRun): string =>
           <strong>{{ rule.count }}</strong>
         </li>
       </ul>
+      <NoticeMessage v-if="finished?.failed" tone="error">
+        Een deel van de ronde is niet gelukt. Kijk in het logboek welk onderdeel dat is.
+      </NoticeMessage>
+      <NoticeMessage v-else-if="finished && remaining > 0" tone="warning">
+        Nog niet alles is opgeschoond (nog open: {{ remaining }}). Start de ronde nog een keer.
+      </NoticeMessage>
       <NoticeMessage v-if="error" tone="error">{{ error }}</NoticeMessage>
       <div>
         <AppButton variant="outline" :busy="ask.busy.value || run.busy.value" @click="ask.submit"
@@ -116,8 +126,8 @@ const details = (round: RetentionRun): string =>
       @confirm="run.submit"
       @cancel="confirming = false"
     >
-      Deze ronde ruimt {{ total }} records op. Alles wat over de bewaartermijn is, wordt nu gewist of geanonimiseerd.
-      Dat kan niet ongedaan worden gemaakt.
+      Deze ronde ruimt {{ remaining }} records op. Alles wat over de bewaartermijn is, wordt nu gewist of
+      geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
   </section>
 </template>

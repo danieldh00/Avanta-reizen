@@ -8,4 +8,4 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command(PurgeAuditLogCommand::class)->dailyAt('03:30')->timezone('Europe/Amsterdam');
 
 // Expired rows of the database cache: the store itself only removes a row when its key is asked for again.
-Schedule::command(PruneCacheCommand::class)->hourly()->withoutOverlapping();
+Schedule::command(PruneCacheCommand::class)->hourly()->withoutOverlapping(60);

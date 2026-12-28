@@ -56,7 +56,7 @@ defineProps<{
       label="Reisleider"
       :options="guideOptions"
       placeholder="Nog geen reisleider"
-      help="Verplicht voordat de reis online kan."
+      help="Nog niet bekend? Laat leeg; de site toont dan 'reisleider volgt'."
       :error="fieldError('guide_id')"
     />
     <CheckboxInput v-model="form.published" label="Online op de site" :error="fieldError('published')" />

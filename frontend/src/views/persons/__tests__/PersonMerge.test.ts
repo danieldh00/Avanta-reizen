@@ -27,16 +27,40 @@ function preview() {
         label: 'Bijzonderheden (gezondheid)',
         original_filled: false,
         duplicate_filled: true,
+        differs: false,
+        consent_ended: false,
         can_choose: true,
       },
-      { slug: 'religie', label: 'Kerkgenootschap', original_filled: false, duplicate_filled: true, can_choose: false },
-      { slug: 'noodnummer', label: 'Noodnummer', original_filled: true, duplicate_filled: false, can_choose: true },
+      {
+        slug: 'religie',
+        label: 'Kerkgenootschap',
+        original_filled: false,
+        duplicate_filled: true,
+        differs: false,
+        consent_ended: false,
+        can_choose: false,
+      },
+      {
+        slug: 'noodnummer',
+        label: 'Noodnummer',
+        original_filled: true,
+        duplicate_filled: false,
+        differs: false,
+        consent_ended: false,
+        can_choose: true,
+      },
     ],
+    unreadable: false,
+    same_trips: [],
   };
 }
 
 async function mountMerge() {
-  const wrapper = mount(PersonMerge, { props: { person: DUPLICATE }, attachTo: document.body });
+  const wrapper = mount(PersonMerge, {
+    props: { person: DUPLICATE },
+    attachTo: document.body,
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -106,6 +130,69 @@ describe('PersonMerge', () => {
     await flushPromises();
     expect(api.markNotDuplicate).toHaveBeenCalledWith(ANNE_ID);
     expect(wrapper.emitted('changed')).toEqual([[anne()]]);
+  });
+
+  it('has no default for a block that differs and waits for the choice', async () => {
+    const data = preview();
+    data.blocks = [
+      {
+        slug: 'identiteit',
+        label: 'Identiteit en paspoort',
+        original_filled: true,
+        duplicate_filled: true,
+        differs: true,
+        consent_ended: false,
+        can_choose: true,
+      },
+    ];
+    api.getMergePreview.mockResolvedValueOnce(data);
+    api.mergePersons.mockResolvedValueOnce(anne({ id: ORIGINAL_ID }));
+    const wrapper = await mountMerge();
+
+    expect(wrapper.text()).toContain('Identiteit en paspoort: verschilt, kies wat blijft');
+    expect(button(wrapper, 'Samenvoegen').attributes('disabled')).toBeDefined();
+    await expectNoAxeViolations(wrapper);
+    await wrapper.findAll<HTMLInputElement>('#merge-blocks ~ fieldset input[value="remove"]')[0]?.setValue(true);
+    await button(wrapper, 'Samenvoegen').trigger('click');
+    await wrapper
+      .findAll('dialog button')
+      .find((candidate) => candidate.text() === 'Samenvoegen')
+      ?.trigger('click');
+    await flushPromises();
+    expect(api.mergePersons.mock.calls[0]?.[1]).toMatchObject({ blocks: { identiteit: 'remove' } });
+  });
+
+  it('refuses without the right, leaves out withdrawn data and names a shared trip', async () => {
+    const data = preview();
+    data.blocks = data.blocks.map((block) => ({
+      ...block,
+      differs: block.slug === 'religie',
+      consent_ended: block.slug === 'gezondheid',
+    }));
+    const booking = { id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f', reference: 'AV-2026-1A2B3C4D' };
+    api.getMergePreview.mockResolvedValueOnce({
+      ...data,
+      same_trips: [{ title: 'Noorwegen', departure_date: '2027-07-01', bookings: [booking] }],
+    });
+    const wrapper = await mountMerge();
+
+    expect(wrapper.text()).toContain('verschilt en je hebt geen recht op deze gegevens');
+    expect(wrapper.text()).toContain('de toestemming is ingetrokken, deze gegevens worden gewist');
+    expect(wrapper.text()).toContain('Beide deelnemers staan op Noorwegen');
+    expect(wrapper.get(`a[href="/app/aanmeldingen/${booking.id}"]`).text()).toBe('AV-2026-1A2B3C4D');
+    expect(button(wrapper, 'Samenvoegen').attributes('disabled')).toBeDefined();
+  });
+
+  it('blocks merging but not "Geen dubbel" when a block cannot be opened', async () => {
+    api.getMergePreview.mockResolvedValue({ ...preview(), unreadable: true });
+    api.markNotDuplicate.mockResolvedValue(anne());
+    const wrapper = await mountMerge();
+    expect(wrapper.text()).toContain('niet te openen');
+    expect(button(wrapper, 'Samenvoegen').attributes('disabled')).toBeDefined();
+    await button(wrapper, 'Geen dubbel').trigger('click');
+    await flushPromises();
+    expect(api.markNotDuplicate).toHaveBeenCalledWith(ANNE_ID);
+    await expectNoAxeViolations(wrapper);
   });
 
   it('says when nothing differs and shows a load error', async () => {

@@ -32,7 +32,6 @@ class FailedJobs
         'App\Domains\Infobrief\InfobriefNotification' => 'Mail: infobrief',
         'App\Domains\Infobrief\SendInfobriefMail' => 'Infobrief versturen',
         'App\Domains\Traveller\TravellerNotification' => 'Mail: reizigersaccount',
-        'App\Domains\Monitoring\MonitorAlertNotification' => 'Mail: melding van de bewaking',
         'App\Domains\Media\ProcessUploadJob' => 'Foto verwerken',
     ];
 

@@ -19,7 +19,7 @@ class UpdatePersonController
         abort_unless($viewer instanceof User, 401);
 
         // On the locked row, like the other writes: an erasure or merge that just finished is never undone.
-        $person = DB::transaction(function () use ($request, $person, $audit, $viewer): Person {
+        $person = UnreadableBlock::guard($person->id, fn (): Person => DB::transaction(function () use ($request, $person, $audit, $viewer): Person {
             $locked = Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail();
             abort_if($locked->anonymized_at !== null, 409, 'Deze deelnemer is gewist.');
             $locked->fill($request->fields());
@@ -31,7 +31,7 @@ class UpdatePersonController
             }
 
             return $locked;
-        });
+        }));
 
         return response()->json(['data' => PersonPresenter::detail($person, $viewer)]);
     }
