@@ -2,6 +2,7 @@
 
 namespace App\Domains\Settings;
 
+use App\Domains\Audit\AuditEntry;
 use App\Domains\Audit\AuditLog;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -169,6 +170,17 @@ final class SettingsService
         }
 
         return SettingRestore::Saved;
+    }
+
+    /**
+     * Whether an administrator chose the value of this setting here: it is stored, or it was changed before (setting it
+     * back to the default removes the row, but not the choice).
+     */
+    public function isChosenHere(string $key): bool
+    {
+        return Setting::query()->where('key', $key)->exists()
+            || AuditEntry::query()->where('action', 'settings.updated')
+                ->whereRaw("? = ANY (string_to_array(metadata->>'keys', ','))", [$key])->exists();
     }
 
     private function fieldOf(SettingSection $section, string $key): SettingField

@@ -9,13 +9,12 @@ use App\Domains\Pages\Blocks\BlockValidator;
 use App\Domains\Pages\Page;
 use App\Domains\Pages\PagePath;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
  * Plain pages and blog posts from the old site. The text goes to body_html (the page shows it as one text block until
- * it is published in the CRM); a gallery under the text becomes a gallery block. Posts get their categories and tags
+ * it is published in the CRM); a gallery under the text or a YouTube video in it makes it a page of blocks. Posts get their categories and tags
  * and the featured post. Pages and posts that were published in the CRM, or have a concept open, are not touched.
  */
 final class ContentImport
@@ -44,18 +43,31 @@ final class ContentImport
             }
             $existing = $page['legacy_id'] === null ? null : Page::query()->where('legacy_page', $page['legacy_id'])->first();
             $existing ??= Page::query()->where('path', $path)->first();
-            $outcome = $this->outcome($existing, $existing?->legacy_page !== null, $existing?->managed_in_crm === true || $existing?->draft !== null);
-            $this->context->report->count('pagina', $outcome);
-            if ($outcome === 'bestaat al') {
+            $source = new ImportSource('pagina', (string) ($page['legacy_id'] ?? $path), "Pagina {$path}", $page);
+            $outcome = $this->context->ledger->decide($source, $existing, $existing?->legacy_page !== null, managed: $existing?->managed_in_crm === true || $existing?->draft !== null);
+            if (! $outcome->writes()) {
+                if ($existing !== null && ! $this->context->dryRun && $outcome !== ImportOutcome::Unchanged) {
+                    if ($outcome === ImportOutcome::Linked) {
+                        $existing->forceFill(['legacy_page' => $page['legacy_id']])->save();
+                    }
+                    $this->context->ledger->kept($source, $existing->id);
+                }
+
                 continue;
             }
-            $body = $this->context->html->clean($page['body_html']);
+            $missingBefore = $this->context->photos->missing();
+            $parts = $this->context->html->parts($page['body_html'], $source->name);
+            $body = self::text($parts);
             $imageId = $this->context->photos->id($page['image']);
-            $blocks = $this->blocksFor($body, $page['gallery']);
+            $blocks = $this->blocksFor($parts, $page['gallery'], $source->name);
             if ($this->context->dryRun) {
                 continue;
             }
-            DB::transaction(function () use ($existing, $page, $path, $body, $imageId, $blocks): void {
+            $complete = $this->context->photos->missing() === $missingBefore;
+            DB::transaction(function () use ($existing, $page, $path, $body, $imageId, $blocks, $source, $complete): void {
+                if (! $this->context->ledger->confirm($source, $existing)) {
+                    return;
+                }
                 $row = $existing ?? new Page(['path' => $path, 'title' => $page['title']]);
                 $row->forceFill([
                     'legacy_page' => $page['legacy_id'],
@@ -67,6 +79,7 @@ final class ContentImport
                     'blocks' => $blocks,
                     'published' => $existing === null ? true : $existing->published,
                 ])->save();
+                $this->context->ledger->written($source, $row->id, $complete);
             });
         }
     }
@@ -74,8 +87,10 @@ final class ContentImport
     /**
      * @param  list<array{legacy_id: int|null, slug: string, title: string, intro: string, body_html: string, image: string|null, published_at: string|null, categories: list<string>, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}}>  $posts
      * @param  array<string, list<string>>  $termPosts  post slugs per "kind:term slug"
+     * @param  array<string, string>  $knownTerms  term id per "kind:old slug" and per "naam:old name" (CmsImport::terms)
+     * @param  bool  $termsRead  false when a term page could not be read: an existing post then keeps the terms it has
      */
-    public function posts(array $posts, array $termPosts, string $featuredSlug): void
+    public function posts(array $posts, array $termPosts, string $featuredSlug, array $knownTerms = [], bool $termsRead = true): void
     {
         $termIdsByName = [];
         foreach (PostTerm::query()->where('kind', 'categorie')->get(['id', 'name']) as $term) {
@@ -90,20 +105,45 @@ final class ContentImport
                 continue;
             }
             $existing = $this->context->find(Post::query(), 'legacy_post', $post['legacy_id'], 'slug', $slug);
-            $outcome = $this->outcome($existing, $existing?->legacy_post !== null, $existing?->managed_in_crm === true || $existing?->draft !== null);
-            $this->context->report->count('blogbericht', $outcome);
-            if ($outcome === 'bestaat al') {
+            $termIds = $this->termIds($post, $termPosts, $termIdsByName, $knownTerms);
+            if (! $termsRead && $existing !== null) {
+                $current = PostTerm::query()->whereIn('id', DB::table('post_term_links')->where('post_id', $existing->id)->select('post_term_id'))
+                    ->get(['id'])->map(fn (PostTerm $term): string => $term->id)->all();
+                $termIds = array_values(array_unique([...$termIds, ...$current]));
+            }
+            $source = new ImportSource('blogbericht', (string) ($post['legacy_id'] ?? $slug), "Blogbericht {$post['slug']}",
+                // What the old site could not tell this time is not compared.
+                [...$post, ...($termsRead ? ['term_ids' => $termIds] : []), ...($featuredSlug === '' ? [] : ['featured' => $featuredSlug === $post['slug']])]);
+            $outcome = $this->context->ledger->decide($source, $existing, $existing?->legacy_post !== null, managed: $existing?->managed_in_crm === true || $existing?->draft !== null);
+            if (! $outcome->writes()) {
+                if ($existing !== null && ! $this->context->dryRun && $outcome !== ImportOutcome::Unchanged) {
+                    if ($outcome === ImportOutcome::Linked) {
+                        $existing->forceFill(['legacy_post' => $post['legacy_id']])->save();
+                    }
+                    $this->context->ledger->kept($source, $existing->id);
+                }
+
                 continue;
             }
-            $body = $this->context->html->clean($post['body_html']);
+            $missingBefore = $this->context->photos->missing();
+            $parts = $this->context->html->parts($post['body_html'], $source->name);
+            $body = self::text($parts);
             $imageId = $this->context->photos->id($post['image']);
-            $blocks = $this->blocksFor($body, $post['gallery']);
-            $termIds = $this->termIds($post, $slug, $termPosts, $termIdsByName);
+            $blocks = $this->blocksFor($parts, $post['gallery'], $source->name);
             if ($this->context->dryRun) {
                 continue;
             }
             $newSlug = $existing === null ? $this->context->freeSlug(Post::query(), 'slug', $slug, '/'.$post['slug'].'/') : $existing->slug;
-            DB::transaction(function () use ($existing, $post, $newSlug, $body, $imageId, $blocks, $termIds, $featuredSlug): void {
+            $complete = $termsRead && $this->context->photos->missing() === $missingBefore;
+            DB::transaction(function () use ($existing, $post, $newSlug, $body, $imageId, $blocks, $termIds, $featuredSlug, $source, $complete): void {
+                $featured = $featuredSlug !== '' && $featuredSlug === $post['slug'];
+                if ($featured) {
+                    // The same lock, before the row lock, as PostEditor::changeDetails.
+                    DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['posts:featured']);
+                }
+                if (! $this->context->ledger->confirm($source, $existing)) {
+                    return;
+                }
                 $row = $existing ?? new Post(['slug' => $newSlug, 'title' => $post['title']]);
                 $row->forceFill([
                     'legacy_post' => $post['legacy_id'],
@@ -116,30 +156,54 @@ final class ContentImport
                     'published_at' => $this->date($post['published_at']) ?? $existing?->published_at,
                     'published' => $existing === null ? true : $existing->published,
                 ])->save();
-                if ($featuredSlug !== '' && $featuredSlug === $post['slug']) {
-                    Post::query()->where('featured', true)->whereKeyNot($row->id)->update(['featured' => false]);
-                    $row->forceFill(['featured' => true])->save();
+                if ($featured) {
+                    $this->feature($row);
                 }
                 DB::table('post_term_links')->where('post_id', $row->id)->delete();
                 DB::table('post_term_links')->insert(array_map(fn (string $id): array => ['post_id' => $row->id, 'post_term_id' => $id], $termIds));
                 $this->context->moved('/'.$post['slug'].'/', '/'.$row->slug.'/');
+                $this->context->ledger->written($source, $row->id, $complete);
             });
         }
     }
 
-    /** "nieuw", "bijwerken" or "bestaat al" (also when the row is managed in the CRM or has a concept open). */
-    private function outcome(?object $existing, bool $linked, bool $inCrm): string
+    /**
+     * Features the post that the old site features, unless the office chose another one in the CRM: that choice is on
+     * the audit trail of the chosen post, not of the post that lost its place.
+     */
+    private function feature(Post $row): void
     {
-        return $inCrm ? 'bestaat al' : $this->context->outcome($existing instanceof Model ? $existing : null, $linked);
+        $current = Post::query()->where('featured', true)->whereKeyNot($row->id)->first();
+        if ($current !== null) {
+            if (! $this->context->update && $this->context->ledger->fieldChangedInCrm('blogbericht', $current, 'post.details_changed', 'featured')) {
+                $this->context->report->warn("Op de oude site is \"{$row->title}\" uitgelicht; hier blijft \"{$current->title}\" uitgelicht, want dat is in het CRM gekozen.", true);
+
+                return;
+            }
+            $current->forceFill(['featured' => false])->save();
+        }
+        $row->forceFill(['featured' => true])->save();
     }
 
     /**
-     * The blocks of a page or post: empty (the text is shown from body_html) unless there is a gallery under the text.
+     * The text of the parts without the videos (body_html: search, summary, and the page when it has no blocks).
      *
+     * @param  list<array{html: string}|array{video: string, title: string}>  $parts
+     */
+    private static function text(array $parts): string
+    {
+        return implode('', array_map(fn (array $part): string => $part['html'] ?? '', $parts));
+    }
+
+    /**
+     * The blocks of a page or post: empty (the text is shown from body_html) unless there is a video in the text or a
+     * gallery under it.
+     *
+     * @param  list<array{html: string}|array{video: string, title: string}>  $parts
      * @param  array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}  $gallery
      * @return list<array<mixed>>
      */
-    private function blocksFor(string $body, array $gallery): array
+    private function blocksFor(array $parts, array $gallery, string $where): array
     {
         $ids = [];
         foreach (array_slice($gallery['images'], 0, self::MAX_GALLERY) as $image) {
@@ -148,20 +212,24 @@ final class ContentImport
                 $ids[] = $id;
             }
         }
-        if ($ids === []) {
+        $blocks = [];
+        foreach ($parts as $part) {
+            [$type, $data] = isset($part['video'])
+                ? ['video', ['youtube' => $part['video'], 'titel' => $part['title'], 'foto' => null]]
+                : ['tekst', ['html' => $part['html']]];
+            $blocks[] = ['id' => BlockValidator::newId(), 'type' => $type, 'data' => $data, 'style' => BlockCatalog::defaultStyle($type)];
+        }
+        if ($ids !== []) {
+            $blocks[] = ['id' => BlockValidator::newId(), 'type' => 'galerij', 'style' => BlockCatalog::defaultStyle('galerij'),
+                'data' => ['titel' => $gallery['title'], 'subtitel' => $gallery['subtitle'], 'fotos' => $ids, 'weergave' => 'strook']];
+        } elseif (! in_array('video', array_column($blocks, 'type'), true)) {
             return [];
         }
-        $blocks = [];
-        if ($body !== '') {
-            $blocks[] = ['id' => BlockValidator::newId(), 'type' => 'tekst', 'data' => ['html' => $body], 'style' => BlockCatalog::defaultStyle('tekst')];
-        }
-        $blocks[] = ['id' => BlockValidator::newId(), 'type' => 'galerij', 'style' => BlockCatalog::defaultStyle('galerij'),
-            'data' => ['titel' => $gallery['title'], 'subtitel' => $gallery['subtitle'], 'fotos' => $ids, 'weergave' => 'strook']];
 
         try {
             return $this->blocks->validate($blocks, false);
         } catch (Throwable $failure) {
-            $this->context->report->warn("Blokken van een pagina of bericht niet geldig: {$failure->getMessage()}");
+            $this->context->report->warn("{$where}: blokken niet geldig ({$failure->getMessage()}).", true);
 
             return [];
         }
@@ -173,14 +241,17 @@ final class ContentImport
      * @param  array{categories: list<string>, slug: string}  $post
      * @param  array<string, list<string>>  $termPosts
      * @param  array<string, string>  $termIdsByName
+     * @param  array<string, string>  $knownTerms
      * @return list<string>
      */
-    private function termIds(array $post, string $slug, array $termPosts, array $termIdsByName): array
+    private function termIds(array $post, array $termPosts, array $termIdsByName, array $knownTerms): array
     {
         $ids = [];
         foreach ($post['categories'] as $name) {
-            if (isset($termIdsByName[mb_strtolower($name)])) {
-                $ids[] = $termIdsByName[mb_strtolower($name)];
+            // By the name on the old site first: the term may have another name in the CRM now.
+            $id = $knownTerms['naam:'.mb_strtolower($name)] ?? $termIdsByName[mb_strtolower($name)] ?? null;
+            if ($id !== null) {
+                $ids[] = $id;
             }
         }
         foreach ($termPosts as $key => $slugs) {
@@ -188,7 +259,7 @@ final class ContentImport
                 continue;
             }
             [$kind, $termSlug] = explode(':', $key, 2);
-            $id = PostTerm::query()->where('kind', $kind)->where('slug', $termSlug)->value('id');
+            $id = $knownTerms[$key] ?? PostTerm::query()->where('kind', $kind)->where('slug', $termSlug)->value('id');
             if (is_string($id)) {
                 $ids[] = $id;
             }

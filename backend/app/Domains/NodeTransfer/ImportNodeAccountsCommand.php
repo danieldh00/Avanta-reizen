@@ -18,7 +18,7 @@ class ImportNodeAccountsCommand extends Command
 
     protected $signature = 'avanta:import-node-accounts
         {--dry-run : Only count what would happen, write nothing}
-        {--overwrite : Also replace users that already exist here (default: leave them alone)}
+        {--overwrite : Also replace users that already exist and settings that were changed here (default: leave them alone)}
         {--file= : Read the document from this file instead of standard input}';
 
     protected $description = 'Take users, passwords, two-factor and settings over from the previous CRM';
@@ -55,9 +55,19 @@ class ImportNodeAccountsCommand extends Command
         $this->line("Gebruikers: {$report->created} {$verb} aangemaakt, {$report->updated} bijgewerkt, {$report->existing} bestonden al (ongewijzigd), {$report->rejected} onbruikbaar.");
         $this->line("Met tweestapsverificatie: {$report->withTwoFactor} (zelfde authenticator-app; herstelcodes moeten opnieuw gemaakt worden).");
         if ($report->guideMissing > 0) {
-            $this->warn("{$report->guideMissing} reisleider(s) zonder reisleiderprofiel hier: draai eerst de WordPress-import en dit commando daarna opnieuw met --overwrite.");
+            $this->warn("{$report->guideMissing} reisleider(s) zonder reisleiderprofiel hier: draai eerst de WordPress-import en dit commando daarna opnieuw; het profiel wordt dan alsnog gekoppeld.");
         }
-        $this->line("Instellingen: {$report->settingsSaved} {$verb} opgeslagen, {$report->settingsUnchanged} waren al gelijk.");
+        if ($report->guideLinked > 0) {
+            $this->line("Bestaande reisleiders aan hun profiel gekoppeld: {$report->guideLinked}.");
+        }
+        $saved = count($report->settingsSaved);
+        $this->line("Instellingen: {$saved} {$verb} opgeslagen, {$report->settingsUnchanged} waren al gelijk.");
+        if ($report->settingsSaved !== []) {
+            $this->line(($dryRun ? 'Zouden worden overgenomen: ' : 'Overgenomen: ').implode(', ', $report->settingsSaved).'.');
+        }
+        if ($report->settingsKept !== []) {
+            $this->warn('In het nieuwe CRM al ingesteld op een andere waarde (blijft staan): '.implode(', ', $report->settingsKept).'.');
+        }
         if ($report->settingsUnknown !== []) {
             $this->line('Zonder tegenhanger in het nieuwe CRM (niet overgezet): '.implode(', ', $report->settingsUnknown).'.');
         }

@@ -388,7 +388,7 @@ async function start() {
   // Eenmalige installatiecode voor de eerste beheerder; alleen bruikbaar zolang er geen enkele CRM-gebruiker is.
   if (!present) console.log(`CRM: nog geen gebruikers. Maak de eerste beheerder aan op /app/installatie/ met installatiecode ${setupCode}`);
   const server = app.listen(port, () => console.log(`Avanta Reizen luistert op poort ${port}`));
-  const shutdown = createShutdown({ server, finish: [() => app.locals.redirects.flush(), () => app.locals.appLog.stop(), () => db.close()] });
+  const shutdown = createShutdown({ server, finish: [() => app.locals.redirects.flush(), () => app.locals.mailer.idle(), () => app.locals.appLog.stop(), () => db.close()] });
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
   return server;

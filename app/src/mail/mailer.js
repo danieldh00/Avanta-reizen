@@ -15,6 +15,8 @@ const { asError } = require('../shared/errors');
 
 /** Hoeveel verzendingen het overzicht in Beheer onthoudt. */
 const RECENT_LIMIT = 20;
+/** Zoveel ms wacht het afsluiten van de server op mails die onderweg zijn. */
+const IDLE_LIMIT_MS = 2000;
 
 /** Lokaal deel: geen spaties, @ of tekens die een adreslijst of kop kunnen breken. */
 const EMAIL_LOCAL = /^[^\s@<>()",;:\\]+$/;
@@ -129,7 +131,7 @@ function tagServer(error, server) {
  * @param {{settings: any, createTransport?: Function, resolveHost?: Function, now?: () => number}} options De
  *   instellingen (`beheer/settings.js`); voor tests een eigen `createTransport` (nodemailer), `resolveHost`
  *   (standaard `publicAddress`) en klok.
- * @returns {{configured: Function, server: Function, send: Function, recent: Function}} De mailfuncties.
+ * @returns {{configured: Function, server: Function, send: Function, recent: Function, idle: (limitMs?: number) => Promise<void>}} De mailfuncties.
  */
 function createMailer(options) {
   const { settings } = options;
@@ -138,6 +140,8 @@ function createMailer(options) {
   const now = options.now || Date.now;
   /** Laatste verzendingen, nieuwste eerst: `{at, kind, ok, message}` (nooit adressen of inhoud). */
   const events = [];
+  /** @type {Set<Promise<void>>} Mails die nu onderweg zijn; een route wacht daar niet op, het afsluiten van de server wel (`idle`). */
+  const underway = new Set();
 
   /**
    * De ingestelde mailserver.
@@ -212,7 +216,32 @@ function createMailer(options) {
    * @returns {Promise<any>} Het resultaat van nodemailer.
    * @throws {Error} Met code `not_configured`, `invalid_to` of `invalid_host`, of de fout van nodemailer (zie `mailFailure`).
    */
-  const send = async (message) => {
+  const send = (message) => {
+    const sending = deliver(message);
+    const settled = sending.then(() => {}, () => {}).finally(() => underway.delete(settled));
+    underway.add(settled);
+    return sending;
+  };
+
+  /**
+   * Wacht tot de mails die nu onderweg zijn klaar zijn, gelukt of niet.
+   * @param {number} [limitMs] Zo lang hoogstens.
+   * @returns {Promise<void>}
+   */
+  const idle = async (limitMs = IDLE_LIMIT_MS) => {
+    /** @type {NodeJS.Timeout|undefined} */
+    let timer;
+    const limit = new Promise((resolve) => { timer = setTimeout(resolve, limitMs); });
+    await Promise.race([Promise.all(underway), limit]);
+    clearTimeout(timer);
+  };
+
+  /**
+   * De verzending zelf, zie `send`.
+   * @param {{to: (string|string[]), subject: string, text: string, html?: string, replyTo?: string, attachments?: any[], kind?: string}} message Het bericht.
+   * @returns {Promise<any>} Het resultaat van nodemailer.
+   */
+  const deliver = async (message) => {
     const kind = message.kind || 'mail';
     try {
       if (!configured()) throw Object.assign(new Error('er is geen mailserver ingesteld.'), { code: 'not_configured' });
@@ -252,7 +281,7 @@ function createMailer(options) {
    */
   const recent = () => events.map((event) => ({ ...event }));
 
-  return { configured, server, send, recent };
+  return { configured, server, send, recent, idle };
 }
 
 module.exports = { createMailer, mailFailure, validEmail, scrub, RECENT_LIMIT };

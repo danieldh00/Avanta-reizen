@@ -17,6 +17,10 @@ en andere gegevens blijven buiten dit besluit (de import van de oude site heeft 
 - Het commando heeft een droogloop (`--dry-run`: dezelfde beslissingen en aantallen, niets opgeslagen), is idempotent
   (bestaande gebruikers blijven ongemoeid tenzij `--overwrite`, gelijke instellingen worden niet geschreven) en schrijft
   alleen aantallen en instellingssleutels naar de uitvoer en het auditlog, nooit een waarde.
+- **Herhalen** (aangescherpt 28-12-2026): een instelling die in het nieuwe CRM al is ingesteld blijft staan en wordt met
+  naam gemeld, tenzij `--overwrite`. Een bestaande reisleider zonder profiel krijgt dat bij een gewone herhaling alsnog.
+  `--overwrite` zet naam, rol en wachtwoord van het oude CRM terug, maar heft nooit een blokkade op en wist nooit
+  tweestapsverificatie die in het nieuwe CRM is ingesteld.
 - **Wachtwoorden**: de scrypt-hash van het oude CRM wordt ongewijzigd bewaard. PHP heeft geen scrypt, dus
   `LegacyScrypt` (zelfde algoritme in PHP, geverifieerd tegen hashes van Node) controleert zo'n hash, met dezelfde
   Unicode-normalisatie (NFKC) en lengtegrens als het oude CRM. De hasher van de toepassing (`LegacyScryptHasher`, een
@@ -43,4 +47,4 @@ en andere gegevens blijven buiten dit besluit (de import van de oude site heeft 
   minuut later weer. Een dummy-controle van 3 seconden voor onbekende adressen is bewust niet gekozen: dat zou elke
   inlogpoging met een onbekend adres een belasting van 3 seconden geven.
 - Een reisleider koppelt aan zijn profiel via de slug, dus de WordPress-import moet vóór deze overzetting draaien (het
-  commando meldt het als een profiel ontbreekt; opnieuw draaien met `--overwrite` herstelt dat).
+  commando meldt het als een profiel ontbreekt; opnieuw draaien, zonder optie, koppelt het profiel alsnog).
