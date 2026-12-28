@@ -100,7 +100,8 @@ De site staat dan op http://127.0.0.1:8080/. Stoppen: `docker compose down` (met
     mislukte test staat als `FOUT:` in het log. De rooktest draait hem elke run.
   - **Uitslag in Beheer**: na elke poging schrijft de back-up `backup.json` (gelukt of niet, tijd van de nieuwste complete
     back-up) en een kopie van `restore-test.json` in het volume `api-backup-status`. De api, worker en scheduler lezen dat
-    alleen-lezen (`BACKUP_STATUS_DIR`); de bewaking meldt een te oude of mislukte back-up en een mislukte hersteltest
+    alleen-lezen (`BACKUP_STATUS_DIR`); de bewaking meldt een te oude of mislukte back-up en een mislukte of overgeslagen
+    hersteltest (later dan `RESTORE_TEST_EVERY_DAYS` + 2 dagen)
     (Beheer > Systeem). In dat volume staan alleen tijden, aantallen en namen van tabellen, nooit de back-up zelf.
   - Nog niet: een kopie buiten de server (keuze bij de hostingkeuze, besluit 12-12-2026).
 

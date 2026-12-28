@@ -103,16 +103,19 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   (een databasefout alleen als SQLSTATE-code, want de melding bevat de gebonden waarden), bewaart van een
   uitzondering alleen de soort en de plaats en schrijft binnen een savepoint, zodat een mislukte transactie de regel
   niet meeneemt. Beheer > Logboek (`GET /api/logboek`, filter op niveau, zoeken, 50 per pagina).
-- `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Zes controles (`MonitorCheck`,
-  registreren via `MonitorChecks`): wachtrij, planner, mail, schijfruimte, fouten per uur, opschonen. Een probleem
+- `monitor:run` draait elke 5 minuten; de planner zet elke minuut een hartslag. Acht controles (`MonitorCheck`,
+  registreren via `MonitorChecks`): wachtrij, planner, mail, schijfruimte, fouten per uur, opschonen, back-up en
+  hersteltest (leest `BACKUP_STATUS_DIR`; interval `RESTORE_TEST_EVERY_DAYS`) en de sleutel van de kluis. Een probleem
   opent een incident (`monitor_incidents`, hoogstens één open per controle), stuurt één mail per ronde naar
   `monitor_email` (anders `notify_email`) en een POST naar de webhook; opgelost geeft ook een melding; een open
   probleem wordt herinnerd na `monitor_repeat_hours`. De heartbeat-URL krijgt alleen een GET als er geen fout open
-  staat. Instellingen > Systeem; zonder `monitor_enabled` draait de ronde wel maar meldt niets.
+  staat. Meldingen gaan direct weg, buiten de wachtrij om; komt een kanaal niet aan, dan wachten de regels (hoogstens 20)
+  en volgt het eerste uur elke ronde en daarna elk uur een nieuwe poging. Instellingen > Systeem; zonder `monitor_enabled` draait de ronde wel maar meldt niets.
 - Webhook en heartbeat gaan via `Support/Net/PublicHttp`: alleen https zonder gebruikersnaam in de URL, het adres moet
   publiek zijn en wordt vastgezet voor de aanvraag (geen DNS-rebinding), geen redirects, 5 seconden. Lokaal kan
   `PUBLIC_HTTP_ALLOW_PRIVATE=true`.
-- Beheer > Systeem (`GET /api/systeem`, `POST /api/systeem/bewaking`, audit `monitor.checked`): laatste ronde,
+- Beheer > Systeem (`GET /api/systeem`, `POST /api/systeem/bewaking`, audit `monitor.checked`, en
+  `POST /api/systeem/testmelding`, audit `monitor.test_alert`, 5 per minuut): laatste ronde,
   incidenten, versies. Logregels worden na `log_retention_days` (standaard 30) en gesloten incidenten na 12 maanden
   opgeruimd door de bewaarregel `app_logs`. Migratie 0017.
 

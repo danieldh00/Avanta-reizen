@@ -100,6 +100,10 @@ class ChecksTest extends TestCase
             $this->assertStringContainsString('hersteltest is mislukt', $check->run()->message);
             $test('geslaagd', 10);
             $this->assertSame(CheckState::Warn, $check->run()->state);
+            config(['backup.restore_test_every_days' => 14]);
+            $this->assertSame(CheckState::Ok, $check->run()->state, 'the interval of this environment counts');
+            $test('geslaagd', 17);
+            $this->assertStringContainsString('de test van elke 14 dagen is overgeslagen', $check->run()->message);
             $test('geslaagd');
             $backup(27);
             $this->assertSame(CheckState::Warn, $check->run()->state);

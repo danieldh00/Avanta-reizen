@@ -8,4 +8,6 @@
 
 return [
     'status_dir' => env('BACKUP_STATUS_DIR', ''),
+    // Same value as the back-up container uses; a restore test that is overdue by this interval is a warning.
+    'restore_test_every_days' => (int) env('RESTORE_TEST_EVERY_DAYS', 7),
 ];

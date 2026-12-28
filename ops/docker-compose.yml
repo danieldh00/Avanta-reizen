@@ -58,6 +58,7 @@ x-api: &api
     # Master key of the vault for sensitive fields (docs/beveiliging/SLEUTELBELEID.md); keep a copy in the password vault.
     AVANTA_MASTER_KEY_FILE: /run/secrets/vault_master_key
     BACKUP_STATUS_DIR: /backup-status
+    RESTORE_TEST_EVERY_DAYS: ${RESTORE_TEST_EVERY_DAYS:-7}
   secrets: [app_key, api_db_password, site_token, vault_master_key]
   # Only this image fills a new, empty media volume (owner www-data). The other services mount it with nocopy: compose
   # creates containers in parallel, and whichever came first would otherwise decide who owns the volume.

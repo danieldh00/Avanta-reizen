@@ -14,6 +14,7 @@ const { EventEmitter } = require('node:events');
 const { createDatabase } = require('../src/database/db');
 const { createApp } = require('../src/server');
 const { createMonitor, runChecks, CHECKS } = require('../src/system/monitor');
+const { describeTest } = require('../src/beheer/monitor-routes');
 const { safeRequest, SafeRequestError } = require('../src/security/safe-request');
 const { PrivateHostError } = require('../src/security/netguard');
 const { COOKIE_NAME } = require('../src/crm/auth');
@@ -167,6 +168,9 @@ test('heartbeat: niet vanaf de oude bewaking als het nieuwe CRM hem aanroept', a
   const elsewhere = createMonitor({ ...options, heartbeatElsewhere: true });
   assert.equal((await elsewhere.test()).heartbeat, null);
   assert.equal(elsewhere.view().heartbeatElsewhere, true);
+  assert.deepEqual(describeTest({ mail: true, webhook: null, heartbeat: null }, true),
+    { ok: true, message: 'Testmelding: mail gelukt, webhook niet ingesteld, heartbeat via het nieuwe CRM.' });
+  assert.match(describeTest({ mail: null, webhook: null, heartbeat: null }, true).message, /De heartbeat loopt via het nieuwe CRM/);
   assert.deepEqual(calls, []);
 
   assert.equal((await createMonitor(options).test()).heartbeat, true);
