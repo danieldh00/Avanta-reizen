@@ -3,6 +3,7 @@
 Korte ingang voor AI-agents. Details: `CLAUDE.md` (volledig werkgeheugen), `app/src/<map>/CLAUDE.md` (bestanden per map),
 `backend/CLAUDE.md` en `frontend/CLAUDE.md` (nieuwe stack: Laravel-API en Vue-SPA, stand in `docs/STAND.md`),
 `docs/ARCHITECTUUR.md` (modules en parallel werken), `README.md` (overzicht).
+**Projectthread?** De hooks draaien daar niet vanzelf: volg eerst `CLAUDE.md`, *Eerst in een projectthread*.
 **Eén bron voor de regels:** staat iets in beide, dan geldt `CLAUDE.md`; dit bestand is de snelle kaart.
 
 ## Kaart van de codebase
@@ -44,8 +45,8 @@ cd frontend && npm run lint && npm run test:coverage             # nieuwe SPA (z
 ## Werkwijze en PR
 - Algemene werkwijze: `docs/WERKWIJZE.md`; Avanta-context: `docs/AVANTA-CONTEXT.md`. **Wie de werkwijze verandert,
   werkt `docs/WERKWIJZE.md` bij in dezelfde PR.**
-- Nooit rechtstreeks op `main`. Branch vers vanaf `origin/main` (`feature/<naam>` of `claude/<naam>`), kleine PR's,
-  één onderwerp per PR.
+- Nooit rechtstreeks op `main`. Branch vers vanaf `origin/main` (`feature/<naam>` of `claude/<naam>`), één
+  onderwerp per PR; een heel pakket (API en scherm) in één PR mag.
 - Volgorde: wijzigen → geraakte tests → `changes/<naam>.md` (als `app/`, `backend/` of `frontend/` wijzigt) → `README.md` bij features/setup →
   push → draft-PR → *ready for review* → CI groen + verplichte **Claude code review** en **Claude security review** →
   bevindingen oplossen vóór auto-merge.
@@ -63,7 +64,7 @@ cd frontend && npm run lint && npm run test:coverage             # nieuwe SPA (z
    (alleen `guards` draait dan: root-tests en releasenotes); concept-PR's worden niet
    gereviewd. Werk in een **draft-PR** tot het werk klaar is. Een nieuwe push annuleert een lopende review.
 3. **Lokaal eerst alleen de geraakte tests**, pas daarna pushen.
-4. **Kleine PR's**: één afgebakend onderdeel per PR.
+4. **Eén afgebakend onderwerp per PR**; een heel pakket met API en scherm in één PR mag als dat sneller is.
 5. **Na de merge afronden**: één korte afsluitende melding met de uitkomst; geen extra verificatierondes, tenzij Daniël erom vraagt.
 6. **Simpele klussen** (tekst, releasenotes, kleine fixes) mogen op een lichter model.
 7. Projectgeheugen compact houden: geen lijsten met afgeronde PR-nummers.
@@ -73,4 +74,5 @@ cd frontend && npm run lint && npm run test:coverage             # nieuwe SPA (z
 9. **Skills** (`.claude/skills/`): `/nieuwe-migratie`, `/nieuw-crm-scherm`, `/servertaak` en `/pr-afronden` volgen de vaste stappen; gebruik ze
    in plaats van de regels zelf bij elkaar te zoeken. De hooks in `.claude/settings.json` weigeren `pkill -f`, pushen
    naar main, `app/CHANGELOG.md`, het versienummer, een migratie die al op main staat, verwijzingen naar andere
-   projecten en een `git push` zonder releasenotes bij een wijziging in `app/` (`tests/claude-hooks.test.js`).
+   projecten en een `git push` zonder releasenotes bij een wijziging in `app/`, `backend/` of
+   `frontend/` (`tests/claude-hooks.test.js`); in een projectthread draaien ze niet en houd je je er zelf aan.

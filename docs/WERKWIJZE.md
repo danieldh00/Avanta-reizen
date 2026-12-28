@@ -2,7 +2,7 @@
 
 Algemene afspraken voor samenwerken met Claude in een project met een coördinator en threads. Bevat geen productkennis: die staat per project in een eigen contextbestand.
 
-**Onderhoud:** wie de werkwijze verandert, werkt dit bestand bij in dezelfde PR. De kopie in de projectbestanden (`werkwijze/WERKWIJZE.md`) blijft gelijk aan deze versie.
+**Onderhoud:** wie de werkwijze verandert, werkt dit bestand bij in dezelfde PR.
 
 ## Zo start je een nieuw project
 1. **Claude Code op een repo:** kopieer dit bestand naar `docs/WERKWIJZE.md` in de nieuwe repo en maak `CLAUDE.md` van `docs/CLAUDE-sjabloon.md` (Claude Code leest die automatisch en verwijst naar dit bestand).
@@ -28,7 +28,7 @@ Algemene afspraken voor samenwerken met Claude in een project met een coördinat
 - Een thread stopt na de merge. Vervolgvragen gaan naar de nog open thread, geen nieuwe.
 - **Harde regel: merge-conflicten voorkomen.**
   - Maximaal 5 codethreads tegelijk (Daniël 12-12; per project aanpassen), elk in een eigen deel van de code, en nooit twee tegelijk in hetzelfde bestand.
-  - Een thread die een migratie of een gedeeld kernbestand raakt, werkt alleen (geen andere codethreads ernaast).
+  - Een thread die een gedeeld kernbestand of een migratie op gedeelde tabellen raakt, werkt alleen (geen andere codethreads ernaast). Heeft elk domein een eigen nummerblok, dan mogen andere migraties parallel.
   - Nieuwe codevragen wachten in de wachtrij tot er ruimte is; uitzoekvragen zonder code mogen parallel.
   - Rebase vlak voor de merge; migraties zijn positioneel (zie *Code en PR's*).
   - Grote bestanden splits je pas als er niets anders loopt.
@@ -41,14 +41,14 @@ Algemene afspraken voor samenwerken met Claude in een project met een coördinat
 - Is een stap terug te draaien, doe hem en meld het. Alleen onomkeerbare stappen (productie, bulkverwijdering, bericht naar buiten) wachten op een go.
 
 ## Modelkeuze en verbruik
-- Standaard het middelste model; het lichtste model voor eenvoudig zoekwerk, tekst en kleine fixes.
+- Threads draaien op het standaardmodel uit de projectinstellingen (keuze van de gebruiker); het lichtste model voor eenvoudig zoekwerk, tekst en kleine fixes.
 - Zoeken, aanroepen vinden en tests draaien via kleine verkenners, zodat de hoofdsessie klein blijft; de hoofdsessie schrijft de code en beslist.
 - Lokaal eerst alleen de geraakte tests; pas daarna pushen. Een falende run herhaal je alleen voor wat faalde.
 - Werk in een draft-PR en zet hem pas op ready als het klaar is.
 
 ## Code en PR's
 - Nooit rechtstreeks op de hoofdbranch; branch vers vanaf de hoofdbranch.
-- Kleine PR's, één onderwerp. Releasenotes-fragment per wijziging in de applicatiecode; versienummers en changelog nooit met de hand.
+- Eén onderwerp per PR; een heel pakket in één PR mag als dat sneller is en tests en review gelijk blijven. Releasenotes-fragment per wijziging in de applicatiecode; versienummers en changelog nooit met de hand.
 - **Harde regel (Daniël 2026-11-19): code wordt nooit gemerged zonder geslaagde Claude-code-review én security-review.** Geen admin-merge, geen bypass van de ruleset, ook niet bij haast of een kleine wijziging. Een PR zonder groene review op de huidige head wacht (review opnieuw draaien, nooit omzeilen). Alleen wat de workflow zelf bewust overslaat (docs/tests-only; securityreview alleen bij beveiligingsrelevante code) valt buiten de regel.
 - Auto-merge pas als CI en de verplichte reviews groen zijn **en** de reviewopmerkingen op de huidige head gelezen en verwerkt zijn (een groene review kan nog open bevindingen hebben). Faalt een review op limieten, draai hem opnieuw.
 - Databasemigraties zijn positioneel: neem bij het mergen het eerstvolgende vrije nummer op de hoofdbranch en rebase vlak voor de merge. Er lopen vaak meerdere threads tegelijk. Bij veel parallelle threads krijgt elk domein vooraf een vast nummerblok (gaten mogen, nooit "het volgende vrije"); de projectcontext zegt welke van de twee geldt.
