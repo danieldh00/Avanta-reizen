@@ -84,6 +84,7 @@ const cancelled = computed(() => data.value?.booking.status === 'geannuleerd');
 const priceMissing = computed(() => summary.value !== null && !summary.value.priced && !cancelled.value);
 const asksDeposit = computed(
   () =>
+    !cancelled.value &&
     summary.value?.priced === true &&
     (summary.value.deposit_required_cents > 0 || (!payInFull.value && summary.value.total_cents > 0)),
 );
@@ -225,7 +226,7 @@ const failure = computed(() => latest.value?.error.value ?? null);
             >
             <template v-else>(voldaan)</template>
           </dd>
-          <template v-if="!payInFull && summary.priced">
+          <template v-if="!payInFull && summary.priced && !cancelled">
             <dt>Restant uiterlijk</dt>
             <dd>{{ summary.balance_due_on ? formatDate(summary.balance_due_on) : 'geen vertrekdatum' }}</dd>
           </template>

@@ -235,6 +235,12 @@ describe('PaymentPanel', () => {
     const cancelled = (await mountPanel()).text();
     expect(cancelled).not.toContain('omschrijving Reissom');
     expect(cancelled).not.toContain('Aanbetaling');
+
+    // Cancelled with only the cancellation costs left: the pay page asks nothing, so the panel does not say it does.
+    api.getBookingPayments.mockResolvedValueOnce(detail({ booking, summary: { ...unknown, priced: true } }));
+    const withCosts = (await mountPanel()).text();
+    expect(withCosts).not.toContain('de betaalpagina vraagt');
+    expect(withCosts).not.toContain('Restant uiterlijk');
   });
 
   it('loads the new position after a conflict', async () => {
