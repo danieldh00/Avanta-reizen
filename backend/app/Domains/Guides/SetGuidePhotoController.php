@@ -4,6 +4,7 @@ namespace App\Domains\Guides;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Media\MediaCatalog;
+use App\Support\Http\SeenVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,11 +23,12 @@ class SetGuidePhotoController
         $mediaId = is_string($mediaId) ? $mediaId : null;
         $userId = $request->user()?->getAuthIdentifier();
 
-        DB::transaction(function () use ($guide, $kind, $mediaId, $audit, $media, $userId): void {
+        DB::transaction(function () use ($request, $guide, $kind, $mediaId, $audit, $media, $userId): void {
             if ($mediaId !== null && ! $media->lockReady([$mediaId])) {
                 throw ValidationException::withMessages(['media_id' => 'Kies een foto uit de fotobibliotheek die klaar is.']);
             }
             $locked = Guide::query()->lockForUpdate()->findOrFail($guide->id);
+            SeenVersion::check($request, $locked->updated_at, Guide::CHANGED_MEANWHILE);
             $locked->setAttribute($kind->column(), $mediaId);
             if ($locked->isDirty()) {
                 $locked->save();

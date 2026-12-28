@@ -4,7 +4,7 @@ import AppButton from './AppButton.vue';
 import BlockFieldInput from './BlockFieldInput.vue';
 import SelectInput from './SelectInput.vue';
 import { blockSummary, newBlock, type Block, type BlockCatalog } from './blocks';
-import type { PhotoTile, RichTextPhotos } from './types';
+import type { PhotoLoader, PhotoTile, RichTextPhotos } from './types';
 
 // The blocks of a page or blog post, drawn from the catalog of the server: each block folds open to its fields and
 // its style, can move up or down and be removed; at the bottom a block of any type can be added (homepage types only
@@ -24,7 +24,7 @@ const {
   homepage?: boolean;
   /** Tiles of the photos the blocks use, by id (from the API answer). */
   photos?: Record<string, PhotoTile>;
-  load: (search: string) => Promise<PhotoTile[]>;
+  load: PhotoLoader;
   /** Photos inside formatted text. */
   textPhotos?: RichTextPhotos | undefined;
   fieldError: (key: string) => string | undefined;
@@ -46,11 +46,11 @@ function photo(id: string): PhotoTile {
   return picked.value[id] ?? photos[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null };
 }
 
-async function loadAndRemember(search: string): Promise<PhotoTile[]> {
-  const tiles = await load(search);
-  picked.value = { ...picked.value, ...Object.fromEntries(tiles.map((tile) => [tile.id, tile])) };
-  return tiles;
-}
+const loadAndRemember: PhotoLoader = async (search, page) => {
+  const found = await load(search, page);
+  picked.value = { ...picked.value, ...Object.fromEntries(found.tiles.map((tile) => [tile.id, tile])) };
+  return found;
+};
 
 function toggle(id: string): void {
   const next = new Set(open.value);

@@ -27,7 +27,8 @@ class UploadMediaRequest extends FormRequest
     }
 
     /**
-     * The browser type and the extension prove nothing: the content itself must be a JPEG, PNG or WebP image.
+     * The browser type and the extension prove nothing: the content itself must be a JPEG, PNG or WebP image
+     * of a usable size, so the office hears the reason at once and not after the queue.
      *
      * @return list<callable(Validator): void>
      */
@@ -41,6 +42,12 @@ class UploadMediaRequest extends FormRequest
             $info = @getimagesize($file->getRealPath());
             if ($info === false || ! in_array($info[2], ImageProcessor::ACCEPTED, true)) {
                 $validator->errors()->add('file', 'Kies een JPEG-, PNG- of WebP-foto.');
+
+                return;
+            }
+            $problem = ImageProcessor::sizeProblem($info[0], $info[1]);
+            if ($problem !== null) {
+                $validator->errors()->add('file', $problem);
             }
         }];
     }

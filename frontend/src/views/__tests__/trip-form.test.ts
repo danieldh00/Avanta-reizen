@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TripDetail } from '@/api/trips';
-import { changedFields, emptyTripForm, tripForm, tripInput } from '../trips/tripForm';
+import { changedFields, emptyTripForm, placesText, tripForm, tripInput } from '../trips/tripForm';
 
 const TRIP: TripDetail = {
   id: 't1',
@@ -10,7 +10,9 @@ const TRIP: TripDetail = {
   departure_date: '2027-07-10',
   price_cents: 189500,
   capacity: null,
+  booked: 0,
   fully_booked: false,
+  full: false,
   published: false,
   guide: null,
   tagline: '',
@@ -71,5 +73,13 @@ describe('tripForm', () => {
     const input = tripInput(emptyTripForm());
     expect(input).toMatchObject({ title: '', published: false, guide_id: null, offer_until: null, capacity: null });
     expect(input.category_ids).toEqual([]);
+  });
+});
+
+describe('placesText', () => {
+  it('names the places, or only the bookings without a number of places', () => {
+    expect(placesText({ booked: 12, capacity: 15 })).toBe('12 van 15 plaatsen bezet');
+    expect(placesText({ booked: 0, capacity: null })).toBe('0 aanmeldingen');
+    expect(placesText({ booked: 1, capacity: null })).toBe('1 aanmelding');
   });
 });

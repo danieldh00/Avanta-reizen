@@ -17,6 +17,7 @@ final class MediaPresenter
         return [
             'id' => $media->id,
             'status' => $media->status->value,
+            'failure_reason' => $media->failure_reason,
             'title' => $media->title,
             'alt_text' => $media->alt_text,
             'width' => $media->width,

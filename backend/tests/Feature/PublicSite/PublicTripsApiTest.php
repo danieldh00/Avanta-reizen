@@ -7,6 +7,7 @@ use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
 use App\Domains\PublicSite\PublicSiteServiceProvider;
+use App\Domains\Redirects\RedirectRegistry;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
@@ -186,6 +187,25 @@ class PublicTripsApiTest extends TestCase
                 ->assertJsonCount(1, 'trips')->assertJsonPath('trips.0.slug', 'fjorden')->assertJsonPath('gallery', []);
         }
         $this->getJson(self::URL.'/reisleiders/offline')->assertNotFound();
+    }
+
+    public function test_a_block_with_an_old_category_address_still_finds_its_trips(): void
+    {
+        $guide = $this->guide('Martijn');
+        $camping = $this->category('Kamperen', CategoryKind::Type);
+        $this->trip('Fjorden', '2027-07-10', $guide, [], [$camping]);
+        $camping->update(['slug' => 'kampeerreizen']);
+        app(RedirectRegistry::class)->recordMove('/reis-categorie/kamperen/', '/reis-categorie/kampeerreizen/', 'Ander adres', null);
+
+        $this->assertSame(['fjorden'], self::slugs($this->getJson(self::URL.'/reizen?type=kamperen')));
+        $this->assertSame([], self::slugs($this->getJson(self::URL.'/reizen?type=bestaat-niet')));
+    }
+
+    public function test_a_date_the_database_does_not_know_is_refused(): void
+    {
+        foreach (['vertrek', 'voor'] as $filter) {
+            $this->getJson(self::URL.'/reizen?'.$filter.'=0000-01-01')->assertUnprocessable();
+        }
     }
 
     public function test_an_unknown_slug_writes_no_cache_item(): void

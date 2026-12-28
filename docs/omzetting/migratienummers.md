@@ -22,7 +22,8 @@ een PR die alleen dit bestand (en de test) raakt. Regels van de tabel hebben de 
 | 0130–0149 | Deelnemerslijsten en dashboard (`Lists`, `Dashboard`) | vrij |
 | 0150–0169 | Reizigersaccount (`Traveller`) | vrij |
 | 0170–0189 | Monitoring en bewaking (`Monitoring`) | vrij |
-| 0190–0229 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |
+| 0190–0219 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |
+| 0220–0229 | Herstel na de audit van 28-12: aanmeldingen, betalingen, reizen; 0220 failure_reason op media | in gebruik |
 | 0230–0239 | Herstel na de audit van 28-12: deelnemers, AVG, inloggen; 0230 invite_tokens | in gebruik |
 | 0240–0249 | Import, doorverwijzingen en publieke site, herstel na de audit van 28-12 (`Import`, `Trips`); 0240 reis zonder reisleider, 0241 import_records | in gebruik |
 | 0250–0299 | Reserve; alleen op uitdrukkelijke toewijzing van de coördinator | vrij |

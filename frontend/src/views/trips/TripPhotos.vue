@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { TRIP_GALLERY_MAX, setTripGallery, setTripPhoto, type TripDetail, type TripPhotoKind } from '@/api/trips';
 import { PhotoField, PhotoListField } from '@/components';
 import { loadLibraryTiles, photoTile } from '@/composables/photoLibrary';
 import { useSubmit } from '@/composables/useSubmit';
 
 // The photos of a trip: header photo, card photo and the gallery, all from the library. Each change is saved at once.
-const { trip } = defineProps<{ trip: TripDetail }>();
+const { trip, locked } = defineProps<{ trip: TripDetail; locked?: boolean }>();
+// Every save names the version it starts from, so the panel must not save while a photo is being saved (and `locked`
+// the other way around).
+const saving = defineModel<boolean>('saving', { default: false });
 const emit = defineEmits<{ changed: [trip: TripDetail] }>();
 
 const hero = computed(() => (trip.hero ? photoTile(trip.hero) : null));
@@ -18,15 +21,22 @@ let photoId: string | null = null;
 let galleryIds: string[] = [];
 
 const savePhoto = useSubmit(async () => {
-  emit('changed', await setTripPhoto(trip.id, photoKind, photoId));
+  emit('changed', await setTripPhoto(trip.id, photoKind, photoId, trip.updated_at));
 });
 const saveGallery = useSubmit(async () => {
-  emit('changed', await setTripGallery(trip.id, galleryIds));
+  emit('changed', await setTripGallery(trip.id, galleryIds, trip.updated_at));
 });
 
 // One request at a time for all photo fields: every answer is the whole record, so a slower older answer must not
 // replace a newer one (for example the old gallery after a quick photo change).
-const busy = computed(() => savePhoto.busy.value || saveGallery.busy.value);
+const busy = computed(() => locked || savePhoto.busy.value || saveGallery.busy.value);
+watch(
+  [savePhoto.busy, saveGallery.busy],
+  ([photo, list]) => {
+    saving.value = photo || list;
+  },
+  { flush: 'sync' },
+);
 
 async function changePhoto(kind: TripPhotoKind, id: string | null): Promise<void> {
   if (busy.value) return;

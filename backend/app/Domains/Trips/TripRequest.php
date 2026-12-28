@@ -18,6 +18,13 @@ class TripRequest extends FormRequest
 {
     private const TEXT = ['not_regex:/[\x{0000}-\x{001F}\x{007F}<>]/u'];
 
+    /** A date of a trip: a typo such as the year 0027 is refused (and PostgreSQL knows no year 0). */
+    public const DATE = ['date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before:2100-01-01'];
+
+    public const DATE_MESSAGE = 'Vul een geldige vertrekdatum in, met een jaartal van vier cijfers.';
+
+    private const OFFER_MESSAGE = 'Vul een geldige datum in met een jaartal van vier cijfers, of laat het leeg.';
+
     private const MAX_CENTS = 100_000_000;
 
     /**
@@ -37,8 +44,8 @@ class TripRequest extends FormRequest
             'tagline' => $text(300),
             'summary' => ['sometimes', 'nullable', 'string', 'max:1000', 'not_regex:/[\x{0000}-\x{0009}\x{000B}-\x{001F}\x{007F}<>]/u'],
             'body_html' => RichText::field(200_000),
-            'departure_date' => [$creating ? 'required' : 'sometimes', 'date_format:Y-m-d'],
-            'offer_until' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'departure_date' => [$creating ? 'required' : 'sometimes', ...self::DATE],
+            'offer_until' => ['sometimes', 'nullable', ...self::DATE],
             'duration_label' => $text(60),
             'duration_days' => ['sometimes', 'nullable', 'integer', 'between:1,366'],
             'price_cents' => $cents,
@@ -82,8 +89,12 @@ class TripRequest extends FormRequest
         return [
             'slug.regex' => 'Gebruik alleen kleine letters, cijfers en streepjes.',
             'slug.unique' => 'Dit adres is al in gebruik.',
-            'departure_date.date_format' => 'Vul een geldige vertrekdatum in.',
-            'offer_until.date_format' => 'Vul een geldige datum in, of laat het leeg.',
+            'departure_date.date_format' => self::DATE_MESSAGE,
+            'departure_date.after_or_equal' => self::DATE_MESSAGE,
+            'departure_date.before' => self::DATE_MESSAGE,
+            'offer_until.date_format' => self::OFFER_MESSAGE,
+            'offer_until.after_or_equal' => self::OFFER_MESSAGE,
+            'offer_until.before' => self::OFFER_MESSAGE,
             'guide_id.exists' => 'Deze reisleider bestaat niet (meer).',
             'category_ids.*.exists' => 'Kies alleen categorieën uit de lijst.',
             '*.not_regex' => 'Gebruik geen < of > en geen onzichtbare tekens.',

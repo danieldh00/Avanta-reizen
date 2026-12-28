@@ -13,7 +13,8 @@ use Throwable;
 
 /**
  * Makes the WebP variants of an uploaded photo, then removes the upload. A photo that is no usable image, or whose
- * upload is missing, ends as "failed" without a retry; the reason goes to the log with the media id only (no file name or other personal data).
+ * upload is missing, ends as "failed" without a retry; the reason stays with the photo for the office, and goes to the
+ * log with the media id only (no file name or other personal data).
  */
 class ProcessUploadJob implements ShouldQueue
 {
@@ -37,7 +38,7 @@ class ProcessUploadJob implements ShouldQueue
         // The incoming disk is not in the backup: after a restore the upload can be gone. Retrying cannot help,
         // so the photo ends as "failed" and the office can upload it again.
         if (! $incoming->exists($this->incomingPath)) {
-            $this->markFailed($media, 'incoming_missing');
+            $this->markFailed($media, 'incoming_missing', 'Het geüploade bestand is er niet meer. Upload de foto opnieuw.');
 
             return;
         }
@@ -45,7 +46,7 @@ class ProcessUploadJob implements ShouldQueue
         try {
             $result = $processor->process((string) $incoming->get($this->incomingPath));
         } catch (ImageRejected $rejected) {
-            $this->markFailed($media, $rejected->getMessage());
+            $this->markFailed($media, $rejected->getMessage(), $rejected->getMessage());
 
             return;
         }
@@ -77,8 +78,13 @@ class ProcessUploadJob implements ShouldQueue
         return $paths;
     }
 
-    private function markFailed(Media $media, string $reason): void
+    /**
+     * @param  string  $reason  for the log
+     * @param  string  $explanation  for the office
+     */
+    private function markFailed(Media $media, string $reason, string $explanation): void
     {
+        $media->failure_reason = $explanation;
         $media->status = MediaStatus::Failed;
         $media->save();
         Storage::disk(Media::INCOMING_DISK)->delete($this->incomingPath);
@@ -89,7 +95,7 @@ class ProcessUploadJob implements ShouldQueue
     {
         $media = Media::query()->find($this->mediaId);
         if ($media !== null && $media->status === MediaStatus::Processing) {
-            $this->markFailed($media, $exception === null ? 'unknown' : $exception::class);
+            $this->markFailed($media, $exception === null ? 'unknown' : $exception::class, 'Het verwerken is onverwacht gestopt. Upload de foto opnieuw.');
         }
     }
 }

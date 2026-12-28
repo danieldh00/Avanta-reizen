@@ -3,10 +3,12 @@
 namespace Tests\Feature\Bookings;
 
 use App\Domains\Bookings\Booking;
+use App\Domains\Bookings\BookingDirectory;
 use App\Domains\Bookings\BookingStatus;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Trips\Trip;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\PendingCommand;
 use Tests\Support\ApiContract;
 
@@ -89,5 +91,30 @@ class BookableTripsAndDemoTest extends BookingsTestCase
         $this->command('trips:demo')->expectsOutput('Niet in productie.')->assertFailed();
         $this->command('bookings:demo')->expectsOutput('Niet in productie.')->assertFailed();
         $this->assertSame(0, Trip::query()->count());
+    }
+
+    public function test_the_trips_screen_counts_bookings_and_calls_a_trip_without_places_left_full(): void
+    {
+        $trip = $this->trip('Lapland', now()->addMonth()->toDateString(), ['capacity' => 2]);
+        $open = $this->trip('Zonder grens', now()->addMonths(2)->toDateString(), ['capacity' => null]);
+        $marked = $this->trip('Aangevinkt', now()->addMonths(3)->toDateString(), ['capacity' => 10, 'fully_booked' => true]);
+        $this->booking($trip, null, BookingStatus::Confirmed);
+        $this->booking($trip);
+        $this->booking($trip, null, BookingStatus::Cancelled);
+        $this->booking($open);
+
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $list = $as->getJson('/api/reizen')->assertOk();
+        foreach ([[$trip, 2, true], [$open, 1, false], [$marked, 0, true]] as $index => [$expected, $booked, $full]) {
+            $list->assertJsonPath("items.$index.id", $expected->id)->assertJsonPath("items.$index.booked", $booked)->assertJsonPath("items.$index.full", $full);
+        }
+        $as->getJson('/api/reizen/'.$trip->id)->assertOk()->assertJsonPath('booked', 2)->assertJsonPath('fully_booked', false)->assertJsonPath('full', true);
+
+        // The public site counts the same way: an anonymised booking takes no seat.
+        $seats = fn (): mixed => DB::table('trips as t')->where('t.id', $trip->id)->selectRaw(BookingDirectory::seatsTakenSql('t.id').' AS seats')->value('seats');
+        $this->assertSame(2, $seats());
+        Booking::query()->where('trip_id', $trip->id)->where('status', '!=', 'geannuleerd')->limit(1)->update(['anonymized_at' => now()]);
+        $this->assertSame(1, $seats());
+        $as->getJson('/api/reizen/'.$trip->id)->assertOk()->assertJsonPath('booked', 1)->assertJsonPath('full', false);
     }
 }

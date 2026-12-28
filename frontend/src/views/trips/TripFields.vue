@@ -11,11 +11,12 @@ import {
   type SelectOption,
 } from '@/components';
 import { richTextPhotos } from '@/composables/richTextPhotos';
-import type { TripForm } from './tripForm';
+import { noInvalidAmounts, type InvalidAmounts, type TripForm } from './tripForm';
 
 // The fields of an existing trip in four groups: the trip, the departure, the price and the gallery texts.
 // The panel owns the form and saves it; this component only shows the fields and their errors.
 const form = defineModel<TripForm>({ required: true });
+const invalidAmounts = defineModel<InvalidAmounts>('invalidAmounts', { default: noInvalidAmounts });
 
 defineProps<{
   fieldError: (field: string) => string | undefined;
@@ -89,11 +90,31 @@ defineProps<{
 
   <section class="trip-fields" aria-labelledby="trip-fields-price">
     <h3 id="trip-fields-price" class="trip-fields__title">Prijs</h3>
-    <MoneyInput v-model="form.price_cents" label="Prijs" :error="fieldError('price_cents')" />
-    <MoneyInput v-model="form.old_price_cents" label="Oude prijs" :error="fieldError('old_price_cents')" />
+    <MoneyInput
+      v-model="form.price_cents"
+      v-model:invalid="invalidAmounts.price_cents"
+      label="Prijs"
+      :error="fieldError('price_cents')"
+    />
+    <MoneyInput
+      v-model="form.old_price_cents"
+      v-model:invalid="invalidAmounts.old_price_cents"
+      label="Oude prijs"
+      :error="fieldError('old_price_cents')"
+    />
     <DateInput v-model="form.offer_until" label="Aanbieding tot" :error="fieldError('offer_until')" />
-    <MoneyInput v-model="form.extra_costs_cents" label="Extra kosten" :error="fieldError('extra_costs_cents')" />
-    <MoneyInput v-model="form.deposit_cents" label="Aanbetaling" :error="fieldError('deposit_cents')" />
+    <MoneyInput
+      v-model="form.extra_costs_cents"
+      v-model:invalid="invalidAmounts.extra_costs_cents"
+      label="Extra kosten"
+      :error="fieldError('extra_costs_cents')"
+    />
+    <MoneyInput
+      v-model="form.deposit_cents"
+      v-model:invalid="invalidAmounts.deposit_cents"
+      label="Aanbetaling"
+      :error="fieldError('deposit_cents')"
+    />
     <TextArea
       v-model="form.price_note"
       label="Toelichting op de prijs"

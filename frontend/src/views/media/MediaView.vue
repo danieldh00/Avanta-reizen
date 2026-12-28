@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError, ApiValidationError } from '@/api/errors';
-import { listMedia, MEDIA_PAGE_SIZE, uploadMedia, type MediaPage } from '@/api/media';
+import { listMedia, listMediaCountries, MEDIA_PAGE_SIZE, uploadMedia, type MediaPage } from '@/api/media';
 import {
   EmptyState,
   ErrorState,
@@ -12,9 +12,11 @@ import {
   LoadingState,
   PageHeader,
   PhotoGrid,
+  SelectInput,
   SplitView,
   showToast,
   type PhotoTile,
+  type SelectOption,
 } from '@/components';
 import { existingPage } from '@/composables/existingPage';
 import MediaPanel from './MediaPanel.vue';
@@ -32,6 +34,8 @@ const result = ref<MediaPage | null>(null);
 const loadError = ref<unknown>(null);
 const search = ref('');
 const page = ref(1);
+const country = ref('');
+const countries = ref<SelectOption[]>([]);
 const uploading = ref(false);
 const uploadError = ref<string | undefined>(undefined);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +50,7 @@ const tiles = computed<PhotoTile[]>(() =>
     title: item.title === '' ? 'Zonder titel' : item.title,
     alt: item.alt_text,
     thumbnailUrl: item.thumbnail_url,
-    ...(item.status === 'processing' ? { status: 'Wordt verwerkt' } : {}),
+    ...(item.status === 'ready' ? {} : { status: item.status === 'failed' ? 'Mislukt' : 'Wordt verwerkt' }),
   })),
 );
 const subtitle = computed(() => (result.value ? `${String(result.value.total)} foto's` : undefined));
@@ -56,7 +60,7 @@ async function load(): Promise<void> {
   const ticket = ++listTicket;
   loadError.value = null;
   try {
-    const loaded = await listMedia(search.value.trim(), page.value);
+    const loaded = await listMedia({ search: search.value.trim(), page: page.value, country: country.value });
     if (ticket !== listTicket) return;
     result.value = loaded;
     page.value = existingPage(page.value, loaded);
@@ -74,15 +78,26 @@ function reload(): void {
   void load();
 }
 
+function firstPage(): void {
+  if (page.value === 1) reload();
+  else page.value = 1;
+}
+
 watch(page, reload, { immediate: true });
+watch(country, firstPage);
 watch(search, () => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    if (page.value === 1) reload();
-    else page.value = 1;
-  }, 300);
+  searchTimer = setTimeout(firstPage, 300);
 });
+// The filter is only a help for finding: without the list of countries the library still works.
+listMediaCountries()
+  .then((found) => {
+    countries.value = found.map((item) => ({ value: item.id, label: item.name }));
+  })
+  .catch(() => undefined);
 onUnmounted(() => {
+  // A list request that is still under way must not start a new round after leaving.
+  listTicket += 1;
   clearTimeout(pollTimer);
   clearTimeout(searchTimer);
 });
@@ -116,8 +131,7 @@ async function upload(files: File[]): Promise<void> {
     showToast(
       added === 1 ? 'Foto toegevoegd; hij wordt verwerkt.' : `${String(added)} foto's toegevoegd; ze worden verwerkt.`,
     );
-    if (page.value === 1) reload();
-    else page.value = 1;
+    firstPage();
     if (files.length === 1 && lastId !== null) await open(lastId);
   }
 }
@@ -141,7 +155,16 @@ function removed(): void {
         :disabled="uploading"
         @select="upload"
       />
-      <FilterBar v-model:search="search" search-label="Zoek op titel of beschrijving" :collapsed="openId !== null" />
+      <FilterBar
+        v-model:search="search"
+        search-label="Zoek op titel, beschrijving of land"
+        :collapsed="openId !== null"
+        :active-count="country === '' ? 0 : 1"
+      >
+        <template #more>
+          <SelectInput v-model="country" label="Land" hide-label placeholder="Alle landen" :options="countries" />
+        </template>
+      </FilterBar>
       <ErrorState v-if="loadError" :error="loadError" @retry="reload" />
       <LoadingState v-else-if="!result" />
       <EmptyState v-else-if="result.items.length === 0" title="Geen foto's gevonden" />

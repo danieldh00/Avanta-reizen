@@ -102,7 +102,7 @@ function mountEditor(blocks: Block[], props: Record<string, unknown> = {}) {
       modelValue: blocks,
       'onUpdate:modelValue': (value: Block[]) => wrapper.setProps({ modelValue: value }),
       catalog: CATALOG,
-      load: vi.fn().mockResolvedValue(TILES),
+      load: vi.fn().mockResolvedValue({ tiles: TILES, hasMore: false }),
       fieldError,
       ...props,
     },
@@ -269,7 +269,7 @@ describe('BlockFieldInput', () => {
         errorKey: 'blocks.0.link',
         fieldError: (key: string) => (key === 'blocks.0.link' ? 'Gebruik een geldige link.' : undefined),
         photo: (id: string) => ({ id, title: 'Foto', alt: '', thumbnailUrl: null }),
-        load: vi.fn().mockResolvedValue([]),
+        load: vi.fn().mockResolvedValue({ tiles: [], hasMore: false }),
       },
     });
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('');

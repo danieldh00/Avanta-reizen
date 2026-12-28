@@ -35,6 +35,7 @@ function summary(overrides: Partial<MediaSummary> = {}): MediaSummary {
   return {
     id: ID,
     status: 'ready',
+    failure_reason: '',
     title: 'Kamp in Zweden',
     alt_text: 'Tenten aan een meer',
     width: 2400,
@@ -98,7 +99,7 @@ describe('MediaView', () => {
     getMedia.mockResolvedValueOnce(detail());
     const { wrapper, router } = await mountAt('/app/fotobibliotheek');
 
-    expect(listMedia).toHaveBeenCalledWith('', 1);
+    expect(listMedia).toHaveBeenCalledWith({ search: '', page: 1, country: '' });
     expect(wrapper.text()).toContain("1 foto's");
     expect(wrapper.find('img').attributes('alt')).toBe('Tenten aan een meer');
 
@@ -121,7 +122,10 @@ describe('MediaView', () => {
     const { wrapper } = await mountAt('/app/fotobibliotheek');
 
     expect(wrapper.text()).toContain('Serverfout.');
-    await wrapper.find('button').trigger('click');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Opnieuw proberen')
+      ?.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain("Geen foto's gevonden");
   });
@@ -132,12 +136,32 @@ describe('MediaView', () => {
 
     await wrapper.find('.list-pagination button:last-child').trigger('click');
     await flushPromises();
-    expect(listMedia).toHaveBeenLastCalledWith('', 2);
+    expect(listMedia).toHaveBeenLastCalledWith({ search: '', page: 2, country: '' });
     await wrapper.find('input[type="search"]').setValue('zweden');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
 
-    expect(listMedia).toHaveBeenLastCalledWith('zweden', 1);
+    expect(listMedia).toHaveBeenLastCalledWith({ search: 'zweden', page: 1, country: '' });
+  });
+
+  it('filters on a country and shows a failed upload with its state', async () => {
+    listMedia.mockResolvedValue(page([summary({ status: 'failed', thumbnail_url: null })]));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+    expect(wrapper.find('li button').text()).toContain('Mislukt');
+
+    await wrapper.find('select').setValue(NORWAY);
+    await flushPromises();
+    expect(listMedia).toHaveBeenLastCalledWith({ search: '', page: 1, country: NORWAY });
+  });
+
+  it('stops checking when the screen is left while a request is under way', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    listMedia.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+    wrapper.unmount();
+    finish(page([summary({ status: 'processing' })]));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(listMedia).toHaveBeenCalledTimes(1);
   });
 
   it('checks again while a photo is being processed', async () => {
@@ -264,11 +288,11 @@ describe('MediaView', () => {
 
   it('deletes a photo after confirmation and closes the panel', async () => {
     listMedia.mockResolvedValue(page([summary()]));
-    getMedia.mockResolvedValueOnce(detail({ status: 'failed', variants: [] }));
+    getMedia.mockResolvedValueOnce(detail({ status: 'failed', failure_reason: 'De foto is te klein.', variants: [] }));
     deleteMedia.mockResolvedValueOnce(undefined);
     const { wrapper, router } = await mountAt(`/app/fotobibliotheek/${ID}`);
 
-    expect(wrapper.text()).toContain('Deze foto kon niet worden verwerkt.');
+    expect(wrapper.text()).toContain('Deze foto kon niet worden verwerkt. De foto is te klein.');
     const remove = wrapper.findAll('button').find((button) => button.text() === 'Verwijderen');
     await remove?.trigger('click');
     const confirm = wrapper.findAll('dialog button').find((button) => button.text() === 'Verwijderen');
@@ -295,7 +319,7 @@ describe('MediaView', () => {
       .find((button) => button.text() === 'Verwijderen')
       ?.trigger('click');
     await flushPromises();
-    expect(showToast).toHaveBeenCalledWith('Verwijderen is niet gelukt.', 'error');
+    expect(wrapper.find('.media-panel').text()).toContain('Kapot.');
 
     await router.push('/app/fotobibliotheek/1c5e8f1c-3c3a-4f7e-9a51-2c9d6f0e4b11');
     await flushPromises();
@@ -348,7 +372,7 @@ describe('MediaView', () => {
       .find((button) => button.text().endsWith('2'))
       ?.trigger('click');
     await flushPromises();
-    expect(listMedia.mock.calls.map((call: unknown[]) => call[1])).toEqual([1, 2, 1]);
+    expect(listMedia.mock.calls.map((call: unknown[]) => (call[0] as { page: number }).page)).toEqual([1, 2, 1]);
     expect(wrapper.find('.photo-grid').exists()).toBe(true);
   });
 });

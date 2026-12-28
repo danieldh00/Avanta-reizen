@@ -13,21 +13,22 @@ use Illuminate\Support\Str;
 
 /**
  * POST /api/reizen/{trip}/kopieren: copies a trip to a new departure ({"departure_date": "Y-m-d"}). The copy keeps
- * the texts, prices, guide, categories, photos and gallery; it starts offline and not fully booked. Its address is
- * the title plus the year of departure, with a number when that address is taken.
+ * the texts, prices, guide, categories, photos and gallery; it starts offline, not fully booked and not guaranteed,
+ * without status text. An offer with an end date is not copied (regular price instead). Its address is the title plus the
+ * year of departure, with a number when that address is taken.
  */
 class CopyTripController
 {
     /** Fields that a copy does not take over. */
-    private const NOT_COPIED = ['id', 'legacy_post', 'slug', 'departure_date', 'offer_until', 'fully_booked', 'published',
-        'created_at', 'updated_at'];
+    private const NOT_COPIED = ['id', 'legacy_post', 'slug', 'departure_date', 'offer_until', 'status_label', 'guaranteed',
+        'fully_booked', 'published', 'created_at', 'updated_at'];
 
     public function __construct(private readonly GuideDirectory $guides, private readonly MediaCatalog $media) {}
 
     public function __invoke(Request $request, Trip $trip, AuditLog $audit, TripPresenter $presenter): JsonResponse
     {
-        $request->validate(['departure_date' => ['required', 'date_format:Y-m-d']],
-            ['departure_date.date_format' => 'Vul een geldige vertrekdatum in.'], ['departure_date' => 'vertrekdatum']);
+        $request->validate(['departure_date' => ['required', ...TripRequest::DATE]],
+            array_fill_keys(['departure_date.date_format', 'departure_date.after_or_equal', 'departure_date.before'], TripRequest::DATE_MESSAGE), ['departure_date' => 'vertrekdatum']);
         $departure = $request->string('departure_date')->value();
         $userId = $request->user()?->getAuthIdentifier();
 

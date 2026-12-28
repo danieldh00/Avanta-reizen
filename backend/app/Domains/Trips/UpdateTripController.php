@@ -4,6 +4,7 @@ namespace App\Domains\Trips;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Redirects\RedirectRegistry;
+use App\Support\Http\SeenVersion;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class UpdateTripController
         try {
             DB::transaction(function () use ($request, $trip, $writer, $audit, $userId, $redirects): void {
                 $locked = Trip::query()->lockForUpdate()->findOrFail($trip->id);
+                SeenVersion::check($request, $locked->updated_at, Trip::CHANGED_MEANWHILE);
                 $oldSlug = $locked->slug;
                 $wasVisible = $locked->isOnPublicSite();
                 $changed = $writer->save($locked, $request->values(), $request->categoryIds());

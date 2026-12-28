@@ -5,6 +5,7 @@ use App\Domains\Identity\RejectAuthenticated;
 use App\Domains\Identity\RejectBlockedUser;
 use App\Domains\Identity\RequireTwoFactor;
 use App\Domains\System\PruneCacheCommand;
+use App\Support\Http\RejectBrokenText;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.
         $middleware->appendToGroup('web', 'throttle:csrf-cookie');
+        // Text the database cannot store in a search or filter is a 422, not a 500.
+        $middleware->appendToGroup('api', RejectBrokenText::class);
         // A blocked user is out at once, also with a login that was still waiting for the two-factor code.
         $middleware->appendToGroup('api', RejectBlockedUser::class);
         // Mandatory two-factor authentication (setting): until it is set up, only the setup routes answer.

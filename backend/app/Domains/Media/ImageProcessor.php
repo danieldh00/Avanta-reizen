@@ -35,23 +35,39 @@ final class ImageProcessor
         if ($info === false || ! in_array($info[2], self::ACCEPTED, true)) {
             throw new ImageRejected('Dit bestand is geen JPEG-, PNG- of WebP-foto.');
         }
-        [$width, $height] = $info;
-        if ($width * $height > self::MAX_PIXELS) {
-            throw new ImageRejected('De foto heeft te veel pixels (maximaal 40 megapixel).');
+        $problem = self::sizeProblem($info[0], $info[1]);
+        if ($problem !== null) {
+            throw new ImageRejected($problem);
         }
+        $orientation = $info[2] === IMAGETYPE_JPEG ? $this->orientation($bytes) : 1;
+        // Orientation 5 to 8 lie on their side: the stored height is the width of the upright photo.
+        [$width, $height] = $orientation >= 5 && $orientation <= 8 ? [$info[1], $info[0]] : [$info[0], $info[1]];
 
         $image = @imagecreatefromstring($bytes);
         if ($image === false) {
             throw new ImageRejected('De foto kan niet worden gelezen.');
         }
-        $image = $this->upright($image, $info[2] === IMAGETYPE_JPEG ? $this->orientation($bytes) : 1);
-        $width = imagesx($image);
-        $height = imagesy($image);
-        if (min($width, $height) < self::MIN_SIDE) {
-            throw new ImageRejected('De foto is te klein: de kortste zijde moet minstens '.self::MIN_SIDE.' pixels zijn.');
+        // First down to the largest variant, then upright: two full-size copies of a large photo do not fit in memory.
+        $largest = max(self::VARIANT_WIDTHS);
+        if ($width > $largest) {
+            $image = $this->scale($image, max(1, (int) round($info[0] * $largest / $width)));
         }
+        $image = $this->upright($image, $orientation);
 
         return ['width' => $width, 'height' => $height, 'variants' => $this->variants($image, $width)];
+    }
+
+    /**
+     * What is wrong with a photo of this size, for the office; null when it can be used. The order of the sides does
+     * not matter, so it can be checked before the photo stands upright.
+     */
+    public static function sizeProblem(int $width, int $height): ?string
+    {
+        return match (true) {
+            $width * $height > self::MAX_PIXELS => 'De foto heeft te veel pixels (maximaal '.intdiv(self::MAX_PIXELS, 1_000_000).' megapixel). Verklein hem en upload hem opnieuw.',
+            min($width, $height) < self::MIN_SIDE => 'De foto is te klein: de kortste zijde moet minstens '.self::MIN_SIDE.' pixels zijn.',
+            default => null,
+        };
     }
 
     /**
@@ -62,11 +78,7 @@ final class ImageProcessor
         $variants = [];
         foreach (self::VARIANT_WIDTHS as $target) {
             $variantWidth = min($target, $width);
-            $scaled = imagescale($image, $variantWidth, -1, IMG_BICUBIC);
-            if ($scaled === false) {
-                throw new ImageRejected('De foto kan niet worden verkleind.');
-            }
-            $variants[$variantWidth] = $this->webp($scaled);
+            $variants[$variantWidth] = $this->webp($this->scale($image, $variantWidth));
             if ($target >= $width) {
                 // Never enlarged: the original width is the largest variant.
                 break;
@@ -74,6 +86,13 @@ final class ImageProcessor
         }
 
         return $variants;
+    }
+
+    private function scale(GdImage $image, int $width): GdImage
+    {
+        $scaled = imagescale($image, $width, -1, IMG_BICUBIC);
+
+        return $scaled === false ? throw new ImageRejected('De foto kan niet worden verkleind.') : $scaled;
     }
 
     private function webp(GdImage $image): string

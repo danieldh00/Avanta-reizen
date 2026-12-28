@@ -37,15 +37,15 @@ final class BookingDirectory
     }
 
     /**
-     * SQL for the seats taken on the trip in `$tripColumn`, for a query of another domain: every booking that is not
-     * cancelled, the way BookingWriter counts them.
+     * SQL for the seats taken on the trip in `$tripColumn`, for a query of another domain: the same count
+     * as activeCounts() (not cancelled, not anonymised).
      *
      * @param  literal-string  $tripColumn
      * @return literal-string
      */
     public static function seatsTakenSql(string $tripColumn): string
     {
-        return '(SELECT count(*) FROM bookings AS seats WHERE seats.trip_id = '.$tripColumn." AND seats.status <> 'geannuleerd')";
+        return '(SELECT count(*) FROM bookings AS seats WHERE seats.trip_id = '.$tripColumn." AND seats.status <> 'geannuleerd' AND seats.anonymized_at IS NULL)";
     }
 
     /**

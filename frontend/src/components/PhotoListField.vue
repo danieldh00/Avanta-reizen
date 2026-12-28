@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import AppButton from './AppButton.vue';
 import PhotoPicker from './PhotoPicker.vue';
-import type { PhotoTile } from './types';
+import type { PhotoLoader, PhotoTile } from './types';
 
 // An ordered list of library photos as a field (the gallery of a guide or a trip): each photo with buttons to move
 // it earlier or later and to remove it, and a button to add photos from the library. Every change emits the new
@@ -14,7 +14,7 @@ const {
 } = defineProps<{
   label: string;
   photos: readonly PhotoTile[];
-  load: (search: string) => Promise<PhotoTile[]>;
+  load: PhotoLoader;
   max?: number;
   busy?: boolean;
   error?: string | undefined;

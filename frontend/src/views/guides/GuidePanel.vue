@@ -53,6 +53,7 @@ const baseline = ref<GuideDetail | null>(null);
 const loadError = ref<unknown>(null);
 const form = ref<FormState>({ ...EMPTY });
 const confirmDelete = ref(false);
+const photosSaving = ref(false);
 
 const title = computed(() =>
   id === null ? 'Nieuwe reisleider' : guide.value ? `${guide.value.name} ${guide.value.surname}`.trim() : 'Reisleider',
@@ -107,7 +108,7 @@ const save = useSubmit(async () => {
     return;
   }
   const changed = changes(baseline.value ?? current);
-  if (Object.keys(changed).length > 0) show(await updateGuide(current.id, changed));
+  if (Object.keys(changed).length > 0) show(await updateGuide(current.id, changed, current.updated_at));
   showToast('Reisleider opgeslagen.');
   emit('saved', current.id);
 });
@@ -184,7 +185,13 @@ const error = computed(() => save.error.value ?? remove.error.value);
           />
         </template>
       </form>
-      <GuidePhotos v-if="guide" :guide="guide" @changed="guide = $event" />
+      <GuidePhotos
+        v-if="guide"
+        v-model:saving="photosSaving"
+        :guide="guide"
+        :locked="save.busy.value"
+        @changed="guide = $event"
+      />
     </div>
     <template #actions>
       <ActionBar>
@@ -193,7 +200,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
             Verwijderen
           </AppButton>
         </template>
-        <AppButton type="submit" form="guide-form" :busy="save.busy.value">Opslaan</AppButton>
+        <AppButton type="submit" form="guide-form" :busy="save.busy.value || photosSaving">Opslaan</AppButton>
       </ActionBar>
     </template>
   </SidePanel>

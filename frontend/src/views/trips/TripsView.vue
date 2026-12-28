@@ -33,6 +33,11 @@ const page = ref(1);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let ticket = 0;
 
+/** "12 van 15", or only the number of bookings when the number of places is not set. */
+function places(trip: TripSummary): string {
+  return trip.capacity === null ? String(trip.booked) : `${String(trip.booked)} van ${String(trip.capacity)}`;
+}
+
 const columns: DataColumn<TripSummary>[] = [
   { key: 'title', label: 'Reis' },
   { key: 'departure_date', label: 'Vertrek', value: (trip) => formatDate(trip.departure_date) },
@@ -44,6 +49,7 @@ const columns: DataColumn<TripSummary>[] = [
     priority: 'low',
     value: (trip) => (trip.price_cents === null ? '' : formatEuro(trip.price_cents)),
   },
+  { key: 'booked', label: 'Plaatsen', align: 'end', value: places },
   { key: 'published', label: 'Status' },
 ];
 
@@ -121,8 +127,8 @@ async function removed(): Promise<void> {
 const badge = (trip: TripSummary) =>
   !trip.published
     ? { tone: 'neutral' as const, label: 'Offline' }
-    : trip.fully_booked
-      ? { tone: 'warning' as const, label: 'Vol' }
+    : trip.full
+      ? { tone: 'warning' as const, label: 'Volgeboekt' }
       : { tone: 'success' as const, label: 'Online' };
 </script>
 
@@ -158,7 +164,8 @@ const badge = (trip: TripSummary) =>
       <template #card="{ row }">
         <strong class="trips-title">{{ row.title }}</strong>
         <span class="trips-sub">
-          {{ formatDate(row.departure_date) }} · {{ badge(row).label }}{{ row.guide ? ` · ${row.guide.name}` : '' }}
+          {{ formatDate(row.departure_date) }} · {{ places(row) }} · {{ badge(row).label
+          }}{{ row.guide ? ` · ${row.guide.name}` : '' }}
         </span>
       </template>
       <template #footer>

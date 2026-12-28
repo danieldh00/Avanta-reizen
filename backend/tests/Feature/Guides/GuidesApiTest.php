@@ -250,4 +250,20 @@ class GuidesApiTest extends TestCase
         $this->assertSame(1, AuditEntry::query()->where('action', 'guide.deleted')->count());
         $as->deleteJson(self::URL.'/'.$guide->id)->assertNotFound();
     }
+
+    public function test_a_save_on_an_older_version_is_refused(): void
+    {
+        $guide = $this->guide();
+        $photo = $this->photo();
+        Guide::query()->whereKey($guide->id)->update(['updated_at' => now()->subHour()]);
+        $as = $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN);
+        $url = self::URL.'/'.$guide->id;
+        $seen = $as->getJson($url)->json('updated_at');
+        $as->patchJson($url, ['quote' => 'Van een collega', 'seen_updated_at' => $seen])->assertOk();
+
+        $as->patchJson($url, ['quote' => 'Oud', 'seen_updated_at' => $seen])->assertStatus(409)->assertJsonPath('message', Guide::CHANGED_MEANWHILE);
+        $as->putJson($url.'/galerij', ['media_ids' => [$photo->id], 'seen_updated_at' => $seen])->assertStatus(409);
+        $as->putJson($url.'/foto/portret', ['media_id' => $photo->id, 'seen_updated_at' => $seen])->assertStatus(409);
+        $this->assertSame('Van een collega', $guide->refresh()->quote);
+    }
 }

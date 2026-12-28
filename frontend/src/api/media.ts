@@ -11,6 +11,8 @@ const mediaStatusSchema = z.enum(['processing', 'ready', 'failed']);
 const mediaSummarySchema = z.object({
   id: z.string(),
   status: mediaStatusSchema,
+  /** Why a failed upload could not be processed; '' when unknown or not failed. */
+  failure_reason: z.string(),
   title: z.string(),
   alt_text: z.string(),
   width: z.nullable(z.int()),
@@ -50,10 +52,20 @@ export type MediaCountry = z.infer<typeof countryListSchema>['items'][number];
 /** The number of photos per page; the server uses the same. */
 export const MEDIA_PAGE_SIZE = 48;
 
-/** One page of the library, newest first; `search` looks in title and description. */
-export function listMedia(search: string, page: number): Promise<MediaPage> {
-  const query = new URLSearchParams({ pagina: String(page) });
-  if (search !== '') query.set('zoek', search);
+/**
+ * One page of the library, newest first. `search` looks in title, description and country names; `country` is the id
+ * of one country; `readyOnly` leaves out photos that are being processed or failed.
+ */
+export function listMedia(options: {
+  search: string;
+  page: number;
+  country?: string;
+  readyOnly?: boolean;
+}): Promise<MediaPage> {
+  const query = new URLSearchParams({ pagina: String(options.page) });
+  if (options.search !== '') query.set('zoek', options.search);
+  if (options.country) query.set('land', options.country);
+  if (options.readyOnly) query.set('klaar', '1');
   return api.request(`/api/media?${query.toString()}`, { schema: mediaPageSchema });
 }
 

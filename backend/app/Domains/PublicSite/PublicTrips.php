@@ -50,7 +50,8 @@ final class PublicTrips
     public function cards(array $filter): array
     {
         $query = self::selectCard($this->upcoming());
-        foreach (array_filter([$filter['destination'] ?? null, $filter['type'] ?? null]) as $slug) {
+        foreach (array_filter([$filter['destination'] ?? null, $filter['type'] ?? null]) as $asked) {
+            $slug = self::currentCategorySlug($asked);
             $query->whereExists(fn (Builder $inner) => $inner->from('trip_category_links as l')->join('trip_categories as c', 'c.id', '=', 'l.category_id')
                 ->whereColumn('l.trip_id', 't.id')->where('c.slug', $slug));
         }
@@ -76,6 +77,20 @@ final class PublicTrips
         $query->orderBy('t.departure_date')->orderBy('t.title')->orderBy('t.slug')->limit(min(self::MAX_CARDS, $filter['limit'] ?? self::MAX_CARDS));
 
         return $this->finishCards(self::rows($query->get()->all()));
+    }
+
+    /**
+     * The address of a category today. A block on a page keeps the address it was made with: after a new address or a
+     * merge the redirect tells which category it is now. An unknown address stays as it is (and finds no trips).
+     */
+    private static function currentCategorySlug(string $slug): string
+    {
+        if (DB::table('trip_categories')->where('slug', $slug)->exists()) {
+            return $slug;
+        }
+        $target = DB::table('redirects')->where('from_path', '/reis-categorie/'.$slug.'/')->value('to_url');
+
+        return is_string($target) && preg_match('#^/reis-categorie/([a-z0-9-]+)/$#', $target, $found) === 1 ? $found[1] : $slug;
     }
 
     /**

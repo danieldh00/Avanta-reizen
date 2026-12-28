@@ -2,6 +2,7 @@
 
 use App\Domains\PublicSite\PublicContentController;
 use App\Domains\PublicSite\PublicTripsController;
+use App\Support\Http\RejectBrokenText;
 use Illuminate\Support\Facades\Route;
 
 // Public read API for the public site: open (no session), limit "public" per address, only published content.
@@ -20,7 +21,8 @@ Route::middleware(['throttle:public'])->prefix('public')->controller(PublicTrips
 // Pages, blog, FAQ, menus, list headers, settings, sitemap, search and redirects (same limit, same rules).
 Route::middleware(['throttle:public'])->prefix('public')->controller(PublicContentController::class)->group(function (): void {
     $slug = '[a-z0-9]+(-[a-z0-9]+)*';
-    Route::get('/paginas', 'page')->name('public.pages.show');
+    Route::get('/paginas', 'page')->name('public.pages.show')
+        ->withoutMiddleware(RejectBrokenText::class); // answers 404 itself: the site then looks for a redirect
     Route::get('/blog', 'posts')->name('public.blog');
     Route::get('/blog/kenmerken', 'highlights')->name('public.blog.highlights');
     Route::get('/blog/selectie', 'selection')->name('public.blog.selection');

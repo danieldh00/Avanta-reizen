@@ -4,6 +4,7 @@ namespace App\Domains\Trips;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Media\MediaCatalog;
+use App\Support\Http\SeenVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,11 +28,12 @@ class SetTripGalleryController
         $ids = array_values(array_filter((array) $request->input('media_ids', []), is_string(...)));
         $userId = $request->user()?->getAuthIdentifier();
 
-        DB::transaction(function () use ($trip, $ids, $audit, $media, $userId): void {
+        DB::transaction(function () use ($request, $trip, $ids, $audit, $media, $userId): void {
             if (! $media->lockReady($ids)) {
                 throw ValidationException::withMessages(['media_ids' => 'Kies alleen foto\'s uit de fotobibliotheek die klaar zijn.']);
             }
             $locked = Trip::query()->lockForUpdate()->findOrFail($trip->id);
+            SeenVersion::check($request, $locked->updated_at, Trip::CHANGED_MEANWHILE);
             if ($locked->galleryIds() === $ids) {
                 return;
             }
