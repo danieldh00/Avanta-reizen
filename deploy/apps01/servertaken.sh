@@ -378,8 +378,8 @@ hosttask_003_staging_verwijderen() {
 
 # Taak 004: de testomgeving in één keer volledig op de nieuwe stack (docs/adr/0011, docs/stand/overstap-*.md). Vier
 # stappen, elk veilig herhaalbaar: (1) de WordPress-import in de Laravel-database (reizen, reisleiders, pagina's, blog,
-# foto's; wat er al staat blijft), (2) de gebruikers met wachtwoord en tweestapsverificatie en de instellingen uit het
-# oude CRM, eerst als droogloop met aantallen en dan echt (via een pipe tussen de containers: de geheimen komen nooit in een
+# foto's; wat in het nieuwe CRM is aangepast of verwijderd blijft zo; stopt als te veel pagina's niet te lezen zijn), (2) de gebruikers met wachtwoord en tweestapsverificatie en de instellingen uit het
+# oude CRM (wat hier al is ingesteld blijft staan), eerst als droogloop met aantallen en dan echt (via een pipe tussen de containers: de geheimen komen nooit in een
 # bestand, log of terminal), (3) controle dat de API inhoud heeft, (4) de publieke site op de API zetten
 # (SITE_API_URL in .env, app opnieuw aanmaken, controle van de pagina's; bij een fout gaat .env terug). Alleen de testomgeving:
 # de productiesite avantareizen.nl is geen onderdeel.
@@ -397,7 +397,7 @@ hosttask_004_testomgeving_overstappen() {
 
   log "Stap 1 van 4: WordPress-import in de nieuwe stack (kan een kwartier duren; foto's volgen op de achtergrond)"
   (cd "$STACK_DIR" && docker compose exec -T api avanta-entrypoint php artisan avanta:import-wordpress) \
-    || { echo "FOUT: de WordPress-import is mislukt (zie hierboven). Er is verder niets veranderd; draai het commando opnieuw als het probleem opgelost is." >&2; return 1; }
+    || { echo "FOUT: de WordPress-import is mislukt of niet volledig (zie hierboven). De site staat niet om; draai het commando opnieuw als het probleem opgelost is." >&2; return 1; }
 
   log "Stap 2 van 4: gebruikers, wachtwoorden en instellingen uit het oude CRM (eerst een droogloop)"
   (cd "$STACK_DIR" && set -o pipefail \

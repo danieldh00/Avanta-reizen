@@ -39,6 +39,11 @@ final class HomeImport
             return;
         }
         DB::transaction(function () use ($existing, $blocks): void {
+            if ($existing !== null && ! ImportLedger::unchangedSinceRead($existing)) {
+                $this->context->report->warn('De homepage is tijdens de import in het CRM aangepast en blijft staan.', true);
+
+                return;
+            }
             $row = $existing ?? new Page(['path' => Page::HOME, 'title' => 'Homepage']);
             $row->forceFill(['blocks' => $blocks, 'published' => true, 'managed_in_crm' => false])->save();
         });

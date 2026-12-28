@@ -128,7 +128,7 @@ final class WordPressPages
             'since' => preg_match('/^(19|20)\d{2}$/', $since) === 1 ? $since : '',
             'quote' => trim((string) preg_replace('/^[`\'"‘“]+|[`\'"’”]+$/u', '', $page->text('.guide__quote'))),
             'intro' => $page->introduction(),
-            'body_html' => $page->html('.page-content__text') ?: $page->content(),
+            'body_html' => $page->content(),
             'portrait' => $page->attr('.guide__featured-image img', 'src') ?? $page->meta('og:image'),
             'image' => $page->attr('.guide__image img', 'src'),
             'gallery' => $page->gallery(),

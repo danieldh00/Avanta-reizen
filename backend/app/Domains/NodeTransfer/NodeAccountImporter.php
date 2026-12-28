@@ -20,8 +20,9 @@ use Throwable;
  * Takes the users and settings of the previous CRM over one to one (docs/adr/0011): the same addresses, names and
  * roles, the same passwords (the old scrypt hash is kept and replaced by bcrypt at the first login, see
  * LegacyScryptHasher), the same two-factor secret (so the authenticator app keeps working) and the same stored
- * settings. Running it again is safe: a user that already exists here is left alone unless `$overwrite` is set, and a
- * setting that already has the value is not written.
+ * settings. Running it again is safe: a user that already exists here and a setting that was chosen here are left alone
+ * unless `$overwrite` is set; a trip leader who still lacks a guide profile is linked to it. Overwriting never lifts a
+ * block and never removes two-factor that was set up here.
  *
  * Not taken over, and so reported rather than hidden: the recovery codes of two-factor (the previous CRM only kept a
  * hash of each, so they cannot be shown again; a user makes new ones under Mijn account) and every session (everyone
@@ -47,9 +48,9 @@ final class NodeAccountImporter
             foreach ($payload->accounts as $account) {
                 $this->account($account, $apply, $overwrite, $report);
             }
-            $this->settings($payload->settings, $apply, $report);
+            $this->settings($payload->settings, $apply, $overwrite, $report);
             if ($apply) {
-                $this->audit->record('node_transfer.imported', null, null, $report->counts());
+                $this->audit->record('node_transfer.imported', null, null, $report->auditMetadata());
             }
         });
 
@@ -69,18 +70,23 @@ final class NodeAccountImporter
         }
 
         $existing = User::query()->where('email', $account->email)->first();
+        $guideId = $account->guideSlug === null ? null : Guide::query()->where('slug', $account->guideSlug)->value('id');
         if ($existing !== null && ! $overwrite) {
             $report->existing++;
+            $this->linkGuide($existing, $account, is_string($guideId) ? $guideId : null, $apply, $report);
 
             return;
         }
 
-        $guideId = $account->guideSlug === null ? null : Guide::query()->where('slug', $account->guideSlug)->value('id');
         if ($account->guideSlug !== null && $guideId === null) {
             $report->guideMissing++;
         }
         // Two-factor counts as on only when the previous CRM had confirmed it (a half-finished set-up is dropped).
         $secret = $account->twoFactorConfirmedAt !== null ? $account->twoFactorSecret : null;
+        $keepsTwoFactor = $existing !== null && $existing->hasTwoFactor();
+        if ($keepsTwoFactor) {
+            $secret = null;
+        }
         if ($secret !== null) {
             $report->withTwoFactor++;
         }
@@ -97,15 +103,18 @@ final class NodeAccountImporter
             'name' => $account->name,
             'role' => $role->value,
             'password' => $account->passwordHash,
-            'guide_id' => is_string($guideId) ? $guideId : null,
-            'blocked_at' => $account->active ? null : CarbonImmutable::now(),
+            'guide_id' => is_string($guideId) ? $guideId : $existing?->guide_id,
+            'blocked_at' => $existing->blocked_at ?? ($account->active ? null : CarbonImmutable::now()),
             'last_login_at' => $this->time($account->lastLoginAt),
+            'updated_at' => CarbonImmutable::now(),
+        ];
+        $twoFactor = [
             'two_factor_secret' => $secret !== null ? encrypt($secret) : null,
             // The previous CRM kept only a hash of each recovery code, so there is nothing to take over: an empty list.
             'two_factor_recovery_codes' => $secret !== null ? encrypt(json_encode([], JSON_THROW_ON_ERROR)) : null,
             'two_factor_confirmed_at' => $secret !== null ? ($this->time($account->twoFactorConfirmedAt) ?? CarbonImmutable::now()) : null,
-            'updated_at' => CarbonImmutable::now(),
         ];
+        $row += $keepsTwoFactor ? [] : $twoFactor;
         if ($existing === null) {
             DB::table('users')->insert($row + [
                 'id' => (string) Str::uuid7(),
@@ -119,19 +128,40 @@ final class NodeAccountImporter
         }
     }
 
+    /** Links a trip leader who exists here without a guide profile to that profile; changes nothing else. */
+    private function linkGuide(User $existing, NodeAccount $account, ?string $guideId, bool $apply, NodeTransferReport $report): void
+    {
+        if ($account->guideSlug === null || $existing->guide_id !== null || $existing->role !== Role::TripLeader) {
+            return;
+        }
+        if ($guideId === null) {
+            $report->guideMissing++;
+
+            return;
+        }
+        $report->guideLinked++;
+        if ($apply) {
+            DB::table('users')->where('id', $existing->id)->update(['guide_id' => $guideId, 'updated_at' => CarbonImmutable::now()]);
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $stored  key of the previous CRM => value
      */
-    private function settings(array $stored, bool $apply, NodeTransferReport $report): void
+    private function settings(array $stored, bool $apply, bool $overwrite, NodeTransferReport $report): void
     {
         foreach ($stored as $key => $value) {
             $nodeKey = (string) $key;
             if (! NodeSettingKeys::isTransferred($nodeKey)) {
                 continue;
             }
-            $outcome = $this->settings->restore(NodeSettingKeys::localKey($nodeKey), $value, $apply);
-            if ($outcome === SettingRestore::Saved) {
-                $report->settingsSaved++;
+            $key = NodeSettingKeys::localKey($nodeKey);
+            $chosenHere = ! $overwrite && $this->settings->isChosenHere($key);
+            $outcome = $this->settings->restore($key, $value, $apply && ! $chosenHere);
+            if ($outcome === SettingRestore::Saved && $chosenHere) {
+                $report->settingsKept[] = $nodeKey;
+            } elseif ($outcome === SettingRestore::Saved) {
+                $report->settingsSaved[] = $nodeKey;
             } elseif ($outcome === SettingRestore::Unchanged) {
                 $report->settingsUnchanged++;
             } elseif ($outcome === SettingRestore::Unknown) {

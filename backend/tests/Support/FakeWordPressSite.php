@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -13,6 +14,22 @@ final class FakeWordPressSite
 {
     public const BASE = 'https://www.example-reizen.test';
 
+    /** @var array<string, string|null> address => html; null = the site answers with an error */
+    private static array $pages = [];
+
+    /** @var (Closure(string): void)|null called with every address the import asks for */
+    private static ?Closure $listener = null;
+
+    /**
+     * Lets a test act while the import runs (for example a change in the CRM during the download of a photo).
+     *
+     * @param  Closure(string): void  $listener
+     */
+    public static function listen(Closure $listener): void
+    {
+        self::$listener = $listener;
+    }
+
     /**
      * Registers Http::fake for the site; $extra adds or replaces pages (address => html).
      *
@@ -20,9 +37,12 @@ final class FakeWordPressSite
      */
     public static function fake(array $extra = []): void
     {
-        $pages = array_merge(self::pages(), $extra);
-        Http::fake(function (Request $request) use ($pages) {
+        self::$pages = array_merge(self::pages(), $extra);
+        self::$listener = null;
+        Http::fake(function (Request $request) {
+            $pages = self::$pages;
             $url = rawurldecode($request->url());
+            (self::$listener ?? static fn (string $url): null => null)($url);
             if (str_ends_with($url, '/maxresdefault.jpg')) {
                 return Http::response('', 404);
             }
@@ -32,6 +52,18 @@ final class FakeWordPressSite
 
             return isset($pages[$url]) ? Http::response($pages[$url], 200) : Http::response('niet gevonden', 404);
         });
+    }
+
+    /**
+     * Changes the site between two runs.
+     *
+     * @param  array<string, string|null>  $pages  path => html, or null for a page that answers with an error
+     */
+    public static function change(array $pages): void
+    {
+        foreach ($pages as $path => $html) {
+            self::$pages[self::BASE.$path] = $html;
+        }
     }
 
     /** A JPEG made with GD. */
@@ -116,16 +148,16 @@ final class FakeWordPressSite
         return '<html><body><div class="page-header"><h1 class="page-header__title">'.$title.'</h1></div><div class="page-introduction"><p>'.$introduction.'</p></div>'.$extra.'</body></html>';
     }
 
-    private static function trip(int $id, string $title, string $departure, string $guideSlug): string
+    public static function trip(int $id, string $title, string $departure, ?string $guideSlug, string $price = '1.249'): string
     {
         $b = self::BASE;
 
         return '<html><body class="postid-'.$id.'"><div class="page-header"><div class="page-header__image" style="background-image: url('.$b.'/app/uploads/2018/09/hero.jpg);"></div><h1 class="page-header__title">'.$title.'</h1></div>
             <div class="page-introduction"><p>Fjorden en bergen</p></div>
             <div class="page-content"><div class="page-content__text"><p>Een mooie reis. <a href="'.$b.'/blog/">Blog</a></p><p><img src="'.$b.'/app/uploads/2018/09/binnen.jpg" alt="binnen"></p></div></div>
-            <div class="trip__meta"><span class="trip__price">&euro;1.249,-</span><span class="trip__additional-costs">Bijkomende kosten <span>&euro;300,-</span></span>
+            <div class="trip__meta"><span class="trip__price">&euro;'.$price.',-</span><span class="trip__additional-costs">Bijkomende kosten <span>&euro;300,-</span></span>
             <dl><dt>Reiscode</dt><dd>20-NOR-1</dd><dt>Vertrek</dt><dd>'.$departure.'</dd><dt>Reisduur</dt><dd>8 dagen</dd>
-            <dt>Bestemming</dt><dd><a href="'.$b.'/reis-categorie/noorwegen/">Noorwegen</a></dd><dt>Reisleider</dt><dd><a href="'.$b.'/reisleider/'.$guideSlug.'/">Jan</a></dd></dl></div>
+            <dt>Bestemming</dt><dd><a href="'.$b.'/reis-categorie/noorwegen/">Noorwegen</a></dd>'.($guideSlug === null ? '' : '<dt>Reisleider</dt><dd><a href="'.$b.'/reisleider/'.$guideSlug.'/">Jan</a></dd>').'</dl></div>
             <div class="trip-types"><a class="trip-type" href="'.$b.'/reis-categorie/hostel/" title="Hostel"></a></div>
             <div class="trip__guaranteed"><h3>Gegarandeerd vertrek</h3></div>
             <div class="page-gallery"><div class="section__title">Sfeer</div><img src="'.$b.'/app/uploads/2018/09/een.jpg" alt="een"></div></body></html>';
