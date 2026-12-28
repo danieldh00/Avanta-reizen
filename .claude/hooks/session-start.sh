@@ -16,6 +16,8 @@ if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
 fi
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# De pre-push-controle van de repo (.githooks): houdt onder meer elke push naar main tegen, hoe die ook geschreven is.
+git -C "$PROJECT_DIR" config core.hooksPath .githooks || echo "SessionStart: core.hooksPath niet gezet" >&2
 PG_BIN=/usr/lib/postgresql/16/bin
 PG_DATA=/tmp/avanta-pg
 PG_PORT=5433

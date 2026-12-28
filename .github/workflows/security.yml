@@ -55,7 +55,7 @@ jobs:
   # Zoekt geheimen (sleutels, tokens, wachtwoorden) in de hele git-historie.
   secrets:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -72,7 +72,7 @@ jobs:
   # composer op elke ernst. Wekelijks vangt hij nieuwe adviezen voor ongewijzigde lockfiles.
   dependencies:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -85,9 +85,12 @@ jobs:
       - name: composer audit (backend)
         working-directory: backend
         run: composer audit --no-dev --locked
+      # Ook na een rode composer audit: een openstaand licht advies mag de npm-controle niet verbergen.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: ${{ !cancelled() }}
         with:
           node-version: "22"
       - name: npm audit (frontend)
+        if: ${{ !cancelled() }}
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high

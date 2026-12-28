@@ -24,6 +24,51 @@ test('checkCommand weigert pkill -f en pushen naar main', () => {
   assert.equal(checkCommand('git push -u origin claude/main-menu'), null);
 });
 
+test('checkCommand herkent elke schrijfwijze van een push naar main', () => {
+  const onMain = { currentBranch: () => 'main' };
+  const onFeature = { currentBranch: () => 'claude/x' };
+  for (const command of ['git push origin feature:main', 'git push origin HEAD:refs/heads/main', 'git push origin +HEAD:main',
+    'git -C /tmp/repo push origin main', 'git push -o ci.skip origin main', 'npm test && git push --force origin main 2>&1', "bash -c 'git push origin main'",
+    'git push origin --delete main', 'git push origin :main', 'git push --all', 'git push --mirror origin']) {
+    assert.match(String(checkCommand(command, onFeature)), /main/, command);
+  }
+  for (const command of ['git push', 'git push origin', 'git push -u origin HEAD', 'if true; then git push; fi']) {
+    assert.match(String(checkCommand(command, onMain)), /main/, command);
+    assert.equal(checkCommand(command, onFeature), null, command);
+  }
+  assert.match(checkCommand('gh pr merge 12 --squash --admin'), /admin-merge/);
+  assert.equal(checkCommand('gh pr merge 12 --squash --auto'), null);
+});
+
+test('checkCommand kijkt door hulpprogramma\'s en substituties heen', () => {
+  for (const command of ['timeout 60 pkill -f node', 'timeout -k 5 -s KILL 1.5m pkill -f node', 'sudo -u root pkill -f node', 'sudo -n pkill -f node', 'env -i A=1 pkill -f node',
+    'echo node | xargs -n 1 pkill -f', 'xargs -I {} pkill -f {}', 'nice -n 10 /usr/bin/pkill -f node', '/usr/bin/sudo pkill -f x', 'stdbuf -o L pkill -f x',
+    'echo "$(pkill -f node)"', 'echo "a `pkill -f node` b"', 'echo "$(echo "$(pkill -f node)")"', 'echo $(pkill -f node)']) {
+    assert.match(String(checkCommand(command)), /pkill -f/, command);
+  }
+  assert.match(String(checkCommand('timeout 60 git push origin main')), /main/);
+  for (const command of ["echo '$(pkill -f node)'", 'timeout 60 rg "pkill -f" docs', 'sudo -u root git push origin claude/x', 'echo "kosten: $(date) (pkill -f)"']) {
+    assert.equal(checkCommand(command), null, command);
+  }
+});
+
+test('checkCommand laat goede commando\'s en teksten over een push door', () => {
+  for (const command of ['git push origin main-menu', 'git push origin main:claude/x', 'git push -u origin claude/x\ngit fetch origin main',
+    'git commit -m "Uitleg: git push origin main mag niet; pkill -f ook niet"', "rg 'pkill -f' docs", 'git push --dry-run origin main',
+    "git commit -F - <<'EOF'\ngit push origin main\npkill -f node\nEOF", '# git push origin main', 'echo git push origin main']) {
+    assert.equal(checkCommand(command, { currentBranch: () => 'claude/x' }), null, command);
+  }
+  assert.match(checkCommand("cat <<'EOF' > x\ntekst\nEOF\npkill -f node"), /pkill -f/);
+});
+
+test('checkPush: verwijderen, een proefrun of tekst over git push vraagt geen releasenotes', () => {
+  const sources = { changedFiles: () => ['app/a.js'], releaseNotesCheck: () => null };
+  for (const command of ['git push origin --delete claude/x', 'git push origin :claude/x', 'git push --dry-run', 'rg "git push" docs', 'git commit -m "na git push"']) {
+    assert.equal(checkPush(command, sources), null, command);
+  }
+  assert.match(checkPush('git push origin claude/x', sources), /geen releasenotes/);
+});
+
 test('checkFileChange bewaakt CHANGELOG, versie, migraties op main en andere projecten', () => {
   assert.match(checkFileChange({ relativePath: 'app/CHANGELOG.md', newText: 'x' }), /changes/);
   assert.match(checkFileChange({ relativePath: 'app/package.json', oldText: '"version": "1.0.0"', newText: '"version": "1.0.1"' }), /versienummer/);

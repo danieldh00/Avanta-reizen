@@ -10,8 +10,11 @@ FROM php:8.5-fpm-alpine@sha256:cb7b14ce4f380d9c3785a6a5c88fb1624026bdf6c907c5620
 # intl (locale-aware formatting), pcntl (graceful stop of queue:work), gd with JPEG, PNG and WebP (photo variants of
 # the media library), exif (orientation of uploaded photos) and zip (Excel exports with OpenSpout). fcgi provides
 # cgi-fcgi for the health check.
-# `apk upgrade` pulls in Alpine security fixes that are not yet in the base image.
-RUN apk upgrade --no-cache \
+# `apk upgrade` pulls in Alpine security fixes that are not yet in the base image. APK_REFRESH (week number, set by
+# deploy/apps01/install.sh) rebuilds this layer; without it the build cache keeps the old packages.
+ARG APK_REFRESH=""
+RUN echo "Alpine updates ${APK_REFRESH:-undated}" \
+  && apk upgrade --no-cache \
   && apk add --no-cache fcgi icu-libs libpq libjpeg-turbo libpng libwebp libzip \
   && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libjpeg-turbo-dev libpng-dev \
     libwebp-dev libzip-dev \

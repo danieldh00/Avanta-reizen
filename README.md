@@ -767,7 +767,7 @@ Alleen docs/CI zonder effect op de app: label `geen-releasenotes`.
 | Issues > Labels | labels `geen-releasenotes` en `changelog-correctie` aanmaken |
 | Packages (na de eerste release) | package `avanta-reizen` aan deze repo koppelen (*Connect repository*) en de zichtbaarheid kiezen (privé: de server logt in op GHCR met een token met *read:packages*) |
 | GitHub Apps | Claude GitHub App installeren op deze repo (voor de reviews) |
-| Renovate (optioneel) | Renovate-app activeren; config staat in `renovate.json` |
+| Renovate (nodig) | Renovate-app activeren op deze repository (`docs/GITHUB-INSTELLINGEN.md` §3); config staat in `renovate.json`. Zonder de app blijven alle vastgepinde images, acties en pakketten op hun oude versie |
 
 ## Lokaal testen
 ```sh

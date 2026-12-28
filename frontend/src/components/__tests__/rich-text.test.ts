@@ -105,11 +105,17 @@ describe('RichTextEditor', () => {
         attachTo: document.body,
       });
       await flushPromises();
-      const editor = (wrapper.vm as unknown as { $: { setupState: { editor: { commands: { focus: () => void } } } } }).$
-        .setupState.editor;
-      editor.commands.focus();
-      // The editor scrolls to the cursor in the next animation frame.
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const editor = (
+        wrapper.vm as unknown as {
+          $: {
+            setupState: {
+              editor: { commands: { focus: (position: null, options: { scrollIntoView: boolean }) => void } };
+            };
+          };
+        }
+      ).$.setupState.editor;
+      // Without scrolling: that runs in a later frame and needs a layout, which jsdom does not have.
+      editor.commands.focus(null, { scrollIntoView: false });
       await flushPromises();
       expect(wrapper.emitted('update:modelValue')).toBeUndefined();
       wrapper.unmount();

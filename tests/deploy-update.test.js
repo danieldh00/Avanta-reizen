@@ -60,6 +60,9 @@ function setup(t) {
       'echo "install $1 ${INSTALL_PHASE:-volledig}" >> "$CALLS_FILE"',
       'git -C "$BASE_DIR/repo" checkout -q --detach "$1"',
       'version="$(grep -oE \'[0-9]+\\.[0-9]+\\.[0-9]+\' "$BASE_DIR/repo/app/package.json")"',
+      // Zoals install.sh: de week staat al in .env vóór het bouwen.
+      '[ "$(cat "$BASE_DIR/.failed-refresh" 2>/dev/null)" = "$(date +%G-%V)" ] || sed -i "s/^APK_REFRESH=.*/APK_REFRESH=$(date +%G-%V)/" "$BASE_DIR/repo/deploy/apps01/.env"',
+      '[ "${INSTALL_PHASE:-}" = build ] && [ "$version" = "$(cat "$BASE_DIR/fail-build" 2>/dev/null)" ] && exit 1',
       '[ "${INSTALL_PHASE:-}" != build ] && [ "$version" = "$(cat "$BASE_DIR/fail-version" 2>/dev/null)" ] && exit 1',
       'exit 0',
     ].join('\n'));
@@ -73,7 +76,7 @@ function setup(t) {
   execFileSync('git', ['clone', '-q', origin, path.join(base, 'repo')], { stdio: 'pipe' });
   fs.writeFileSync(path.join(base, 'repo', 'deploy', 'apps01', '.env'), 'AVANTA_TRACK=main\nAPP_PORT=3400\n');
   // Nep-docker legt alles vast; nep-curl meldt de versie die nu is uitgecheckt (zoals /api/health na een start).
-  fs.writeFileSync(path.join(bin, 'docker'), '#!/usr/bin/env bash\n[ "$1" = inspect ] && exit 0\necho "docker $*" >> "$CALLS_FILE"\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'docker'), '#!/usr/bin/env bash\n[ "$1" = inspect ] && exit 0\necho "docker $*" >> "$CALLS_FILE"\n[ "$*" = "compose config --images" ] && printf "avanta-api:local\\npostgres:17@sha256:abc\\n"\nexit 0\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env bash\nprintf '{"ok":true,"version":"%s"}' "$(grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' "$BASE_DIR/repo/app/package.json")"\n`, { mode: 0o755 });
 
   /**
@@ -169,6 +172,78 @@ test('update.sh: automatisch bijwerken, uit, aanvraag, controle en terugval', (t
   assert.equal(fs.readFileSync(path.join(env.base, '.failed-commit'), 'utf8').trim(), fourth);
   assert.equal(env.run().status, 0);
   assert.deepEqual(env.takeCalls(), [], 'mislukte commit wordt overgeslagen');
+});
+
+test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen met automatisch bijwerken aan', (t) => {
+  const env = setup(t);
+  const envFile = path.join(env.base, 'repo', 'deploy', 'apps01', '.env');
+  const settings = fs.readFileSync(envFile, 'utf8');
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
+  fs.writeFileSync(path.join(env.base, 'update', 'request', 'policy.json'), '{"auto":false}');
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), []);
+
+  fs.rmSync(path.join(env.base, 'update', 'request', 'policy.json'));
+  assert.equal(env.run().status, 0);
+  const calls = env.takeCalls();
+  assert.deepEqual(calls.filter((line) => !line.includes('config --images')), [
+    'docker tag avanta-api:local avanta-api:vorige', `install ${env.first} build`,
+    'docker compose exec -T app node src/backup/cli.js create --update', `install ${env.first} volledig`, 'docker image rm avanta-api:vorige',
+  ]);
+  assert.equal(env.status('run.json').state, 'geslaagd');
+  assert.equal(fs.existsSync(path.join(env.base, 'update', 'status', 'maintenance.json')), false);
+
+  // Start de opnieuw gebouwde versie niet, dan komen de vorige images terug.
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
+  fs.writeFileSync(path.join(env.base, 'fail-version'), '0.5.0');
+  const failed = env.run();
+  assert.equal(failed.status, 1, failed.output);
+  assert.deepEqual(env.takeCalls().slice(-2), ['docker tag avanta-api:vorige avanta-api:local', 'docker compose up -d --no-build --wait --wait-timeout 300']);
+  assert.equal(env.status('run.json').state, 'mislukt');
+  assert.match(env.status('run.json').message, /de vorige draait weer/);
+
+  // De terugval is blijvend: de vorige waarde staat weer in .env, install.sh houdt die deze week en er komt geen nieuwe poging.
+  const week = spawnSync('date', ['+%G-%V'], { encoding: 'utf8' }).stdout.trim();
+  const refreshIn = () => /^APK_REFRESH=(.*)$/m.exec(fs.readFileSync(envFile, 'utf8'))[1];
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(fs.readFileSync(path.join(env.base, '.failed-refresh'), 'utf8').trim(), week);
+  const block = /^apk_refresh="\$\(date[\s\S]*?^export APK_REFRESH.*$/m.exec(fs.readFileSync(path.join(DEPLOY, 'install.sh'), 'utf8'))[0];
+  const setRefresh = () => execFileSync('bash', ['-euo', 'pipefail', '-c', block], { cwd: path.dirname(envFile), env: { ...process.env, BASE_DIR: env.base } });
+  setRefresh();
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), [], 'deze week geen nieuwe poging');
+
+  // Een week later telt die mislukking niet meer.
+  fs.writeFileSync(path.join(env.base, '.failed-refresh'), '2026-02\n');
+  setRefresh();
+  assert.equal(refreshIn(), week);
+
+  // Een nieuwe versie in een nieuwe week die niet start: de terugval gebruikt ook de vorige laag.
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
+  fs.writeFileSync(path.join(env.base, 'fail-version'), '0.5.1');
+  env.commit('0.5.1');
+  assert.equal(env.run().status, 1);
+  env.takeCalls();
+  assert.equal(fs.readFileSync(path.join(env.base, '.failed-refresh'), 'utf8').trim(), week);
+  setRefresh();
+  assert.equal(refreshIn(), '2026-01');
+  fs.rmSync(path.join(env.base, '.failed-refresh'));
+
+  // Een nieuwe versie die niet eens bouwt: de containers draaien nog op de vorige laag, dus die waarde blijft staan en de
+  // volgende run doet de weekbouw apart.
+  fs.writeFileSync(path.join(env.base, 'fail-build'), '0.5.2');
+  env.commit('0.5.2');
+  assert.equal(env.run().status, 1);
+  env.takeCalls();
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(fs.existsSync(path.join(env.base, '.failed-refresh')), false);
+  assert.equal(env.run().status, 0);
+  assert.ok(env.takeCalls().includes('docker tag avanta-api:local avanta-api:vorige'), 'weekbouw van de draaiende versie');
+
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), [], 'deze week al gebouwd');
 });
 
 test('servertaken.sh: dezelfde taken als HOST_TASKS, met een functie per taak', () => {

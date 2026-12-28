@@ -32,8 +32,9 @@ Verder in dezelfde ruleset (bestaand, ter controle):
 
 ## 2. Tags en releases
 
-`release.yml` maakt na elke nieuwe versie de tag `v<versie>` met een GitHub Release (ADR 0008), met het token van de
-workflow (`GITHUB_TOKEN`, recht `contents: write`).
+`release.yml` maakt na elke geslaagde release de tag `v<versie>` met een GitHub Release (ADR 0008), met het token van de
+workflow (`GITHUB_TOKEN`, recht `contents: write`). Versies die nog geen tag hebben, bijvoorbeeld omdat een eerdere run
+stopte, komen er dan ook bij (`tools/release-tags.js`).
 - [ ] Optioneel: een tag-ruleset op `v*` (*Restrict creations, updates, deletions*) met *GitHub Actions* als bypass,
   zodat alleen de workflow versietags maakt. Zonder die bypass faalt de job `github-release`.
 
@@ -44,6 +45,10 @@ workflow (`GITHUB_TOKEN`, recht `contents: write`).
   Default setup aan, dan weigert GitHub de uploads van de workflow.
 - [ ] *Dependabot alerts* mag aan (meldingen); updates komen van Renovate (`renovate.json`), die ook `backend/`
   (composer) en `frontend/` (npm) bijhoudt. Geen Dependabot-updates erbij, om dubbele PR's te voorkomen.
+- [ ] **Renovate-app activeren (nodig)**: <https://github.com/apps/renovate>, *Install* of *Configure*, en deze repository
+  kiezen. Alles is vastgepind op digest of commit-SHA; zonder Renovate komen beveiligingsupdates van de basisimages,
+  acties en pakketten nooit vanzelf binnen. Werkt het, dan verschijnt er een issue *Dependency Dashboard* en op
+  maandagochtend een PR.
 
 ## 4. Actions (Settings > Actions > General)
 

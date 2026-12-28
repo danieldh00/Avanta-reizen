@@ -14,8 +14,8 @@
  * Gebruik (app draait lokaal met testgegevens uit `seed.js`):
  *   DESIGN_BASE_URL=http://localhost:3400 node tools/design-check/check.js --full --out=/tmp/design
  * Met `--axe` draait per pagina en breedte ook de toegankelijkheidscontrole (`accessibility.js`, axe-core, WCAG 2.1 AA).
- * Exitcode 1 als er bevindingen zijn met ernst "hoog" (overloop, overlap, afgekapt, afbeelding), zodat een CI-stap kan
- * falen; met `--no-fail` altijd 0.
+ * Exitcode 1 als er bevindingen zijn met ernst "hoog" (overloop, overlap, afgekapt, afbeelding, een foutpagina of een
+ * inlogformulier dat niet werkt), zodat een CI-stap kan falen; met `--no-fail` altijd 0.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -34,9 +34,11 @@ const VIEWPORTS = [
  * Ernst per soort controle: hoog = zichtbaar kapot, midden = scheef of rommelig, laag = toegankelijkheid/verfijning.
  * @type {Record<string, string>}
  */
-const SEVERITY = { ingekort: 'midden', overloop: 'hoog', overlap: 'hoog', afgekapt: 'hoog', afbeelding: 'hoog', knophoogte: 'midden', uitlijning: 'midden', rand: 'midden', 'kleine-tekst': 'laag', klikdoel: 'laag' };
+const SEVERITY = { foutpagina: 'hoog', inloggen: 'hoog', ingekort: 'midden', overloop: 'hoog', overlap: 'hoog', afgekapt: 'hoog', afbeelding: 'hoog', knophoogte: 'midden', uitlijning: 'midden', rand: 'midden', 'kleine-tekst': 'laag', klikdoel: 'laag' };
 /** Links onder /app/ die de controle nooit opent: uitloggen, downloads en het mailvoorbeeld van een infobrief (geen CRM-scherm). */
 const SKIP_LINK = /\/uitloggen\/|\/app\/infobrieven\/\d+\/voorbeeld\/|\.xlsx|\/download\/|\/export\/|\/media\/|\/voorbeeld\/.*\.(jpg|webp)$/;
+/** Schermen die met opzet een foutstatus geven (de 404-pagina uit `areas()`). */
+const EXPECTED_ERROR_PAGES = new Set(['/deze-pagina-bestaat-niet/']);
 /** Gelijktijdige pagina's per context. */
 const PARALLEL = 4;
 
@@ -145,6 +147,42 @@ async function bookingFormPath(context) {
 }
 
 /**
+ * Bevinding voor een pagina die niet laadt of een foutstatus geeft: anders meet de controle de opmaak van de foutpagina
+ * en is de uitslag groen.
+ * @param {string} url Pad.
+ * @param {number} status HTTP-status, 0 als de pagina niet laadde.
+ * @returns {any[]} Eén bevinding met ernst hoog, of niets.
+ */
+function statusFindings(url, status) {
+  const failed = status === 0 || status >= 400;
+  if (!failed || EXPECTED_ERROR_PAGES.has(url)) return [];
+  return [{ check: 'foutpagina', rule: String(status), message: status ? `De pagina geeft HTTP ${status}` : 'De pagina laadt niet', selector: '', rect: null }];
+}
+
+/**
+ * Bevinding voor een inlogformulier dat in de browser niet werkt (de controle logde dan via een los verzoek in).
+ * @param {any} loginResult Uitkomst van `login()`, of null zonder inloggen.
+ * @returns {any[]} Eén bevinding met ernst hoog, of niets.
+ */
+function loginFindings(loginResult) {
+  if (!loginResult || loginResult.viaForm) return [];
+  return [{ check: 'inloggen', message: `Het inlogformulier werkt niet in de browser (HTTP ${loginResult.formStatus})`, selector: 'form', rect: null, viewport: 'desktop', width: 1440 }];
+}
+
+/**
+ * Regels voor de inlogformulieren die niet werken, los van de gecontroleerde pagina's: ook als van een onderdeel alleen
+ * het inlogscherm aan de beurt was (dat hoort bij een onderdeel zonder login) komt de fout in de uitslag.
+ * @param {{area: string, loginResult: any}[]} areaResults Uitslagen per onderdeel.
+ * @returns {{url: string, area: string, type: string, findings: any[]}[]} Eén regel per mislukt inlogformulier.
+ */
+function loginPages(areaResults) {
+  return areaResults.filter((result) => loginFindings(result.loginResult).length > 0).map((result) => {
+    const url = result.area.startsWith('CRM') ? '/app/inloggen/' : '/account/inloggen/';
+    return { url, area: result.area, type: url, findings: loginFindings(result.loginResult) };
+  });
+}
+
+/**
  * Controleert één URL op alle vensterbreedtes.
  * @param {any} context Playwright-context.
  * @param {string} url Pad.
@@ -164,6 +202,7 @@ async function checkUrl(context, url, options = {}) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const response = await page.goto(`${BASE_URL}${url}`, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(() => null);
     status = response ? response.status() : 0;
+    findings.push(...statusFindings(url, status).map((finding) => ({ ...finding, viewport: viewport.name, width: viewport.width })));
     await page.waitForLoadState('load', { timeout: 10000 }).catch(() => {});
     await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
     // Lui ladende afbeeldingen laden: één keer naar beneden scrollen en terug.
@@ -356,7 +395,7 @@ async function main() {
   try {
     for (const area of areas()) areaResults.push(await checkArea(browser, area, options));
     const pages = areaResults.flatMap((result) => result.pages);
-    const groups = groupFindings(pages);
+    const groups = groupFindings([...pages, ...loginPages(areaResults)]);
     // Uitsneden: niet voor ernst "laag" (kleine tekst, klikdoelen), per pagina en venster in één keer.
     const shotContexts = new Map();
     const byPage = new Map();
@@ -399,4 +438,4 @@ async function main() {
 
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 2; });
 
-module.exports = { screenType, areaOf, groupFindings };
+module.exports = { screenType, areaOf, groupFindings, statusFindings, loginFindings, loginPages };
