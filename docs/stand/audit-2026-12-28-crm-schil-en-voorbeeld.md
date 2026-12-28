@@ -17,6 +17,5 @@
   (`PUBLIC_API_URL`).
 
 ## Niet gedaan
-- De bestanden van de vorige release in het web-image bewaren (`ops/web/Dockerfile`): een geopend CRM-tabblad laadt na een
-  release één keer opnieuw bij het eerste scherm dat nog niet geladen was.
-- `/geen-toegang` in `ops/web/spa-paths.conf`: dat scherm verversen gaat nog naar de oude app.
+- Later alsnog gedaan, zie `audit-2026-12-28-spa-bestanden.md`: de bestanden van eerdere releases bewaren en
+  `/geen-toegang` in `ops/web/spa-paths.conf`.

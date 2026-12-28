@@ -82,7 +82,7 @@ expect "/nieuw/ -> not cached" header_has Cache-Control no-store
 fetch /inloggen
 expect "/inloggen -> SPA shell (login of the new stack)" body_has 'id="app"'
 
-for path in /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/deelnemerslijsten /app/deelnemerslijsten/ /app/blog/00000000-0000-4000-8000-000000000000 /app/aanmeldingen /app/aanmeldingen/ /app/aanmeldingen/00000000-0000-4000-8000-000000000000 /app/berichten /app/betalingen /app/reizen /app/reizen/nieuw /app/faq /app/faq/categorieen /app/menus /app/lijstpaginas /app/doorverwijzingen /app/zoeken /app/infobrief /app/infobrief/00000000-0000-4000-8000-000000000000 /app/beheer/wachtrij /app/beheer/systeem /app/beheer/logboek /app/blog/categorieen-en-tags /app/blog/categorieen-en-tags/ /account /account/inloggen /account/registreren /account/bevestigen /account/wachtwoord-vergeten /account/wachtwoord-herstellen /account/reizen /account/gegevens /account/ /account/inloggen/ /account/reizen/ /account/gegevens/; do
+for path in /geen-toegang /wachtwoord-instellen /wachtwoord-herstellen /wachtwoord-vergeten /app /app/gebruikers /app/beheer/instellingen/organisatie/contact /app/paginas /app/paginas/ /app/paginas/nieuw /app/blog /app/blog/ /app/blog/nieuw /app/deelnemerslijsten /app/deelnemerslijsten/ /app/blog/00000000-0000-4000-8000-000000000000 /app/aanmeldingen /app/aanmeldingen/ /app/aanmeldingen/00000000-0000-4000-8000-000000000000 /app/berichten /app/betalingen /app/reizen /app/reizen/nieuw /app/faq /app/faq/categorieen /app/menus /app/lijstpaginas /app/doorverwijzingen /app/zoeken /app/infobrief /app/infobrief/00000000-0000-4000-8000-000000000000 /app/beheer/wachtrij /app/beheer/systeem /app/beheer/logboek /app/blog/categorieen-en-tags /app/blog/categorieen-en-tags/ /account /account/inloggen /account/registreren /account/bevestigen /account/wachtwoord-vergeten /account/wachtwoord-herstellen /account/reizen /account/gegevens /account/ /account/inloggen/ /account/reizen/ /account/gegevens/; do
   fetch "$path"
   expect "$path -> SPA shell" body_has 'id="app"'
 done
@@ -167,6 +167,16 @@ if $containers; then
   expect "/api-media/ POST -> refused ($status)" [ "$status" = 403 ]
   expect "web cannot write the media volume" \
     sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
+
+  # SPA files of an earlier release stay available after an update.
+  expect "web: files of this release are kept for later" \
+    sh -c "docker compose exec -T web sh -c 'test -s /srv/spa-releases/current-release.txt && [ -n \"\$(ls /srv/spa-releases/spa-assets)\" ]'"
+  docker compose exec -T web sh -c 'echo "earlier release" > /srv/spa-releases/spa-assets/smoke-test-old.js'
+  fetch /spa-assets/smoke-test-old.js
+  expect "/spa-assets/ -> file of an earlier release ($status)" body_has 'earlier release'
+  docker compose exec -T web rm -f /srv/spa-releases/spa-assets/smoke-test-old.js
+  fetch /spa-assets/smoke-test-old.js
+  expect "/spa-assets/ -> unknown file is 404 ($status)" [ "$status" = 404 ]
 
   # Throwaway stack only: a table with about 700 kB of random text, so the dump is larger than a pipe buffer (as on a
   # real server) in the back-up, restore test and restore below.

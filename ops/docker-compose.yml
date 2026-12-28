@@ -265,6 +265,8 @@ services:
     volumes:
       # Photo variants, served read-only under /api-media/.
       - api-media:/srv/api-media:ro,nocopy
+      # SPA files of earlier releases, for tabs that were open during an update (web/06-keep-assets.sh). No back-up.
+      - web-assets:/srv/spa-releases
     ports:
       # Only on this machine; the tunnel or reverse proxy in front takes it outside. WEB_HOST_PORT set but empty =
       # any free port (the test environment reaches nginx through the tunnel network instead).
@@ -291,6 +293,7 @@ volumes:
   api-media:
   api-backups:
   api-backup-status:
+  web-assets:
   app-data:
 
 secrets:
