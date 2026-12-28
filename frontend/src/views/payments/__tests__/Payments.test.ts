@@ -12,6 +12,7 @@ import PaymentsView from '../PaymentsView.vue';
 
 const api = vi.hoisted(() => ({
   listPayments: vi.fn(),
+  listPaymentTrips: vi.fn(() => Promise.resolve([])),
   getBookingPayments: vi.fn(),
   registerPayment: vi.fn(),
   addCharge: vi.fn(),
@@ -72,7 +73,7 @@ describe('PaymentsView', () => {
     api.listPayments.mockResolvedValue(examplePage);
     const { wrapper } = await mountView();
 
-    expect(api.listPayments).toHaveBeenCalledWith({ view: 'open', page: 1 });
+    expect(api.listPayments).toHaveBeenCalledWith({ view: 'open', trip: '', page: 1 });
     expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
     expect(wrapper.text()).toContain('€ 1.045,00');
     expect(wrapper.find('a[href="/api/betalingen/overzicht.xlsx?weergave=open"]').exists()).toBe(true);
@@ -84,7 +85,7 @@ describe('PaymentsView', () => {
     const { wrapper } = await mountView();
     await button(wrapper, 'Te laat')?.trigger('click');
     await flushPromises();
-    expect(api.listPayments).toHaveBeenLastCalledWith({ view: 'te-laat', page: 1 });
+    expect(api.listPayments).toHaveBeenLastCalledWith({ view: 'te-laat', trip: '', page: 1 });
     expect(wrapper.find('a[href="/api/betalingen/overzicht.xlsx?weergave=te-laat"]').exists()).toBe(true);
   });
 
@@ -204,6 +205,42 @@ describe('PaymentPanel', () => {
     await flushPromises();
     expect(api.registerPayment).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('Vul een bedrag in');
+  });
+
+  it('clears the message of one form when another action starts', async () => {
+    api.getBookingPayments.mockResolvedValue(detail());
+    api.sendPaymentReminder.mockResolvedValue(detail());
+    const wrapper = await mountPanel();
+    await wrapper.find('form[aria-label="Betaling registreren"]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Vul een bedrag in');
+    await wrapper.find('form[aria-label="Bedrag toevoegen"]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('bijvoorbeeld 50,00');
+    expect(wrapper.text()).not.toContain('bijvoorbeeld 250,00');
+  });
+
+  it('tells an unknown trip price apart from a trip without a deposit', async () => {
+    const unknown = { ...example.summary, priced: false, deposit_required_cents: 0, deposit_open_cents: 0 };
+    api.getBookingPayments.mockResolvedValueOnce(detail({ summary: unknown }));
+    const first = await mountPanel();
+    expect(first.text()).toContain('met de omschrijving Reissom');
+    expect(first.text()).not.toContain('Restant uiterlijk');
+    api.getBookingPayments.mockResolvedValueOnce(detail({ summary: { ...unknown, priced: true } }));
+    expect((await mountPanel()).text()).toContain('Geen aanbetaling; de betaalpagina vraagt');
+
+    // Cancelled, and office took the price away: nothing to add again.
+    const booking = { ...example.booking, status: 'geannuleerd' as const };
+    api.getBookingPayments.mockResolvedValueOnce(detail({ booking, summary: unknown }));
+    const cancelled = (await mountPanel()).text();
+    expect(cancelled).not.toContain('omschrijving Reissom');
+    expect(cancelled).not.toContain('Aanbetaling');
+
+    // Cancelled with only the cancellation costs left: the pay page asks nothing, so the panel does not say it does.
+    api.getBookingPayments.mockResolvedValueOnce(detail({ booking, summary: { ...unknown, priced: true } }));
+    const withCosts = (await mountPanel()).text();
+    expect(withCosts).not.toContain('de betaalpagina vraagt');
+    expect(withCosts).not.toContain('Restant uiterlijk');
   });
 
   it('loads the new position after a conflict', async () => {

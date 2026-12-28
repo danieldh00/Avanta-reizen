@@ -56,6 +56,29 @@ class BookingsApiTest extends BookingsTestCase
         $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/'.fake()->uuid())->assertNotFound();
     }
 
+    public function test_the_trip_filter_only_offers_departures_with_bookings_in_scope(): void
+    {
+        $guide = $this->guide();
+        $own = $this->trip('Eigen reis', '2099-05-01', ['guide_id' => $guide->id]);
+        $sooner = $this->trip('Eerdere reis', '2098-05-01');
+        $past = $this->trip('Voorbije reis', '2020-05-01');
+        $this->trip('Zonder aanmelding');
+        foreach ([$own, $sooner, $past] as $trip) {
+            $this->booking($trip);
+        }
+
+        $url = self::URL.'/vertrekken';
+        $this->withHeaders(self::SPA_ORIGIN)->getJson($url)->assertUnauthorized();
+        $this->actingAs(User::factory()->role(Role::Editor)->create())->withHeaders(self::SPA_ORIGIN)->getJson($url)->assertForbidden();
+        $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN)->getJson($url)->assertOk()
+            ->assertJsonPath('items.*.title', ['Eerdere reis', 'Eigen reis', 'Voorbije reis']);
+
+        $leader = User::factory()->role(Role::TripLeader)->create();
+        $leader->guide_id = $guide->id;
+        $leader->save();
+        $this->actingAs($leader)->withHeaders(self::SPA_ORIGIN)->getJson($url)->assertOk()->assertJsonPath('items.*.title', ['Eigen reis']);
+    }
+
     public function test_the_list_searches_filters_and_counts(): void
     {
         $trip = $this->trip();

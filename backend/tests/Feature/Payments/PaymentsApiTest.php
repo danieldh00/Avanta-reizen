@@ -8,6 +8,7 @@ use App\Domains\Bookings\BookingStatus;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Payments\Payment;
+use App\Domains\Payments\PaymentPositions;
 use App\Domains\Trips\Trip;
 use Tests\Feature\Bookings\BookingsTestCase;
 use Tests\Support\ApiContract;
@@ -217,6 +218,88 @@ class PaymentsApiTest extends BookingsTestCase
         $as->getJson(self::URL.'?reis='.$norway->id)->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $open->id);
         $as->getJson(self::URL.'?reis=geen-uuid')->assertJsonPath('total', 3);
         $this->assertStringNotContainsString('email', (string) $response->getContent());
+    }
+
+    public function test_a_booking_that_was_paid_before_it_was_confirmed_moves_on_at_once(): void
+    {
+        $booking = $this->bookingWithLines(null, BookingStatus::New);
+        Payment::query()->create(['booking_id' => $booking->id, 'amount_cents' => 131500, 'method' => 'bank', 'received_on' => now()->format('Y-m-d')]);
+
+        $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/aanmeldingen/'.$booking->id.'/status', ['from' => 'nieuw', 'to' => 'bevestigd'])->assertOk()
+            ->assertJsonPath('data.status', 'betaald')->assertJsonCount(2, 'data.events');
+        $this->assertNotNull($booking->refresh()->confirmed_at);
+
+        $unpaid = $this->bookingWithLines(null, BookingStatus::New);
+        $this->postJson('/api/aanmeldingen/'.$unpaid->id.'/status', ['from' => 'nieuw', 'to' => 'bevestigd'])->assertOk()
+            ->assertJsonPath('data.status', 'bevestigd')->assertJsonPath('data.deposit_required_cents', 27000);
+    }
+
+    public function test_cancelled_and_anonymised_bookings_in_the_views(): void
+    {
+        $pay = fn (Booking $booking, int $cents): Payment => Payment::query()->create(['booking_id' => $booking->id, 'amount_cents' => $cents, 'method' => 'bank', 'received_on' => now()->format('Y-m-d')]);
+        $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $toSettle = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $pay($toSettle, 27000);
+        $paidInFull = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $pay($paidInFull, 131500);
+        // Settled: the trip price is gone and the fees that stay equal what was paid.
+        $settled = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $settled->charges()->where('kind', 'reissom')->update(['removed_at' => now()]);
+        $pay($settled, 2000);
+        // The price was unknown and office added it as 'overig': paid in full, so still money to give back.
+        $addedLater = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $addedLater->charges()->where('kind', 'reissom')->update(['kind' => 'overig']);
+        $pay($addedLater, 131500);
+        $erased = $this->bookingWithLines(null, BookingStatus::Paid);
+        $pay($erased, 131500);
+        $erased->forceFill(['anonymized_at' => now()])->save();
+        // Nobody can change these any more, so they are no work to do and no money to come in.
+        foreach ([[BookingStatus::Cancelled, 27000], [BookingStatus::Confirmed, 200000], [BookingStatus::Confirmed, 100]] as [$status, $cents]) {
+            $closed = $this->bookingWithLines(null, $status);
+            $pay($closed, $cents);
+            $closed->forceFill(['anonymized_at' => now()])->save();
+        }
+
+        $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
+        $ids = $as->getJson(self::URL.'?weergave=geannuleerd')->assertJsonPath('total', 3)->assertJsonPath('outstanding_cents', 0)->json('items.*.id');
+        $this->assertEqualsCanonicalizing([$toSettle->id, $paidInFull->id, $addedLater->id], $ids);
+        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 9)->assertJsonPath('outstanding_cents', 0);
+        $this->assertContains('(verwijderd)', (array) $all->json('items.*.person_name'));
+        $as->getJson(self::URL)->assertJsonPath('total', 0);
+        $as->getJson(self::URL.'?weergave=teveel')->assertJsonPath('total', 0);
+
+        $todo = collect((array) $as->getJson('/api/overzicht')->assertOk()->json('todo'))->pluck('count', 'key');
+        $this->assertSame(3, $todo['cancelled-payments']);
+        $this->assertSame(0, $todo['late-payments']);
+    }
+
+    public function test_a_discount_without_a_price_asks_nothing(): void
+    {
+        $booking = $this->bookingWithLines();
+        $booking->charges()->where('kind', 'reissom')->update(['kind' => 'korting', 'amount_cents' => -1000]);
+        $booking->forceFill(['created_at' => now()->subDays(60)])->save();
+
+        $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
+        $as->getJson(self::URL.'/'.$booking->id)->assertOk()->assertJsonPath('data.summary.priced', false)
+            ->assertJsonPath('data.summary.deposit_required_cents', 0)->assertJsonPath('data.summary.overdue', '');
+        $as->getJson(self::URL.'?weergave=te-laat')->assertOk()->assertJsonPath('total', 0);
+        $this->assertFalse(app(PaymentPositions::class)->for([$booking->id])[$booking->id]->priced);
+        $this->actingAs(User::factory()->role(Role::Office)->create())->getJson('/api/aanmeldingen/'.$booking->id)->assertOk()
+            ->assertJsonPath('data.deposit_required_cents', null);
+    }
+
+    public function test_the_departures_to_filter_on(): void
+    {
+        $this->trip('Zonder aanmelding');
+        $past = $this->bookingWithLines($this->trip('Voorbij', '2020-01-01'));
+        $this->bookingWithLines($this->trip('Later', now()->addDays(60)->format('Y-m-d')));
+        $this->bookingWithLines($this->trip('Eerst', now()->addDays(30)->format('Y-m-d')));
+
+        $this->getJson(self::URL.'/vertrekken')->assertUnauthorized();
+        $this->actingAs(User::factory()->role(Role::Editor)->create())->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/vertrekken')->assertForbidden();
+        $this->actingAs($this->accountant())->getJson(self::URL.'/vertrekken')->assertOk()->assertJsonPath('items.*.title', ['Eerst', 'Later', 'Voorbij'])
+            ->assertJsonPath('items.2.id', $past->trip_id);
     }
 
     public function test_the_overview_pages(): void

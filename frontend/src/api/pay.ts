@@ -12,6 +12,8 @@ export const payPageSchema = z.object({
   trip_title: z.string(),
   departure_date: z.nullable(z.string()),
   kind: z.string(),
+  /** The term as the traveller knows it: Aanbetaling, Restant or Totaalbedrag. */
+  kind_label: z.string(),
   amount_cents: z.number(),
   due_on: z.nullable(z.string()),
   can_pay: z.boolean(),

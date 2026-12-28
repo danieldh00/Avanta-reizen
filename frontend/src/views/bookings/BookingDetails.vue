@@ -71,7 +71,9 @@ const driver = computed(() => {
           <span>{{ formatEuro(total) }}</span>
         </li>
       </ul>
-      <p class="booking-costs__deposit">Aanbetaling {{ formatEuro(booking.deposit_cents) }}</p>
+      <p v-if="booking.deposit_required_cents !== null" class="booking-costs__deposit">
+        Eerst te betalen (aanbetaling): {{ formatEuro(booking.deposit_required_cents) }}
+      </p>
     </section>
   </div>
 </template>

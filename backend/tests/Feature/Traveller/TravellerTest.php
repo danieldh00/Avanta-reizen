@@ -375,13 +375,14 @@ class TravellerTest extends BookingsTestCase
         $partly = $this->booking($this->trip('B', '2999-07-03'), $person, BookingStatus::Confirmed);
         $partly->forceFill(['deposit_cents' => 20000])->save();
         $this->lines($partly, 60000, 5000);
-        $this->booking($this->trip('C', '2999-07-02'), $person);
+        $unpriced = $this->booking($this->trip('C', '2999-07-02'), $person);
+        DB::table('booking_charges')->insert(['id' => (string) Str::uuid(), 'booking_id' => $unpriced->id, 'kind' => 'boekingskosten', 'description' => 'Boekingskosten', 'amount_cents' => 1500]);
         $this->lines($this->booking($this->trip('D', '2999-07-01'), $person, BookingStatus::Cancelled), 60000, 60000);
 
         $items = $this->send('GET', '/api/reiziger/reizen', [], $this->login())->assertOk()->json('items');
         $this->assertIsArray($items);
         $this->assertSame(['Betaald', 'Deels betaald', '', ''], array_column($items, 'payment'));
-        $this->assertSame([0, 55000, 0, null], array_column($items, 'balance_cents'));
+        $this->assertSame([0, 55000, null, null], array_column($items, 'balance_cents'));
     }
 
     /** One price line and one payment. */

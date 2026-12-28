@@ -17,6 +17,13 @@ describe('format', () => {
     ['12.5', 1250],
     ['1.245', 124500],
     ['0,99', 99],
+    ['-12.50', -1250],
+    ['-12,50', -1250],
+    ['−12,50', -1250],
+    ['-1.250', -125000],
+    ['1.799,-', 179900],
+    ['€ 25,--', 2500],
+    ['1.245.500,50', 124550050],
   ])('parses %s to %i cents', (input, cents) => {
     expect(parseEuroToCents(input)).toBe(cents);
   });
@@ -25,6 +32,9 @@ describe('format', () => {
     expect(parseEuroToCents('  ')).toBeNull();
     expect(parseEuroToCents('twaalf')).toBeNaN();
     expect(parseEuroToCents('1,234')).toBeNaN();
+    expect(parseEuroToCents('1.245.50')).toBeNaN();
+    expect(parseEuroToCents('12.3456')).toBeNaN();
+    expect(parseEuroToCents(',-')).toBeNaN();
   });
 
   it('shows UTC times in Amsterdam', () => {

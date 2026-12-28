@@ -5,6 +5,7 @@ import {
   BOOKINGS_PAGE_SIZE,
   bookingStatuses,
   listBookings,
+  listBookingTrips,
   type BookingPage,
   type BookingStatus,
   type BookingSummary,
@@ -17,10 +18,12 @@ import {
   ListPagination,
   AppButton,
   PageHeader,
+  SelectInput,
   SplitView,
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { useTripFilter } from '@/composables/useTripFilter';
 import { can } from '@/permissions';
 import { useSession } from '@/session';
 import BookingCreatePanel from './BookingCreatePanel.vue';
@@ -28,7 +31,7 @@ import BookingPanel from './BookingPanel.vue';
 import { STATUS_TONE } from './status';
 
 // Aanmeldingen (right `aanmeldingen`): search by name, e-mail address, city or reference, a quick filter per status
-// with the counts, the selected booking in the side panel. A trip leader gets only the own departures from the server.
+// with the counts, a filter per trip (`?reis=`), the selected booking in the side panel. A trip leader gets only the own departures from the server.
 const route = useRoute();
 const router = useRouter();
 const BASE = '/app/aanmeldingen';
@@ -39,6 +42,7 @@ const loadError = ref<unknown>(null);
 const search = ref('');
 const status = ref('alle');
 const page = ref(1);
+const { trip, options: tripOptions } = useTripFilter(listBookingTrips);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let ticket = 0;
 
@@ -75,7 +79,12 @@ async function load(): Promise<void> {
   loading.value = true;
   loadError.value = null;
   try {
-    const loaded = await listBookings({ status: chosenStatus(), trip: '', search: search.value, page: page.value });
+    const loaded = await listBookings({
+      status: chosenStatus(),
+      trip: trip.value,
+      search: search.value,
+      page: page.value,
+    });
     if (current === ticket) result.value = loaded;
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
@@ -90,7 +99,7 @@ function firstPage(): void {
 }
 
 watch(page, load, { immediate: true });
-watch(status, firstPage);
+watch([status, trip], firstPage);
 watch(search, () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(firstPage, 300);
@@ -115,7 +124,16 @@ function created(booking: BookingSummary): void {
         <AppButton icon="plus" @click="open('nieuw')">Aanmelding invoeren</AppButton>
       </template>
     </PageHeader>
-    <FilterBar v-model:search="search" search-label="Zoek op naam, e-mail of kenmerk" :collapsed="panelOpen" />
+    <FilterBar
+      v-model:search="search"
+      search-label="Zoek op naam, e-mail of kenmerk"
+      :collapsed="panelOpen"
+      :active-count="trip === '' ? 0 : 1"
+    >
+      <template #more>
+        <SelectInput v-model="trip" label="Reis" hide-label :options="tripOptions" />
+      </template>
+    </FilterBar>
     <FilterChips v-model="status" :chips="chips" label="Status" />
     <DataList
       :columns="columns"

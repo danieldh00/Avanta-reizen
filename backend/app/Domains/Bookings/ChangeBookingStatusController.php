@@ -7,13 +7,15 @@ use App\Domains\Identity\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
  * POST /api/aanmeldingen/{booking}/status: changes the status along the fixed transitions (right aanmeldingen for all
  * trips). `from` is the status the screen showed: when it changed meanwhile the answer is 409. Cancelling needs a
- * reason. The history gets a line; the audit log only the action.
+ * reason. The history gets a line; the audit log only the action. A booking that was already paid when it is confirmed
+ * moves along to aanbetaald or betaald at once (BookingConfirmed).
  */
 class ChangeBookingStatusController
 {
@@ -55,6 +57,9 @@ class ChangeBookingStatusController
             $locked->save();
             $locked->events()->create(['from_status' => $from, 'to_status' => $to, 'actor_id' => $viewer->id, 'note' => $note]);
             $audit->record('booking.status_changed', $viewer->id, $locked, ['from' => $from->value, 'to' => $to->value]);
+            if ($to === BookingStatus::Confirmed) {
+                Event::dispatch(new BookingConfirmed($locked, $viewer->id));
+            }
 
             return $locked;
         });
