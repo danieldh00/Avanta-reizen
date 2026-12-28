@@ -19,6 +19,7 @@ const { createListHeaders } = require('../cms/list-headers');
 const { isoDate, toDate, tripPath, categoryPath, guidePath, postPath } = require('./format');
 const seo = require('./seo');
 const { queryText } = require('../shared/text');
+const { sendRedirect } = require('./redirects');
 
 /** Hoe lang de sitemap uit het geheugen komt voordat hij opnieuw wordt opgebouwd (milliseconden). */
 const SITEMAP_CACHE_MS = 10 * 60 * 1000;
@@ -51,11 +52,12 @@ function queryValue(value) {
 
 /**
  * Bouwt de router van de website.
- * @param {{db: AvantaDb, contactForm?: any, listHeaders?: {get: (key: string) => any}, content?: any}} options Database, het contactformulier,
+ * @param {{db: AvantaDb, contactForm?: any, listHeaders?: {get: (key: string) => any}, content?: any, redirectFor?: (path: string) => Promise<({status: number, to: string}|null)>}} options Database, het contactformulier,
  *   de inhoud (standaard `createContent(db)`, met `PUBLIC_API_URL` die uit de API: `site/api/`) en
  *   de koppen van de lijstpagina's (`cms/list-headers.js`). Alle inhoud komt uit de database. Indexeren, basisadres, naam en
  *   de overige site-instellingen komen per verzoek uit `res.locals.site` (Beheer, zie `site/site-settings.js`).
- *   Zonder contactformulier (`contact/routes.js`) is `/contact/` een gewone pagina.
+ *   Zonder contactformulier (`contact/routes.js`) is `/contact/` een gewone pagina. `redirectFor` zoekt een doorverwijzing in de
+ *   API (met de eigen database doet de middleware dat al vóór deze routes).
  * @returns {express.Router} De router.
  */
 function createSiteRouter(options) {
@@ -352,12 +354,25 @@ function createSiteRouter(options) {
     body: html`<div class="content-main">${pageViews.introduction(term.intro)}${pageViews.tagArchive(term.posts)}</div>`,
   });
 
+  /**
+   * Een onbekende categorie of tag: eerst de doorverwijzing die kantoor of het CRM heeft vastgelegd (een hernoemde
+   * term), anders tijdelijk naar het blogoverzicht. Een vaste 301 zou de browser onthouden, ook als het adres later weer bestaat.
+   * @param {any} req Express-verzoek.
+   * @param {any} res Express-antwoord.
+   * @returns {Promise<void>}
+   */
+  const sendUnknownTerm = async (req, res) => {
+    const found = options.redirectFor ? await options.redirectFor(req.path) : null;
+    if (found) return sendRedirect(req, res, found);
+    return res.redirect(302, '/blog/');
+  };
+
   // Tags van het weblog (CMS-pakket I2); een onbekende tag gaat naar het overzicht, zoals voorheen.
   router.get('/tag/:slug/', asyncRoute(async (req, res) => {
     const slug = safeSlug(req.params.slug);
     const term = slug ? await content.postTerm('tag', slug) : null;
     if (term) return sendTermArchive(res, { name: term.name, path: `/tag/${term.slug}/`, image: term.image_url, intro: term.intro, posts: await content.postsOfTerm(term.id) });
-    return res.redirect(301, '/blog/');
+    return sendUnknownTerm(req, res);
   }));
 
   router.get('/faq/', asyncRoute(async (_req, res) => {
@@ -381,7 +396,7 @@ function createSiteRouter(options) {
   router.get('/category/:slug/', asyncRoute(async (req, res) => {
     const slug = safeSlug(req.params.slug);
     const term = slug ? await content.postTerm('categorie', slug) : null;
-    if (!term) return res.redirect(301, '/blog/');
+    if (!term) return sendUnknownTerm(req, res);
     return sendTermArchive(res, { name: term.name, path: `/category/${term.slug}/`, image: term.image_url, intro: term.intro, posts: await content.postsOfTerm(term.id) });
   }));
 
@@ -396,8 +411,8 @@ function createSiteRouter(options) {
       header: renderPageHeader({ title: term ? `Zoekresultaten voor "${term}"` : 'Zoeken' }),
       body: html`<div class="content-main"><div class="layout-container search-results">
         <form class="search-form form--theme" action="/zoeken/" method="get" role="search">
-          <label class="visually-hidden" for="zoekterm">Zoekterm</label>
-          <input id="zoekterm" type="search" name="s" value="${term}" placeholder="Waar ben je naar op zoek?" maxlength="80" required>
+          <label class="visually-hidden" for="zoekterm-pagina">Zoekterm</label>
+          <input id="zoekterm-pagina" type="search" name="s" value="${term}" placeholder="Waar ben je naar op zoek?" maxlength="80" required>
           <button class="btn" type="submit">Zoeken</button>
         </form>
         ${term ? html`<p class="result-count">${count} resultaten</p>` : ''}
@@ -442,6 +457,7 @@ function createSiteRouter(options) {
     router.post('/contact/', ...contactForm.middleware, asyncRoute(async (req, res) => {
       const result = await contactForm.submit(req.body || {}, { ip: req.ip });
       if (result.redirect) return res.redirect(303, result.redirect);
+      if (result.retryAfter) res.set('Retry-After', result.retryAfter);
       return sendContactPage(res, contactForm.renderForm(result), result.status || 422);
     }));
   }
@@ -469,9 +485,15 @@ function createSiteRouter(options) {
       });
     }
     const segments = path.split('/').filter(Boolean);
-    if (segments.length !== 1) return next();
-    const post = await content.postBySlug(segments[0]);
-    if (!post) return next();
+    const post = segments.length === 1 ? await content.postBySlug(segments[0]) : null;
+    if (!post) {
+      // Overgetypt met hoofdletters (`/Over-Ons/`): bestaat de inhoud in kleine letters, dan daarheen.
+      const lowerPath = path.toLowerCase();
+      if (lowerPath !== path && (await content.pageByPath(lowerPath) || (segments.length === 1 && await content.postBySlug(segments[0].toLowerCase())))) {
+        return sendRedirect(req, res, { status: 301, to: seo.encodePagePath(lowerPath) });
+      }
+      return next();
+    }
     // Blokken uit het CMS (pakket I1); een bericht uit de import zonder blokken toont zijn tekst als één tekstblok.
     const article = await renderPageArticle(post, content);
     if (article.hasVideo) allowVideos(res);

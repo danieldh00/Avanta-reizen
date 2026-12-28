@@ -41,6 +41,7 @@ function createContactForm(options) {
     purpose: 'contact',
     formKey: options.formKey,
     limit: 5,
+    attemptLimit: 30,
     windowMs: 10 * 60 * 1000,
     limitMessage: 'Te veel berichten in korte tijd. Probeer het over tien minuten opnieuw.',
     now: options.now,
@@ -117,8 +118,8 @@ function createContactForm(options) {
    * Verwerkt een inzending. Een ingevulde honeypot krijgt dezelfde bedanktmelding, zonder opslag; een ongeldig,
    * verlopen of te snel token geeft het formulier opnieuw met de ingevulde waarden, een melding en een nieuw token.
    * @param {any} body Ingezonden velden.
-   * @param {{ip?: string}} [request] Adres van de bezoeker (voor de captcha).
-   * @returns {Promise<({redirect: string}|{values: any, errors: any, trip: (any|null), status?: number})>} Doorsturen, of het formulier met fouten.
+   * @param {{ip?: string}} [request] Adres van de bezoeker (voor de limiet en de captcha).
+   * @returns {Promise<({redirect: string}|{values: any, errors: any, trip: (any|null), status?: number, retryAfter?: string})>} Doorsturen, of het formulier met fouten.
    */
   const submit = async (body, request = {}) => {
     if (guard.isBot(body)) return { redirect: THANKS_PATH };
@@ -127,6 +128,7 @@ function createContactForm(options) {
     const tokenProblem = guard.tokenProblem(body);
     if (tokenProblem) return { values, errors: { ...errors, _form: tokenProblem }, trip };
     if (Object.keys(errors).length) return { values, errors, trip };
+    if (!guard.allowSubmission(request)) return { values, errors: { _form: guard.limitMessage }, trip, status: 429, retryAfter: guard.retryAfterSeconds };
     if (options.publicSite) {
       const outcome = await options.publicSite.forms.contact(values, trip, body.captchaToken);
       if (outcome.ok) return { redirect: THANKS_PATH };

@@ -3,6 +3,7 @@
  * Opmaak van bedragen, datums, adressen en samenvattingen voor de website (Nederlands, Europe/Amsterdam).
  */
 const { parse } = require('node-html-parser');
+const { localDay } = require('../shared/dates');
 
 /** Lengte van de samenvatting van een blogbericht in bytes (UTF-8), zoals het thema van de huidige site. */
 const SUMMARY_BYTES = 197;
@@ -20,14 +21,16 @@ function formatPrice(cents) {
 }
 
 /**
- * Zet een datum (Date of jjjj-mm-dd) om naar een Date op 12:00 lokale tijd, tegen verschuiving door tijdzones.
+ * Zet een datum (jjjj-mm-dd) of tijdstip (Date of ISO-tekst met tijd) om naar een Date op 12:00 lokale tijd van de
+ * Nederlandse dag. De server draait op UTC: een bericht dat om middernacht is gepland valt daar nog op de vorige dag.
  * @param {(Date|string|null)} value De datum (leeg: geen datum).
  * @returns {(Date|null)} De datum of null.
  */
 function toDate(value) {
   if (!value) return null;
-  if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate(), 12);
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  const isMoment = value instanceof Date || /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(String(value));
+  if (isMoment && Number.isNaN(new Date(value).getTime())) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isMoment ? localDay(value) : String(value));
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12) : null;
 }
 

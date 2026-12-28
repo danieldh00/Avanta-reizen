@@ -8,6 +8,7 @@ een bestand verandert, werkt dit bestand bij in dezelfde PR (niet de tabel in de
 - `system-update.js` (koppeling met `deploy/apps01/update.sh` via `/update/status` en `/update/request`)
 - `maintenance.js` (503 op schrijven + balk)
 - `host-tasks.js` (`HOST_TASKS` + vast commando; gelijk houden met `deploy/apps01/servertaken.sh`)
+- `shutdown.js` (netjes stoppen bij SIGTERM: lopende verzoeken afmaken, tellers en logboek wegschrijven)
 - `request-context.js` (AsyncLocalStorage per verzoek)
 - `app-log.js` (logboek `app_logs`: privacyfilter, foutcodes, request-id's, leesbare bronnamen in `SOURCE_LABELS` (nieuwe bron hier bijzetten); nooit persoonsgegevens loggen)
 - `monitor.js` (bewaking: controles, `monitor_incidents`, meldingen mail/webhook/heartbeat)

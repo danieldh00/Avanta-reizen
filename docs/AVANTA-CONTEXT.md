@@ -28,7 +28,8 @@ de opzet van website en CRM in `docs/OPZET-WEBSITE.md`.
 - Bewaartermijnen en opschonen zijn gebouwd (Beheer > Toegang en beveiliging > AVG en bewaartermijnen, dagelijks
   automatisch); de termijnen zijn voorstellen die Avanta nog moet bevestigen.
 - Externe diensten: Google Analytics (GA4) en de onzichtbare captcha (reCAPTCHA v3) zijn gebouwd maar staan **standaard
-  uit**; Analytics laadt alleen na toestemming van de bezoeker, YouTube pas na een klik. Online betalen via Mollie en
+  uit**; Analytics laadt alleen na toestemming van de bezoeker, YouTube pas na een klik
+  (behalve de video op de homepage: die laadt meteen, keuze Daniël 28-12-2026). Online betalen via Mollie en
   back-ups naar Google Drive zijn optioneel. Fonts en scripts staan lokaal, er zijn geen andere trackers.
 - Documenten (opzet, door Avanta vast te stellen): `docs/avg/` met verwerkingsregister, verwerkers, DPIA en een
   tekstvoorstel voor de privacyverklaring. Wie iets aan persoonsgegevens verandert, werkt die documenten bij.

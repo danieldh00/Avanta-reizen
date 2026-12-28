@@ -182,14 +182,16 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
     assert.match(tag.text, /<h1 class="page-header__title">Avontuur<\/h1>/);
     assert.match(tag.text, /post-teaser--landscape" href="\/op-avantuur\/"/);
     assert.doesNotMatch(tag.text, /met-video/);
-    assert.equal((await get('/tag/onbekend/')).headers.get('location'), '/blog/');
-    assert.equal((await get('/tag/%3Cscript%3E/')).status, 301);
+    // Tijdelijk (302): een vaste doorverwijzing zou de browser onthouden, ook als de tag er later wel is.
+    const unknownTag = await get('/tag/onbekend/');
+    assert.deepEqual([unknownTag.status, unknownTag.headers.get('location')], [302, '/blog/']);
+    assert.equal((await get('/tag/%3Cscript%3E/')).status, 302);
 
     const video = await get('/met-video/');
     assert.match(video.headers.get('content-security-policy'), /frame-src 'self' https:\/\/www\.youtube-nocookie\.com/);
     assert.match(video.text, /class="page-header page-header--single/);
-    assert.match(video.text, /<div class="page-introduction">Kijk dit filmpje<\/div><div class="page-content"><div class="page-content__video-wrapper">/);
-    assert.match(video.text, /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/el9qys7UK9A"/);
+    assert.match(video.text, /<div class="page-introduction">Kijk dit filmpje<\/div><div class="page-content"><div class="page-content__video-wrapper cms-video" data-video-consent data-video-id="el9qys7UK9A"/);
+    assert.doesNotMatch(video.text, /<iframe/, 'geen verbinding met YouTube vóór een klik');
     assert.doesNotMatch((await get('/op-avantuur/')).headers.get('content-security-policy'), /youtube/, 'zonder video geen frame-src');
 
     const page = (await get('/avanta-reizen/voorpret/')).text;
@@ -218,7 +220,7 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
     assert.equal((await get('/reisleider/500/')).headers.get('location'), '/reisleider/harmen/');
     assert.equal((await get('/faq/paspoort/')).headers.get('location'), '/faq/');
     assert.equal((await get('/?s=ijsland')).headers.get('location'), '/zoeken/?s=ijsland');
-    assert.equal((await get('/category/nieuws/')).status, 301);
+    assert.equal((await get('/category/nieuws/')).status, 302, 'onbekende categorie: tijdelijk');
     // Geen open redirect via een pad dat met // begint.
     assert.equal((await get('//evil.example')).headers.get('location'), '/evil.example/');
   });
@@ -492,14 +494,42 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
     assert.equal((await post(form, { origin: 'https://kwaad.example' })).status, 403);
   });
 
-  await testContext.test('limiet: na 5 aanmeldingen per 10 minuten volgt 429', async () => {
-    let lastStatus = 0;
+  await testContext.test('limiet: na 10 geldige aanmeldingen per 10 minuten volgt 429, met de ingevulde gegevens; fouten tellen niet mee', async () => {
+    clock += 11 * 60 * 1000;
+    const visitor = { 'x-forwarded-for': '203.0.113.77' };
     for (let i = 0; i < 6; i++) {
+      const invalid = await formFor(1001);
+      invalid.set('email_confirm', 'ander@example.nl');
+      clock += 5000;
+      assert.equal((await post(invalid, visitor)).status, 422);
+    }
+    const statuses = [];
+    let last;
+    for (let i = 0; i < 11; i++) {
       const form = await formFor(1001);
       clock += 5000;
-      lastStatus = (await post(form)).status;
+      last = await post(form, visitor);
+      statuses.push(last.status);
     }
-    assert.equal(lastStatus, 429);
+    assert.deepEqual(statuses, [...Array(10).fill(303), 429]);
+    assert.equal(last.headers.get('retry-after'), '600');
+    assert.match(last.text, /Te veel aanmeldingen/);
+    const typed = (await formFor(1001)).get('last_name');
+    assert.match(last.text, new RegExp(`name="last_name"[^>]*value="${typed}"|value="${typed}"[^>]*name="last_name"`), 'ingevulde waarden blijven staan');
+  });
+
+  await testContext.test('een kapot adres of een te groot formulier is een fout van het verzoek, geen storing', async () => {
+    const [{ total: before }] = await db.query("SELECT COUNT(*)::int AS total FROM app_logs WHERE source = 'fout'");
+    const broken = await get('/reis/%E0%A4%A/');
+    assert.equal(broken.status, 400);
+    assert.match(broken.text, /Dit verzoek klopt niet/);
+    assert.equal(broken.headers.get('x-robots-tag'), 'noindex, nofollow');
+    const large = await get('/aanmelden/', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, body: `last_name=${'x'.repeat(2_000_000)}` });
+    assert.equal(large.status, 413);
+    assert.match(large.text, /te groot/);
+    await app.locals.appLog.flush();
+    const [{ total: after }] = await db.query("SELECT COUNT(*)::int AS total FROM app_logs WHERE source = 'fout'");
+    assert.equal(after, before, 'geen regel in het logboek');
   });
 
   /**
@@ -548,7 +578,8 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
     await db.query("UPDATE pages SET body_html = $1 WHERE path = '/contact/'", ['<p>Bel ons</p><p><a href="https://www.youtube.com/embed/el9qys7UK9A" rel="noopener" target="_blank">Bekijk de video</a></p>']);
     const withVideo = await get('/contact/');
     assert.match(withVideo.headers.get('content-security-policy'), /frame-src 'self' https:\/\/www\.youtube-nocookie\.com/, 'video op de contactpagina mag');
-    assert.match(withVideo.text, /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/el9qys7UK9A"/);
+    assert.match(withVideo.text, /data-video-id="el9qys7UK9A"/);
+    assert.doesNotMatch(withVideo.text, /<iframe/);
     await db.query("UPDATE pages SET body_html = '<p>Bel ons</p>' WHERE path = '/contact/'");
     const form = await contactFormFor();
     clock += 5000;
@@ -667,7 +698,10 @@ test('website en aanmelden', { skip: !DATABASE_URL && 'TEST_DATABASE_URL ontbree
       statuses.push((await postContact(form)).status);
     }
     assert.deepEqual(statuses, [303, 303, 303, 303, 303, 429]);
-    const limited = await postContact(await contactFormFor());
+    const again = await contactFormFor();
+    clock += 5000;
+    const limited = await postContact(again);
+    assert.match(limited.text, /value="Test Persoon"/, 'ingevulde waarden blijven staan');
     assert.equal(limited.headers.get('retry-after'), '600');
     assert.match(limited.text, /Te veel berichten/);
   });

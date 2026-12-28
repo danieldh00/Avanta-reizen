@@ -67,7 +67,9 @@ function createBookingRouter(options) {
   const guard = createFormGuard({
     purpose: 'aanmelden',
     formKey: options.formKey,
-    limit: 5,
+    // Een ouder meldt vaak een heel gezin aan: alleen geldige aanmeldingen tellen, met een ruimere grens voor alle pogingen.
+    limit: 10,
+    attemptLimit: 40,
     windowMs: 10 * 60 * 1000,
     limitMessage: 'Te veel aanmeldingen in korte tijd. Probeer het over tien minuten opnieuw.',
     now,
@@ -252,6 +254,10 @@ function createBookingRouter(options) {
       }
       if (Object.keys(errors).length) {
         return send(res, { trip, title: `Aanmelden: ${trip.title}`, header: header(), body: renderForm(trip, values, errors) }, 422);
+      }
+      if (!guard.allowSubmission(req)) {
+        res.set('Retry-After', guard.retryAfterSeconds);
+        return send(res, { trip, title: `Aanmelden: ${trip.title}`, header: header(), body: renderForm(trip, values, { _form: guard.limitMessage }) }, 429);
       }
       if (options.publicSite) return await submitToApi(res, trip, values, body);
       // De captcha als laatste: alleen een verder geldige aanmelding kost een controle bij Google.

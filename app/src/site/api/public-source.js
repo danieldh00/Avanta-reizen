@@ -19,6 +19,8 @@ const { normalizePath, redirectTarget } = require('../redirects');
 
 /** Hoe lang menu's, koppen en instellingen uit het geheugen komen (ms); de API bewaart ze zelf een minuut. */
 const PARTS_TTL_MS = 30 * 1000;
+/** Zo lang (ms) na een mislukte poging vragen we een gedeeld onderdeel niet opnieuw: een API die hangt houdt dan niet elk verzoek op. */
+const PARTS_RETRY_MS = 15 * 1000;
 /** Hoe lang "geen doorverwijzing" voor een pad wordt onthouden, en hoeveel paden hooguit. */
 const MISS_TTL_MS = 30 * 1000;
 const MAX_MISSES = 1000;
@@ -50,16 +52,26 @@ function menuShape(menus) {
 }
 
 /**
+ * Waarden van de API als `settings.get(sleutel)` met de sleutels van Beheer (camelCase).
+ * @param {Record<string, any>} values Instellingen uit `/site`.
+ * @returns {{get: (key: string) => any}} Instellingen.
+ */
+function settingsOf(values) {
+  return { get: (key) => values[key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)] ?? '' };
+}
+
+/**
  * Maakt de bron uit een client van de API.
  * @param {{client: ReturnType<typeof createPublicApiClient>, now?: () => number}} options Client van de API.
- * @returns {{content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, siteSettings: () => Promise<{get: (key: string) => any}>, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>, forms: ReturnType<typeof createApiForms>, captchaSiteKey: () => string}} De bron.
+ * @returns {{content: any, menus: {ready: () => Promise<void>, current: () => any}, listHeaders: {load: () => Promise<void>, get: (key: string) => any}, ready: () => Promise<void>, siteSettings: () => Promise<{get: (key: string) => any}>, knownSiteSettings: () => ({get: (key: string) => any}|null), recordNotFound: (visit: {path: string, referrerHost: string}) => void, redirectFor: (path: string) => Promise<({status: number, to: string}|null)>, forms: ReturnType<typeof createApiForms>, captchaSiteKey: () => string}} De bron.
  */
 function createPublicSource(options) {
   const { client } = options;
   const now = options.now || Date.now;
 
   /**
-   * Een gedeeld onderdeel dat hooguit `PARTS_TTL_MS` oud is; bij een fout van de API blijft de vorige waarde staan.
+   * Een gedeeld onderdeel dat hooguit `PARTS_TTL_MS` oud is; bij een fout van de API blijft de vorige waarde staan
+   * en volgt pas na `PARTS_RETRY_MS` een nieuwe poging. Verzoeken die tegelijk komen delen één aanroep.
    * @template T
    * @param {() => Promise<T>} load Haalt het onderdeel op.
    * @returns {{ready: () => Promise<void>, value: () => (T|null)}} Beheerder van het onderdeel.
@@ -67,14 +79,28 @@ function createPublicSource(options) {
   const shared = (load) => {
     /** @type {{at: number, value: T}|null} */
     let stored = null;
+    /** @type {{at: number, error: unknown}|null} */
+    let failed = null;
+    /** @type {Promise<void>|null} */
+    let loading = null;
+    const attempt = async () => {
+      try {
+        stored = { at: now(), value: await load() };
+        failed = null;
+      } catch (error) {
+        failed = { at: now(), error };
+      } finally {
+        loading = null;
+      }
+    };
     return {
       ready: async () => {
         if (stored && now() - stored.at < PARTS_TTL_MS) return;
-        try {
-          stored = { at: now(), value: await load() };
-        } catch (error) {
-          if (!stored) throw error;
+        if (!failed || now() - failed.at >= PARTS_RETRY_MS) {
+          loading = loading || attempt();
+          await loading;
         }
+        if (!stored && failed) throw failed.error;
       },
       value: () => (stored ? stored.value : null),
     };
@@ -111,8 +137,34 @@ function createPublicSource(options) {
    */
   const siteSettings = async () => {
     await sitePart.ready();
-    const values = sitePart.value() || {};
-    return { get: (key) => values[key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)] ?? '' };
+    return settingsOf(sitePart.value() || {});
+  };
+
+  /**
+   * De laatst geladen instellingen, zonder de API te vragen: voor bestanden en andere antwoorden die niet op de API
+   * mogen wachten.
+   * @returns {({get: (key: string) => any}|null)} Instellingen, of null als ze nog nooit geladen zijn.
+   */
+  const knownSiteSettings = () => {
+    const values = sitePart.value();
+    return values ? settingsOf(values) : null;
+  };
+
+  /**
+   * Laadt alles wat elke pagina nodig heeft (instellingen, koppen, menu's) tegelijk.
+   * @returns {Promise<void>}
+   */
+  const ready = async () => {
+    await Promise.all([sitePart.ready(), headerPart.ready(), menuPart.ready()]);
+  };
+
+  /**
+   * Telt een niet-gevonden adres in de lijst van het nieuwe CRM, zonder het antwoord op te houden.
+   * @param {{path: string, referrerHost: string}} visit Pad en host van de verwijzende site (`notFoundEntryOf`).
+   * @returns {void}
+   */
+  const recordNotFound = (visit) => {
+    client.post('/niet-gevonden', { pad: visit.path, ...(visit.referrerHost ? { herkomst: `https://${visit.referrerHost}/` } : {}) }).catch(() => {});
   };
 
   /**
@@ -153,7 +205,7 @@ function createPublicSource(options) {
     return typeof key === 'string' ? key : '';
   };
 
-  return { content: createApiContent(client), menus, listHeaders, siteSettings, redirectFor, forms: createApiForms(client), captchaSiteKey };
+  return { content: createApiContent(client), menus, listHeaders, ready, siteSettings, knownSiteSettings, recordNotFound, redirectFor, forms: createApiForms(client), captchaSiteKey };
 }
 
 /**
