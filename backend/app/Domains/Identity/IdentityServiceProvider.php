@@ -5,6 +5,8 @@ namespace App\Domains\Identity;
 use App\Domains\Audit\AuditLabels;
 use App\Domains\GoLive\GoLiveChecklist;
 use App\Domains\Settings\SettingsRegistry;
+use App\Support\Auth\TimingEqualiser;
+use App\Support\Http\LimitKey;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,8 +23,6 @@ use Laravel\Fortify\Fortify;
  */
 class IdentityServiceProvider extends ServiceProvider
 {
-    private ?string $dummyHash = null;
-
     public function boot(): void
     {
         // Bcrypt as always, but also able to check a hash taken over from the previous CRM (docs/adr/0011).
@@ -39,6 +39,7 @@ class IdentityServiceProvider extends ServiceProvider
                 'auth.recovery_code_used' => 'Ingelogd met een herstelcode',
                 'user.two_factor_enabled' => 'Tweestapsverificatie aangezet',
                 'user.two_factor_disabled' => 'Tweestapsverificatie uitgezet',
+                'user.recovery_codes_viewed' => 'Herstelcodes bekeken',
                 'user.recovery_codes_generated' => 'Nieuwe herstelcodes gemaakt',
                 'user.admin_access' => 'Beheerderstoegang gegeven via servertaak',
             ])
@@ -53,11 +54,13 @@ class IdentityServiceProvider extends ServiceProvider
 
         // Five attempts per minute per e-mail address and IP, plus a wider limit per IP against spraying.
         RateLimiter::for('login', function (Request $request): array {
-            $email = $request->string('email')->lower()->value();
+            $address = LimitKey::address($request);
+            $email = LimitKey::email($request);
+            $lockout = $this->app->make(LockoutResponse::class);
 
             return [
-                Limit::perMinute(5)->by($email.'|'.$request->ip()),
-                Limit::perMinute(30)->by('ip:'.$request->ip()),
+                Limit::perMinute(5)->by($email.'|'.$address)->response($lockout->forLogin($email, $address)),
+                Limit::perMinute(30)->by('ip:'.$address)->response($lockout->forLogin(null, $address)),
             ];
         });
         // The 2FA code after the password, per pending login (the user's id; per IP as a fallback): five attempts per
@@ -65,15 +68,16 @@ class IdentityServiceProvider extends ServiceProvider
         // code over time. Logging in again does not reset these limits, because the key is the user, not the session.
         RateLimiter::for('two-factor', function (Request $request): array {
             $pending = $request->session()->get('login.id');
-            $key = is_scalar($pending) ? 'login:'.$pending : 'ip:'.$request->ip();
+            $key = is_scalar($pending) ? 'login:'.$pending : 'ip:'.LimitKey::address($request);
+            $response = $this->app->make(LockoutResponse::class)->forTwoFactor(is_string($pending) ? $pending : null, $key);
 
             return [
-                Limit::perMinute(5)->by('minute|'.$key),
-                Limit::perHour(20)->by('hour|'.$key),
-                Limit::perDay(50)->by('day|'.$key),
+                Limit::perMinute(5)->by('minute|'.$key)->response($response),
+                Limit::perHour(20)->by('hour|'.$key)->response($response),
+                Limit::perDay(50)->by('day|'.$key)->response($response),
             ];
         });
-        RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
+        RateLimiter::for('identity', fn (Request $request): Limit => Limit::perMinute(120)->by(LimitKey::address($request)));
 
         Event::subscribe(AuthAuditSubscriber::class);
         $this->app->make(SettingsRegistry::class)->add(SecuritySettings::group());
@@ -93,14 +97,6 @@ class IdentityServiceProvider extends ServiceProvider
     }
 
     /**
-     * A hash with the current cost settings, made once per process, to compare against for unknown addresses.
-     */
-    private function dummyHash(): string
-    {
-        return $this->dummyHash ??= Hash::make('timing-equaliser');
-    }
-
-    /**
      * Checks the credentials. The remember flag is only honoured for users that may stay logged in; the request is
      * adjusted before Fortify passes the flag on to the guard.
      */
@@ -110,7 +106,7 @@ class IdentityServiceProvider extends ServiceProvider
         $user = User::query()->where('email', $request->string('email')->lower()->value())->first();
         if ($user === null) {
             // Same work as for a wrong password, so the response time does not reveal which addresses exist.
-            Hash::check($password, $this->dummyHash());
+            TimingEqualiser::check($password);
 
             return null;
         }

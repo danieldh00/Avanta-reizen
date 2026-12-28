@@ -4,6 +4,7 @@ namespace App\Domains\Payments;
 
 use App\Domains\Audit\AuditLabels;
 use App\Domains\Settings\SettingsRegistry;
+use App\Support\Http\LimitKey;
 use App\Support\PublicForms\VisitorAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -34,8 +35,8 @@ class PaymentsServiceProvider extends ServiceProvider
         // An export reads up to 5,000 bookings: ten per ten minutes per user.
         RateLimiter::for('payments-export', fn (Request $request): Limit => Limit::perMinutes(10, 10)->by($this->userKey($request)));
         // Public payment pages: per visitor (the real address through the site token, see VisitorAddress).
-        RateLimiter::for('public-pay', fn (Request $request): Limit => Limit::perMinute(60)->by(VisitorAddress::of($request)));
-        RateLimiter::for('public-pay-hook', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
+        RateLimiter::for('public-pay', fn (Request $request): Limit => Limit::perMinute(60)->by(VisitorAddress::limitKey($request)));
+        RateLimiter::for('public-pay-hook', fn (Request $request): Limit => Limit::perMinute(120)->by(LimitKey::address($request)));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels->actions([
             'payment.registered' => 'Betaling geregistreerd',
             'payment.charge_added' => 'Bedrag toegevoegd bij een aanmelding',

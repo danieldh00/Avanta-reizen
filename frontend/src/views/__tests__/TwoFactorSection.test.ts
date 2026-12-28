@@ -2,7 +2,7 @@ import type * as TwoFactorApi from '@/api/two-factor';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
-import { ApiValidationError } from '@/api/errors';
+import { ApiError, ApiValidationError } from '@/api/errors';
 import TwoFactorSection from '../TwoFactorSection.vue';
 
 const api = vi.hoisted(() => ({
@@ -42,6 +42,35 @@ describe('TwoFactorSection', () => {
   afterEach(() => {
     vi.resetAllMocks();
     document.body.innerHTML = '';
+  });
+
+  it('asks the password again when it expired during the setup and keeps the QR code', async () => {
+    api.passwordRecentlyConfirmed.mockResolvedValueOnce(true);
+    api.twoFactorSetup.mockResolvedValueOnce({ svg: '<svg/>', secret: 'GEHEIM' });
+    api.confirmTwoFactor.mockRejectedValueOnce(new ApiError(423, 'Bevestig je wachtwoord.'));
+    api.confirmPassword.mockResolvedValueOnce(undefined);
+    const wrapper = mountWith({ enabled: false });
+    await button(wrapper, 'Tweestapsverificatie aanzetten')?.trigger('click');
+    await flushPromises();
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    await wrapper.get('input[type="password"]').setValue('goed');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('GEHEIM');
+    expect(api.startTwoFactor).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error of the first code that belongs to no field', async () => {
+    api.passwordRecentlyConfirmed.mockResolvedValueOnce(true);
+    api.twoFactorSetup.mockResolvedValueOnce({ svg: '<svg/>', secret: 'GEHEIM' });
+    api.confirmTwoFactor.mockRejectedValueOnce(new ApiError(503, 'Geen verbinding.'));
+    const wrapper = mountWith({ enabled: false });
+    await button(wrapper, 'Tweestapsverificatie aanzetten')?.trigger('click');
+    await flushPromises();
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Geen verbinding.');
   });
 
   it('switches on after the password, the QR code and a first code, then shows the recovery codes', async () => {

@@ -105,6 +105,8 @@ class AuditLogApiTest extends TestCase
         $get('zoek=INVALID')->assertJsonPath('total', 1)->assertJsonPath('items.0.action', 'auth.failed');
         $get('zoek=unblock')->assertJsonPath('total', 1);
         $get('zoek='.substr($kim->id, 0, 8))->assertJsonPath('total', 2);
+        // The Dutch label from the screen works as well, in any case.
+        $get('zoek='.urlencode('gebruiker GEBLOKKEERD'))->assertJsonPath('total', 1)->assertJsonPath('items.0.action', 'user.blocked');
         $get('zoek=100%25')->assertJsonPath('total', 0);
         $get('soort='.urlencode(User::class).'&record='.$kim->id)->assertJsonPath('total', 2);
         // 23:30 UTC on 1 December is 2 December in Amsterdam.

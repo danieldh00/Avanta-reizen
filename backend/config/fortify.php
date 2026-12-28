@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Identity\ProtectTwoFactorSetup;
 use Laravel\Fortify\Features;
 
 /*
@@ -20,7 +21,7 @@ return [
     'prefix' => 'api/auth',
     'domain' => null,
     // Every Fortify route also has the general identity limit (per IP); login and the 2FA challenge have their own on top.
-    'middleware' => ['api', 'throttle:identity'],
+    'middleware' => ['api', 'throttle:identity', ProtectTwoFactorSetup::class],
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',

@@ -15,7 +15,7 @@ het **Nederlands**.
 | `src/composables/useSubmit.ts` | bezig, algemene fout en veldfouten van een formulier                                                                                                                |
 | `src/composables/useUnsavedChanges.ts` | niet-opgeslagen werk: `const release = useUnsavedChanges(() => changed.value)` in elk paneel met een formulier; sluiten of weggaan vraagt dan eerst (`UnsavedDialog` in AppShell, `unsavedGuard` in de router); `release()` vlak voor `removed` of na aanmaken |
 | `src/error-reporting.ts` | fouten die geen scherm opvangt (Vue `errorHandler`, `error`, `unhandledrejection`): één foutmelding tegelijk en een kort rapport naar `POST /api/client-errors` (soort, melding, routenaam; max. 5 per pagina); API-fouten (`ApiError`) niet |
-| `src/router/`                  | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `safe-redirect.ts`, `dev-routes.ts`                                                               |
+| `src/router/`                  | routes standaard privé (`meta.public` voor openbaar), `guard.ts`, `guest-guard.ts` (inlogscherm alleen zonder sessie), `safe-redirect.ts`, `dev-routes.ts`                                                               |
 | `src/router/domains.ts`        | laadt `src/views/<domein>/routes.ts` (children van `/app`) en `nav.ts` (menu) vanzelf |
 | `src/views/CrmLayout.vue`      | CRM-schil op `/app`: AppShell, menu per recht (`buildNav` + `visibleNav`), kruimelpad uit `meta.title`, uitloggen |
 | `src/permissions.ts`           | rechten (`PERMISSIONS`, `can`), menu-onderdelen per domein (`DomainNav`, `buildNav`, `visibleNav`) |

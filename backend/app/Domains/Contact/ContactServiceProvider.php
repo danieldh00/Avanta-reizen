@@ -25,7 +25,7 @@ class ContactServiceProvider extends ServiceProvider
         // Public form: as many as the old site allowed per visitor (5 per 10 minutes). The ceiling for all visitors
         // counts only valid messages and sits in PublicContactController.
         RateLimiter::for('public-contact', fn (Request $request): Limit => Limit::perMinutes(10, 5)
-            ->by('contact-visitor|'.VisitorAddress::of($request))->response(fn () => response()->json(
+            ->by('contact-visitor|'.VisitorAddress::limitKey($request))->response(fn () => response()->json(
                 ['message' => 'Te veel berichten in korte tijd. Probeer het over tien minuten opnieuw.'], 429)));
         $this->callAfterResolving(AuditLabels::class, fn (AuditLabels $labels) => $labels
             ->actions([

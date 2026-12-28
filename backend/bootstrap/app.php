@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Audit\PurgeAuditLogCommand;
+use App\Domains\Identity\RejectAuthenticated;
 use App\Domains\Identity\RejectBlockedUser;
 use App\Domains\Identity\RequireTwoFactor;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -20,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([PurgeAuditLogCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        // A login while logged in answers 409 in JSON instead of a redirect.
+        $middleware->alias(['guest' => RejectAuthenticated::class]);
         // Sanctum SPA mode: requests from the SPA's own origin get the session cookie and CSRF protection.
         $middleware->statefulApi();
         // The web group only serves /sanctum/csrf-cookie (no web routes); Laravel itself limits it, not only nginx.

@@ -40,6 +40,16 @@ class AuditLabels
         return $this->actions[$action] ?? $action;
     }
 
+    /**
+     * The actions whose label contains the text, upper and lower case alike.
+     *
+     * @return list<string>
+     */
+    public function actionsLike(string $text): array
+    {
+        return array_keys(array_filter($this->actions, fn (string $label): bool => mb_stripos($label, $text) !== false));
+    }
+
     public function subjectLabel(?string $type): ?string
     {
         if ($type === null) {

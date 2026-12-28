@@ -11,6 +11,7 @@ import {
   svgDataUrl,
   twoFactorSetup,
 } from '@/api/two-factor';
+import { ApiError } from '@/api/errors';
 import { AppButton, ConfirmDialog, NoticeMessage, showToast, TextInput } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { setSessionTwoFactor, useSession } from '@/session';
@@ -19,7 +20,7 @@ import { setSessionTwoFactor, useSession } from '@/session';
 // renewing the recovery codes and switching it off. Every change first asks the password, unless it was given in
 // the last 15 minutes (the server checks that too).
 type Step = 'idle' | 'password' | 'setup' | 'codes';
-type Action = 'enable' | 'show-codes' | 'new-codes' | 'disable';
+type Action = 'enable' | 'confirm' | 'show-codes' | 'new-codes' | 'disable';
 
 const { user } = useSession();
 const enabled = computed(() => user.value?.two_factor_enabled ?? false);
@@ -49,7 +50,18 @@ const submitPassword = useSubmit(async () => {
 });
 
 const submitCode = useSubmit(async () => {
-  await confirmTwoFactor(code.value);
+  try {
+    await confirmTwoFactor(code.value);
+  } catch (caught) {
+    // 423: the password was given too long ago. Ask it again and come back to the same QR code.
+    if (caught instanceof ApiError && caught.status === 423) {
+      code.value = '';
+      pending.value = 'confirm';
+      step.value = 'password';
+      return;
+    }
+    throw caught;
+  }
   code.value = '';
   setup.value = null;
   setSessionTwoFactor(true);
@@ -69,6 +81,8 @@ async function run(): Promise<void> {
     await startTwoFactor();
     const loaded = await twoFactorSetup();
     setup.value = { image: svgDataUrl(loaded.svg), secret: loaded.secret };
+    step.value = 'setup';
+  } else if (action === 'confirm') {
     step.value = 'setup';
   } else if (action === 'show-codes' || action === 'new-codes') {
     codes.value = action === 'new-codes' ? await regenerateRecoveryCodes() : await recoveryCodes();
@@ -99,7 +113,8 @@ function disable(): void {
   start('disable');
 }
 
-const generalError = computed(() => begin.error.value ?? submitPassword.error.value ?? null);
+const codeError = computed(() => (submitCode.fieldError('code') === undefined ? submitCode.error.value : null));
+const generalError = computed(() => begin.error.value ?? submitPassword.error.value ?? codeError.value ?? null);
 </script>
 
 <template>
