@@ -228,6 +228,13 @@ describe('PaymentPanel', () => {
     expect(first.text()).not.toContain('Restant uiterlijk');
     api.getBookingPayments.mockResolvedValueOnce(detail({ summary: { ...unknown, priced: true } }));
     expect((await mountPanel()).text()).toContain('Geen aanbetaling; de betaalpagina vraagt');
+
+    // Cancelled, and office took the price away: nothing to add again.
+    const booking = { ...example.booking, status: 'geannuleerd' as const };
+    api.getBookingPayments.mockResolvedValueOnce(detail({ booking, summary: unknown }));
+    const cancelled = (await mountPanel()).text();
+    expect(cancelled).not.toContain('omschrijving Reissom');
+    expect(cancelled).not.toContain('Aanbetaling');
   });
 
   it('loads the new position after a conflict', async () => {

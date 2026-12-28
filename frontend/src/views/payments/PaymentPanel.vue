@@ -79,6 +79,14 @@ const canSeeBooking = computed(() => can(user.value, 'aanmeldingen'));
 const methodOptions = paymentMethods.map((value) => ({ value, label: METHOD_LABEL[value] }));
 const kindOptions = manualChargeKinds.map((value) => ({ value, label: KIND_LABEL[value] }));
 const summary = computed(() => data.value?.summary ?? null);
+// After a cancellation office may have taken the price away on purpose: then there is nothing to add or to ask.
+const cancelled = computed(() => data.value?.booking.status === 'geannuleerd');
+const priceMissing = computed(() => summary.value !== null && !summary.value.priced && !cancelled.value);
+const asksDeposit = computed(
+  () =>
+    summary.value?.priced === true &&
+    (summary.value.deposit_required_cents > 0 || (!payInFull.value && summary.value.total_cents > 0)),
+);
 const payInFull = computed(() => data.value?.booking.payment_choice === 'totaal');
 
 async function load(): Promise<void> {
@@ -200,17 +208,17 @@ const failure = computed(() => latest.value?.error.value ?? null);
           <dd>{{ formatEuro(summary.paid_cents) }}</dd>
           <dt>Openstaand</dt>
           <dd>{{ formatEuro(summary.balance_cents) }}</dd>
-          <dt v-if="!summary.priced">Reissom</dt>
-          <dt v-else-if="summary.deposit_required_cents > 0 || (!payInFull && summary.total_cents > 0)">
+          <dt v-if="priceMissing">Reissom</dt>
+          <dt v-else-if="asksDeposit">
             {{ payInFull ? 'Totaalbedrag' : 'Aanbetaling' }}
           </dt>
-          <dd v-if="!summary.priced">
+          <dd v-if="priceMissing">
             Onbekend. Voeg hem bij Bedragen toe als Overig, met de omschrijving Reissom; tot dan wordt er niets gevraagd
           </dd>
-          <dd v-else-if="summary.deposit_required_cents === 0 && !payInFull && summary.total_cents > 0">
+          <dd v-else-if="asksDeposit && summary.deposit_required_cents === 0">
             Geen aanbetaling; de betaalpagina vraagt het hele openstaande bedrag
           </dd>
-          <dd v-else-if="summary.deposit_required_cents > 0">
+          <dd v-else-if="asksDeposit">
             {{ formatEuro(summary.deposit_required_cents) }} uiterlijk {{ formatDate(summary.deposit_due_on) }}
             <template v-if="summary.deposit_open_cents > 0"
               >(nog {{ formatEuro(summary.deposit_open_cents) }})</template
