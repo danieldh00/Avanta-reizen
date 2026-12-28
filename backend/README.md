@@ -19,8 +19,8 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
 - `GET /api/user`: de ingelogde gebruiker (`id`, `name`, `email`, `may_stay_logged_in`), anders 401.
 - "Ingelogd blijven" werkt alleen voor gebruikers zonder `gegevens.*`-rechten (`User::mayStayLoggedIn`), cookie
   `AUTH_REMEMBER_DAYS` dagen.
-- Is er in deze browser al iemand ingelogd, dan antwoorden inloggen, een herstellink aanvragen en een wachtwoord
-  instellen met 409; de SPA toont dan wie er is ingelogd.
+- Is er in deze browser al iemand ingelogd, dan antwoorden inloggen en de tweestapscode met 409; de SPA toont dan wie
+  er is ingelogd. Een herstellink aanvragen, een wachtwoord herstellen en een uitnodiging accepteren werken dan wel.
 - Geen registratie: een gebruiker aanmaken met `php artisan user:create naam@example.com --name="Naam"` (wachtwoord
   minimaal 12 tekens en niet bekend uit datalekken; `--password-stdin` voor scripts).
 - Inloggen, mislukte pogingen, blokkades en uitloggen staan in het auditlog (`audit_log`, append-only via een
@@ -33,9 +33,10 @@ DB_USERNAME=… DB_PASSWORD=… php artisan test          # PostgreSQL-database 
   Een login die op de code wacht vervalt na tien minuten. Staat 2FA al bevestigd aan, dan geven het geheim en de QR-code 409.
 - Verplicht maken via de instelling `two_factor_required_for` (`niemand`, `gegevens`, `iedereen`):
   `RequireTwoFactor` laat dan alleen `/api/user`, `/api/auth/*` en `/api/account*` door (403 `two_factor_required`).
-  `PUT /api/gebruikers/{id}/e-mailadres` (`email`, recht `gebruikers`) wijzigt het inlogadres van een gebruiker: alle
-  sessies en links vervallen, het oude adres krijgt een melding, een open uitnodiging gaat opnieuw naar het nieuwe adres.
   Een beheerder zet het voor een ander uit met `POST /api/gebruikers/{id}/tweestapsverificatie-uitzetten`.
+- `PUT /api/gebruikers/{id}/e-mailadres` (`email`, recht `gebruikers`) wijzigt het inlogadres van een gebruiker: de
+  sessies (bij je eigen adres niet de huidige) en de links vervallen. Het oude adres krijgt een melding; bij een open
+  uitnodiging gaat in plaats daarvan een nieuwe uitnodiging naar het nieuwe adres (niet als de gebruiker geblokkeerd is).
 
 ## Auditlog (`app/Domains/Audit`)
 - `GET /api/auditlog` (50 per pagina, nieuwste eerst) met de filters `gebruiker` (id of `systeem`), `actie`, `soort`,
