@@ -18,6 +18,7 @@ import {
   ExportButton,
   FilterBar,
   formatDateTime,
+  INCOMPLETE_DATE,
   ListPagination,
   PageHeader,
   SelectInput,
@@ -56,11 +57,13 @@ const userOptions = computed<SelectOption[]>(() => [
   { value: SYSTEM_ACTOR, label: 'Systeem of onbekend' },
   ...choices.value.users.map((user) => ({ value: user.id, label: user.name })),
 ]);
-const activeCount = computed(
-  () => [filter.user, filter.action, filter.subject, filter.from, filter.to].filter((value) => value !== '').length,
-);
+const known = (date: string): string => (date === INCOMPLETE_DATE ? '' : date);
+/** The filters as they are used: a date that is still being typed does not filter yet. */
+const applied = computed<AuditFilter>(() => ({ ...filter, from: known(filter.from), to: known(filter.to) }));
+const choicesOf = ({ user, action, subject, from, to }: AuditFilter): string[] => [user, action, subject, from, to];
+const activeCount = computed(() => choicesOf(applied.value).filter((value) => value !== '').length);
 const hasFilter = computed(() => activeCount.value > 0 || filter.search.trim() !== '');
-const exportHref = computed(() => auditExportUrl(filter));
+const exportHref = computed(() => auditExportUrl(applied.value));
 const selected = computed(() => result.value?.items.find((entry) => entry.id === selectedId.value) ?? null);
 
 function actorName(entry: AuditEntry): string {
@@ -77,7 +80,7 @@ async function load(): Promise<void> {
   loading.value = true;
   loadError.value = null;
   try {
-    const loaded = await listAudit(filter, page.value);
+    const loaded = await listAudit(applied.value, page.value);
     if (current === requestNumber) result.value = loaded;
   } catch (error) {
     if (current === requestNumber) loadError.value = error;
@@ -98,7 +101,7 @@ function clearFilters(): void {
 
 watch(page, () => void load());
 watch(
-  () => [filter.user, filter.action, filter.subject, filter.from, filter.to],
+  () => choicesOf(applied.value).join('\n'),
   () => {
     reload();
   },

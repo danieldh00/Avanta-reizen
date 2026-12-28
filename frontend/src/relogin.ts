@@ -35,3 +35,9 @@ export function answerLogin(loggedIn: boolean): void {
   settle = null;
   waiting = null;
 }
+
+/** The session is given up for the login screen: a waiting request stops, and a next ended session asks again. */
+export function resetLogin(): void {
+  answerLogin(false);
+  postponed = false;
+}

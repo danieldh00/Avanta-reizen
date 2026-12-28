@@ -67,4 +67,4 @@ export { blockSummary, newBlock, newBlockId } from './blocks';
 export type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
 export type { IconName } from './icons';
 export { showToast, dismissToast } from './toast';
-export { formatAmount, formatDate, formatDateTime, formatEuro, parseEuroToCents } from './format';
+export { INCOMPLETE_DATE, formatAmount, formatDate, formatDateTime, formatEuro, parseEuroToCents } from './format';

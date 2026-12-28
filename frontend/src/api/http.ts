@@ -48,8 +48,20 @@ export function readCookie(name: string): string | undefined {
   return undefined;
 }
 
+const NO_CONNECTION = 'Geen verbinding met de server. Controleer je internet en probeer het opnieuw.';
+
+/** fetch rejects with a TypeError when there is no answer at all; an aborted request keeps its own error. */
+async function answered(request: Promise<Response>): Promise<Response> {
+  try {
+    return await request;
+  } catch (error) {
+    throw error instanceof TypeError ? new ApiError(0, NO_CONNECTION) : error;
+  }
+}
+
 async function refreshCsrfCookie(): Promise<void> {
-  await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  const headers = { Accept: 'application/json' };
+  await answered(fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', headers }));
 }
 
 async function send(path: string, method: Method, body: unknown, signal: AbortSignal | undefined): Promise<Response> {
@@ -65,12 +77,7 @@ async function send(path: string, method: Method, body: unknown, signal: AbortSi
   const init: RequestInit = { method, headers, credentials: 'same-origin' };
   if (body !== undefined) init.body = isForm ? body : JSON.stringify(body);
   if (signal !== undefined) init.signal = signal;
-  try {
-    return await fetch(path, init);
-  } catch (error) {
-    // fetch rejects with a TypeError when there is no answer at all; an aborted request keeps its own error.
-    throw error instanceof TypeError ? new ApiError(0, NO_CONNECTION) : error;
-  }
+  return answered(fetch(path, init));
 }
 
 /** A 419: the CSRF token belongs to an older session; fetch a new one and send the request again. */
@@ -78,8 +85,6 @@ async function sendWithNewToken(...request: Parameters<typeof send>): Promise<Re
   await refreshCsrfCookie();
   return send(...request);
 }
-
-const NO_CONNECTION = 'Geen verbinding met de server. Controleer je internet en probeer het opnieuw.';
 
 const laravelErrorSchema = z.object({
   message: z.optional(z.string()),
@@ -116,7 +121,7 @@ export async function request<Schema extends z.core.$ZodType>(
   // logging in, the screen must not get the 401 that was started while the visitor was still logged out.
   if (method !== 'GET') forgetPrefetched();
   const prefetched = method === 'GET' ? takePrefetched(path, performance.now()) : undefined;
-  let response = await (prefetched ?? send(path, method, options.body, options.signal));
+  let response = await (prefetched ? answered(prefetched) : send(path, method, options.body, options.signal));
   if (response.status === 419) response = await sendWithNewToken(path, method, options.body, options.signal);
   if (response.status === 401 && options.handleUnauthorized !== false) {
     if ((await unauthorizedHandler?.(!SAFE_METHODS.has(method))) === true) {

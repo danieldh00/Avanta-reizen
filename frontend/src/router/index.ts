@@ -5,7 +5,7 @@ import { showToast } from '@/components/toast';
 import { hasUnsaved, unsavedGuard } from '@/composables/useUnsavedChanges';
 import { handleUncaughtError } from '@/error-reporting';
 import { ApiError } from '@/api/errors';
-import { askLogin } from '@/relogin';
+import { askLogin, loginQuestion, resetLogin } from '@/relogin';
 import { firstNavigationFailed } from './navigation-failure';
 import { devRoutes } from './dev-routes';
 import { travellerRoutes } from '@/traveller/routes';
@@ -111,7 +111,9 @@ router.beforeEach(authGuard);
 onUnauthorized((changesData) => {
   const current = router.currentRoute.value;
   const inCrm = current.matched[0]?.path === '/app';
-  if (inCrm && (changesData || hasUnsaved())) return askLogin(changesData);
+  // While the question is open every request waits for its answer: leaving now would take the dialog away.
+  if (inCrm && (changesData || hasUnsaved() || loginQuestion.value)) return askLogin(changesData);
+  resetLogin();
   clearSession();
   if (current.name !== LOGIN_ROUTE) void router.push({ name: LOGIN_ROUTE, query: { terug: current.fullPath } });
   return Promise.resolve(false);

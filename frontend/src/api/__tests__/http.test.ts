@@ -136,6 +136,14 @@ describe('api.request', () => {
     await expect(api.request('/api/x', { schema: okSchema })).rejects.toBe(aborted);
   });
 
+  it('says so too for a GET the first load started and for the CSRF cookie before a save', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    startFirstLoadPrefetch({ pathname: '/app', search: '' }, performance.now());
+    await expect(api.request('/api/user', { schema: okSchema })).rejects.toThrow('Geen verbinding met de server.');
+    await expect(api.request('/api/x', { method: 'POST', schema: okSchema })).rejects.toThrow('Geen verbinding');
+    expect(fetchMock).toHaveBeenLastCalledWith('/sanctum/csrf-cookie', expect.anything());
+  });
+
   it('turns a 422 into field errors', async () => {
     document.cookie = 'XSRF-TOKEN=t';
     fetchMock.mockResolvedValueOnce(json(422, { message: 'Ongeldig.', errors: { email: ['Verplicht.'] } }));

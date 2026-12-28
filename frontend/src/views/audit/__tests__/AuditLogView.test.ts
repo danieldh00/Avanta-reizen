@@ -1,6 +1,7 @@
 import type * as AuditApi from '@/api/audit';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DateInput, INCOMPLETE_DATE } from '@/components';
 import AuditLogView from '../AuditLogView.vue';
 
 const api = vi.hoisted(() => ({ listAudit: vi.fn(), auditChoices: vi.fn() }));
@@ -80,6 +81,24 @@ describe('AuditLogView', () => {
     expect(api.listAudit).toHaveBeenLastCalledWith(expect.objectContaining({ user: 'systeem' }), 1);
     expect(wrapper.find('a[download]').attributes('href')).toBe('/api/auditlog.xlsx?gebruiker=systeem');
     expect(wrapper.text()).toContain('Filters (1)');
+  });
+
+  it('does not filter on a date that is still being typed', async () => {
+    api.listAudit.mockResolvedValue(page([BLOCKED]));
+    const wrapper = await mountView();
+    const from = wrapper.findComponent(DateInput);
+    from.vm.$emit('update:modelValue', INCOMPLETE_DATE);
+    await flushPromises();
+    expect(api.listAudit).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('a[download]').attributes('href')).toBe('/api/auditlog.xlsx');
+
+    from.vm.$emit('update:modelValue', '2026-12-01');
+    await flushPromises();
+    expect(api.listAudit).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2026-12-01' }), 1);
+    from.vm.$emit('update:modelValue', INCOMPLETE_DATE);
+    await flushPromises();
+    expect(api.listAudit).toHaveBeenLastCalledWith(expect.objectContaining({ from: '' }), 1);
+    expect(wrapper.text()).not.toContain('Filters (1)');
   });
 
   it('searches after a short pause and clears all filters', async () => {

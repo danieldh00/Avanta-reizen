@@ -212,7 +212,12 @@ describe('PagesView', () => {
   });
 
   it('shows the concept on the site in a new tab after saving what was typed', async () => {
-    const tab = { opener: window as unknown, close: vi.fn(), location: { replace: vi.fn() } };
+    const tab = {
+      document: document.implementation.createHTMLDocument(),
+      opener: window as unknown,
+      close: vi.fn(),
+      location: { replace: vi.fn() },
+    };
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
     savePageDraft.mockResolvedValueOnce(detail({ has_draft: true, draft_version: 3 }));
     previewPage.mockResolvedValueOnce('/voorbeeld/abc/');
@@ -222,6 +227,7 @@ describe('PagesView', () => {
     await field(wrapper, 'Titel').find('input').setValue('Over Avanta');
     await button(wrapper, 'Voorbeeld').trigger('click');
     expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.document.body.textContent).toContain('Kijk dan in het tabblad van het CRM');
     await flushPromises();
     expect(savePageDraft).toHaveBeenCalledWith(ABOUT, 2, expect.objectContaining({ title: 'Over Avanta' }));
     expect(tab.location.replace).toHaveBeenCalledWith('/voorbeeld/abc/');

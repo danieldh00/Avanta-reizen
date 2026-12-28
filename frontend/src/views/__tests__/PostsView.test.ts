@@ -250,7 +250,12 @@ describe('PostsView', () => {
   });
 
   it('shows the concept on the site in a new tab after saving what was typed', async () => {
-    const tab = { opener: window as unknown, close: vi.fn(), location: { replace: vi.fn() } };
+    const tab = {
+      document: document.implementation.createHTMLDocument(),
+      opener: window as unknown,
+      close: vi.fn(),
+      location: { replace: vi.fn() },
+    };
     const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
     savePostDraft.mockResolvedValueOnce(detail({ has_draft: true, draft_version: 3 }));
     previewPost.mockResolvedValueOnce('/voorbeeld/abc/');
@@ -260,6 +265,7 @@ describe('PostsView', () => {
     await field(wrapper, 'Titel').find('input').setValue('Terug uit Noorwegen');
     await button(wrapper, 'Voorbeeld').trigger('click');
     expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.document.body.textContent).toContain('Kijk dan in het tabblad van het CRM');
     await flushPromises();
     expect(savePostDraft).toHaveBeenCalledWith(NORWAY, 2, expect.objectContaining({ title: 'Terug uit Noorwegen' }));
     expect(tab.location.replace).toHaveBeenCalledWith('/voorbeeld/abc/');

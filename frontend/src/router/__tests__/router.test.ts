@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ApiError } from '@/api/errors';
 import { api } from '@/api/http';
 import { activeToasts } from '@/components/toast';
-import { answerLogin, loginQuestion } from '@/relogin';
+import { answerLogin, askLogin, loginQuestion, resetLogin } from '@/relogin';
 import { failedNavigation } from '../navigation-failure';
 import { router } from '../index';
 
@@ -91,6 +91,42 @@ describe('router', () => {
     await expect(saved).resolves.toEqual({});
     expect(clearSession).not.toHaveBeenCalled();
     expect(router.currentRoute.value.name).toBe('app-not-found');
+  });
+
+  it('lets a request that finds the ended session later wait for the same question', async () => {
+    ensureSession.mockResolvedValue({ permissions: [], two_factor_required: false });
+    await router.push('/app/bestaat-niet/13');
+    clearSession.mockClear();
+    document.cookie = 'XSRF-TOKEN=t';
+    const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 401 })));
+    vi.stubGlobal('fetch', fetchMock);
+    const saved = api.request('/api/x', { method: 'PUT', body: {}, schema: z.unknown() });
+    await vi.waitFor(() => {
+      expect(loginQuestion.value).toBe(true);
+    });
+    const refreshed = api.request('/api/y', { schema: z.unknown() });
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })));
+    // The second 401 has reached the question as well before it is answered.
+    await new Promise((resolve) => setTimeout(resolve));
+    answerLogin(true);
+    await expect(Promise.all([saved, refreshed])).resolves.toEqual([{}, {}]);
+    expect(clearSession).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.name).toBe('app-not-found');
+  });
+
+  it('asks again for the next ended session after "Later" and a normal login', async () => {
+    void askLogin(true);
+    answerLogin(false);
+    await expect(askLogin(false)).resolves.toBe(false);
+    const waiting = askLogin(true);
+    resetLogin();
+    await expect(waiting).resolves.toBe(false);
+    void askLogin(false);
+    expect(loginQuestion.value).toBe(true);
+    answerLogin(true);
   });
 
   it('opens a page for an unknown address', async () => {
