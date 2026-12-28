@@ -166,6 +166,13 @@ if $containers; then
   expect "web cannot write the media volume" \
     sh -c "! docker compose exec -T web sh -c 'touch /srv/api-media/smoke-test' >/dev/null 2>&1"
 
+  # Throwaway stack only: a table with about 700 kB of random text, so the dump is larger than a pipe buffer (as on a
+  # real server) in the back-up, restore test and restore below.
+  if $restore_test; then
+    api_sql() { docker compose exec -T db psql -U avanta -d avanta_api -tAc "SET ROLE avanta_api; $1" | tail -n 1; }
+    api_sql "CREATE TABLE smoke_test_filler AS SELECT gen_random_uuid()::text AS filler FROM generate_series(1, 20000)" >/dev/null
+  fi
+
   # Back-up: make one now and check that both archives decrypt and contain the test file (writes nothing back).
   backup_output=$(docker compose exec -T backup avanta-backup now 2>&1)
   stamp=$(printf '%s\n' "$backup_output" | sed -n 's/.*back-up \([0-9]\{8\}-[0-9]\{6\}\) klaar.*/\1/p' | tail -n 1)
@@ -181,12 +188,13 @@ if $containers; then
   if $restore_test; then
     docker compose exec -T api rm -f "/var/www/html/storage/app/media/_smoke-test/smoke-320.webp"
     # A table that is newer than the back-up (as after an update with a migration), pointing at a table in it.
-    api_sql() { docker compose exec -T db psql -U avanta -d avanta_api -tAc "SET ROLE avanta_api; $1" | tail -n 1; }
     api_sql "CREATE TABLE smoke_test_newer (user_id uuid REFERENCES users (id))" >/dev/null
     docker compose stop api worker scheduler >/dev/null 2>&1
     expect "backup-restore -> database and media put back" \
       docker compose --profile restore run --rm -T backup-restore restore "$stamp"
     expect "backup-restore -> table newer than the back-up is gone" [ "$(api_sql "SELECT to_regclass('public.smoke_test_newer') IS NULL")" = t ]
+    expect "backup-restore -> large table is complete" [ "$(api_sql "SELECT count(*) FROM smoke_test_filler")" = 20000 ]
+    api_sql "DROP TABLE IF EXISTS smoke_test_filler" >/dev/null
     expect "migrate after the restore" docker compose run --rm -T migrate
     docker compose up -d --no-build --wait --wait-timeout 180 api worker scheduler web >/dev/null 2>&1
     owner=$(docker compose exec -T api stat -c %U /var/www/html/storage/app/media/_smoke-test/smoke-320.webp 2>/dev/null | tr -d '\r')

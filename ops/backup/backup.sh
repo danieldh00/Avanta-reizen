@@ -144,6 +144,10 @@ schedule() {
   done
 }
 
+# Table of contents of a dump. pg_restore --list stops after it; the rest is read too, or gpg fails with a broken pipe
+# on every dump that is larger than the pipe buffer. Reading to the end also makes gpg check the whole file.
+list_dump() { decrypt "$1" | { pg_restore --list && cat > /dev/null; }; }
+
 # Puts a dump into a database in one transaction: schema public is emptied first, so tables that are newer than the
 # back-up do not get in the way (pg_restore --clean only drops what is in the dump). COMMIT is only sent when decrypting
 # and pg_restore both succeeded; otherwise psql reaches the end without it and everything is rolled back.
@@ -151,7 +155,7 @@ restore_database() { # restore_database DUMP DATABASE
   local contents
   contents="$(mktemp)"
   # The dump may create schema public itself; that entry is left out.
-  if ! decrypt "$1" | pg_restore --list | sed '/ SCHEMA - public /d' > "$contents"; then
+  if ! list_dump "$1" | sed '/ SCHEMA - public /d' > "$contents"; then
     rm -f "$contents"
     return 1
   fi
@@ -186,7 +190,7 @@ verify() {
   dump="$backup_dir/api-$stamp.dump.gpg"
   media="$backup_dir/api-$stamp-media.tar.gpg"
   [ -f "$dump" ] && [ -f "$media" ] || die "back-up $stamp is niet compleet op het volume (zie: list)"
-  decrypt "$dump" | pg_restore --list > /dev/null || die "database-archief $stamp onleesbaar"
+  list_dump "$dump" > /dev/null || die "database-archief $stamp onleesbaar"
   decrypt "$media" | tar --list --file=- || die "media-archief $stamp onleesbaar"
   log "back-up $stamp leesbaar"
 }
