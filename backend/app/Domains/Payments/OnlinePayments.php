@@ -80,15 +80,20 @@ class OnlinePayments
     }
 
     /**
-     * Why the booking cannot pay online: 'geannuleerd' or 'niets-open'; '' when it can.
+     * Why the booking cannot pay online: 'geannuleerd', 'onbekend' (the price is not known yet) or 'niets-open';
+     * '' when it can.
      *
-     * @param  array{booking: Booking, amount_cents: int}  $state
-     * @return ''|'geannuleerd'|'niets-open'
+     * @param  array{booking: Booking, summary: PaymentSummary, amount_cents: int}  $state
+     * @return ''|'geannuleerd'|'onbekend'|'niets-open'
      */
     public function blockedReason(array $state): string
     {
         if ($state['booking']->status === BookingStatus::Cancelled || $state['booking']->anonymized_at !== null) {
             return 'geannuleerd';
+        }
+
+        if (! $state['summary']->priced) {
+            return 'onbekend';
         }
 
         return $state['amount_cents'] > 0 ? '' : 'niets-open';
@@ -97,7 +102,7 @@ class OnlinePayments
     /**
      * Starts a payment for the open term.
      *
-     * @return array{status: 'ok', checkout_url: string}|array{status: 'uit'|'weg'|'geannuleerd'|'niets-open'|'bezig'|'mislukt'}
+     * @return array{status: 'ok', checkout_url: string}|array{status: 'uit'|'weg'|'geannuleerd'|'onbekend'|'niets-open'|'bezig'|'mislukt'}
      */
     public function start(string $bookingId): array
     {
@@ -139,7 +144,7 @@ class OnlinePayments
     /**
      * Under the lock of the booking: checks, reuse of an open checkout, or a new 'starting' line.
      *
-     * @return array{status: 'weg'|'geannuleerd'|'niets-open'|'bezig'}|array{status: 'reserved', line: OnlinePayment, label: string, reference: string, title: string}|array{status: 'ok', checkout_url: string}
+     * @return array{status: 'weg'|'geannuleerd'|'onbekend'|'niets-open'|'bezig'}|array{status: 'reserved', line: OnlinePayment, label: string, reference: string, title: string}|array{status: 'ok', checkout_url: string}
      */
     private function reserve(string $bookingId): array
     {
@@ -149,7 +154,7 @@ class OnlinePayments
         }
         $state = $this->stateOf($booking);
         $blocked = $this->blockedReason($state);
-        if ($blocked === 'geannuleerd' || $blocked === 'niets-open') {
+        if ($blocked !== '') {
             return ['status' => $blocked];
         }
         $lines = OnlinePayment::query()->where('booking_id', $booking->id)->orderByDesc('created_at')->get();

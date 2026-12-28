@@ -28,8 +28,9 @@ class PaymentSummaryTest extends TestCase
         int $paid = 0,
         string $today = '2027-01-11',
         ?int $deposit = 25000,
+        bool $priced = true,
     ): PaymentSummary {
-        return PaymentSummary::calculate($status, $choice, $deposit, CarbonImmutable::parse($booked, 'Europe/Amsterdam'), $departure, $total, 2000, $paid,
+        return PaymentSummary::calculate($status, $choice, $deposit, CarbonImmutable::parse($booked, 'Europe/Amsterdam'), $departure, $total, 2000, $priced, $paid,
             new PaymentTerms(self::TERMS_DEPOSIT, self::TERMS_BALANCE), $today);
     }
 
@@ -43,6 +44,21 @@ class PaymentSummaryTest extends TestCase
         $this->assertSame(131500, $summary->balanceCents());
         $this->assertSame(27000, $summary->depositOpenCents());
         $this->assertSame('', $summary->overdue);
+    }
+
+    public function test_a_full_discount_is_a_known_price_and_an_unknown_price_asks_nothing(): void
+    {
+        // Trip price minus the same discount: only the fees are left, and those are asked, late and settled as usual.
+        $free = $this->summary(total: 2000, today: '2027-01-18');
+        $this->assertSame(2000, $free->depositRequiredCents);
+        $this->assertSame('aanbetaling', $free->overdue);
+        $this->assertSame(BookingStatus::Paid, $this->summary(total: 2000, paid: 2000)->nextBookingStatus(BookingStatus::Confirmed));
+        $this->assertSame(2000, $this->summary(choice: 'totaal', total: 2000)->depositRequiredCents);
+
+        $unknown = $this->summary(total: 2000, today: '2027-06-18', priced: false);
+        $this->assertSame(0, $unknown->depositRequiredCents);
+        $this->assertSame('', $unknown->overdue);
+        $this->assertNull($this->summary(total: 2000, paid: 2000, priced: false)->nextBookingStatus(BookingStatus::Confirmed));
     }
 
     public function test_without_a_deposit_on_the_trip_only_the_balance_can_be_late(): void

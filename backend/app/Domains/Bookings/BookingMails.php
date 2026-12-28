@@ -120,7 +120,7 @@ final class BookingMails
     private static function depositText(int $deposit, int $price, int $fee): string
     {
         $parts = $deposit + $fee + ChargeKind::GUARANTEE_CENTS;
-        $required = BookingCharge::depositRequired($deposit, $fee + ChargeKind::GUARANTEE_CENTS, $price + $fee + ChargeKind::GUARANTEE_CENTS);
+        $required = BookingCharge::depositRequired($deposit, $fee + ChargeKind::GUARANTEE_CENTS, $price + $fee + ChargeKind::GUARANTEE_CENTS, $price > 0);
         if ($required === 0) {
             return 'het bedrag ontvang je van kantoor';
         }

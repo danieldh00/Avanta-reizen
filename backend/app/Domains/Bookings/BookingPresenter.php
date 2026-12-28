@@ -107,11 +107,13 @@ final class BookingPresenter
         }
         $fees = 0;
         $total = 0;
+        $priced = false;
         foreach ($charges->whereNull('removed_at') as $charge) {
             $total += $charge->amount_cents;
-            $fees += in_array($charge->kind, [ChargeKind::BookingFee, ChargeKind::Guarantee], true) ? $charge->amount_cents : 0;
+            $fees += $charge->kind->isFee() ? $charge->amount_cents : 0;
+            $priced = $priced || ! $charge->kind->isFee();
         }
-        $required = BookingCharge::depositRequired($booking->deposit_cents, $fees, $total);
+        $required = BookingCharge::depositRequired($booking->deposit_cents, $fees, $total, $priced);
 
         return $required === 0 ? null : $required;
     }

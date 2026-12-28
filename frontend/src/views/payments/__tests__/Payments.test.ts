@@ -207,6 +207,29 @@ describe('PaymentPanel', () => {
     expect(wrapper.text()).toContain('Vul een bedrag in');
   });
 
+  it('clears the message of one form when another action starts', async () => {
+    api.getBookingPayments.mockResolvedValue(detail());
+    api.sendPaymentReminder.mockResolvedValue(detail());
+    const wrapper = await mountPanel();
+    await wrapper.find('form[aria-label="Betaling registreren"]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Vul een bedrag in');
+    await wrapper.find('form[aria-label="Bedrag toevoegen"]').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('bijvoorbeeld 50,00');
+    expect(wrapper.text()).not.toContain('bijvoorbeeld 250,00');
+  });
+
+  it('tells an unknown trip price apart from a trip without a deposit', async () => {
+    const unknown = { ...example.summary, priced: false, deposit_required_cents: 0, deposit_open_cents: 0 };
+    api.getBookingPayments.mockResolvedValueOnce(detail({ summary: unknown }));
+    const first = await mountPanel();
+    expect(first.text()).toContain('met de omschrijving Reissom');
+    expect(first.text()).not.toContain('Restant uiterlijk');
+    api.getBookingPayments.mockResolvedValueOnce(detail({ summary: { ...unknown, priced: true } }));
+    expect((await mountPanel()).text()).toContain('Geen aanbetaling; de betaalpagina vraagt');
+  });
+
   it('loads the new position after a conflict', async () => {
     api.getBookingPayments.mockResolvedValueOnce(detail()).mockResolvedValueOnce(detail({ version: 'nieuw' }));
     api.registerPayment.mockRejectedValue(

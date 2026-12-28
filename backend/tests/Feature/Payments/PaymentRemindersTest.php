@@ -146,6 +146,9 @@ class PaymentRemindersTest extends BookingsTestCase
         $settled = $this->overdue();
         Payment::query()->create(['booking_id' => $settled->id, 'amount_cents' => 131500, 'method' => 'bank', 'received_on' => '2027-01-02']);
         $this->manual($settled)->assertStatus(409);
+        $unpriced = $this->overdue();
+        $unpriced->charges()->where('kind', 'reissom')->delete();
+        $this->manual($unpriced)->assertStatus(409)->assertJsonPath('message', 'De reissom van deze aanmelding is nog niet bekend. Voeg die eerst toe bij Bedragen.');
 
         Notification::assertNothingSent();
         $this->assertSame(0, PaymentReminder::query()->count());

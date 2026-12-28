@@ -132,6 +132,25 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->assertStringNotContainsString('example.com', (string) $response->getContent());
     }
 
+    public function test_without_a_trip_price_the_page_says_the_amount_follows(): void
+    {
+        $booking = $this->payable();
+        $booking->charges()->where('kind', 'reissom')->delete();
+        $this->enableMollie();
+        $this->fake();
+
+        $this->getJson('/api/public/betalen/'.$this->link($booking))->assertOk()
+            ->assertJsonPath('data.amount_cents', 0)
+            ->assertJsonPath('data.can_pay', false)
+            ->assertJsonPath('data.message', 'Het bedrag voor deze aanmelding is nog niet vastgesteld. Je ontvangt het van ons.');
+        $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(409);
+        Http::assertNothingSent();
+
+        // Office adds the price as an extra amount: now the deposit is asked.
+        $booking->charges()->create(['kind' => 'overig', 'amount_cents' => 129500, 'description' => 'Reissom']);
+        $this->getJson('/api/public/betalen/'.$this->link($booking))->assertOk()->assertJsonPath('data.amount_cents', 27000);
+    }
+
     public function test_the_page_says_so_when_online_payment_is_off(): void
     {
         $booking = $this->payable();

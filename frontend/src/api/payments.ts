@@ -35,6 +35,8 @@ export const paymentSummarySchema = z.object({
   deposit_open_cents: z.number().int(),
   deposit_due_on: z.string(),
   balance_due_on: z.string().nullable(),
+  /** False: no line says what the trip costs, so nothing is asked yet. */
+  priced: z.boolean(),
   state: z.enum(['geen', 'open', 'aanbetaald', 'betaald', 'teveel']),
   state_label: z.string(),
   overdue: z.enum(['', 'aanbetaling', 'restant']),

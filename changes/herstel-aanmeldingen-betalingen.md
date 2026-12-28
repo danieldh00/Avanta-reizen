@@ -23,3 +23,5 @@ titel: Aanmeldingen en betalingen hersteld
 - Betalingen: geannuleerde aanmeldingen tellen niet mee in het openstaande bedrag; geanonimiseerde staan alleen nog
   in *Alle aanmeldingen*, zonder naam.
 - Nieuw: `GET /api/aanmeldingen/vertrekken` en `GET /api/betalingen/vertrekken` voor het filter op reis.
+- Betalingen: is de reissom onbekend, dan zeggen het paneel en de betaalpagina dat, en een nieuwe actie wist de foutmelding
+  van de vorige.

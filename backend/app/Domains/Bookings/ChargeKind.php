@@ -15,6 +15,12 @@ enum ChargeKind: string
     case Cancellation = 'annulering';
     case Other = 'overig';
 
+    /** Booking fee and SGR come with every booking; they say nothing about the price of the trip. */
+    public function isFee(): bool
+    {
+        return $this === self::BookingFee || $this === self::Guarantee;
+    }
+
     /** SGR guarantee per booking, in cents. */
     public const GUARANTEE_CENTS = 500;
 

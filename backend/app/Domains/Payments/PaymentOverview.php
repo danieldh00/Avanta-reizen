@@ -98,14 +98,14 @@ final class PaymentOverview
         $limit = $view === 'te-laat' ? $maxRows * self::LATE_PRESELECT_FACTOR : $maxRows;
 
         $charges = DB::table('booking_charges')->whereNull('removed_at')->groupBy('booking_id')
-            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees, coalesce(bool_or(kind = 'reissom'), false) AS priced");
+            ->selectRaw("booking_id, sum(amount_cents) AS total, coalesce(sum(amount_cents) FILTER (WHERE kind IN ('boekingskosten', 'sgr')), 0) AS fees, coalesce(bool_or(kind = 'reissom'), false) AS trip_price, coalesce(bool_or(kind NOT IN ('boekingskosten', 'sgr')), false) AS priced");
         $paid = DB::table('payments')->groupBy('booking_id')->selectRaw('booking_id, sum(amount_cents) AS paid');
 
         $query = Booking::query()
             ->leftJoinSub($charges, 'c', 'c.booking_id', '=', 'bookings.id')
             ->leftJoinSub($paid, 'p', 'p.booking_id', '=', 'bookings.id')
             ->select(['bookings.id', 'bookings.reference', 'bookings.trip_id', 'bookings.person_id', 'bookings.status', 'bookings.payment_choice', 'bookings.deposit_cents', 'bookings.created_at', 'bookings.anonymized_at'])
-            ->selectRaw('coalesce(c.total, 0) AS total, coalesce(c.fees, 0) AS fees, coalesce(p.paid, 0) AS paid');
+            ->selectRaw('coalesce(c.total, 0) AS total, coalesce(c.fees, 0) AS fees, coalesce(c.priced, false) AS priced, coalesce(p.paid, 0) AS paid');
         if ($tripId !== null) {
             $query->where('bookings.trip_id', $tripId);
         }
@@ -119,7 +119,7 @@ final class PaymentOverview
             'teveel' => $query->whereRaw('coalesce(c.total, 0) < coalesce(p.paid, 0)'),
             'open', 'te-laat' => $query->whereRaw('coalesce(c.total, 0) > coalesce(p.paid, 0)'),
             'geannuleerd' => $query->where('bookings.status', BookingStatus::Cancelled->value)->whereRaw('coalesce(p.paid, 0) > 0')
-                ->whereRaw('(coalesce(c.priced, false) OR coalesce(c.total, 0) <> coalesce(p.paid, 0))'),
+                ->whereRaw('(coalesce(c.trip_price, false) OR coalesce(c.total, 0) <> coalesce(p.paid, 0))'),
             default => null,
         };
         $found = $query->orderBy('bookings.created_at')->orderBy('bookings.id')->limit($limit + 1)->get();
@@ -134,7 +134,7 @@ final class PaymentOverview
             $trip = $trips[$booking->trip_id] ?? null;
             $summary = PaymentSummary::calculate(
                 $booking->status, $booking->payment_choice, $booking->deposit_cents, $booking->created_at, $trip['departure_date'] ?? null,
-                self::cents($booking->getAttribute('total')), self::cents($booking->getAttribute('fees')), self::cents($booking->getAttribute('paid')),
+                self::cents($booking->getAttribute('total')), self::cents($booking->getAttribute('fees')), (bool) $booking->getAttribute('priced'), self::cents($booking->getAttribute('paid')),
                 $terms, $today,
             );
             if ($view !== 'te-laat' || $summary->overdue !== '') {

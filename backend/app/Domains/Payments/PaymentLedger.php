@@ -6,7 +6,6 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingCharge;
 use App\Domains\Bookings\BookingStatus;
-use App\Domains\Bookings\ChargeKind;
 use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\TripDirectory;
 use Illuminate\Support\Collection;
@@ -45,7 +44,7 @@ final class PaymentLedger
     public function summary(Booking $booking, array $lines): PaymentSummary
     {
         $trip = $this->trips->summariesFor([$booking->trip_id])[$booking->trip_id] ?? null;
-        $fees = $lines['charges']->filter(fn (BookingCharge $charge): bool => in_array($charge->kind, [ChargeKind::BookingFee, ChargeKind::Guarantee], true));
+        $fees = $lines['charges']->filter(fn (BookingCharge $charge): bool => $charge->kind->isFee());
 
         return PaymentSummary::calculate(
             $booking->status,
@@ -55,6 +54,7 @@ final class PaymentLedger
             $trip['departure_date'] ?? null,
             $lines['charges']->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
             $fees->reduce(fn (int $sum, BookingCharge $charge): int => $sum + $charge->amount_cents, 0),
+            $lines['charges']->contains(fn (BookingCharge $charge): bool => ! $charge->kind->isFee()),
             $lines['payments']->reduce(fn (int $sum, Payment $payment): int => $sum + $payment->amount_cents, 0),
             PaymentSettings::terms($this->settings),
             self::today(),

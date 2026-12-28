@@ -50,7 +50,7 @@ class PaymentReminders
      * Sends one reminder.
      *
      * @param  'handmatig'|'automatisch'  $trigger
-     * @return 'ok'|'geen-mailserver'|'geannuleerd'|'geen-adres'|'niets-open'|'te-snel'|'controleren'
+     * @return 'ok'|'geen-mailserver'|'geannuleerd'|'geen-adres'|'onbekend'|'niets-open'|'te-snel'|'controleren'
      */
     public function send(string $bookingId, string $trigger, ?string $actorId): string
     {
@@ -67,6 +67,9 @@ class PaymentReminders
                 return 'geen-adres';
             }
             $state = $this->online->stateOf($booking);
+            if (! $state['summary']->priced) {
+                return 'onbekend';
+            }
             if ($state['kind'] === '' || $state['amount_cents'] <= 0 || ($trigger === 'automatisch' && $state['summary']->overdue !== $state['kind'])) {
                 return 'niets-open';
             }
@@ -88,7 +91,7 @@ class PaymentReminders
             return ['booking' => $booking, 'state' => $state, 'person' => $person, 'line' => $line];
         });
         if (is_string($prepared)) {
-            /** @var 'geannuleerd'|'geen-adres'|'niets-open'|'te-snel' $prepared */
+            /** @var 'geannuleerd'|'geen-adres'|'onbekend'|'niets-open'|'te-snel' $prepared */
             return $prepared;
         }
         try {

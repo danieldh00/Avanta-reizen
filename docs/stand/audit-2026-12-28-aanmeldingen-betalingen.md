@@ -13,6 +13,7 @@
 - Filter op reis (`useTripFilter`, `?reis=<id>`) in Aanmeldingen en Betalingen, voor een reisleider alleen eigen reizen.
 
 ## Bewust zo
-- Is de reissom nog niet bekend, dan vraagt het CRM niets en verspringt de status niet, tot kantoor het bedrag invult.
+- Is de reissom nog niet bekend, dan vraagt het CRM niets en verspringt de status niet, tot kantoor de reissom
+  als *Overig* toevoegt bij Bedragen. De betaalpagina zegt dan dat het bedrag nog volgt. Een volledige korting telt als bekende reissom.
 - Op een volle reis telt alleen een aanmelding van het laatste uur als dubbel: anders verraadt het antwoord wie meegaat.
 - Terugbetalen blijft handwerk: kantoor registreert een correctie.
