@@ -4,7 +4,7 @@ titel: Publieke site beter bestand tegen storingen en verkeerde adressen
 
 ## Nieuws
 - Een reis zonder reisleider toont op de site "Reisleider: volgt nog".
-- Meld je een heel gezin aan, dan loop je niet meer na vijf aanmeldingen vast; bij de limiet blijven de ingevulde gegevens staan.
+- Een aanmelding met een foutje telt niet meer mee voor de limiet, en bij de limiet blijven de ingevulde gegevens staan.
 - Een adres met hoofdletters (`/Over-Ons/`) komt op de goede pagina uit.
 - Video's in pagina's en blogberichten laden pas na een klik; de video op de homepage blijft meteen laden.
 
@@ -15,7 +15,7 @@ titel: Publieke site beter bestand tegen storingen en verkeerde adressen
 - Een adres dat de API afkeurt (422) is een 404 in plaats van een storing. Een onbekende tag of categorie volgt eerst de
   doorverwijzing en gaat anders tijdelijk (302) naar het blog.
 - Formulieren: alleen geldige inzendingen tellen voor de limiet (aanmelden 10, contact 5 per 10 minuten), met een ruimere
-  grens voor alle pogingen; bij 429 blijft het formulier ingevuld. Een technische melding van de API komt niet meer op de pagina.
+  grens voor alle pogingen (de API zelf staat voor aanmelden nog op 5, dat gaat met de volgende wijziging mee); bij 429 blijft het formulier ingevuld. Een technische melding van de API komt niet meer op de pagina.
 - Een kapot adres of te groot formulier geeft een 4xx-pagina zonder foutregel in het logboek.
 - Datums van berichten volgen de Nederlandse dag, ook als de server op UTC draait.
 - Google Analytics laadt niet meer op Mijn Avanta en online betalen (het adres kan een betaaltoken bevatten).

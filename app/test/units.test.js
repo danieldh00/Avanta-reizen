@@ -263,9 +263,15 @@ test('netjes stoppen: eerst de lopende verzoeken, dan elke stap (ook na een fout
   await Promise.all([stop(), stop()]);
   assert.deepEqual(events, ['server', 'tellers', 'logboek', 'exit 0']);
   const stuck = [];
-  createShutdown({ server: { close: () => {} }, finish: [], exit: (code) => { stuck.push(code); }, limitMs: 5 })();
+  await createShutdown({
+    server: { close: () => {}, closeAllConnections: () => { stuck.push('verbroken'); } },
+    finish: [async () => { stuck.push('logboek'); }], exit: (code) => { stuck.push(`exit ${code}`); }, connectionLimitMs: 5,
+  })();
+  assert.deepEqual(stuck, ['verbroken', 'logboek', 'exit 0'], 'een verbinding die open blijft houdt het wegschrijven niet tegen');
+  const hanging = [];
+  createShutdown({ server: { close: (done) => done() }, finish: [() => new Promise(() => {})], exit: (code) => { hanging.push(code); }, limitMs: 5 })();
   await new Promise((resolve) => { setTimeout(resolve, 30); });
-  assert.deepEqual(stuck, [0], 'hangt een verzoek, dan stopt het proces na de limiet');
+  assert.deepEqual(hanging, [0], 'hangt een stap, dan stopt het proces na de limiet');
 });
 
 test('Google Analytics meet niet op Mijn Avanta, online betalen en het CRM', () => {
