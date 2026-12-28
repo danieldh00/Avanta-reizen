@@ -104,7 +104,7 @@ describe('api.request', () => {
     expect(handler).toHaveBeenCalledOnce();
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(401);
-    expect((error as ApiError).message).toBe('Unauthenticated.');
+    expect((error as ApiError).message).toBe('Je sessie is verlopen. Log opnieuw in.');
   });
 
   it('skips the unauthorized handler when the caller handles 401 itself', async () => {
@@ -114,6 +114,34 @@ describe('api.request', () => {
 
     await expect(api.request('/api/user', { schema: okSchema, handleUnauthorized: false })).rejects.toThrow(ApiError);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('sends the request once more after logging in again', async () => {
+    document.cookie = 'XSRF-TOKEN=t';
+    const handler = vi.fn(() => Promise.resolve(true));
+    onUnauthorized(handler);
+    fetchMock.mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(200, { ok: true }));
+
+    const saved = api.request('/api/x', { method: 'PUT', body: { title: 'Getypt' }, schema: okSchema });
+    await expect(saved).resolves.toEqual({ ok: true });
+    expect(handler).toHaveBeenCalledWith(true);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.body)).toEqual(['{"title":"Getypt"}', '{"title":"Getypt"}']);
+  });
+
+  it('says there is no connection when there is no answer, and leaves an aborted request alone', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(api.request('/api/x', { schema: okSchema })).rejects.toThrow('Geen verbinding met de server.');
+    const aborted = new DOMException('stop', 'AbortError');
+    fetchMock.mockRejectedValueOnce(aborted);
+    await expect(api.request('/api/x', { schema: okSchema })).rejects.toBe(aborted);
+  });
+
+  it('says so too for a GET the first load started and for the CSRF cookie before a save', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    startFirstLoadPrefetch({ pathname: '/app', search: '' }, performance.now());
+    await expect(api.request('/api/user', { schema: okSchema })).rejects.toThrow('Geen verbinding met de server.');
+    await expect(api.request('/api/x', { method: 'POST', schema: okSchema })).rejects.toThrow('Geen verbinding');
+    expect(fetchMock).toHaveBeenLastCalledWith('/sanctum/csrf-cookie', expect.anything());
   });
 
   it('turns a 422 into field errors', async () => {
@@ -129,7 +157,7 @@ describe('api.request', () => {
   it('uses a generic message when the error body is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 500 }));
 
-    await expect(api.request('/api/x', { schema: okSchema })).rejects.toThrow('Fout 500');
+    await expect(api.request('/api/x', { schema: okSchema })).rejects.toThrow('Er ging iets mis op de server.');
   });
 
   it('gives a 422 without errors an empty field list', async () => {

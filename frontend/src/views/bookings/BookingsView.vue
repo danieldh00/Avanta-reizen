@@ -23,6 +23,7 @@ import {
   StatusBadge,
   type DataColumn,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import { useTripFilter } from '@/composables/useTripFilter';
 import { can } from '@/permissions';
 import { useSession } from '@/session';
@@ -85,7 +86,9 @@ async function load(): Promise<void> {
       search: search.value,
       page: page.value,
     });
-    if (current === ticket) result.value = loaded;
+    if (current !== ticket) return;
+    result.value = loaded;
+    page.value = existingPage(page.value, loaded);
   } catch (caught) {
     if (current === ticket) loadError.value = caught;
   } finally {

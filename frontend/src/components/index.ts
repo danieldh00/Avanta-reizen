@@ -25,6 +25,7 @@ export { default as FilterChips } from './FilterChips.vue';
 export { default as FormField } from './FormField.vue';
 export { default as ListPagination } from './ListPagination.vue';
 export { default as LoadingState } from './LoadingState.vue';
+export { default as ModalDialog } from './ModalDialog.vue';
 export { default as MoneyInput } from './MoneyInput.vue';
 export { default as MultiSelect } from './MultiSelect.vue';
 export { default as NoticeMessage } from './NoticeMessage.vue';
@@ -46,6 +47,7 @@ export { default as StatusBadge } from './StatusBadge.vue';
 export { default as SubNav } from './SubNav.vue';
 export { default as TextArea } from './TextArea.vue';
 export { default as TextInput } from './TextInput.vue';
+export { default as ToastHost } from './ToastHost.vue';
 
 /** The text editor brings TipTap (about 100 kB); it loads only on the screens that show it. */
 export const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));
@@ -65,4 +67,4 @@ export { blockSummary, newBlock, newBlockId } from './blocks';
 export type { Crumb, NavGroup, NavItem, ShellUser } from './navigation';
 export type { IconName } from './icons';
 export { showToast, dismissToast } from './toast';
-export { formatAmount, formatDate, formatDateTime, formatEuro, parseEuroToCents } from './format';
+export { INCOMPLETE_DATE, formatAmount, formatDate, formatDateTime, formatEuro, parseEuroToCents } from './format';

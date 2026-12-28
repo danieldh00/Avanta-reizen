@@ -11,6 +11,7 @@ import {
   setPostOnline,
   type PostDetail,
 } from '@/api/posts';
+import { previewPost } from '@/api/preview';
 import {
   ActionBar,
   AppButton,
@@ -23,6 +24,7 @@ import {
   TextInput,
   showToast,
 } from '@/components';
+import { usePreview } from '@/composables/usePreview';
 import { useSubmit } from '@/composables/useSubmit';
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import DraftDialog from '../pages/DraftDialog.vue';
@@ -117,6 +119,15 @@ const publish = action(async (current) => {
   note.value = '';
   return published;
 }, 'Bericht gepubliceerd.');
+/** Shows the concept on the site in a new tab; what was typed is saved as the concept first. */
+const preview = usePreview(async () => {
+  const current = post.value;
+  if (current === null) return undefined;
+  const mustSave = changed.value;
+  const saved = await saveIfChanged(current);
+  if (mustSave) emit('saved', saved.id);
+  return previewPost(saved.id);
+});
 const discard = action((current) => discardPostDraft(current.id, current.draft_version), 'Concept weggegooid.');
 const online = action((current) => setPostOnline(current.id, !current.published), 'Status gewijzigd.', refresh);
 const restoreId = ref('');
@@ -143,10 +154,10 @@ function confirmed(answer: DraftQuestion): void {
   void { delete: remove, discard, restore }[answer].submit();
 }
 
-const steps = [save, publish, discard, online, restore, remove];
+const steps = [save, publish, preview, discard, online, restore, remove];
 const error = computed(() => steps.map((step) => step.error.value).find((message) => message !== null) ?? null);
 const busy = computed(() => steps.some((step) => step.busy.value));
-const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(key);
+const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(key) ?? preview.fieldError(key);
 </script>
 
 <template>
@@ -178,7 +189,13 @@ const fieldError = (key: string) => save.fieldError(key) ?? publish.fieldError(k
                     ? 'Het bericht staat op de site.'
                     : 'Het bericht staat niet op de site.'
           }}
+          <a v-if="post.published && !post.scheduled" :href="`/${post.slug}/`" target="_blank" rel="noopener"
+            >Bekijk op de site</a
+          >
         </p>
+        <AppButton variant="outline" :busy="preview.busy.value" :disabled="busy" @click="preview.submit">
+          Voorbeeld
+        </AppButton>
         <AppButton v-if="post.has_draft && !changed" variant="outline" :disabled="busy" @click="question = 'discard'">
           Concept weggooien
         </AppButton>

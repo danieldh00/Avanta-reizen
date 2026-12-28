@@ -1,6 +1,7 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { SettingField } from '@/api/settings';
+import { hasUnsaved } from '@/composables/useUnsavedChanges';
 import SettingsForm from '../SettingsForm.vue';
 import SubNav from '../SubNav.vue';
 import { expectNoAxeViolations } from './axe';
@@ -39,6 +40,8 @@ const FIELDS: SettingField[] = [
   field({ key: 'api_key', type: 'secret', label: 'Sleutel', value: null, is_set: true }),
 ];
 
+enableAutoUnmount(afterEach);
+
 describe('SettingsForm', () => {
   it('shows every type with its value and an empty secret, and is accessible', async () => {
     const wrapper = mount(SettingsForm, { props: { fields: FIELDS, errors: { 'values.org_city': ['Te lang'] } } });
@@ -71,6 +74,24 @@ describe('SettingsForm', () => {
       { org_city: 'Middelburg', note: 'Andere regel', banner: false, capacity: 20, mode: 'aan' },
       ['api_key'],
     ]);
+  });
+
+  it('lets a new value for a secret win from removing it', async () => {
+    const wrapper = mount(SettingsForm, { props: { fields: FIELDS } });
+    await wrapper.findAll('input[type="checkbox"]')[1]?.setValue(true);
+    await wrapper.find('input[type="password"]').setValue('nieuwe-sleutel');
+    expect(wrapper.text()).not.toContain('wissen');
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('save')?.[0]).toEqual([{ api_key: 'nieuwe-sleutel' }, []]);
+  });
+
+  it('reports typed values as unsaved work until they are stored', async () => {
+    const wrapper = mount(SettingsForm, { props: { fields: FIELDS } });
+    expect(hasUnsaved()).toBe(false);
+    await wrapper.find('input[type="text"]').setValue('Middelburg');
+    expect(hasUnsaved()).toBe(true);
+    await wrapper.setProps({ fields: [...FIELDS] });
+    expect(hasUnsaved()).toBe(false);
   });
 
   it('sends an empty or invalid number as typed so the server can refuse it', async () => {

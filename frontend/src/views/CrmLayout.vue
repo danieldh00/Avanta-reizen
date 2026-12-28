@@ -2,12 +2,15 @@
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { logout } from '@/api/auth';
+import { ApiError } from '@/api/errors';
 import { AppButton, AppShell, NoticeMessage, SearchField, type Crumb } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { confirmLeave } from '@/composables/useUnsavedChanges';
 import { buildNav, visibleNav, type DomainNav } from '@/permissions';
 import { domainNav } from '@/router/domains';
 import { LOGIN_ROUTE } from '@/router/guard';
 import { clearSession, useSession } from '@/session';
+import SessionDialog from './SessionDialog.vue';
 
 // Frame of every CRM and Beheer screen (layout route /app): the menu from the nav.ts files of the domains, filtered
 // on the user's rights, a breadcrumb trail from meta.title, and the screen of the child route in the middle.
@@ -37,7 +40,13 @@ const crumbs = computed<Crumb[]>(() => {
 const shellUser = computed(() => ({ name: user.value?.name ?? '', role: user.value?.role_label ?? 'Geen rol' }));
 
 const signOut = useSubmit(async () => {
-  await logout();
+  if (!(await confirmLeave())) return;
+  try {
+    await logout();
+  } catch (error) {
+    // The session had already ended: then logging out is done, and the data must leave the screen.
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
   clearSession();
   await router.push({ name: LOGIN_ROUTE });
 });
@@ -52,6 +61,7 @@ const signOut = useSubmit(async () => {
       <AppButton variant="outline" :busy="signOut.busy.value" @click="signOut.submit">Uitloggen</AppButton>
     </template>
     <RouterView />
+    <SessionDialog :email="user.email" />
   </AppShell>
 </template>
 

@@ -18,6 +18,7 @@ const setPostDetails = vi.hoisted(() => vi.fn());
 const setPostOnline = vi.hoisted(() => vi.fn());
 const deletePost = vi.hoisted(() => vi.fn());
 const getBlockCatalog = vi.hoisted(() => vi.fn());
+const previewPost = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
 vi.mock('@/api/posts', async (original) => ({
   ...(await original<object>()),
@@ -34,6 +35,7 @@ vi.mock('@/api/posts', async (original) => ({
   deletePost,
 }));
 vi.mock('@/api/blocks', async (original) => ({ ...(await original<object>()), getBlockCatalog }));
+vi.mock('@/api/preview', () => ({ previewPost }));
 vi.mock('@/components/toast', async (original) => ({ ...(await original<object>()), showToast }));
 
 const NORWAY = '3c2d1e0f-5a4b-4c3d-8e2f-1a0b9c8d7e01';
@@ -245,6 +247,43 @@ describe('PostsView', () => {
     await flushPromises();
     expect(savePostDraft).toHaveBeenCalledWith(NORWAY, 2, expect.objectContaining({ title: 'Een half uur typen' }));
     expect(wrapper.text()).toContain('Iemand anders heeft dit gewijzigd.');
+  });
+
+  it('shows the concept on the site in a new tab after saving what was typed', async () => {
+    const tab = {
+      document: document.implementation.createHTMLDocument(),
+      opener: window as unknown,
+      close: vi.fn(),
+      location: { replace: vi.fn() },
+    };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    savePostDraft.mockResolvedValueOnce(detail({ has_draft: true, draft_version: 3 }));
+    previewPost.mockResolvedValueOnce('/voorbeeld/abc/');
+    const { wrapper } = await mountAt(`/app/blog/${NORWAY}`);
+    expect(wrapper.find('a[target="_blank"]').attributes('href')).toBe('/terug-van-noorwegen/');
+
+    await field(wrapper, 'Titel').find('input').setValue('Terug uit Noorwegen');
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.document.body.textContent).toContain('Kijk dan in het tabblad van het CRM');
+    await flushPromises();
+    expect(savePostDraft).toHaveBeenCalledWith(NORWAY, 2, expect.objectContaining({ title: 'Terug uit Noorwegen' }));
+    expect(tab.location.replace).toHaveBeenCalledWith('/voorbeeld/abc/');
+    expect(tab.opener).toBeNull();
+
+    // Nothing typed: no save. A refusal closes the empty tab, a blocked tab says what to do.
+    previewPost.mockRejectedValueOnce(new ApiError(404, 'Dit bestaat niet (meer).'));
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    await flushPromises();
+    expect(savePostDraft).toHaveBeenCalledTimes(1);
+    expect(tab.close).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain('Dit bestaat niet (meer).');
+    open.mockReturnValueOnce(null);
+    await button(wrapper, 'Voorbeeld').trigger('click');
+    await flushPromises();
+    expect(previewPost).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Sta pop-ups toe');
+    open.mockRestore();
   });
 
   it('changes the address, goes offline, throws a concept away and deletes', async () => {

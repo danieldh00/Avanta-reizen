@@ -314,5 +314,16 @@ describe('SettingsView', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('De captcha is niet actief');
+
+    // Saved: the status under the form is loaded again.
+    saveSettingSection.mockResolvedValueOnce({
+      ...section('captcha', 'Zwolle'),
+      group: { id: 'toegang', title: 'Toegang en beveiliging' },
+      section: { id: 'captcha', label: 'Captcha op formulieren', intro: '' },
+    });
+    getCaptchaStatus.mockResolvedValueOnce({ active: true, recent: [] });
+    await wrapper.find('.settings-form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('De captcha is niet actief');
   });
 });

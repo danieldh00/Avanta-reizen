@@ -4,6 +4,7 @@ import CheckboxInput from '../CheckboxInput.vue';
 import DateInput from '../DateInput.vue';
 import EmailInput from '../EmailInput.vue';
 import FormField from '../FormField.vue';
+import { INCOMPLETE_DATE } from '../format';
 import RadioGroup from '../RadioGroup.vue';
 import SelectInput from '../SelectInput.vue';
 import TextArea from '../TextArea.vue';
@@ -77,6 +78,40 @@ describe('Text inputs', () => {
     await wrapper.find('input').setValue('2027-07-12');
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['2027-07-12']);
     await expectNoAxeViolations(wrapper);
+  });
+
+  it('DateInput does not pass a half-filled date off as an empty one', async () => {
+    const wrapper = mount(DateInput, { props: { label: 'Aanbieding tot', modelValue: '2027-07-11' } });
+    const input = wrapper.find('input');
+    const half = (badInput: boolean) => {
+      Object.defineProperty(input.element, 'validity', { configurable: true, value: { badInput } });
+    };
+    half(true);
+    input.element.value = '';
+    await input.trigger('input');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([INCOMPLETE_DATE]);
+    await wrapper.setProps({ modelValue: INCOMPLETE_DATE });
+    expect(wrapper.text()).not.toContain('Vul de datum helemaal in.');
+    await input.trigger('blur');
+    expect(wrapper.text()).toContain('Vul de datum helemaal in.');
+    half(false);
+    await input.trigger('input');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['']);
+  });
+
+  it('DateInput removes the half-typed parts when the date is emptied from outside', async () => {
+    const wrapper = mount(DateInput, { props: { label: 'Van', modelValue: INCOMPLETE_DATE } });
+    const input = wrapper.find('input').element;
+    const written: string[] = [];
+    Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => '',
+      set: (value: string) => written.push(value),
+    });
+    await wrapper.setProps({ modelValue: '' });
+    expect(written).toContain('');
+    expect(wrapper.text()).not.toContain('Vul de datum helemaal in.');
   });
 });
 

@@ -139,6 +139,7 @@ class PagesApiTest extends TestCase
         $as->putJson($url.'/concept', self::draft(0))->assertForbidden();
         $as->postJson($url.'/publiceren', ['draft_version' => 0])->assertForbidden();
         $as->patchJson($url.'/adres', ['slug' => 'x'])->assertForbidden();
+        $as->postJson($url.'/voorbeeld')->assertForbidden();
         $as->deleteJson($url)->assertForbidden();
         $this->assertDatabaseHas('pages', ['id' => $page->id, 'published' => false]);
 
@@ -387,8 +388,13 @@ class PagesApiTest extends TestCase
         $as->postJson($url.'/publiceren', ['draft_version' => 1])->assertOk()->assertJsonCount(2, 'revisions')
             ->assertJsonPath('revisions.0.version', 1)->assertJsonPath('revisions.1.version', 0)->assertJsonPath('revisions.1.published_by', null);
         $as->postJson($url.'/publiceren', ['draft_version' => 2])->assertOk()->assertJsonCount(3, 'revisions');
+        foreach (range(3, 22) as $version) {
+            $as->postJson($url.'/publiceren', ['draft_version' => $version])->assertOk();
+        }
+        $as->getJson($url)->assertOk()->assertJsonCount(20, 'revisions')->assertJsonPath('revisions.0.version', 22)
+            ->assertJsonPath('revisions.18.version', 4)->assertJsonPath('revisions.19.version', 0);
         $imported = PageRevision::query()->where('page_id', $page->id)->where('version', 0)->firstOrFail();
-        $as->postJson($url.'/versies/'.$imported->id.'/terugzetten', ['draft_version' => 3])->assertOk()
+        $as->postJson($url.'/versies/'.$imported->id.'/terugzetten', ['draft_version' => 23])->assertOk()
             ->assertJsonPath('state.title', 'Oud')->assertJsonPath('state.blocks.0.data.html', '<p>Uit de import <img src="/media/a.webp" alt="" /></p>');
     }
 

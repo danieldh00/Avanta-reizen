@@ -18,7 +18,6 @@ import {
   NoticeMessage,
   SidePanel,
   StatusBadge,
-  TextArea,
   TextInput,
   formatDateTime,
   showToast,
@@ -175,7 +174,7 @@ async function remove(): Promise<void> {
         :maxlength="300"
         :error="save.fieldError('alt_text')"
       />
-      <TextArea v-model="texts.caption" label="Bijschrift" :maxlength="500" :error="save.fieldError('caption')" />
+      <TextInput v-model="texts.caption" label="Bijschrift" :maxlength="500" :error="save.fieldError('caption')" />
       <TextInput
         v-model="texts.photographer"
         label="Fotograaf"

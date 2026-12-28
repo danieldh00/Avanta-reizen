@@ -34,6 +34,7 @@ describe('isChunkLoadError', () => {
     'Failed to fetch dynamically imported module: /spa-assets/PersonsView-x.js',
     'error loading dynamically imported module',
     'Importing a module script failed.',
+    'Unable to preload CSS for /spa-assets/MessagesView-x.css',
   ])('recognises "%s"', (message) => {
     expect(isChunkLoadError(new TypeError(message))).toBe(true);
   });

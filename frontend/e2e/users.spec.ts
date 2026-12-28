@@ -50,6 +50,18 @@ test('an administrator invites a user from Gebruikers', async ({ page }, testInf
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
 
+  // A half-typed date does not filter, and clearing the filters really empties the field (only a browser can tell).
+  const toggle = page.getByRole('button', { name: /^Filters/ });
+  if (await toggle.isVisible()) await toggle.click(); // Closed on a narrow screen, always open on a wide one.
+  const from = page.getByLabel('Van', { exact: true });
+  const halfTyped = () => from.evaluate((input: HTMLInputElement) => input.validity.badInput);
+  await from.pressSequentially('12');
+  expect(await halfTyped()).toBe(true);
+  await page.getByRole('button', { name: 'Alles tonen' }).click();
+  expect(await halfTyped()).toBe(false);
+  await page.getByRole('searchbox', { name: 'Zoek op actie of record' }).fill('user.invited');
+  await expect(page.getByRole('link', { name: 'Excel (.xlsx)' })).toHaveAttribute('href', /zoek=user\.invited$/);
+
   await invited.click();
   await expect(page.getByRole('heading', { name: 'Gebruiker uitgenodigd', level: 2 })).toBeVisible();
   await expect(page.getByText('E2E Beheer').locator('visible=true').first()).toBeVisible();

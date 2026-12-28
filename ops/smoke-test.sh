@@ -140,10 +140,12 @@ if $containers; then
   site_limited=$(docker compose exec -T app node -e "Promise.all(Array.from({ length: 80 }, () => fetch('http://web:${WEB_PORT:-8080}/api/smoke-test-burst').then((r) => r.status))).then((s) => console.log(s.filter((c) => c === 429).length))" 2>/dev/null | tr -d '\r')
   expect "app -> API calls of the public site are not rate limited (${site_limited:-?} x 429)" [ "$site_limited" = 0 ]
 
-  # Access log: shortened addresses and no secret part of a payment link.
+  # Access log: shortened addresses and no secret part of a payment link or of the preview of a draft.
   fetch /api/public/betalen/00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuv
+  fetch /voorbeeld/smoketestpreviewtoken/
   web_log=$(docker compose logs --no-log-prefix web 2>/dev/null)
   expect "web log -> payment token masked" sh -c "printf '%s' \"\$1\" | grep -q 'betalen/00000000-0000-4000-8000-000000000000.\*\*\*' && ! printf '%s' \"\$1\" | grep -q abcdefghijklmnopqrstuv" sh "$web_log"
+  expect "web log -> preview token masked" sh -c "printf '%s' \"\$1\" | grep -q '/voorbeeld/\*\*\*/' && ! printf '%s' \"\$1\" | grep -q smoketestpreviewtoken" sh "$web_log"
   expect "web log -> addresses shortened" sh -c "! printf '%s' \"\$1\" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.([1-9][0-9]*) - '" sh "$web_log"
 
   # Media: a file written by the API container (as Laravel would) is served read-only by nginx. Own directory, apart

@@ -49,6 +49,13 @@ test('an editor publishes a page and a blog post with blocks and deletes them', 
   await expect(text.getByRole('columnheader')).toHaveCount(3);
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);
+  // The preview saves the concept and opens the address of the public site (not part of this run) in a new tab.
+  const opened = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Voorbeeld', exact: true }).click();
+  const preview = await opened;
+  await expect(preview).toHaveURL(/\/voorbeeld\/[A-Za-z0-9]{43}\/$/);
+  await preview.close();
+  await expect(page.getByText('Het concept staat nog niet op de site.')).toBeVisible();
   await page.getByRole('button', { name: 'Publiceren' }).click();
   await expect(page.getByText('Pagina gepubliceerd.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Offline halen' })).toBeVisible();

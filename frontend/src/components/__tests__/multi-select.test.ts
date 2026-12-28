@@ -48,6 +48,20 @@ describe('MultiSelect', () => {
     expect(wrapper.text()).toContain('Niets gevonden.');
   });
 
+  it('chooses the first match with Enter and never sends the form around it', async () => {
+    const wrapper = mount(MultiSelect, { props: { label: 'Landen', options: COUNTRIES, modelValue: ['no'] } });
+    const enter = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      wrapper.get('input[type="search"]').element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(enter()).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    await wrapper.get('input[type="search"]').setValue('zwe');
+    expect(enter()).toBe(true);
+    expect(wrapper.emitted('update:modelValue')).toEqual([[['no', 'se']]]);
+  });
+
   it('shows only the first matches and how many more there are', () => {
     const wrapper = mount(MultiSelect, { props: { label: 'Landen', options: COUNTRIES, modelValue: [], shown: 2 } });
     expect(boxes(wrapper)).toHaveLength(2);

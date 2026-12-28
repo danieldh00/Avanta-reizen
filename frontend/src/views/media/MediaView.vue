@@ -16,6 +16,7 @@ import {
   showToast,
   type PhotoTile,
 } from '@/components';
+import { existingPage } from '@/composables/existingPage';
 import MediaPanel from './MediaPanel.vue';
 
 // Fotobibliotheek: upload, search and browse the photos; an open photo shows its texts in the side panel. A new
@@ -58,6 +59,7 @@ async function load(): Promise<void> {
     const loaded = await listMedia(search.value.trim(), page.value);
     if (ticket !== listTicket) return;
     result.value = loaded;
+    page.value = existingPage(page.value, loaded);
     if (loaded.items.some((item) => item.status === 'processing') && polls < MAX_POLLS) {
       polls += 1;
       pollTimer = setTimeout(() => void load(), POLL_MS);

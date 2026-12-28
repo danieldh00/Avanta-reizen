@@ -52,6 +52,15 @@ const run = useSubmit(async () => {
   showToast(`Opgeschoond: ${String(result.total)} records`);
 });
 
+/** Asks with the count of this moment: the settings or the records may have changed since the panel opened. */
+const ask = useSubmit(async () => {
+  const fresh = await getRetention();
+  finished.value = null; // How an earlier round ended says nothing about these new counts.
+  overview.value = fresh;
+  confirming.value = true;
+});
+const error = computed(() => ask.error.value ?? run.error.value);
+
 const details = (round: RetentionRun): string =>
   round.counts
     .filter((count) => count.count > 0)
@@ -82,9 +91,11 @@ const details = (round: RetentionRun): string =>
       <NoticeMessage v-else-if="finished && remaining > 0" tone="warning">
         Nog niet alles is opgeschoond (nog open: {{ remaining }}). Start de ronde nog een keer.
       </NoticeMessage>
-      <NoticeMessage v-if="run.error.value" tone="error">{{ run.error.value }}</NoticeMessage>
+      <NoticeMessage v-if="error" tone="error">{{ error }}</NoticeMessage>
       <div>
-        <AppButton variant="outline" :busy="run.busy.value" @click="confirming = true">Nu opschonen</AppButton>
+        <AppButton variant="outline" :busy="ask.busy.value || run.busy.value" @click="ask.submit"
+          >Nu opschonen</AppButton
+        >
       </div>
       <DataList
         :columns="runColumns"
@@ -117,7 +128,8 @@ const details = (round: RetentionRun): string =>
       @confirm="run.submit"
       @cancel="confirming = false"
     >
-      Alles wat over de bewaartermijn is, wordt nu gewist of geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
+      Deze ronde ruimt {{ remaining }} records op. Alles wat over de bewaartermijn is, wordt nu gewist of
+      geanonimiseerd. Dat kan niet ongedaan worden gemaakt.
     </ConfirmDialog>
   </section>
 </template>

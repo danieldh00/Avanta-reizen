@@ -58,6 +58,48 @@ function postTeaser(teaser) {
 }
 
 /**
+ * Een blogbericht uit de API in de vorm van de weergave, met blokken waarin de foto's al zijn ingevuld.
+ * @param {any} post Bericht uit de API.
+ * @returns {any} Bericht.
+ */
+function postRow(post) {
+  return {
+    slug: post.slug,
+    title: post.title,
+    intro: post.intro,
+    excerpt: post.excerpt,
+    blocks: resolveBlocks(post.blocks, post.photos),
+    body_html: '',
+    managed_in_crm: true,
+    image_url: photoUrl(post.image) || null,
+    published_at: post.post_date || null,
+    seo_title: post.seo_title,
+    seo_description: post.seo_description,
+    terms: post.terms || [],
+  };
+}
+
+/**
+ * Een pagina uit de API in de vorm van de weergave, met blokken waarin de foto's al zijn ingevuld.
+ * @param {any} page Pagina uit de API.
+ * @returns {any} Pagina.
+ */
+function pageRow(page) {
+  return {
+    path: page.path,
+    title: page.title,
+    pretitle: page.pretitle,
+    intro: page.intro,
+    blocks: resolveBlocks(page.blocks, page.photos),
+    body_html: '',
+    managed_in_crm: true,
+    image_url: photoUrl(page.image) || null,
+    seo_title: page.seo_title,
+    seo_description: page.seo_description,
+  };
+}
+
+/**
  * Maakt de inhoud van de site uit de publieke API.
  * @param {{get: (path: string, query?: Record<string, any>, flags?: {cache?: boolean}) => Promise<any>}} client Client van de API.
  * @returns {any} Dezelfde methoden als `createContent` in `site/content.js`.
@@ -233,20 +275,7 @@ function createApiContent(client) {
     async postBySlug(slug) {
       const post = await getTyped(`/blog/bericht/${encodeURIComponent(slug)}`);
       if (!post) return null;
-      return {
-        slug: post.slug,
-        title: post.title,
-        intro: post.intro,
-        excerpt: post.excerpt,
-        blocks: resolveBlocks(post.blocks, post.photos),
-        body_html: '',
-        managed_in_crm: true,
-        image_url: photoUrl(post.image) || null,
-        published_at: post.post_date || null,
-        seo_title: post.seo_title,
-        seo_description: post.seo_description,
-        terms: post.terms || [],
-      };
+      return postRow(post);
     },
 
     /**
@@ -288,18 +317,19 @@ function createApiContent(client) {
     async pageByPath(path) {
       const page = await getTyped('/paginas', { pad: path });
       if (!page) return null;
-      return {
-        path: page.path,
-        title: page.title,
-        pretitle: page.pretitle,
-        intro: page.intro,
-        blocks: resolveBlocks(page.blocks, page.photos),
-        body_html: '',
-        managed_in_crm: true,
-        image_url: photoUrl(page.image) || null,
-        seo_title: page.seo_title,
-        seo_description: page.seo_description,
-      };
+      return pageRow(page);
+    },
+
+    /**
+     * Het voorbeeld van een concept achter een tijdelijk adres uit het CRM; nooit uit het geheugen.
+     * @param {string} token Token uit het adres.
+     * @returns {Promise<({kind: 'page'|'post', concept: boolean, editPath: string, item: any}|null)>} Pagina of bericht, of null als het adres verlopen is.
+     */
+    async preview(token) {
+      const answer = await client.get(`/voorbeeld/${encodeURIComponent(token)}`, {}, { cache: false });
+      if (!answer) return null;
+      const isPage = answer.kind === 'page';
+      return { kind: isPage ? 'page' : 'post', concept: answer.concept === true, editPath: String(answer.edit_path), item: isPage ? pageRow(answer.content) : postRow(answer.content) };
     },
 
     /**

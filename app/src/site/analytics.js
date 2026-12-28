@@ -14,15 +14,15 @@ const CLARITY_ID_PATTERN = /^[a-z0-9]{6,20}$/;
 
 /**
  * Pagina's waar Clarity nooit meekijkt, ook niet met toestemming: het CRM (en de reisleiderweergave daarin), Mijn
- * Avanta, het aanmeldformulier en online betalen. Daar staan persoonsgegevens of gevoelige gegevens op het scherm.
+ * Avanta, het aanmeldformulier, online betalen en het voorbeeld van een concept. Daar staan persoonsgegevens of gevoelige gegevens op het scherm.
  */
-const CLARITY_EXCLUDED_PREFIXES = ['/app/', '/account/', '/aanmelden/', '/betalen/'];
+const CLARITY_EXCLUDED_PREFIXES = ['/app/', '/account/', '/aanmelden/', '/betalen/', '/voorbeeld/'];
 
 /**
- * Pagina's waar Google Analytics nooit meet: het CRM, Mijn Avanta en online betalen. Het adres daarvan kan een vast token
- * bevatten (de betaallink uit een mail) en Analytics stuurt het volledige adres mee. Het aanmeldformulier telt wel mee.
+ * Pagina's waar Google Analytics nooit meet: het CRM, Mijn Avanta, online betalen en het voorbeeld van een concept. Het
+ * adres daarvan kan een token bevatten (de betaallink uit een mail, de link van het voorbeeld) en Analytics stuurt het volledige adres mee. Het aanmeldformulier telt wel mee.
  */
-const ANALYTICS_EXCLUDED_PREFIXES = ['/app/', '/account/', '/betalen/'];
+const ANALYTICS_EXCLUDED_PREFIXES = ['/app/', '/account/', '/betalen/', '/voorbeeld/'];
 
 /** Adressen die Google Analytics nodig heeft, per richtlijn van de policy. */
 const ANALYTICS_SOURCES = {
