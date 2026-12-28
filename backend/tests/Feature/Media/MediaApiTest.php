@@ -236,6 +236,19 @@ class MediaApiTest extends TestCase
         $this->assertSame(0, AuditEntry::query()->where('action', 'media.deleted')->count());
     }
 
+    public function test_imported_text_counts_only_while_the_site_shows_it(): void
+    {
+        $media = $this->photo();
+        $page = (string) Str::uuid();
+        DB::table('pages')->insert(['id' => $page, 'path' => '/over/', 'title' => 'Over ons', 'created_at' => now(), 'updated_at' => now(),
+            'body_html' => '<img src="/api-media/ab/'.$media->id.'-400.webp">']);
+
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $as->deleteJson('/api/media/'.$media->id)->assertStatus(409);
+        DB::table('pages')->where('id', $page)->update(['managed_in_crm' => true, 'blocks' => json_encode([['type' => 'tekst', 'data' => ['html' => '<p>Nieuw</p>']]])]);
+        $as->deleteJson('/api/media/'.$media->id)->assertNoContent();
+    }
+
     public function test_a_whole_gallery_can_be_uploaded_within_a_minute(): void
     {
         $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);

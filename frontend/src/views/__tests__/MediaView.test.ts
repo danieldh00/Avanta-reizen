@@ -221,6 +221,44 @@ describe('MediaView', () => {
     expect(wrapper.text()).toContain('Te veel pogingen.');
   });
 
+  it('goes on after a refused photo and stops at any other error', async () => {
+    listMedia.mockResolvedValue(page([]));
+    uploadMedia.mockReset();
+    uploadMedia
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new ApiValidationError('Fout', { file: ['Deze foto is te klein.'] }))
+      .mockResolvedValueOnce(detail());
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+    const files = ['a.jpg', 'b.jpg', 'c.jpg'].map((name) => new File([name], name));
+
+    await chooseFiles(wrapper, files);
+    await flushPromises();
+    expect(uploadMedia).toHaveBeenCalledTimes(3);
+    expect(wrapper.text()).toContain('b.jpg: Deze foto is te klein.');
+    expect(showToast).toHaveBeenCalledWith("2 foto's toegevoegd; ze worden verwerkt.");
+
+    uploadMedia.mockResolvedValueOnce(detail()).mockRejectedValueOnce(new ApiError(429, 'Te veel pogingen.'));
+    await chooseFiles(wrapper, files);
+    await flushPromises();
+    expect(uploadMedia).toHaveBeenCalledTimes(5);
+    expect(wrapper.text()).toContain("Te veel pogingen. Niet verstuurd: 2 van de 3 foto's, vanaf b.jpg.");
+  });
+
+  it('names at most five refused photos', async () => {
+    listMedia.mockResolvedValue(page([]));
+    uploadMedia.mockReset();
+    uploadMedia.mockRejectedValue(new ApiValidationError('Fout', { file: ['Te klein.'] }));
+    const { wrapper } = await mountAt('/app/fotobibliotheek');
+
+    await chooseFiles(
+      wrapper,
+      Array.from({ length: 7 }, (_, index) => new File(['x'], `${String(index)}.jpg`)),
+    );
+    await flushPromises();
+    expect(wrapper.text()).toContain('4.jpg: Te klein. En nog 2 geweigerd.');
+    expect(wrapper.text()).not.toContain('5.jpg');
+  });
+
   it('saves only the changed texts and empties a cleared one', async () => {
     listMedia.mockResolvedValue(page([summary()]));
     getMedia.mockResolvedValueOnce(detail({ photographer: 'Anna' }));

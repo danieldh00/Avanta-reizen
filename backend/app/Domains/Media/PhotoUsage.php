@@ -58,7 +58,9 @@ final class PhotoUsage
 
         return DB::table($table)->where(fn (Builder $any) => $any->where('image_media_id', $mediaId)
             ->orWhereRaw('blocks::text LIKE ?', [$inText])->orWhereRaw('draft::text LIKE ?', [$inText])
-            ->orWhere('body_html', 'like', $inText))->orderBy('title');
+            // The imported text stays stored for ever and only counts while the site shows it, as in PageState and PostState.
+            ->orWhere(fn (Builder $imported) => $imported->where('managed_in_crm', false)->whereRaw("blocks = '[]'::jsonb")
+                ->where('body_html', 'like', $inText)))->orderBy('title');
     }
 
     /**

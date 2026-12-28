@@ -105,28 +105,52 @@ onUnmounted(() => {
 const open = (id: string) => router.push(`${BASE}/${id}`);
 const close = () => router.push(BASE);
 
+/** At most this many refused photos are named at the field; the rest is a number. */
+const MAX_NAMED = 5;
+
+/** The refused photos as one text for the field. */
+function refusalText(refused: string[]): string | undefined {
+  if (refused.length === 0) return undefined;
+  const more = refused.length - MAX_NAMED;
+  return refused.slice(0, MAX_NAMED).join(' ') + (more > 0 ? ` En nog ${String(more)} geweigerd.` : '');
+}
+
 /**
- * Uploads the chosen photos one by one; stops at the first refusal and shows its reason at the field. A single new
- * photo opens in the panel, so the office can give it a title and description right away.
+ * Uploads the chosen photos one by one. A refused photo is named at the field and the rest goes on; any other error
+ * (limit, server, no connection) stops the round and says how many photos were not sent. A single new photo opens in
+ * the panel, so the office can give it a title and description right away.
  */
 async function upload(files: File[]): Promise<void> {
   if (uploading.value) return;
   uploading.value = true;
   uploadError.value = undefined;
+  const several = files.length > 1;
+  const refused: string[] = [];
   let added = 0;
   let lastId: string | null = null;
-  try {
-    for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    try {
       lastId = (await uploadMedia(file)).id;
       added += 1;
+    } catch (caught) {
+      const message = caught instanceof ApiError ? caught.message : 'Uploaden is niet gelukt.';
+      if (caught instanceof ApiValidationError) {
+        const reason = caught.fieldErrors.file?.[0] ?? message;
+        refused.push(several ? `${file.name}: ${reason}` : reason);
+        continue;
+      }
+      const left = files.length - index;
+      // First in the list: this is what the office has to act on.
+      refused.unshift(
+        several
+          ? `${message} Niet verstuurd: ${String(left)} van de ${String(files.length)} foto's, vanaf ${file.name}.`
+          : message,
+      );
+      break;
     }
-  } catch (caught) {
-    const fieldMessage = caught instanceof ApiValidationError ? caught.fieldErrors.file?.[0] : undefined;
-    const message = fieldMessage ?? (caught instanceof ApiError ? caught.message : 'Uploaden is niet gelukt.');
-    uploadError.value = files.length > 1 ? `${files[added]?.name ?? ''}: ${message}` : message;
-  } finally {
-    uploading.value = false;
   }
+  uploadError.value = refusalText(refused);
+  uploading.value = false;
   if (added > 0) {
     showToast(
       added === 1 ? 'Foto toegevoegd; hij wordt verwerkt.' : `${String(added)} foto's toegevoegd; ze worden verwerkt.`,
