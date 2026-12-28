@@ -16,6 +16,9 @@ x-api: &api
   build:
     context: ..
     dockerfile: ops/app/Dockerfile
+    args:
+      # Week number, so the layer with Alpine updates is rebuilt weekly (deploy/apps01/install.sh sets it).
+      APK_REFRESH: ${APK_REFRESH:-}
   restart: unless-stopped
   read_only: true
   tmpfs:
@@ -45,6 +48,8 @@ x-api: &api
     # X-Avanta-Visitor-Ip (limits per visitor) and counts redirect hits only for the site itself.
     AVANTA_SITE_TOKEN_FILE: /run/secrets/site_token
   secrets: [app_key, api_db_password, site_token]
+  # Only this image fills a new, empty media volume (owner www-data). The other services mount it with nocopy: compose
+  # creates containers in parallel, and whichever came first would otherwise decide who owns the volume.
   volumes:
     - api-storage:/var/www/html/storage
     - api-media:/var/www/html/storage/app/media
@@ -152,7 +157,7 @@ services:
     secrets: &backup-secrets [api_db_password, backup_key]
     volumes:
       - api-backups:/backups
-      - api-media:/media:ro
+      - api-media:/media:ro,nocopy
     networks: [internal]
     depends_on:
       migrate:
@@ -175,7 +180,7 @@ services:
     secrets: *backup-secrets
     volumes:
       - api-backups:/backups
-      - api-media:/media
+      - api-media:/media:nocopy
     networks: [internal]
     depends_on:
       db:
@@ -185,6 +190,8 @@ services:
     image: ${AVANTA_IMAGE:-avanta-reizen:local}
     build:
       context: ../app
+      args:
+        APK_REFRESH: ${APK_REFRESH:-}
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -215,6 +222,8 @@ services:
     build:
       context: ..
       dockerfile: ops/web/Dockerfile
+      args:
+        APK_REFRESH: ${APK_REFRESH:-}
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -228,7 +237,7 @@ services:
       TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
     volumes:
       # Photo variants, served read-only under /api-media/.
-      - api-media:/srv/api-media:ro
+      - api-media:/srv/api-media:ro,nocopy
     ports:
       # Only on this machine; the tunnel or reverse proxy in front takes it outside. WEB_HOST_PORT set but empty =
       # any free port (the test environment reaches nginx through the tunnel network instead).

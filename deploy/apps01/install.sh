@@ -124,6 +124,18 @@ for setting in "SECRETS_DIR=$secrets_dir" "WEB_PORT=3400" "WEB_HOST_PORT="; do
 done
 export SECRETS_DIR="$secrets_dir" WEB_PORT=3400 WEB_HOST_PORT=
 
+# Weeknummer als build-argument: de laag met Alpine-updates (`apk upgrade`) wordt zo elke week opnieuw gebouwd in plaats
+# van uit de buildcache te komen; zonder nieuwe versie start update.sh dat zelf. In .env, zodat elke `docker compose`-opdracht dezelfde waarde gebruikt.
+# Startte de bouw van deze week niet goed (.failed-refresh, van update.sh), dan blijft de vorige waarde staan: anders
+# maakt de volgende `up --build` dezelfde kapotte laag weer uit de buildcache.
+apk_refresh="$(date +%G-%V)"
+if [ "$(cat "$BASE_DIR/.failed-refresh" 2>/dev/null || true)" = "$apk_refresh" ]; then
+  apk_refresh="$(sed -n 's/^APK_REFRESH=//p' .env | tail -n 1)"
+fi
+grep -q '^APK_REFRESH=' .env || echo 'APK_REFRESH=' >> .env
+sed -i "s|^APK_REFRESH=.*|APK_REFRESH=$apk_refresh|" .env
+export APK_REFRESH="$apk_refresh"
+
 if [ "${INSTALL_PHASE:-}" = "build" ]; then
   docker compose build
   echo "Images gebouwd voor $(git -C "$REPO_DIR" rev-parse --short HEAD); nog niet gestart."

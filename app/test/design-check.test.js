@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { screenType, areaOf, groupFindings } = require('../tools/design-check/check');
+const { screenType, areaOf, groupFindings, statusFindings, loginFindings, loginPages } = require('../tools/design-check/check');
 const { buildSheets } = require('../tools/design-check/report');
 const { runPageChecks } = require('../tools/design-check/page-checks');
 const { assertLocalDatabase, assertLocalBaseUrl } = require('../tools/design-check/guards');
@@ -87,6 +87,32 @@ test('bevindingen: dezelfde fout op meerdere pagina\'s wordt één regel, ernsti
   assert.equal(sheets[0].rows[1][0], 'A01');
   assert.equal(sheets[0].rows.length, 3);
   assert.deepEqual(sheets[2].rows[1], ['CRM en Beheer', 'NEE', 403]);
+});
+
+test('een foutpagina of een kapot inlogformulier telt als ernst hoog, de bewuste 404 niet', () => {
+  assert.deepEqual(statusFindings('/reis/', 200), []);
+  assert.deepEqual(statusFindings('/deze-pagina-bestaat-niet/', 404), []);
+  assert.deepEqual(loginFindings(null), []);
+  assert.deepEqual(loginFindings({ viaForm: true, formStatus: 302 }), []);
+  const page = (url, findings) => ({ url, area: 'CRM en Beheer', type: url, findings });
+  const groups = groupFindings([
+    page('/app/', [...statusFindings('/app/', 500), ...loginFindings({ viaForm: false, formStatus: 403 })]),
+    page('/app/reizen/', statusFindings('/app/reizen/', 0)),
+  ]);
+  assert.deepEqual(groups.map((group) => group.severity), ['hoog', 'hoog', 'hoog']);
+  assert.ok(groups.some((group) => group.message === 'De pagina geeft HTTP 500'));
+  assert.ok(groups.some((group) => group.message === 'De pagina laadt niet'));
+});
+
+test('een inlogformulier dat niet werkt telt ook zonder gecontroleerde pagina\'s van dat onderdeel', () => {
+  const failed = { viaForm: false, formStatus: 403 };
+  const pages = loginPages([
+    { area: 'Publieke site', loginResult: null },
+    { area: 'CRM en Beheer', loginResult: failed },
+    { area: 'Reizigersaccount', loginResult: { viaForm: true, formStatus: 302 } },
+  ]);
+  assert.deepEqual(pages.map(({ url, area }) => [url, area]), [['/app/inloggen/', 'CRM en Beheer']]);
+  assert.deepEqual(groupFindings(pages).map((group) => group.severity), ['hoog']);
 });
 
 test('gewijzigde schermen (CI): bestanden zonder scherm leveren niets op', () => {
