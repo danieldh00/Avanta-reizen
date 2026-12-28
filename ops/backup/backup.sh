@@ -147,6 +147,8 @@ newest_is_recent() { # true when a complete back-up younger than a day exists
   [[ "$(newest_stamp)" > "$(date -d '-1 day' +%Y%m%d-%H%M%S)" ]]
 }
 
+last_attempt_failed() { grep -q '"ok":false' "$status_dir/backup.json" 2>/dev/null; }
+
 seconds_until_next_run() {
   local next
   next="$(date -d "today $backup_at" +%s)"
@@ -155,7 +157,8 @@ seconds_until_next_run() {
 }
 
 schedule() {
-  if newest_is_recent; then publish_status true; else backup_now; fi || log "FOUT: back-up mislukt; volgende poging om $backup_at"
+  # After a failed attempt a restart tries again at once; it never just reports that all is well.
+  if newest_is_recent && ! last_attempt_failed; then publish_status true; else backup_now; fi || log "FOUT: back-up mislukt; volgende poging om $backup_at"
   while true; do
     sleep "$(seconds_until_next_run)" &
     wait $!
