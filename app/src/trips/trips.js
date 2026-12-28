@@ -348,7 +348,7 @@ function createTrips(options) {
 
   /**
    * Kopieert een reis naar een nieuw vertrek: een concept met dezelfde teksten, prijs, landen, reistypes, reisleiders
-   * en foto's, zonder vertrekdatum, aanbieding (is die voorbij, dan met de oude prijs), statustekst, *gegarandeerd* en *volgeboekt*; aanmeldingen gaan niet mee.
+   * en foto's, zonder vertrekdatum, aanbieding (had die een einddatum, dan met de oude prijs), statustekst, *gegarandeerd* en *volgeboekt*; aanmeldingen gaan niet mee.
    * @param {(number|string)} id Id van de originele reis.
    * @param {{userId: number, audit: Function}} context Gebruiker en audit (`(client, newId) => Promise`).
    * @returns {Promise<{status: ('ok'|'weg'), id?: number}>} Uitkomst en het id van de kopie.

@@ -23,7 +23,14 @@ final class NodeTransferReport
     /** Trip leaders whose guide profile does not exist here yet (the WordPress import has not run). */
     public int $guideMissing = 0;
 
-    public int $settingsSaved = 0;
+    /** Existing trip leaders without a guide profile that were linked to it now. */
+    public int $guideLinked = 0;
+
+    /** @var list<string> keys whose value was taken over */
+    public array $settingsSaved = [];
+
+    /** @var list<string> keys with a value chosen here that differs from the previous CRM: left alone (no --overwrite) */
+    public array $settingsKept = [];
 
     public int $settingsUnchanged = 0;
 
@@ -32,6 +39,19 @@ final class NodeTransferReport
 
     /** @var list<string> keys whose value does not pass the rules of the setting */
     public array $settingsInvalid = [];
+
+    /**
+     * Counts plus the names of the settings that were replaced or left alone, for the audit log.
+     *
+     * @return array<string, int|string>
+     */
+    public function auditMetadata(): array
+    {
+        return $this->counts() + [
+            'settings_saved_keys' => implode(',', $this->settingsSaved),
+            'settings_kept_keys' => implode(',', $this->settingsKept),
+        ];
+    }
 
     /**
      * @return array<string, int>
@@ -45,7 +65,9 @@ final class NodeTransferReport
             'rejected' => $this->rejected,
             'two_factor' => $this->withTwoFactor,
             'guide_missing' => $this->guideMissing,
-            'settings_saved' => $this->settingsSaved,
+            'guide_linked' => $this->guideLinked,
+            'settings_saved' => count($this->settingsSaved),
+            'settings_kept' => count($this->settingsKept),
             'settings_unchanged' => $this->settingsUnchanged,
             'settings_unknown' => count($this->settingsUnknown),
             'settings_invalid' => count($this->settingsInvalid),

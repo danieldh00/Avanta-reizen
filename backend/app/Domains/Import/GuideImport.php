@@ -55,11 +55,19 @@ final class GuideImport
             return null;
         }
         $existing = $this->context->find(Guide::query(), 'legacy_post', $guide['legacy_id'], 'slug', $slug);
-        $outcome = $this->context->outcome($existing, $existing?->legacy_post !== null);
-        $this->context->report->count(self::KIND, $outcome);
-        if ($outcome === 'bestaat al') {
+        $source = new ImportSource(self::KIND, (string) ($guide['legacy_id'] ?? $slug), "Reisleider {$guide['slug']}", $guide);
+        $outcome = $this->context->ledger->decide($source, $existing, $existing?->legacy_post !== null, adopt: false);
+        if (! $outcome->writes()) {
+            if ($existing !== null && ! $this->context->dryRun && $outcome !== ImportOutcome::Unchanged) {
+                if ($outcome === ImportOutcome::Linked) {
+                    $existing->forceFill(['legacy_post' => $guide['legacy_id']])->save();
+                }
+                $this->context->ledger->kept($source, $existing->id);
+            }
+
             return $existing?->id;
         }
+        $missingBefore = $this->context->photos->missing();
         // Photos and HTML first (also in a dry run, so it counts the photos); the rows are written in one go.
         $gallery = $this->gallery($guide['gallery']['images']);
         $values = [
@@ -71,19 +79,25 @@ final class GuideImport
             'since' => $guide['since'],
             'quote' => mb_substr($guide['quote'], 0, 300),
             'intro' => mb_substr($guide['intro'], 0, 1000),
-            'body_html' => $this->context->html->clean($guide['body_html']),
-            'portrait_media_id' => $this->context->photos->id($guide['portrait']),
-            'header_media_id' => $this->context->photos->id($guide['image']),
+            'body_html' => $this->context->html->clean($guide['body_html'], $source->name),
+            'portrait_media_id' => $this->context->photo($guide['portrait'], $existing?->portrait_media_id),
+            'header_media_id' => $this->context->photo($guide['image'], $existing?->header_media_id),
             'gallery_title' => mb_substr($guide['gallery']['title'], 0, 120),
             'gallery_subtitle' => mb_substr($guide['gallery']['subtitle'], 0, 200),
             'published' => $existing === null ? true : $existing->published,
-            'sort_order' => $sortOrder,
+            // The office may have put the guides in another order.
+            'sort_order' => $existing === null || $this->context->update ? $sortOrder : $existing->sort_order,
         ];
         if ($this->context->dryRun) {
             return $existing === null ? 'droogloop:'.$slug : $existing->id;
         }
 
-        return DB::transaction(function () use ($existing, $values, $gallery, $guide): string {
+        $complete = $this->context->photos->missing() === $missingBefore;
+
+        return DB::transaction(function () use ($existing, $values, $gallery, $guide, $source, $complete): ?string {
+            if (! $this->context->ledger->confirm($source, $existing)) {
+                return $existing !== null && Guide::query()->whereKey($existing->id)->exists() ? $existing->id : null;
+            }
             $row = $existing ?? new Guide;
             $row->forceFill($values)->save();
             $this->context->moved('/reisleider/'.$guide['slug'].'/', '/reisleider/'.$row->slug.'/');
@@ -91,6 +105,7 @@ final class GuideImport
             GalleryItem::query()->insert(array_map(
                 fn (string $id, int $position): array => ['guide_id' => $row->id, 'media_id' => $id, 'position' => $position],
                 $gallery, array_keys($gallery)));
+            $this->context->ledger->written($source, $row->id, $complete);
 
             return $row->id;
         });

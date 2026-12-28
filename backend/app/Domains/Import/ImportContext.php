@@ -18,13 +18,14 @@ final class ImportContext
         public readonly PhotoImporter $photos,
         public readonly ImportedHtml $html,
         public readonly ImportReport $report,
+        public readonly ImportLedger $ledger,
         public readonly bool $dryRun,
         public readonly bool $update,
     ) {}
 
     /**
-     * Decides what happens to one record: "nieuw" (no row yet), "bijwerken" (a row that was never linked to the old
-     * site, such as a seeded country, or --update) or "bestaat al" (left alone, so changes made in the CRM stay).
+     * The simple rule for content without a record per item (homepage): "nieuw" (no row yet), "bijwerken" (a row that
+     * was never linked to the old site, or --update) or "bestaat al". Everything else goes through ImportLedger.
      */
     public function outcome(?Model $existing, bool $linked): string
     {
@@ -89,25 +90,42 @@ final class ImportContext
     }
 
     /**
-     * Reads every address with the parser; a page that fails is reported and skipped.
+     * A photo for an existing row: null when the old site has none, the library id when it was taken over, and the
+     * photo the row already has when this one could not be taken over now.
+     */
+    public function photo(?string $url, ?string $current): ?string
+    {
+        return $url === null ? null : ($this->photos->id($url) ?? $current);
+    }
+
+    /**
+     * Reads every address with the parser; a page that fails is reported, counted as "mislukt" and skipped.
      *
      * @template T
      *
+     * @param  string  $kind  kind in the report
      * @param  list<string>  $urls
      * @param  callable(string, string): T  $parser
      * @return list<array{url: string, item: T}>
      */
-    public function readAll(array $urls, callable $parser): array
+    public function readAll(string $kind, array $urls, callable $parser): array
     {
         $items = [];
         foreach ($urls as $url) {
             try {
                 $items[] = ['url' => $url, 'item' => $parser($this->site->page($url), $url)];
             } catch (Throwable $failure) {
-                $this->report->warn("{$url}: {$failure->getMessage()}");
+                $this->failed($kind, $url, $failure->getMessage());
             }
         }
 
         return $items;
+    }
+
+    /** Counts and reports a page of the old site that could not be read. */
+    public function failed(string $kind, string $url, string $reason): void
+    {
+        $this->report->count($kind, 'mislukt');
+        $this->report->warn("{$url}: {$reason}");
     }
 }

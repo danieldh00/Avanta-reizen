@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.8.5 — 2026-12-28 — Import van de oude site is veilig te herhalen
+
+- Een reis mag online staan zonder reisleider; de site toont dan "reisleider volgt". Bij de import komen zulke reizen gewoon in het aanbod.
+- De import van de oude site neemt gewijzigde prijzen, data en teksten mee, maar laat staan wat in het nieuwe CRM is aangepast en noemt wat daar verschilt. Wat in het CRM is verwijderd komt niet terug.
+- YouTube-video's in pagina's en berichten en de volledige tekst van reisleiders komen mee.
+- Gebruikers en instellingen opnieuw overzetten draait geen keuzes in het nieuwe CRM meer terug.
+
+- Migratie 0240: `trips_published_has_guide` vervalt (hoogstens één reisleider). Migratie 0241: `import_records` met per
+  oude rij de rij hier, een hash per veld en het moment van schrijven.
+- `ImportLedger` beslist per rij: nieuw, bijwerken, bestaat al, aangepast in CRM, alleen gekoppeld of verwijderd in CRM.
+- Een wijziging in het CRM tijdens de import gaat niet verloren, een onleesbare pagina haalt niets weg bij bestaande rijen,
+  samengevoegde reistypes en landen worden gevolgd en FAQ-vragen worden herkend aan hun tekst.
+- `avanta:import-wordpress`: elke run leest de site opnieuw (`--cache` alleen op verzoek), leesfouten tellen als mislukt,
+  een onvolledige run geeft een foutcode en de lock verdwijnt vanzelf als een run wordt afgebroken.
+- `avanta:import-node-accounts`: een instelling die hier is gekozen blijft staan en wordt met naam gemeld; een ontbrekend
+  reisleiderprofiel wordt bij een gewone herhaling gekoppeld; `--overwrite` heft geen blokkade op en wist geen 2FA van hier.
+- Site: bij een herstart wacht de server hoogstens twee seconden op mails die nog onderweg zijn.
+
+## 1.8.4 — 2026-12-28 — Aanmeldingen en betalingen hersteld
+
+- Een aanmelding op een reis zonder prijs of aanbetaling is weer te openen.
+- De bevestigingsmail noemt nu hetzelfde bedrag voor de aanbetaling als de betaalpagina, met boekingskosten en SGR.
+- Een bedrag als -12.50 wordt goed gelezen, en een onduidelijk bedrag wordt geweigerd in plaats van gegokt.
+- Aanmeldingen en Betalingen hebben een filter op reis.
+- Betalingen heeft een weergave *Geannuleerd met betaling*; wordt er na een annulering nog betaald, dan krijgt kantoor bericht.
+- Het overzicht toont tegels voor te late betalingen en geannuleerde aanmeldingen met een betaling.
+
+- `price_cents` en `deposit_cents` van een aanmelding mogen leeg zijn; nieuw veld `deposit_required_cents`.
+- Eén regel voor de eerste betaling (`BookingCharge::depositRequired`), gebruikt door mail, aanmelding en betalingen. Zonder
+  reissom of aanbetaling bij de reis vraagt het CRM nooit alleen om de kosten. Ook de bevestigingsmail van de oude app is gelijkgetrokken.
+- Onbeantwoorde ja/nee-vragen bij handmatig aanmelden geven een veldfout in plaats van "nee".
+- Een al betaalde aanmelding schuift bij het bevestigen meteen door naar aanbetaald of betaald.
+- Een automatische herinnering gaat niet uit zolang betaalstand en status elkaar tegenspreken; de dagelijkse taak telt ze.
+- Een dubbele verzending op een net vol geraakte reis geeft de bestaande aanmelding terug in plaats van "vol".
+- Betaalpagina: de term *totaalbedrag* waar alles ineens wordt betaald, geen reis of bedrag bij een geannuleerde aanmelding,
+  en geen dankwoord bij een betaling die niet is afgerond.
+- Betalingen: geannuleerde aanmeldingen tellen niet mee in het openstaande bedrag; geanonimiseerde staan alleen nog
+  in *Alle aanmeldingen*, zonder naam.
+- Nieuw: `GET /api/aanmeldingen/vertrekken` en `GET /api/betalingen/vertrekken` voor het filter op reis.
+- Betalingen: is de reissom onbekend, dan zeggen het paneel en de betaalpagina dat, en een nieuwe actie wist de foutmelding
+  van de vorige.
+
 ## 1.8.3 — 2026-12-28 — Doorverwijzingen, volle reizen en verlopen aanbiedingen kloppen op de site
 
 - Is de einddatum van een aanbieding voorbij, dan geldt vanzelf weer de oude prijs, op de site en bij het aanmelden.
