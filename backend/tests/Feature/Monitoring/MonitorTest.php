@@ -196,17 +196,23 @@ class MonitorTest extends TestCase
         Notification::assertSentTimes(MonitorAlertNotification::class, 1);
     }
 
-    public function test_an_alert_is_not_tried_again_for_ever(): void
+    public function test_an_alert_still_arrives_after_a_long_mail_failure_without_reminders(): void
     {
-        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org']);
+        $this->settings('bewaking', ['monitor_email' => 'beheer@example.org', 'monitor_repeat_hours' => 0]);
         $this->settings('mailserver', ['mail_host' => ''], 'e-mail');
         $this->result = CheckResult::error('Schijf vol.');
-        foreach (range(0, 12) as $round) {
+        foreach (range(0, 14) as $round) {
             $this->round();
         }
         $this->settings('mailserver', ['mail_host' => 'smtp.example.org'], 'e-mail');
-        $this->round();
+        // After the first hour one attempt per hour: rounds 15 to 23 wait, round 24 sends.
+        foreach (range(15, 23) as $round) {
+            $this->round();
+        }
         Notification::assertNothingSent();
+        $this->round();
+        $this->round();
+        Notification::assertSentTimes(MonitorAlertNotification::class, 1);
     }
 
     public function test_an_old_round_is_marked_as_outdated(): void

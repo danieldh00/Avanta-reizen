@@ -30,7 +30,7 @@ class MonitorRunner
     /** Cache key per channel with the lines of an alert that did not get through yet. */
     private const UNDELIVERED_KEY = 'monitoring:undelivered:';
 
-    /** Rounds in which a failed alert is tried again (an hour); after that the reminder has to do it. */
+    /** A failed alert is tried again every round for this many rounds (an hour), after that once per this many rounds. */
     private const RETRY_ROUNDS = 12;
 
     /** At most this many waiting lines, the newest. */
@@ -139,7 +139,7 @@ class MonitorRunner
     /**
      * Sends the new lines through one channel, together with lines that did not get through in earlier rounds. The
      * incident is already recorded as reported, so without this a mail server that is away for one round would cost the
-     * alert.
+     * alert. Lines wait until they get through: with reminders switched off nothing else would report the incident.
      *
      * @param  list<string>  $lines
      */
@@ -155,7 +155,8 @@ class MonitorRunner
         }
         $subject = 'Bewaking Avanta: '.count($all).' '.(count($all) === 1 ? 'melding' : 'meldingen');
         $rounds = $lines === [] ? $waiting['rounds'] + 1 : 0;
-        if ($this->send($channel, $subject, $all) !== false || $rounds >= self::RETRY_ROUNDS) {
+        $due = $rounds <= self::RETRY_ROUNDS || $rounds % self::RETRY_ROUNDS === 0;
+        if ($due && $this->send($channel, $subject, $all) !== false) {
             Cache::forget($key);
 
             return;
