@@ -73,7 +73,7 @@ function setup(t) {
   execFileSync('git', ['clone', '-q', origin, path.join(base, 'repo')], { stdio: 'pipe' });
   fs.writeFileSync(path.join(base, 'repo', 'deploy', 'apps01', '.env'), 'AVANTA_TRACK=main\nAPP_PORT=3400\n');
   // Nep-docker legt alles vast; nep-curl meldt de versie die nu is uitgecheckt (zoals /api/health na een start).
-  fs.writeFileSync(path.join(bin, 'docker'), '#!/usr/bin/env bash\n[ "$1" = inspect ] && exit 0\necho "docker $*" >> "$CALLS_FILE"\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'docker'), '#!/usr/bin/env bash\n[ "$1" = inspect ] && exit 0\necho "docker $*" >> "$CALLS_FILE"\n[ "$*" = "compose config --images" ] && printf "avanta-api:local\\npostgres:17@sha256:abc\\n"\nexit 0\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'curl'), `#!/usr/bin/env bash\nprintf '{"ok":true,"version":"%s"}' "$(grep -oE '[0-9]+\\.[0-9]+\\.[0-9]+' "$BASE_DIR/repo/app/package.json")"\n`, { mode: 0o755 });
 
   /**
@@ -182,7 +182,21 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
 
   fs.rmSync(path.join(env.base, 'update', 'request', 'policy.json'));
   assert.equal(env.run().status, 0);
-  assert.deepEqual(env.takeCalls(), [`install ${env.first} build`, `install ${env.first} volledig`]);
+  const calls = env.takeCalls();
+  assert.deepEqual(calls.filter((line) => !line.includes('config --images')), [
+    'docker tag avanta-api:local avanta-api:vorige', `install ${env.first} build`,
+    'docker compose exec -T app node src/backup/cli.js create --update', `install ${env.first} volledig`, 'docker image rm avanta-api:vorige',
+  ]);
+  assert.equal(env.status('run.json').state, 'geslaagd');
+  assert.equal(fs.existsSync(path.join(env.base, 'update', 'status', 'maintenance.json')), false);
+
+  // Start de opnieuw gebouwde versie niet, dan komen de vorige images terug.
+  fs.writeFileSync(path.join(env.base, 'fail-version'), '0.5.0');
+  const failed = env.run();
+  assert.equal(failed.status, 1, failed.output);
+  assert.deepEqual(env.takeCalls().slice(-2), ['docker tag avanta-api:vorige avanta-api:local', 'docker compose up -d --no-build --wait --wait-timeout 300']);
+  assert.equal(env.status('run.json').state, 'mislukt');
+  assert.match(env.status('run.json').message, /de vorige draait weer/);
 
   const week = spawnSync('date', ['+%G-%V'], { encoding: 'utf8' }).stdout.trim();
   fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);

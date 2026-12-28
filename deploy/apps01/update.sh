@@ -122,6 +122,52 @@ run_install() { # run_install COMMIT [fase]: install.sh van die commit draaien (
   INSTALL_PHASE="${2:-}" TUNNEL_CONTAINER="$tunnel_container" bash "$script" "$1" || status=$?
   rm -f "$script"; return $status
 }
+# Eigen images van de stack (zonder vast basisimage van een ander, die staan op een digest).
+stack_images() { (cd "$STACK_DIR" && docker compose config --images) | grep -v '@' | sort -u; }
+start_maintenance() { # de app weigert vanaf nu schrijfverzoeken; even wachten tot lopende verzoeken klaar zijn
+  run_put bezig onderhoud "Onderhoudsmodus aan."
+  status_put maintenance.json "{\"since\":\"$(now)\",\"version\":\"$RUN_VERSION\"}"
+  sleep "$DRAIN_SECONDS"
+}
+make_backup() { # versleutelde back-up met de draaiende versie; mislukt dat, dan alleen een waarschuwing
+  run_put bezig back-up "Back-up maken."
+  if (cd "$STACK_DIR" && docker compose exec -T app node src/backup/cli.js create --update); then
+    log "Back-up vóór de update gemaakt."
+  else
+    log "Waarschuwing: geen back-up vóór de update."
+  fi
+}
+refresh_images() {
+  local image images previous=()
+  AUTOMATIC=true; REQ_ID=""; RUN_STARTED="$(now)"; RUN_VERSION="$CUR_VER"; RUN_COMMIT="$current"
+  log "Nieuwe week: images opnieuw bouwen voor de beveiligingsupdates van Alpine."
+  run_put bezig ophalen "Wekelijkse beveiligingsupdates: images opnieuw bouwen."
+  images="$(stack_images || true)"
+  for image in $images; do
+    docker tag "$image" "${image%:*}:vorige" && previous+=("$image")
+  done
+  if (( ${#previous[@]} == 0 )) || ! run_install "$current" build; then
+    run_put mislukt klaar "Wekelijks opnieuw bouwen mislukt; de huidige versie draait gewoon door."
+    exit 1
+  fi
+  start_maintenance
+  make_backup
+  run_put bezig herstarten "Opnieuw gebouwde versie starten."
+  if run_install "$current" && { [[ -z "$CUR_VER" ]] || health_version_is "$CUR_VER"; }; then
+    for image in "${previous[@]}"; do docker image rm "${image%:*}:vorige" >/dev/null || true; done
+    run_put geslaagd klaar "Versie ${CUR_VER:-${current:0:7}} draait met de wekelijkse beveiligingsupdates."
+    exit 0
+  fi
+  log "Start na het opnieuw bouwen mislukt; terug naar de vorige images."
+  run_put bezig terugzetten "De opnieuw gebouwde versie start niet goed; terug naar de vorige."
+  for image in "${previous[@]}"; do docker tag "${image%:*}:vorige" "$image" || true; done
+  if (cd "$STACK_DIR" && docker compose up -d --no-build --wait --wait-timeout 300) && { [[ -z "$CUR_VER" ]] || health_version_is "$CUR_VER"; }; then
+    run_put mislukt klaar "De opnieuw gebouwde versie startte niet goed; de vorige draait weer."
+  else
+    run_put mislukt klaar "De opnieuw gebouwde versie startte niet goed en de vorige ook niet. Controleer de server."
+  fi
+  exit 1
+}
 # De app meldt zich met de verwachte versie op /api/health.
 health_version_is() {
   curl -fsS -m 10 "http://127.0.0.1:$port/api/health" 2>/dev/null | grep -q "\"version\":\"$1\""
@@ -171,18 +217,11 @@ if [[ "$install" == 1 ]]; then
     run_put mislukt klaar "Bouwen van de nieuwe versie mislukt; de huidige versie draait gewoon door."
     exit 1
   fi
-  # 2. Onderhoudsmodus aan; de app weigert vanaf nu schrijfverzoeken. Even wachten tot lopende verzoeken klaar zijn.
-  run_put bezig onderhoud "Onderhoudsmodus aan."
-  status_put maintenance.json "{\"since\":\"$(now)\",\"version\":\"$NEW_VER\"}"
-  sleep "$DRAIN_SECONDS"
+  # 2. Onderhoudsmodus aan.
+  start_maintenance
   # 3. Versleutelde back-up met de huidige versie (migraties lopen alleen vooruit). Mislukt dat, dan gaat de update door
   #    met een waarschuwing.
-  run_put bezig back-up "Back-up maken."
-  if (cd "$STACK_DIR" && docker compose exec -T app node src/backup/cli.js create --update); then
-    log "Back-up vóór de update gemaakt."
-  else
-    log "Waarschuwing: geen back-up vóór de update."
-  fi
+  make_backup
   # 4. Container vervangen en controleren (install.sh wacht zelf op /api/health; daarna de versie).
   run_put bezig herstarten "Nieuwe versie starten."
   started=0
@@ -208,16 +247,12 @@ if [[ "$install" == 1 ]]; then
 fi
 
 # Geen nieuwe versie, wel een nieuwe week: de images van deze versie opnieuw bouwen voor de Alpine-updates (APK_REFRESH,
-# zie install.sh). Alleen met automatisch bijwerken aan. Mislukt het bouwen, dan draait alles door tot de volgende week of
-# de volgende versie.
+# zie install.sh). Alleen met automatisch bijwerken aan; één poging per week. Dezelfde stappen als een update. Terugval:
+# de images van vóór het bouwen krijgen het label "vorige" en worden bij een mislukte start weer gestart (install.sh
+# opnieuw draaien zou de nieuwe images gebruiken).
 refresh="$(setting APK_REFRESH)"
 if [[ "$AUTO" == 1 && -n "$refresh" && "$refresh" != "$(date +%G-%V)" ]]; then
-  log "Nieuwe week: images opnieuw bouwen voor de beveiligingsupdates van Alpine."
-  if run_install "$current" build; then
-    run_install "$current"
-    exit 0
-  fi
-  log "Waarschuwing: opnieuw bouwen mislukt; de draaiende versie blijft staan."
+  refresh_images
 fi
 
 if $ip_changed; then
