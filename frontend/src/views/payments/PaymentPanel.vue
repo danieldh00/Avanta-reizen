@@ -79,6 +79,7 @@ const canSeeBooking = computed(() => can(user.value, 'aanmeldingen'));
 const methodOptions = paymentMethods.map((value) => ({ value, label: METHOD_LABEL[value] }));
 const kindOptions = manualChargeKinds.map((value) => ({ value, label: KIND_LABEL[value] }));
 const summary = computed(() => data.value?.summary ?? null);
+const payInFull = computed(() => data.value?.booking.payment_choice === 'totaal');
 
 async function load(): Promise<void> {
   loadError.value = null;
@@ -196,16 +197,19 @@ const failure = computed(
           <dd>{{ formatEuro(summary.paid_cents) }}</dd>
           <dt>Openstaand</dt>
           <dd>{{ formatEuro(summary.balance_cents) }}</dd>
-          <dt>Aanbetaling</dt>
-          <dd>
+          <dt>{{ payInFull ? 'Totaalbedrag' : 'Aanbetaling' }}</dt>
+          <dd v-if="summary.deposit_required_cents === 0">Geen aanbetaling ingevuld bij deze reis</dd>
+          <dd v-else>
             {{ formatEuro(summary.deposit_required_cents) }} uiterlijk {{ formatDate(summary.deposit_due_on) }}
             <template v-if="summary.deposit_open_cents > 0"
               >(nog {{ formatEuro(summary.deposit_open_cents) }})</template
             >
             <template v-else>(voldaan)</template>
           </dd>
-          <dt>Restant uiterlijk</dt>
-          <dd>{{ summary.balance_due_on ? formatDate(summary.balance_due_on) : 'geen vertrekdatum' }}</dd>
+          <template v-if="!payInFull">
+            <dt>Restant uiterlijk</dt>
+            <dd>{{ summary.balance_due_on ? formatDate(summary.balance_due_on) : 'geen vertrekdatum' }}</dd>
+          </template>
         </dl>
       </section>
 

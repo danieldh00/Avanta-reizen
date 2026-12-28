@@ -127,8 +127,13 @@ function createNotifications(options) {
     rows.push(['SGR-garantie', formatPrice(SGR_CENTS)]);
     if (fee) rows.push(['Boekingskosten', formatPrice(fee)]);
     if (trip.price_cents) rows.push(['Totaal', formatPrice(trip.price_cents + SGR_CENTS + fee)]);
-    // Zonder ingevulde aanbetaling bij de reis geen bedrag gokken: kantoor geeft het door.
-    if (paymentChoice === 'aanbetaling') rows.push(['Nu te betalen (aanbetaling)', depositCents ? formatPrice(depositCents) : 'het bedrag ontvang je van kantoor']);
+    if (paymentChoice === 'aanbetaling') {
+      // De vaste kosten horen bij de eerste betaling, net als in het betalingsoverzicht en op de betaalpagina; nooit
+      // meer dan het totaal. Zonder ingevulde aanbetaling bij de reis geen bedrag gokken: kantoor geeft het door.
+      const withFees = (depositCents || 0) + SGR_CENTS + fee;
+      const due = trip.price_cents ? Math.min(withFees, trip.price_cents + SGR_CENTS + fee) : withFees;
+      rows.push(['Nu te betalen (aanbetaling)', depositCents ? formatPrice(due) : 'het bedrag ontvang je van kantoor']);
+    }
     if (trip.extra_costs_cents) rows.push(['Bijkomende kosten (ter plaatse)', formatPrice(trip.extra_costs_cents)]);
     return rows;
   };

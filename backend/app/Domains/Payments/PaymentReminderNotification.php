@@ -43,8 +43,8 @@ class PaymentReminderNotification extends Notification implements ShouldQueue
             ->subject('Herinnering: '.$this->kind.' voor '.$this->tripTitle.' ('.$this->reference.')')
             ->greeting('Beste '.MailText::plain($this->name).',')
             ->line($this->late
-                ? 'Volgens onze administratie hebben we de '.$this->kind.' voor je reis nog niet (helemaal) ontvangen. Wil je het bedrag zo snel mogelijk overmaken?'
-                : 'Een vriendelijke herinnering: binnenkort vervalt de '.$this->kind.' voor je reis.')
+                ? 'Volgens onze administratie hebben we '.$this->theTerm().' voor je reis nog niet (helemaal) ontvangen. Wil je het bedrag zo snel mogelijk overmaken?'
+                : 'Een vriendelijke herinnering: binnenkort vervalt '.$this->theTerm().' voor je reis.')
             ->line('Heb je al betaald, dan kun je deze mail als niet verzonden beschouwen; antwoord gerust als er iets niet klopt.');
         MailText::rows($mail, $this->rows);
         if ($this->payLink !== '') {
@@ -58,5 +58,11 @@ class PaymentReminderNotification extends Notification implements ShouldQueue
         }
 
         return $mail->line('Referentie voor de omschrijving: '.$this->reference)->salutation('Avanta Reizen');
+    }
+
+    /** The term with its article: "de aanbetaling", "het restant", "het totaalbedrag". */
+    private function theTerm(): string
+    {
+        return ($this->kind === 'aanbetaling' ? 'de ' : 'het ').$this->kind;
     }
 }

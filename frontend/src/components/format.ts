@@ -31,19 +31,21 @@ export function formatEuro(cents: number): string {
 }
 
 /**
- * Parses what a person typed as euros ("1.245,50", "1245.5", "€ 12") into cents. Returns null for empty input and
- * NaN for input that is not an amount, so the caller can tell "nothing" from "wrong".
+ * Parses what a person typed as euros ("1.245,50", "1245.5", "-12.50", "€ 12", "1.799,-") into cents. Returns null for
+ * empty input and NaN for input that is not an amount, so the caller can tell "nothing" from "wrong".
  */
 export function parseEuroToCents(input: string): number | null {
-  const cleaned = input.replace(/[€\s]/g, '');
+  // The typographic minus counts as a minus; ",-" and ",--" behind an amount mean whole euros.
+  const cleaned = input
+    .replace(/[€\s]/g, '')
+    .replace(/^\u2212/, '-')
+    .replace(/(?<=\d),[-\u2013\u2014]{1,2}$/, '');
   if (cleaned === '') return null;
-  // A comma is the decimal sign in Dutch; dots are then thousands separators. Without a comma a single dot followed
-  // by one or two digits is read as a decimal point (someone typing "12.5").
-  let normalised: string;
-  if (cleaned.includes(',')) normalised = cleaned.replace(/\./g, '').replace(',', '.');
-  else if (/^\d+\.\d{1,2}$/.test(cleaned)) normalised = cleaned;
-  else normalised = cleaned.replace(/\./g, '');
-  if (!/^-?\d+(\.\d{1,2})?$/.test(normalised)) return Number.NaN;
+  // A comma is the decimal sign in Dutch and dots separate thousands, but only in groups of three. A single dot
+  // followed by one or two digits is a decimal point (someone typing "12.5"). Anything else is wrong, never a guess.
+  const isDecimalPoint = /^-?\d+\.\d{1,2}$/.test(cleaned);
+  if (!isDecimalPoint && !/^-?(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(cleaned)) return Number.NaN;
+  const normalised = isDecimalPoint ? cleaned : cleaned.replace(/\./g, '').replace(',', '.');
   return Math.round(Number(normalised) * 100);
 }
 

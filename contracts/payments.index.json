@@ -35,6 +35,7 @@
     { "value": "open", "label": "Nog te betalen" },
     { "value": "te-laat", "label": "Te laat" },
     { "value": "teveel", "label": "Te veel betaald" },
+    { "value": "geannuleerd", "label": "Geannuleerd met betaling" },
     { "value": "alles", "label": "Alle aanmeldingen" }
   ]
 }

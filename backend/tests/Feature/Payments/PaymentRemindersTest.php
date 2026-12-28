@@ -168,14 +168,52 @@ class PaymentRemindersTest extends BookingsTestCase
         $fresh = $this->overdue(BookingStatus::New);
         $reminders = app(PaymentReminders::class);
 
-        $this->assertSame(['sent' => 0, 'skipped' => 0], $reminders->runDaily(), 'switched off');
+        $this->assertSame(['sent' => 0, 'skipped' => 0, 'check' => 0], $reminders->runDaily(), 'switched off');
         $this->auto();
-        $this->assertSame(['sent' => 1, 'skipped' => 1], $reminders->runDaily());
-        $this->assertSame(['sent' => 0, 'skipped' => 2], $reminders->runDaily(), 'same day: within the interval');
+        $this->assertSame(['sent' => 1, 'skipped' => 1, 'check' => 0], $reminders->runDaily());
+        $this->assertSame(['sent' => 0, 'skipped' => 2, 'check' => 0], $reminders->runDaily(), 'same day: within the interval');
 
         Notification::assertSentTimes(PaymentReminderNotification::class, 1);
         $this->assertSame(1, PaymentReminder::query()->where('booking_id', $confirmed->id)->where('trigger', 'automatisch')->count());
         $this->assertSame(0, PaymentReminder::query()->where('booking_id', $fresh->id)->count());
+    }
+
+    public function test_a_status_set_by_hand_gets_no_automatic_reminder_but_is_counted_to_check(): void
+    {
+        $this->configureMailServer();
+        $this->auto();
+        $booking = $this->overdue(BookingStatus::Paid);
+
+        $this->assertSame(['sent' => 0, 'skipped' => 0, 'check' => 1], app(PaymentReminders::class)->runDaily());
+        Notification::assertNothingSent();
+
+        // By hand office can still send one: they see the warning on the page.
+        $this->manual($booking)->assertCreated();
+    }
+
+    public function test_paying_everything_at_once_is_called_the_total_not_a_deposit(): void
+    {
+        $this->configureMailServer();
+        $booking = $this->overdue();
+        $booking->forceFill(['payment_choice' => 'totaal'])->save();
+
+        $this->manual($booking)->assertCreated();
+
+        Notification::assertSentTo(new AnonymousNotifiable, PaymentReminderNotification::class, function (PaymentReminderNotification $mail, array $channels, AnonymousNotifiable $to): bool {
+            $text = $mail->toMail($to)->subject.implode(' ', array_map(fn (mixed $line): string => is_string($line) ? $line : '', $mail->toMail($to)->introLines));
+
+            return str_contains($text, 'het totaalbedrag voor je reis') && str_contains($text, 'Nu te betalen (totaalbedrag)') && ! str_contains($text, '(aanbetaling)');
+        });
+        $this->assertSame('aanbetaling', PaymentReminder::query()->sole()->kind);
+    }
+
+    public function test_a_trip_without_a_deposit_is_not_late_for_only_the_fees(): void
+    {
+        $this->configureMailServer();
+        $this->auto();
+        $this->overdue()->forceFill(['deposit_cents' => null])->save();
+
+        $this->assertSame(['sent' => 0, 'skipped' => 0, 'check' => 0], app(PaymentReminders::class)->runDaily());
     }
 
     public function test_the_round_stops_at_the_maximum_and_continues_after_the_interval(): void
@@ -204,7 +242,7 @@ class PaymentRemindersTest extends BookingsTestCase
         }
         $last = $this->overdue();
 
-        $this->assertSame(['sent' => 1, 'skipped' => PaymentReminders::MAX_PER_RUN], app(PaymentReminders::class)->runDaily());
+        $this->assertSame(['sent' => 1, 'skipped' => PaymentReminders::MAX_PER_RUN, 'check' => 0], app(PaymentReminders::class)->runDaily());
         $this->assertSame(1, PaymentReminder::query()->where('booking_id', $last->id)->count());
     }
 

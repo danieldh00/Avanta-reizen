@@ -27,8 +27,9 @@ class PaymentSummaryTest extends TestCase
         int $total = 131500,
         int $paid = 0,
         string $today = '2027-01-11',
+        ?int $deposit = 25000,
     ): PaymentSummary {
-        return PaymentSummary::calculate($status, $choice, 25000, CarbonImmutable::parse($booked, 'Europe/Amsterdam'), $departure, $total, 2000, $paid,
+        return PaymentSummary::calculate($status, $choice, $deposit, CarbonImmutable::parse($booked, 'Europe/Amsterdam'), $departure, $total, 2000, $paid,
             new PaymentTerms(self::TERMS_DEPOSIT, self::TERMS_BALANCE), $today);
     }
 
@@ -42,6 +43,18 @@ class PaymentSummaryTest extends TestCase
         $this->assertSame(131500, $summary->balanceCents());
         $this->assertSame(27000, $summary->depositOpenCents());
         $this->assertSame('', $summary->overdue);
+    }
+
+    public function test_without_a_deposit_on_the_trip_only_the_balance_can_be_late(): void
+    {
+        foreach ([null, 0] as $deposit) {
+            $summary = $this->summary(today: '2027-02-01', deposit: $deposit);
+            $this->assertSame(0, $summary->depositRequiredCents);
+            $this->assertSame('', $summary->overdue);
+        }
+        $this->assertSame('restant', $this->summary(today: '2027-05-21', deposit: null)->overdue);
+        $this->assertSame(PaymentState::DepositPaid, $this->summary(paid: 30000, deposit: null)->state);
+        $this->assertSame(131500, $this->summary(choice: 'totaal', deposit: null)->depositRequiredCents);
     }
 
     public function test_paying_in_full_and_late_booking_move_the_deadlines(): void

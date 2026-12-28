@@ -12,6 +12,7 @@ import PaymentsView from '../PaymentsView.vue';
 
 const api = vi.hoisted(() => ({
   listPayments: vi.fn(),
+  listPaymentTrips: vi.fn(() => Promise.resolve([])),
   getBookingPayments: vi.fn(),
   registerPayment: vi.fn(),
   addCharge: vi.fn(),
@@ -72,7 +73,7 @@ describe('PaymentsView', () => {
     api.listPayments.mockResolvedValue(examplePage);
     const { wrapper } = await mountView();
 
-    expect(api.listPayments).toHaveBeenCalledWith({ view: 'open', page: 1 });
+    expect(api.listPayments).toHaveBeenCalledWith({ view: 'open', trip: '', page: 1 });
     expect(wrapper.text()).toContain('Voorbeeld Deelnemer');
     expect(wrapper.text()).toContain('€ 1.045,00');
     expect(wrapper.find('a[href="/api/betalingen/overzicht.xlsx?weergave=open"]').exists()).toBe(true);
@@ -84,7 +85,7 @@ describe('PaymentsView', () => {
     const { wrapper } = await mountView();
     await button(wrapper, 'Te laat')?.trigger('click');
     await flushPromises();
-    expect(api.listPayments).toHaveBeenLastCalledWith({ view: 'te-laat', page: 1 });
+    expect(api.listPayments).toHaveBeenLastCalledWith({ view: 'te-laat', trip: '', page: 1 });
     expect(wrapper.find('a[href="/api/betalingen/overzicht.xlsx?weergave=te-laat"]').exists()).toBe(true);
   });
 

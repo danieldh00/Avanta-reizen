@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { changeBookingStatus, type Booking } from '@/api/bookings';
 import { AppButton, NoticeMessage, SelectInput, showToast, TextArea } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
+import { can } from '@/permissions';
+import { useSession } from '@/session';
 
 // Change the status of a booking to one of the next statuses the server offers. The status the user saw goes along,
 // so the server refuses (409) when someone else changed it meanwhile. Cancelling needs a reason.
@@ -14,6 +17,9 @@ const target = ref('');
 const note = ref('');
 
 const options = computed(() => booking.next_statuses.map((status) => ({ value: status.value, label: status.label })));
+const { user } = useSession();
+const canPay = computed(() => can(user.value, 'betalingen'));
+const settingPaid = computed(() => target.value === 'aanbetaald' || target.value === 'betaald');
 const cancelling = computed(() => target.value === 'geannuleerd');
 
 watch(
@@ -43,6 +49,11 @@ const change = useSubmit(async () => {
       :options="options"
       :error="change.fieldError('to')"
     />
+    <NoticeMessage v-if="settingPaid" tone="warning">
+      Zonder geregistreerde betaling blijft het bedrag openstaan. Registreer liever de betaling<template v-if="canPay">
+        bij <RouterLink :to="`/app/betalingen/${booking.id}`">Betalingen</RouterLink></template
+      >; de status gaat dan vanzelf mee.
+    </NoticeMessage>
     <TextArea
       v-if="target !== ''"
       v-model="note"

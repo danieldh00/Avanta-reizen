@@ -18,6 +18,7 @@ class SendPaymentReminderController
         'geannuleerd' => [409, 'Voor een geannuleerde aanmelding wordt geen herinnering gestuurd.'],
         'geen-adres' => [409, 'Deze aanmelding heeft geen bruikbaar e-mailadres (of is geanonimiseerd).'],
         'niets-open' => [409, 'Er staat niets open bij deze aanmelding.'],
+        'controleren' => [409, 'De status en de betalingen van deze aanmelding spreken elkaar tegen. Controleer ze eerst.'],
         'te-snel' => [429, 'Er is net al een herinnering voor deze termijn verstuurd. Probeer het over een paar minuten opnieuw.'],
     ];
 

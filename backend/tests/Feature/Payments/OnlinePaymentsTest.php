@@ -8,6 +8,7 @@ use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Payments\OnlinePayment;
 use App\Domains\Payments\OnlinePaymentStatus;
+use App\Domains\Payments\PaidAfterCancellingNotification;
 use App\Domains\Payments\PayLink;
 use App\Domains\Payments\Payment;
 use App\Domains\Payments\PaymentSettings;
@@ -16,9 +17,12 @@ use App\Domains\Settings\SettingsService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\Feature\Bookings\BookingsTestCase;
+use Tests\Feature\Mail\ConfiguresMail;
 
 /**
  * Online payment through Mollie (2.B7): the payment link, the public page, starting a payment (reuse, blocks,
@@ -26,6 +30,8 @@ use Tests\Feature\Bookings\BookingsTestCase;
  */
 class OnlinePaymentsTest extends BookingsTestCase
 {
+    use ConfiguresMail;
+
     private const MOLLIE_TEST_KEY = 'test_abcdefghijklmnopqrstuvwxyz123456';
 
     private const REF = 'tr_WDqYK6vllg';
@@ -136,6 +142,38 @@ class OnlinePaymentsTest extends BookingsTestCase
         $this->fake();
         $this->postJson('/api/public/betalen/'.$this->link($booking).'/start')->assertStatus(503);
         Http::assertNothingSent();
+    }
+
+    public function test_the_page_of_a_cancelled_booking_shows_only_the_message(): void
+    {
+        $booking = $this->payable(BookingStatus::Cancelled);
+        $this->enableMollie();
+
+        $this->getJson('/api/public/betalen/'.$this->link($booking))->assertOk()
+            ->assertJsonPath('data.kind', '')->assertJsonPath('data.amount_cents', 0)->assertJsonPath('data.due_on', null)
+            ->assertJsonPath('data.trip_title', '')->assertJsonPath('data.can_pay', false)
+            ->assertJsonPath('data.message', fn (string $message): bool => str_contains($message, 'niet (meer) online betaald'));
+    }
+
+    public function test_a_payment_after_cancelling_is_registered_and_office_hears_about_it(): void
+    {
+        Notification::fake();
+        $this->configureMailServer();
+        $this->saveMailSettings('meldingen', ['notify_email' => 'kantoor@example.com']);
+        $booking = $this->payable(BookingStatus::Cancelled);
+        $this->enableMollie();
+        $this->startedLine($booking);
+        $this->fakeGet('paid', bookingId: $booking->id);
+
+        $this->postJson('/api/public/betalen/webhook', ['id' => self::REF])->assertOk();
+        $this->postJson('/api/public/betalen/webhook', ['id' => self::REF])->assertOk();
+
+        $this->assertSame(1, Payment::query()->where('booking_id', $booking->id)->count());
+        $this->assertSame(BookingStatus::Cancelled, $booking->refresh()->status);
+        $this->assertStringContainsString('na het annuleren', $booking->events()->sole()->note);
+        Notification::assertSentTimes(PaidAfterCancellingNotification::class, 1);
+        Notification::assertSentTo(new AnonymousNotifiable, PaidAfterCancellingNotification::class,
+            fn (PaidAfterCancellingNotification $mail, array $channels, AnonymousNotifiable $to): bool => str_contains((string) $mail->toMail($to)->subject, $booking->reference));
     }
 
     public function test_starting_creates_a_line_and_reuses_the_open_checkout(): void

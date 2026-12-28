@@ -203,7 +203,7 @@ class PublicBookingTest extends BookingsTestCase
             $text = $this->linesOf($mail->toMail($to));
 
             return $to->routes['mail'] === 'anne@example.com' && str_contains($text, 'Totaal: € 1.315,00')
-                && str_contains($text, 'Nu te betalen (aanbetaling): € 250,00') && str_contains($text, 'Bijkomende kosten (ter plaatse): € 50,00')
+                && str_contains($text, 'Nu te betalen (aanbetaling): € 270,00 (€ 250,00 aanbetaling + € 15,00 boekingskosten + € 5,00 SGR-garantie)') && str_contains($text, 'Bijkomende kosten (ter plaatse): € 50,00')
                 && ! str_contains($text, 'Notenallergie');
         });
         Notification::assertSentTo(new AnonymousNotifiable, GuardianConfirmationNotification::class, function (GuardianConfirmationNotification $mail, array $channels, AnonymousNotifiable $to): bool {
@@ -247,6 +247,36 @@ class PublicBookingTest extends BookingsTestCase
         $this->assertSame(1, RateLimiter::attempts(PublicBookingController::CEILING_KEY));
         $notes = Booking::query()->sole()->events()->pluck('note')->all();
         $this->assertContains('Opnieuw aangemeld via de website; niet opnieuw opgeslagen. Neem contact op als de gegevens kunnen afwijken.', $notes);
+    }
+
+    public function test_a_double_click_for_the_last_seat_is_not_told_the_trip_is_full(): void
+    {
+        $trip = $this->published('Laatste plek', 9, ['capacity' => 1]);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(202);
+        $this->postJson(self::URL, $this->form($trip, ['first_names' => 'Bert']))->assertStatus(409);
+        $this->assertSame(1, Booking::query()->count());
+
+        // Later the answer is the same for everyone, so it does not tell who is booked.
+        $this->travel(2)->hours();
+        $this->postJson(self::URL, $this->form($trip))->assertStatus(409);
+    }
+
+    public function test_the_amount_to_pay_now_is_what_the_crm_expects(): void
+    {
+        $now = function (?int $price, ?int $deposit): string {
+            foreach (BookingMails::amountRows(['price_cents' => $price, 'deposit_cents' => $deposit, 'extra_costs_cents' => null], 'aanbetaling') as [$label, $value]) {
+                if (str_starts_with($label, 'Nu te betalen')) {
+                    return $value;
+                }
+            }
+
+            return '';
+        };
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, null));
+        $this->assertSame('het bedrag ontvang je van kantoor', $now(129500, 0));
+        $this->assertSame('€ 120,00', $now(10000, 25000));
+        $this->assertStringStartsWith('€ 270,00 (', $now(null, 25000));
     }
 
     public function test_the_overall_ceiling_counts_only_valid_bookings(): void

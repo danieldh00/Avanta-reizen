@@ -2,16 +2,17 @@
 
 namespace App\Domains\Payments;
 
+use App\Domains\Bookings\BookingCharge;
 use App\Domains\Bookings\BookingStatus;
 use Carbon\CarbonImmutable;
 
 /**
  * @phpstan-type SummaryArray array{total_cents: int, paid_cents: int, balance_cents: int, deposit_required_cents: int, deposit_open_cents: int, deposit_due_on: string, balance_due_on: string|null, state: string, state_label: string, overdue: string}
  *
- * The calculated payment position of one booking, the same rules as the current app (payments/payments.js):
+ * The calculated payment position of one booking:
  * - total = the active charges, paid = all payments;
  * - deposit required = the whole total for "totaal", otherwise the trip's deposit plus booking fee and SGR, at most the
- *   total;
+ *   total, and nothing when the trip has no deposit (office tells the amount; only the balance can be late then);
  * - deposit due = booking day + deposit days; balance due = departure − days before, never before the deposit due day
  *   (and the deposit day for "totaal");
  * - overdue (aanbetaling or restant) only for a booking that is not cancelled.
@@ -49,7 +50,7 @@ final readonly class PaymentSummary
         $payInFull = $paymentChoice === 'totaal';
         $depositRequired = $payInFull
             ? max($totalCents, 0)
-            : max(min($totalCents, ($depositCents ?? 0) + $feeCents), 0);
+            : BookingCharge::depositRequired($depositCents, $feeCents, $totalCents);
 
         $depositDue = $bookedAt->setTimezone('Europe/Amsterdam')->startOfDay()->addDays($terms->depositDays)->format('Y-m-d');
         $balanceDue = match (true) {

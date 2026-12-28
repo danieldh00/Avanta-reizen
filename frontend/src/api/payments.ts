@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tripOptionsSchema, type TripOption } from './bookings';
 import { api } from './http';
 
 /**
@@ -9,7 +10,7 @@ import { api } from './http';
 
 export const PAYMENTS_PAGE_SIZE = 50;
 
-export const paymentViews = ['open', 'te-laat', 'teveel', 'alles'] as const;
+export const paymentViews = ['open', 'te-laat', 'teveel', 'geannuleerd', 'alles'] as const;
 export type PaymentView = (typeof paymentViews)[number];
 
 export const paymentMethods = ['bank', 'ideal', 'contant', 'correctie'] as const;
@@ -151,6 +152,8 @@ export const bookingPaymentsResponseSchema = z.object({ data: bookingPaymentsSch
 
 export interface PaymentFilter {
   view: PaymentView;
+  /** Id of a departure, or '' for all trips. */
+  trip: string;
   page: number;
 }
 
@@ -167,16 +170,26 @@ export interface NewCharge {
   description: string;
 }
 
-const query = (filter: PaymentFilter): string => new URLSearchParams({ weergave: filter.view }).toString();
+function query(view: PaymentView, trip: string): URLSearchParams {
+  const params = new URLSearchParams({ weergave: view });
+  if (trip !== '') params.set('reis', trip);
+  return params;
+}
 
 export async function listPayments(filter: PaymentFilter): Promise<PaymentPage> {
-  const params = new URLSearchParams({ weergave: filter.view, pagina: String(filter.page) });
+  const params = query(filter.view, filter.trip);
+  params.set('pagina', String(filter.page));
   return api.request(`/api/betalingen?${params.toString()}`, { schema: paymentPageSchema });
 }
 
 /** The Excel file with the same selection as the overview. */
-export const paymentsExportUrl = (view: PaymentView): string =>
-  `/api/betalingen/overzicht.xlsx?${query({ view, page: 1 })}`;
+export const paymentsExportUrl = (view: PaymentView, trip = ''): string =>
+  `/api/betalingen/overzicht.xlsx?${query(view, trip).toString()}`;
+
+/** The departures with bookings, for the trip filter. */
+export async function listPaymentTrips(): Promise<TripOption[]> {
+  return (await api.request('/api/betalingen/vertrekken', { schema: tripOptionsSchema })).items;
+}
 
 export async function getBookingPayments(bookingId: string): Promise<BookingPayments> {
   return (await api.request(`/api/betalingen/${bookingId}`, { schema: bookingPaymentsResponseSchema })).data;

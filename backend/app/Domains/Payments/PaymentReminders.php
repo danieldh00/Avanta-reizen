@@ -20,7 +20,8 @@ use Throwable;
  * times per term and not more often than every `payment_reminder_every_days` days. The attempt is written under the
  * lock of the booking before the mail is queued, so overlapping requests or rounds never mail twice. No reminder for a
  * cancelled or anonymised booking, without an address, or when nothing is open. A booking that is still 'nieuw' is
- * never reminded automatically: its address came from the public form and nobody has checked it.
+ * never reminded automatically: its address came from the public form and nobody has checked it. Neither is a booking
+ * whose status does not fit its payments: office set it by hand and has to check it.
  */
 class PaymentReminders
 {
@@ -49,7 +50,7 @@ class PaymentReminders
      * Sends one reminder.
      *
      * @param  'handmatig'|'automatisch'  $trigger
-     * @return 'ok'|'geen-mailserver'|'geannuleerd'|'geen-adres'|'niets-open'|'te-snel'
+     * @return 'ok'|'geen-mailserver'|'geannuleerd'|'geen-adres'|'niets-open'|'te-snel'|'controleren'
      */
     public function send(string $bookingId, string $trigger, ?string $actorId): string
     {
@@ -68,6 +69,11 @@ class PaymentReminders
             $state = $this->online->stateOf($booking);
             if ($state['kind'] === '' || $state['amount_cents'] <= 0 || ($trigger === 'automatisch' && $state['summary']->overdue !== $state['kind'])) {
                 return 'niets-open';
+            }
+            // The status says paid while the payments do not (office set it by hand): somebody has to look first, a
+            // traveller who paid must not get a reminder.
+            if ($trigger === 'automatisch' && $state['summary']->statusMismatch($booking->status) !== '') {
+                return 'controleren';
             }
             // Under the lock: by hand not twice within ten minutes; automatic not within the interval after any earlier
             // attempt (also a manual one), so overlapping rounds never mail twice.
@@ -104,11 +110,11 @@ class PaymentReminders
     /**
      * The daily round. Does nothing with the switch off or without a mail server.
      *
-     * @return array{sent: int, skipped: int}
+     * @return array{sent: int, skipped: int, check: int} check: skipped because the status does not fit the payments
      */
     public function runDaily(): array
     {
-        $counts = ['sent' => 0, 'skipped' => 0];
+        $counts = ['sent' => 0, 'skipped' => 0, 'check' => 0];
         if ($this->settings->get(PaymentSettings::REMINDER_AUTO) !== true || ! $this->canSend()) {
             return $counts;
         }
@@ -128,7 +134,11 @@ class PaymentReminders
 
                 continue;
             }
-            $counts[$this->send($row['id'], 'automatisch', null) === 'ok' ? 'sent' : 'skipped']++;
+            $counts[match ($this->send($row['id'], 'automatisch', null)) {
+                'ok' => 'sent',
+                'controleren' => 'check',
+                default => 'skipped',
+            }]++;
         }
 
         return $counts;
@@ -160,7 +170,7 @@ class PaymentReminders
     }
 
     /**
-     * @param  array{booking: Booking, summary: PaymentSummary, kind: string, amount_cents: int}  $state
+     * @param  array{booking: Booking, summary: PaymentSummary, kind: string, label: string, amount_cents: int}  $state
      */
     private function queue(Booking $booking, array $state, string $email, string $name): void
     {
@@ -174,11 +184,11 @@ class PaymentReminders
             ['Vertrek', $trip === null ? '' : MailText::date($trip['departure_date'])],
             ['Totaal', MailText::euro($summary->totalCents)],
             ['Al ontvangen', MailText::euro($summary->paidCents)],
-            ['Nu te betalen ('.$kind.')', MailText::euro($state['amount_cents'])],
+            ['Nu te betalen ('.$state['label'].')', MailText::euro($state['amount_cents'])],
             ['Uiterlijk', $due === null ? '–' : MailText::date($due)],
         ];
         Notification::route('mail', $email)->notify(new PaymentReminderNotification(
-            $booking->reference, $trip['title'] ?? '', $name, $kind, $summary->overdue === $kind, $rows,
+            $booking->reference, $trip['title'] ?? '', $name, $state['label'], $summary->overdue === $kind, $rows,
             (string) $this->settings->get('booking_payment_text'), $this->online->linkFor($booking->id),
         ));
     }

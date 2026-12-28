@@ -4,6 +4,7 @@ use App\Domains\Bookings\AddBookingNoteController;
 use App\Domains\Bookings\ChangeBookingStatusController;
 use App\Domains\Bookings\ListBookableTripsController;
 use App\Domains\Bookings\ListBookingsController;
+use App\Domains\Bookings\ListBookingTripsController;
 use App\Domains\Bookings\PublicBookingController;
 use App\Domains\Bookings\ShowBookingController;
 use App\Domains\Bookings\StoreBookingController;
@@ -18,6 +19,7 @@ Route::middleware(['auth:sanctum', 'can:aanmeldingen', 'throttle:bookings'])
     ->name('bookings.')
     ->group(function (): void {
         Route::get('/', ListBookingsController::class)->name('index');
+        Route::get('/vertrekken', ListBookingTripsController::class)->name('trip-options');
         Route::get('/{booking}', ShowBookingController::class)->whereUuid('booking')->name('show');
 
         Route::middleware(EnsureGlobalPermission::class.':aanmeldingen')->group(function (): void {

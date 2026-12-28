@@ -4,12 +4,15 @@ namespace App\Domains\Payments;
 
 use App\Domains\Bookings\Booking;
 use App\Domains\Bookings\BookingStatus;
+use App\Domains\Mail\MailServer;
+use App\Domains\Settings\SettingsService;
 use App\Domains\Trips\TripDirectory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -39,6 +42,7 @@ class OnlinePayments
         private readonly PayLink $links,
         private readonly PaymentLedger $ledger,
         private readonly TripDirectory $trips,
+        private readonly SettingsService $settings,
     ) {}
 
     /** Whether paying online is usable: switched on, a valid key and an https base address. */
@@ -55,9 +59,10 @@ class OnlinePayments
 
     /**
      * The term that is open now and its amount: the overdue term first, then the deposit while it is open, then the
-     * rest. Kind '' and amount 0 when nothing is open.
+     * rest. Kind '' and amount 0 when nothing is open. `label` is the term as the traveller knows it: whoever pays
+     * everything at once gets 'totaalbedrag', never 'aanbetaling' (the stored kind stays the same).
      *
-     * @return array{booking: Booking, summary: PaymentSummary, kind: string, amount_cents: int}
+     * @return array{booking: Booking, summary: PaymentSummary, kind: string, label: string, amount_cents: int}
      */
     public function stateOf(Booking $booking): array
     {
@@ -69,7 +74,9 @@ class OnlinePayments
             default => 0,
         };
 
-        return ['booking' => $booking, 'summary' => $summary, 'kind' => $kind, 'amount_cents' => $amount];
+        $atOnce = ($kind === 'aanbetaling' && $booking->payment_choice === 'totaal') || ($kind === 'restant' && $summary->paidCents === 0);
+
+        return ['booking' => $booking, 'summary' => $summary, 'kind' => $kind, 'label' => $atOnce ? 'totaalbedrag' : $kind, 'amount_cents' => $amount];
     }
 
     /**
@@ -106,7 +113,7 @@ class OnlinePayments
         try {
             $created = $this->mollie->createPayment(
                 $line->amount_cents,
-                $reserved['reference'].' '.$line->kind.' '.$reserved['title'],
+                $reserved['reference'].' '.$reserved['label'].' '.$reserved['title'],
                 $base.'/betalen/'.$this->links->pathPart($bookingId).'/klaar',
                 $base.'/api/public/betalen/webhook',
                 $bookingId,
@@ -132,7 +139,7 @@ class OnlinePayments
     /**
      * Under the lock of the booking: checks, reuse of an open checkout, or a new 'starting' line.
      *
-     * @return array{status: 'weg'|'geannuleerd'|'niets-open'|'bezig'}|array{status: 'reserved', line: OnlinePayment, reference: string, title: string}|array{status: 'ok', checkout_url: string}
+     * @return array{status: 'weg'|'geannuleerd'|'niets-open'|'bezig'}|array{status: 'reserved', line: OnlinePayment, label: string, reference: string, title: string}|array{status: 'ok', checkout_url: string}
      */
     private function reserve(string $bookingId): array
     {
@@ -168,7 +175,7 @@ class OnlinePayments
             'status' => OnlinePaymentStatus::Starting,
         ]);
 
-        return ['status' => 'reserved', 'line' => $line, 'reference' => $booking->reference, 'title' => $trip['title'] ?? ''];
+        return ['status' => 'reserved', 'line' => $line, 'label' => $state['label'], 'reference' => $booking->reference, 'title' => $trip['title'] ?? ''];
     }
 
     /**
@@ -246,10 +253,34 @@ class OnlinePayments
                 'provider_ref' => $providerRef,
                 'created_at' => now(),
             ]]);
-            $moved = $inserted === 0 ? null : $this->ledger->advance($booking, null, 'Automatisch na een online betaling van '.Money::format($current->amount_cents).'.');
+            if ($inserted === 0) {
+                return ['status' => 'ok', 'state' => $state, 'moved_to' => null];
+            }
+            if ($booking->status === BookingStatus::Cancelled) {
+                $this->paidAfterCancelling($booking, $current->amount_cents);
+
+                return ['status' => 'ok', 'state' => $state, 'moved_to' => null];
+            }
+            $moved = $this->ledger->advance($booking, null, 'Automatisch na een online betaling van '.Money::format($current->amount_cents).'.');
 
             return ['status' => 'ok', 'state' => $state, 'moved_to' => $moved];
         });
+    }
+
+    /**
+     * The traveller still had the payment page open when office cancelled: the money is registered, and office hears
+     * about it (history, and a mail to the notice address when there is one). The booking also stays in the view
+     * "Geannuleerd met betaling" until it is settled.
+     */
+    private function paidAfterCancelling(Booking $booking, int $amountCents): void
+    {
+        $amount = Money::format($amountCents);
+        $booking->events()->create(['from_status' => null, 'to_status' => null, 'actor_id' => null,
+            'note' => 'Online betaling van '.$amount.' ontvangen na het annuleren. Betaal het bedrag terug of verreken het.']);
+        $office = trim((string) $this->settings->get('notify_email'));
+        if ($office !== '' && MailServer::fromSettings($this->settings)->isConfigured()) {
+            Notification::route('mail', $office)->notify((new PaidAfterCancellingNotification($booking->reference, $amount))->afterCommit());
+        }
     }
 
     /**

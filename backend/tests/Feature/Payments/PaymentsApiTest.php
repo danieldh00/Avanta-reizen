@@ -219,6 +219,62 @@ class PaymentsApiTest extends BookingsTestCase
         $this->assertStringNotContainsString('email', (string) $response->getContent());
     }
 
+    public function test_a_booking_that_was_paid_before_it_was_confirmed_moves_on_at_once(): void
+    {
+        $booking = $this->bookingWithLines(null, BookingStatus::New);
+        Payment::query()->create(['booking_id' => $booking->id, 'amount_cents' => 131500, 'method' => 'bank', 'received_on' => now()->format('Y-m-d')]);
+
+        $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(self::SPA_ORIGIN)
+            ->postJson('/api/aanmeldingen/'.$booking->id.'/status', ['from' => 'nieuw', 'to' => 'bevestigd'])->assertOk()
+            ->assertJsonPath('data.status', 'betaald')->assertJsonCount(2, 'data.events');
+        $this->assertNotNull($booking->refresh()->confirmed_at);
+
+        $unpaid = $this->bookingWithLines(null, BookingStatus::New);
+        $this->postJson('/api/aanmeldingen/'.$unpaid->id.'/status', ['from' => 'nieuw', 'to' => 'bevestigd'])->assertOk()
+            ->assertJsonPath('data.status', 'bevestigd')->assertJsonPath('data.deposit_required_cents', 27000);
+    }
+
+    public function test_cancelled_and_anonymised_bookings_in_the_views(): void
+    {
+        $pay = fn (Booking $booking, int $cents): Payment => Payment::query()->create(['booking_id' => $booking->id, 'amount_cents' => $cents, 'method' => 'bank', 'received_on' => now()->format('Y-m-d')]);
+        $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $toSettle = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $pay($toSettle, 27000);
+        $paidInFull = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $pay($paidInFull, 131500);
+        // Settled: the trip price is gone and the fees that stay equal what was paid.
+        $settled = $this->bookingWithLines(null, BookingStatus::Cancelled);
+        $settled->charges()->where('kind', 'reissom')->update(['removed_at' => now()]);
+        $pay($settled, 2000);
+        $erased = $this->bookingWithLines(null, BookingStatus::Paid);
+        $pay($erased, 131500);
+        $erased->forceFill(['anonymized_at' => now()])->save();
+
+        $as = $this->actingAs($this->accountant())->withHeaders(self::SPA_ORIGIN);
+        $ids = $as->getJson(self::URL.'?weergave=geannuleerd')->assertJsonPath('total', 2)->assertJsonPath('outstanding_cents', 0)->json('items.*.id');
+        $this->assertEqualsCanonicalizing([$toSettle->id, $paidInFull->id], $ids);
+        $all = $as->getJson(self::URL.'?weergave=alles')->assertJsonPath('total', 5)->assertJsonPath('outstanding_cents', 0);
+        $this->assertContains('(verwijderd)', (array) $all->json('items.*.person_name'));
+        $as->getJson(self::URL)->assertJsonPath('total', 0);
+
+        $todo = collect((array) $as->getJson('/api/overzicht')->assertOk()->json('todo'))->pluck('count', 'key');
+        $this->assertSame(2, $todo['cancelled-payments']);
+        $this->assertSame(0, $todo['late-payments']);
+    }
+
+    public function test_the_departures_to_filter_on(): void
+    {
+        $this->trip('Zonder aanmelding');
+        $past = $this->bookingWithLines($this->trip('Voorbij', '2020-01-01'));
+        $this->bookingWithLines($this->trip('Later', now()->addDays(60)->format('Y-m-d')));
+        $this->bookingWithLines($this->trip('Eerst', now()->addDays(30)->format('Y-m-d')));
+
+        $this->getJson(self::URL.'/vertrekken')->assertUnauthorized();
+        $this->actingAs(User::factory()->role(Role::Editor)->create())->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/vertrekken')->assertForbidden();
+        $this->actingAs($this->accountant())->getJson(self::URL.'/vertrekken')->assertOk()->assertJsonPath('items.*.title', ['Eerst', 'Later', 'Voorbij'])
+            ->assertJsonPath('items.2.id', $past->trip_id);
+    }
+
     public function test_the_overview_pages(): void
     {
         $trip = $this->trip();

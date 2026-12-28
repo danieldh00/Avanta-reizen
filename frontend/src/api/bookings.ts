@@ -80,8 +80,11 @@ export const bookingSchema = z.extend(bookingSummarySchema, {
   driver_before: z.boolean(),
   driver_when: z.string(),
   payment_choice: z.string(),
-  price_cents: z.int(),
-  deposit_cents: z.int(),
+  /** Null when the trip has no price or deposit (allowed, and usual for imported trips). */
+  price_cents: z.nullable(z.int()),
+  deposit_cents: z.nullable(z.int()),
+  /** What has to be paid first (deposit with the fees), as on the payment page; null without a deposit term. */
+  deposit_required_cents: z.nullable(z.int()),
   consent_at: z.string(),
   confirmed_at: z.nullable(z.string()),
   cancelled_at: z.nullable(z.string()),
@@ -130,6 +133,14 @@ export async function changeBookingStatus(
 export async function addBookingNote(id: string, note: string): Promise<Booking> {
   const path = `/api/aanmeldingen/${id}/notities`;
   return (await api.request(path, { method: 'POST', body: { note }, schema: bookingResponseSchema })).data;
+}
+
+/** A departure with bookings, for the trip filter of Aanmeldingen and Betalingen. */
+export const tripOptionsSchema = z.object({ items: z.array(bookingTripSchema) });
+export type TripOption = z.infer<typeof bookingTripSchema>;
+
+export async function listBookingTrips(): Promise<TripOption[]> {
+  return (await api.request('/api/aanmeldingen/vertrekken', { schema: tripOptionsSchema })).items;
 }
 
 /** A departure to enter a booking for (today or later). `places_left` is null without a capacity. */
@@ -190,7 +201,8 @@ export interface NewBooking {
   consent: boolean;
 }
 
-const yes = (value: string): boolean => value === 'ja';
+/** An unanswered question goes along as null, so the server answers "is verplicht" instead of storing "Nee". */
+const answer = (value: string): boolean | null => (value === '' ? null : value === 'ja');
 
 /** Enters a booking by hand; 409 when the trip is full or the person already has a booking for it. */
 export async function createBooking(input: NewBooking): Promise<Booking> {
@@ -198,10 +210,10 @@ export async function createBooking(input: NewBooking): Promise<Booking> {
   const body = {
     ...rest,
     ...blocks,
-    earlier_trip: yes(earlier_trip),
-    credit_card: yes(credit_card),
-    driver_interest: yes(driver_interest),
-    driver_before: yes(driver_before),
+    earlier_trip: answer(earlier_trip),
+    credit_card: answer(credit_card),
+    driver_interest: answer(driver_interest),
+    driver_before: answer(driver_before),
   };
   return (await api.request('/api/aanmeldingen', { method: 'POST', body, schema: bookingResponseSchema })).data;
 }
