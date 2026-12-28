@@ -13,6 +13,9 @@ class PublicTripsController
 {
     private const SLUG = 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/';
 
+    /** PostgreSQL knows no year 0; a date outside this century is a typo or a probe. */
+    private const DATE = ['date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before:2100-01-01'];
+
     private const KINDS = ['type', 'bestemming', 'overig'];
 
     public function __construct(private readonly PublicTrips $trips, private readonly PublicCache $cache) {}
@@ -25,8 +28,8 @@ class PublicTripsController
         $request->validate([
             'bestemming' => ['sometimes', 'string', 'max:120', self::SLUG],
             'type' => ['sometimes', 'string', 'max:120', self::SLUG],
-            'vertrek' => ['sometimes', 'date_format:Y-m-d'],
-            'voor' => ['sometimes', 'date_format:Y-m-d'],
+            'vertrek' => ['sometimes', ...self::DATE],
+            'voor' => ['sometimes', ...self::DATE],
             'zoek' => ['sometimes', 'nullable', 'string', 'max:100'],
             'beschikbaar' => ['sometimes', 'boolean'],
             'nieuw_eerst' => ['sometimes', 'boolean'],

@@ -59,6 +59,7 @@ class UploadMediaController
             rescue(fn () => Storage::disk(Media::INCOMING_DISK)->delete($path), report: false);
             rescue(function () use ($media): void {
                 $media->status = MediaStatus::Failed;
+                $media->failure_reason = 'Het verwerken kon niet starten. Upload de foto opnieuw.';
                 $media->save();
             });
             throw $failure;

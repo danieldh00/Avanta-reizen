@@ -83,6 +83,7 @@ function photo(overrides: Partial<MediaSummary> = {}): MediaSummary {
   return {
     id: 'm1',
     status: 'ready',
+    failure_reason: '',
     title: 'Woestijn',
     alt_text: '',
     width: 800,
@@ -264,10 +265,10 @@ describe('CategoriesView', () => {
 
   it('picks a ready photo from the library and removes it again', async () => {
     listMedia.mockResolvedValue({
-      items: [photo(), photo({ id: 'm2', status: 'processing' })],
+      items: [photo()],
       page: 1,
       pages: 1,
-      total: 2,
+      total: 1,
     });
     setCategoryImage.mockResolvedValueOnce(
       detail({ image: { id: 'm1', title: 'Woestijn', thumbnail_url: '/api-media/m1-400.webp' } }),
@@ -279,6 +280,7 @@ describe('CategoriesView', () => {
     await flushPromises();
     const tiles = wrapper.findAll('.photo-grid__tile');
     expect(tiles).toHaveLength(1);
+    expect(listMedia).toHaveBeenLastCalledWith({ search: '', page: 1, readyOnly: true });
     await tiles[0]?.trigger('click');
     await button(wrapper, 'Kiezen').trigger('click');
     await flushPromises();

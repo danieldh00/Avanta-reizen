@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Photo library: throttles for browsing and for uploads (an upload costs a queue job with image processing).
+ * A gallery holds 40 photos, so choosing a whole gallery at once must fit in a minute.
  */
 class MediaServiceProvider extends ServiceProvider
 {
@@ -24,8 +25,8 @@ class MediaServiceProvider extends ServiceProvider
             ->subject(Media::class, 'Foto'));
         RateLimiter::for('media', fn (Request $request): Limit => Limit::perMinute(120)->by($this->key($request)));
         RateLimiter::for('media-upload', fn (Request $request): array => [
-            Limit::perMinute(20)->by('minute:'.$this->key($request)),
-            Limit::perHour(200)->by('hour:'.$this->key($request)),
+            Limit::perMinute(60)->by('minute:'.$this->key($request)),
+            Limit::perHour(400)->by('hour:'.$this->key($request)),
         ]);
     }
 

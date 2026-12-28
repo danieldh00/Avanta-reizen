@@ -165,7 +165,11 @@ class TripsApiTest extends TestCase
             'tagline' => '<script>'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['departure_date', 'price_cents', 'capacity', 'duration_days', 'guide_id', 'category_ids.0', 'tagline'])
-            ->assertJsonPath('errors.departure_date.0', 'Vul een geldige vertrekdatum in.');
+            ->assertJsonPath('errors.departure_date.0', 'Vul een geldige vertrekdatum in, met een jaartal van vier cijfers.');
+        foreach (['0000-01-01', '0027-07-01', '2100-01-01'] as $date) {
+            $as->postJson(self::URL, ['title' => 'Jaartal', 'departure_date' => $date, 'offer_until' => $date])->assertUnprocessable()
+                ->assertJsonValidationErrors(['departure_date', 'offer_until']);
+        }
         $as->postJson(self::URL, ['title' => 'Noorwegen 2027-07-01', 'departure_date' => '2027-07-01'])->assertUnprocessable()
             ->assertJsonPath('errors.slug.0', 'Dit adres is al in gebruik; vul een ander in.');
         $as->postJson(self::URL, ['title' => 'Online', 'departure_date' => '2027-07-01', 'published' => true])->assertCreated()
@@ -267,6 +271,39 @@ class TripsApiTest extends TestCase
         $this->assertNotSame($trip->id, $copy->json('id'));
         $this->assertSame(1, AuditEntry::query()->where('action', 'trip.copied')->count());
         $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => 'morgen'])->assertUnprocessable();
+    }
+
+    public function test_a_copy_leaves_out_what_only_holds_for_the_old_departure(): void
+    {
+        $trip = $this->trip('Lapland', '2027-02-01', ['price_cents' => 89900, 'old_price_cents' => 99900, 'offer_until' => '2026-12-31',
+            'status_label' => 'Nog 2 plaatsen', 'guaranteed' => true]);
+        $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
+
+        $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => '2028-02-01'])->assertCreated()
+            ->assertJsonPath('price_cents', 99900)
+            ->assertJsonPath('old_price_cents', null)
+            ->assertJsonPath('offer_until', null)
+            ->assertJsonPath('status_label', '')
+            ->assertJsonPath('guaranteed', false);
+        $as->postJson(self::URL.'/'.$trip->id.'/kopieren', ['departure_date' => '0028-02-01'])->assertUnprocessable()->assertJsonValidationErrors('departure_date');
+    }
+
+    public function test_a_save_on_an_older_version_is_refused(): void
+    {
+        $photo = $this->photo();
+        $trip = $this->trip();
+        $as = $this->actingAs($this->office())->withHeaders(self::SPA_ORIGIN);
+        $seen = $as->getJson(self::URL.'/'.$trip->id)->json('updated_at');
+
+        Carbon::setTestNow('2026-12-12 10:05:00');
+        $now = $as->patchJson(self::URL.'/'.$trip->id, ['tagline' => 'Van een collega', 'seen_updated_at' => $seen])->assertOk()->json('updated_at');
+        $this->assertNotSame($seen, $now);
+        $as->patchJson(self::URL.'/'.$trip->id, ['tagline' => 'Oud', 'seen_updated_at' => $seen])->assertStatus(409);
+        $as->putJson(self::URL.'/'.$trip->id.'/galerij', ['media_ids' => [$photo->id], 'seen_updated_at' => $seen])->assertStatus(409);
+        $as->putJson(self::URL.'/'.$trip->id.'/foto/kop', ['media_id' => $photo->id, 'seen_updated_at' => $seen])->assertStatus(409)
+            ->assertJsonPath('message', Trip::CHANGED_MEANWHILE);
+        $as->putJson(self::URL.'/'.$trip->id.'/galerij', ['media_ids' => [$photo->id], 'seen_updated_at' => $now])->assertOk()
+            ->assertJsonPath('tagline', 'Van een collega')->assertJsonCount(1, 'gallery');
     }
 
     #[TestWith([-1])]

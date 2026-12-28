@@ -2,16 +2,18 @@
 
 namespace App\Domains\Trips;
 
+use App\Domains\Bookings\BookingDirectory;
 use App\Domains\Guides\GuideDirectory;
 use App\Domains\Media\MediaCatalog;
 
 /**
- * The JSON shape of a trip: explicitly chosen fields only. The guide name and the photos come from the overview
- * services of their domains, one query per kind for a whole list.
+ * The JSON shape of a trip: explicitly chosen fields only. The guide name, the photos and the number
+ * of bookings come from the overview services of their domains, one query per kind for a whole list. `full` means
+ * marked as fully booked or no places left.
  */
 final class TripPresenter
 {
-    public function __construct(private readonly GuideDirectory $guides, private readonly MediaCatalog $media) {}
+    public function __construct(private readonly GuideDirectory $guides, private readonly MediaCatalog $media, private readonly BookingDirectory $bookings) {}
 
     /**
      * @param  iterable<Trip>  $trips
@@ -22,7 +24,9 @@ final class TripPresenter
         $trips = is_array($trips) ? $trips : iterator_to_array($trips, false);
         $names = $this->guides->namesFor(array_values(array_filter(array_map(fn (Trip $trip): ?string => $trip->guide_id, $trips), is_string(...))));
 
-        return array_values(array_map(fn (Trip $trip): array => self::summary($trip, $names), $trips));
+        $booked = $this->bookings->activeCounts(array_values(array_map(fn (Trip $trip): string => $trip->id, $trips)));
+
+        return array_values(array_map(fn (Trip $trip): array => self::summary($trip, $names, $booked[$trip->id] ?? 0), $trips));
     }
 
     /**
@@ -35,7 +39,9 @@ final class TripPresenter
         $names = $this->guides->namesFor($trip->guide_id === null ? [] : [$trip->guide_id]);
         $categories = $trip->categories()->orderBy('kind')->orderBy('name')->get(['trip_categories.id', 'trip_categories.name', 'trip_categories.kind']);
 
-        return self::summary($trip, $names) + [
+        $booked = $this->bookings->activeCounts([$trip->id])[$trip->id] ?? 0;
+
+        return self::summary($trip, $names, $booked) + [
             'tagline' => $trip->tagline,
             'summary' => $trip->summary,
             'body_html' => $trip->body_html,
@@ -65,7 +71,7 @@ final class TripPresenter
      * @param  array<string, string>  $guideNames
      * @return array<string, mixed>
      */
-    private static function summary(Trip $trip, array $guideNames): array
+    private static function summary(Trip $trip, array $guideNames, int $booked): array
     {
         return [
             'id' => $trip->id,
@@ -75,7 +81,9 @@ final class TripPresenter
             'departure_date' => $trip->departure_date->format('Y-m-d'),
             'price_cents' => $trip->price_cents,
             'capacity' => $trip->capacity,
+            'booked' => $booked,
             'fully_booked' => $trip->fully_booked,
+            'full' => $trip->fully_booked || ($trip->capacity !== null && $booked >= $trip->capacity),
             'published' => $trip->published,
             'guide' => $trip->guide_id === null ? null : ['id' => $trip->guide_id, 'name' => $guideNames[$trip->guide_id] ?? ''],
         ];

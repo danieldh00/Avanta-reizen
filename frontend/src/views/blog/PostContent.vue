@@ -2,7 +2,15 @@
 import { computed, ref } from 'vue';
 import type { BlockCatalogResponse } from '@/api/blocks';
 import type { PostDetail } from '@/api/posts';
-import { BlockEditor, DateInput, PhotoField, TextArea, TextInput, type PhotoTile } from '@/components';
+import {
+  BlockEditor,
+  DateInput,
+  PhotoField,
+  TextArea,
+  TextInput,
+  type PhotoLoader,
+  type PhotoTile,
+} from '@/components';
 import { loadLibraryTiles, photoTile } from '@/composables/photoLibrary';
 import { richTextPhotos } from '@/composables/richTextPhotos';
 import type { PostForm } from './postForm';
@@ -28,11 +36,11 @@ const photo = computed(() => {
         tiles.value[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null });
 });
 
-async function loadPhotos(search: string): Promise<PhotoTile[]> {
-  const found = await loadLibraryTiles(search);
-  picked.value = { ...picked.value, ...Object.fromEntries(found.map((tile) => [tile.id, tile])) };
+const loadPhotos: PhotoLoader = async (search, page) => {
+  const found = await loadLibraryTiles(search, page);
+  picked.value = { ...picked.value, ...Object.fromEntries(found.tiles.map((tile) => [tile.id, tile])) };
   return found;
-}
+};
 </script>
 
 <template>

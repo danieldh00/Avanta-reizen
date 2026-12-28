@@ -69,7 +69,7 @@ class PublicContentApiTest extends TestCase
         $this->getJson(self::URL.'/paginas?pad='.urlencode('over-ons'))->assertUnprocessable();
         $this->getJson(self::URL.'/paginas')->assertUnprocessable();
         // An address no page can have is not found, so the site goes on to look for a redirect.
-        foreach (['/Over-Ons/', '/over_ons/', '/café/', '/'.str_repeat('a', 310).'/', "/a\0b/"] as $path) {
+        foreach (['/Over-Ons/', '/over_ons/', '/café/', '/'.str_repeat('a', 310).'/', "/a\0b/", "/caf\xE9/"] as $path) {
             $this->getJson(self::URL.'/paginas?pad='.urlencode($path))->assertNotFound();
         }
     }

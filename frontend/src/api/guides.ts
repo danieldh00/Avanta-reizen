@@ -83,22 +83,36 @@ export function createGuide(input: { name: string; slug: string }): Promise<Guid
   return api.request(BASE, { method: 'POST', body: input, schema: guideDetailSchema });
 }
 
-export function updateGuide(id: string, input: Partial<GuideInput>): Promise<GuideDetail> {
-  return api.request(path(id), { method: 'PATCH', body: input, schema: guideDetailSchema });
+/** `seen` is the `updated_at` on screen: when someone else changed the record since then, the server answers 409. */
+export function updateGuide(id: string, input: Partial<GuideInput>, seen: string): Promise<GuideDetail> {
+  return api.request(path(id), {
+    method: 'PATCH',
+    body: { ...input, seen_updated_at: seen },
+    schema: guideDetailSchema,
+  });
 }
 
 /** Sets the portrait or the second photo (an id of a ready library photo) or removes it (null). */
-export function setGuidePhoto(id: string, kind: GuidePhotoKind, mediaId: string | null): Promise<GuideDetail> {
+export function setGuidePhoto(
+  id: string,
+  kind: GuidePhotoKind,
+  mediaId: string | null,
+  seen: string,
+): Promise<GuideDetail> {
   return api.request(path(id, `/foto/${kind}`), {
     method: 'PUT',
-    body: { media_id: mediaId },
+    body: { media_id: mediaId, seen_updated_at: seen },
     schema: guideDetailSchema,
   });
 }
 
 /** Replaces the gallery with these library photos, in this order. */
-export function setGuideGallery(id: string, mediaIds: string[]): Promise<GuideDetail> {
-  return api.request(path(id, '/galerij'), { method: 'PUT', body: { media_ids: mediaIds }, schema: guideDetailSchema });
+export function setGuideGallery(id: string, mediaIds: string[], seen: string): Promise<GuideDetail> {
+  return api.request(path(id, '/galerij'), {
+    method: 'PUT',
+    body: { media_ids: mediaIds, seen_updated_at: seen },
+    schema: guideDetailSchema,
+  });
 }
 
 export function deleteGuide(id: string): Promise<void> {

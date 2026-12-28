@@ -13,6 +13,8 @@ const TILES: PhotoTile[] = [
   { id: 'c', title: 'Berg', alt: 'Een berg', thumbnailUrl: null },
 ];
 
+const PAGE = { tiles: TILES, hasMore: false };
+
 const buttonWith = (wrapper: ReturnType<typeof mount>, text: string) => {
   const found = wrapper.findAll('button').find((button) => button.text().includes(text));
   if (!found) throw new Error(`No button "${text}"`);
@@ -38,15 +40,15 @@ describe('PhotoGrid with several chosen', () => {
 describe('PhotoPicker', () => {
   it('loads on open, searches after a pause and returns one choice', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const load = vi.fn().mockResolvedValue(TILES);
+    const load = vi.fn().mockResolvedValue(PAGE);
     const wrapper = mount(PhotoPicker, { props: { open: true, title: 'Foto kiezen', load }, attachTo: document.body });
     await flushPromises();
-    expect(load).toHaveBeenCalledWith('');
+    expect(load).toHaveBeenCalledWith('', 1);
 
     await wrapper.find('input[type="search"]').setValue(' meer ');
     vi.advanceTimersByTime(300);
     await flushPromises();
-    expect(load).toHaveBeenLastCalledWith('meer');
+    expect(load).toHaveBeenLastCalledWith('meer', 1);
 
     const tiles = wrapper.findAll('.photo-grid__tile');
     await tiles[0]?.trigger('click');
@@ -58,7 +60,7 @@ describe('PhotoPicker', () => {
   });
 
   it('switches photos on and off in multiple mode and counts them', async () => {
-    const load = vi.fn().mockResolvedValue(TILES);
+    const load = vi.fn().mockResolvedValue(PAGE);
     const wrapper = mount(PhotoPicker, {
       props: { open: true, title: 'Toevoegen', multiple: true, initial: ['c'], load },
       attachTo: document.body,
@@ -75,8 +77,38 @@ describe('PhotoPicker', () => {
     expect(wrapper.emitted('cancel')).toHaveLength(1);
   });
 
+  it('adds the next page with "Toon meer" and starts over on a new search', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const [first, second, third] = TILES as [PhotoTile, PhotoTile, PhotoTile];
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ tiles: [first, second], hasMore: true })
+      .mockResolvedValueOnce({ tiles: [second, third], hasMore: false })
+      .mockResolvedValueOnce({ tiles: [third], hasMore: false });
+    const wrapper = mount(PhotoPicker, { props: { open: true, title: 'Foto', load }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.findAll('.photo-grid__tile')[0]?.trigger('click');
+    await buttonWith(wrapper, 'Toon meer').trigger('click');
+    await flushPromises();
+    expect(load).toHaveBeenLastCalledWith('', 2);
+    // A photo that moved to the next page meanwhile is shown once, and the choice stays.
+    expect(wrapper.findAll('.photo-grid__tile')).toHaveLength(3);
+    expect(wrapper.findAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(wrapper.text()).not.toContain('Toon meer');
+
+    await wrapper.find('input[type="search"]').setValue('berg');
+    vi.advanceTimersByTime(300);
+    await flushPromises();
+    expect(load).toHaveBeenLastCalledWith('berg', 1);
+    expect(wrapper.findAll('.photo-grid__tile')).toHaveLength(1);
+  });
+
   it('shows an empty state and an error that can be retried', async () => {
-    const load = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('weg')).mockResolvedValue(TILES);
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce({ tiles: [], hasMore: false })
+      .mockRejectedValueOnce(new Error('weg'))
+      .mockResolvedValue(PAGE);
     const wrapper = mount(PhotoPicker, { props: { open: false, title: 'Foto', load }, attachTo: document.body });
     expect(load).not.toHaveBeenCalled();
     await wrapper.setProps({ open: true });
@@ -94,7 +126,7 @@ describe('PhotoPicker', () => {
 
 describe('PhotoField', () => {
   it('shows the photo, picks another and removes it', async () => {
-    const load = vi.fn().mockResolvedValue(TILES);
+    const load = vi.fn().mockResolvedValue(PAGE);
     const wrapper = mount(PhotoField, {
       props: { label: 'Portret', photo: TILES[0] ?? null, load, error: 'Kies een foto die klaar is.' },
       attachTo: document.body,
@@ -130,7 +162,7 @@ describe('PhotoField', () => {
 
 describe('PhotoListField', () => {
   it('moves, removes and adds photos and emits the new order', async () => {
-    const load = vi.fn().mockResolvedValue(TILES);
+    const load = vi.fn().mockResolvedValue(PAGE);
     const wrapper = mount(PhotoListField, {
       props: { label: 'Galerij', photos: TILES.slice(0, 2), load, error: 'Te veel' },
       attachTo: document.body,
@@ -156,7 +188,7 @@ describe('PhotoListField', () => {
   });
 
   it('adds nothing new, stops at the maximum and says when it is empty', async () => {
-    const load = vi.fn().mockResolvedValue(TILES);
+    const load = vi.fn().mockResolvedValue(PAGE);
     const wrapper = mount(PhotoListField, {
       props: { label: 'Galerij', photos: TILES.slice(0, 1), load, max: 2 },
       attachTo: document.body,

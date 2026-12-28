@@ -52,6 +52,15 @@ export interface SubNavGroup {
   items: readonly { label: string; to: string }[];
 }
 
+/** One page of photos for a PhotoPicker; `hasMore` shows the button "Toon meer". */
+export interface PhotoPage {
+  tiles: PhotoTile[];
+  hasMore: boolean;
+}
+
+/** Searches the library for a PhotoPicker; pages start at 1. */
+export type PhotoLoader = (search: string, page: number) => Promise<PhotoPage>;
+
 /** One photo in a PhotoGrid. `status` is shown instead of the image while there is no thumbnail yet. */
 export interface PhotoTile {
   id: string;
@@ -63,6 +72,6 @@ export interface PhotoTile {
 
 /** Photos from the library for the text editor: searching them, and the address and alt text of the chosen one. */
 export interface RichTextPhotos {
-  load: (search: string) => Promise<PhotoTile[]>;
+  load: PhotoLoader;
   source: (id: string) => Promise<{ src: string; alt: string }>;
 }

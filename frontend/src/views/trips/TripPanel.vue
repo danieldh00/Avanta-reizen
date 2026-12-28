@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { KIND_LABELS, listCategories } from '@/api/categories';
+import { ApiError } from '@/api/errors';
 import { listGuides } from '@/api/guides';
 import { copyTrip, createTrip, deleteTrip, getTrip, updateTrip, type TripDetail } from '@/api/trips';
 import {
@@ -13,15 +14,26 @@ import {
   LoadingState,
   NoticeMessage,
   SidePanel,
+  StatusBadge,
   TextInput,
   showToast,
   type SelectOption,
 } from '@/components';
 import { useSubmit } from '@/composables/useSubmit';
 import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
+import { can } from '@/permissions';
+import { useSession } from '@/session';
 import TripFields from './TripFields.vue';
 import TripPhotos from './TripPhotos.vue';
-import { changedFields, emptyTripForm, tripForm, type TripForm } from './tripForm';
+import {
+  AMOUNT_FIELDS,
+  changedFields,
+  emptyTripForm,
+  noInvalidAmounts,
+  tripForm,
+  placesText,
+  type TripForm,
+} from './tripForm';
 
 // Side panel of Reizen: a new trip (id = null: title, departure date and address only) or an existing one with all
 // fields, the photos, a copy for a new departure and delete. Saving sends only the changed fields.
@@ -36,6 +48,12 @@ const form = ref<TripForm>(emptyTripForm());
 const guideOptions = ref<SelectOption[]>([]);
 const categoryOptions = ref<SelectOption[]>([]);
 const confirmDelete = ref(false);
+const photosSaving = ref(false);
+// Amounts that cannot be read, by field: the form keeps the last valid amount, so saving must wait for a correction.
+const invalidAmounts = ref(noInvalidAmounts());
+const unreadable = computed(() =>
+  AMOUNT_FIELDS.filter(({ key }) => invalidAmounts.value[key]).map(({ label }) => label),
+);
 const copyOpen = ref(false);
 const copyDate = ref('');
 // useSubmit keeps the error of the last try; the dialog shows it only after a try since it was opened.
@@ -43,6 +61,8 @@ const copyTried = ref(false);
 const copyError = computed(() => (copyTried.value ? copy.error.value : null));
 const copyDateError = computed(() => (copyTried.value ? copy.fieldError('departure_date') : undefined));
 
+const { user } = useSession();
+const canSeeBookings = computed(() => can(user.value, 'aanmeldingen'));
 const title = computed(() => (id === null ? 'Nieuwe reis' : (trip.value?.title ?? 'Reis')));
 const subtitle = computed(() =>
   trip.value ? `${formatDate(trip.value.departure_date)} · /reis/${trip.value.slug}/` : undefined,
@@ -81,7 +101,9 @@ void load();
 
 const typed = differsFromStart(() => form.value);
 const release = useUnsavedChanges(() =>
-  baseline.value === null ? typed() : Object.keys(changedFields(form.value, baseline.value)).length > 0,
+  baseline.value === null
+    ? typed()
+    : unreadable.value.length > 0 || Object.keys(changedFields(form.value, baseline.value)).length > 0,
 );
 
 const save = useSubmit(async () => {
@@ -94,8 +116,14 @@ const save = useSubmit(async () => {
     emit('saved', created.id);
     return;
   }
+  if (unreadable.value.length > 0) {
+    throw new ApiError(
+      422,
+      `Niet opgeslagen: verbeter eerst ${unreadable.value.join(', ')}. Schrijf een bedrag als 1.250 of 1.250,00.`,
+    );
+  }
   const changed = changedFields(form.value, baseline.value ?? current);
-  if (Object.keys(changed).length > 0) show(await updateTrip(current.id, changed));
+  if (Object.keys(changed).length > 0) show(await updateTrip(current.id, changed, current.updated_at));
   showToast('Reis opgeslagen.');
   emit('saved', current.id);
 });
@@ -137,10 +165,16 @@ const error = computed(() => save.error.value ?? remove.error.value);
     <LoadingState v-else-if="id !== null && !trip" />
     <div v-else class="trip-panel">
       <NoticeMessage v-if="error" tone="error">{{ error }}</NoticeMessage>
+      <p v-if="trip" class="trip-panel__places">
+        <span>{{ placesText(trip) }}</span>
+        <StatusBadge v-if="trip.full" tone="warning">Volgeboekt</StatusBadge>
+        <RouterLink v-if="canSeeBookings" :to="`/app/aanmeldingen?reis=${trip.id}`">Aanmeldingen bekijken</RouterLink>
+      </p>
       <form id="trip-form" class="trip-panel__form" novalidate @submit.prevent="save.submit">
         <TripFields
           v-if="trip"
           v-model="form"
+          v-model:invalid-amounts="invalidAmounts"
           :field-error="save.fieldError"
           :guide-options="guideOptions"
           :category-options="categoryOptions"
@@ -163,7 +197,13 @@ const error = computed(() => save.error.value ?? remove.error.value);
           <p class="trip-panel__note">De reis start offline; de rest vul je na het aanmaken in.</p>
         </template>
       </form>
-      <TripPhotos v-if="trip" :trip="trip" @changed="trip = $event" />
+      <TripPhotos
+        v-if="trip"
+        v-model:saving="photosSaving"
+        :trip="trip"
+        :locked="save.busy.value"
+        @changed="trip = $event"
+      />
     </div>
     <template #actions>
       <ActionBar>
@@ -173,7 +213,7 @@ const error = computed(() => save.error.value ?? remove.error.value);
           </AppButton>
           <AppButton variant="secondary" icon="calendar" @click="openCopy">Kopiëren</AppButton>
         </template>
-        <AppButton type="submit" form="trip-form" :busy="save.busy.value">Opslaan</AppButton>
+        <AppButton type="submit" form="trip-form" :busy="save.busy.value || photosSaving">Opslaan</AppButton>
       </ActionBar>
     </template>
   </SidePanel>
@@ -197,7 +237,8 @@ const error = computed(() => save.error.value ?? remove.error.value);
   >
     <div class="trip-panel">
       <p class="trip-panel__note">
-        De kopie krijgt dezelfde gegevens, reisleider, reistypes en foto's, en staat offline tot je hem online zet.
+        De kopie krijgt dezelfde gegevens, reisleider, reistypes en foto's, en staat offline tot je hem online zet. Een
+        aanbieding, de statustekst en gegarandeerd vertrek gaan niet mee.
       </p>
       <NoticeMessage v-if="copyError && !copyDateError" tone="error">
         {{ copyError }}
@@ -212,6 +253,13 @@ const error = computed(() => save.error.value ?? remove.error.value);
 .trip-panel__form {
   display: grid;
   gap: 1rem;
+}
+.trip-panel__places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
 }
 .trip-panel__note {
   margin: 0;

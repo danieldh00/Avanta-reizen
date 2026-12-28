@@ -22,7 +22,12 @@ const tripSummarySchema = z.object({
   departure_date: z.string(),
   price_cents: z.nullable(z.int()),
   capacity: z.nullable(z.int()),
+  /** Bookings that are not cancelled. */
+  booked: z.int(),
+  /** The check mark of office. */
   fully_booked: z.boolean(),
+  /** Marked as fully booked, or no places left. */
+  full: z.boolean(),
   published: z.boolean(),
   guide: z.nullable(z.object({ id: z.string(), name: z.string() })),
 });
@@ -126,22 +131,36 @@ export function createTrip(input: { title: string; departure_date: string; slug:
   return api.request(BASE, { method: 'POST', body: input, schema: tripDetailSchema });
 }
 
-export function updateTrip(id: string, input: Partial<TripInput>): Promise<TripDetail> {
-  return api.request(path(id), { method: 'PATCH', body: input, schema: tripDetailSchema });
+/** `seen` is the `updated_at` on screen: when someone else changed the record since then, the server answers 409. */
+export function updateTrip(id: string, input: Partial<TripInput>, seen: string): Promise<TripDetail> {
+  return api.request(path(id), {
+    method: 'PATCH',
+    body: { ...input, seen_updated_at: seen },
+    schema: tripDetailSchema,
+  });
 }
 
 /** Sets the header or card photo (an id of a ready library photo) or removes it (null). */
-export function setTripPhoto(id: string, kind: TripPhotoKind, mediaId: string | null): Promise<TripDetail> {
+export function setTripPhoto(
+  id: string,
+  kind: TripPhotoKind,
+  mediaId: string | null,
+  seen: string,
+): Promise<TripDetail> {
   return api.request(path(id, `/foto/${kind}`), {
     method: 'PUT',
-    body: { media_id: mediaId },
+    body: { media_id: mediaId, seen_updated_at: seen },
     schema: tripDetailSchema,
   });
 }
 
 /** Replaces the gallery with these library photos, in this order. */
-export function setTripGallery(id: string, mediaIds: string[]): Promise<TripDetail> {
-  return api.request(path(id, '/galerij'), { method: 'PUT', body: { media_ids: mediaIds }, schema: tripDetailSchema });
+export function setTripGallery(id: string, mediaIds: string[], seen: string): Promise<TripDetail> {
+  return api.request(path(id, '/galerij'), {
+    method: 'PUT',
+    body: { media_ids: mediaIds, seen_updated_at: seen },
+    schema: tripDetailSchema,
+  });
 }
 
 /** A copy for a new departure: offline, not fully booked, same categories, guide and photos. */

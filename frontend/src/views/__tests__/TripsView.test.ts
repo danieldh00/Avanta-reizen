@@ -48,7 +48,9 @@ function summary(overrides: Partial<TripSummary> = {}): TripSummary {
     departure_date: '2027-07-10',
     price_cents: 189500,
     capacity: 15,
+    booked: 3,
     fully_booked: false,
+    full: false,
     published: true,
     guide: { id: MARTIJN, name: 'Martijn Jansen' },
     ...overrides,
@@ -203,7 +205,7 @@ describe('TripsView', () => {
     setTripGallery.mockResolvedValueOnce(detail({ hero: null }));
     wrapper.findComponent(PhotoListField).vm.$emit('change', ['m2']);
     await flushPromises();
-    expect(setTripGallery).toHaveBeenCalledWith(IJSLAND, ['m2']);
+    expect(setTripGallery).toHaveBeenCalledWith(IJSLAND, ['m2'], '2026-12-12T09:00:00+00:00');
   });
 
   it('shows an error with a retry when the list fails', async () => {
@@ -241,7 +243,7 @@ describe('TripsView', () => {
     await field(wrapper, 'Reisleider').find('select').setValue('');
     await wrapper.find('#trip-form').trigger('submit');
     await flushPromises();
-    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { guide_id: null });
+    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { guide_id: null }, '2026-12-12T09:00:00+00:00');
     expect(wrapper.text()).toContain('Kies een reisleider voor een reis die online staat.');
 
     await field(wrapper, 'Reisleider').find('select').setValue(MARTIJN);
@@ -250,8 +252,40 @@ describe('TripsView', () => {
     await checkbox(wrapper, 'Nieuw').setValue(true);
     await wrapper.find('#trip-form').trigger('submit');
     await flushPromises();
-    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { title: 'IJsland zomer', capacity: 12, is_new: true });
+    expect(updateTrip).toHaveBeenLastCalledWith(
+      IJSLAND,
+      { title: 'IJsland zomer', capacity: 12, is_new: true },
+      '2026-12-12T09:00:00+00:00',
+    );
     expect(showToast).toHaveBeenCalledWith('Reis opgeslagen.');
+  });
+
+  it('does not save an amount that cannot be read and says which one', async () => {
+    updateTrip.mockResolvedValueOnce(detail({ price_cents: 179900 }));
+    const { wrapper } = await mountAt(`/app/reizen/${IJSLAND}`);
+    const price = field(wrapper, 'Prijs').find('input');
+    await price.setValue('duizend');
+    await price.trigger('blur');
+    await wrapper.find('#trip-form').trigger('submit');
+    await flushPromises();
+    expect(updateTrip).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Niet opgeslagen: verbeter eerst Prijs.');
+
+    await price.setValue('1.799,-');
+    await price.trigger('blur');
+    await wrapper.find('#trip-form').trigger('submit');
+    await flushPromises();
+    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { price_cents: 179900 }, '2026-12-12T09:00:00+00:00');
+  });
+
+  it('shows how full a trip is and calls a trip without places left fully booked', async () => {
+    listTrips.mockResolvedValue(page([summary({ booked: 15, full: true })]));
+    getTrip.mockResolvedValue(detail({ booked: 15, full: true }));
+    const { wrapper } = await mountAt('/app/reizen');
+    expect(wrapper.text()).toContain('15 van 15');
+    expect(wrapper.text()).toContain('Volgeboekt');
+    const panel = await mountAt(`/app/reizen/${IJSLAND}`);
+    expect(panel.wrapper.find('.trip-panel__places').text()).toContain('15 van 15 plaatsen bezet');
   });
 
   it('keeps typed text and does not write back other texts after a photo change', async () => {
@@ -266,12 +300,12 @@ describe('TripsView', () => {
       .find((candidate) => candidate.text() === 'Geen foto')
       ?.trigger('click');
     await flushPromises();
-    expect(setTripPhoto).toHaveBeenCalledWith(IJSLAND, 'kop', null);
+    expect(setTripPhoto).toHaveBeenCalledWith(IJSLAND, 'kop', null, '2026-12-12T09:00:00+00:00');
     expect(field(wrapper, 'Titel').find('input').element.value).toBe('Nieuwe titel');
 
     await wrapper.find('#trip-form').trigger('submit');
     await flushPromises();
-    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { title: 'Nieuwe titel' });
+    expect(updateTrip).toHaveBeenLastCalledWith(IJSLAND, { title: 'Nieuwe titel' }, '2026-12-12T09:00:00+00:00');
   });
 
   it('copies a trip to a new departure date and opens the copy', async () => {

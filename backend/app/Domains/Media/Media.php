@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string $id
  * @property MediaSource $source
  * @property MediaStatus $status
+ * @property string $failure_reason why the upload could not be processed, for the office ('' = unknown or not failed)
  * @property string|null $legacy_url
  * @property string $title
  * @property string $alt_text
@@ -52,6 +53,7 @@ class Media extends Model
         'photographer' => '',
         'bytes' => 0,
         'variants' => '{}',
+        'failure_reason' => '',
     ];
 
     /**

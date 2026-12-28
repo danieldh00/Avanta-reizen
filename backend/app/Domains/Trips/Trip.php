@@ -48,6 +48,9 @@ class Trip extends Model
     use HasUuids;
     use OwnsPublicPath;
 
+    /** Refusal when someone else changed the trip after the screen loaded it (see SeenVersion). */
+    public const CHANGED_MEANWHILE = 'Deze reis is intussen gewijzigd. Sluit het paneel en open de reis opnieuw om de nieuwste stand te zien.';
+
     protected $table = 'trips';
 
     /** The fields the form may change (the photos, gallery and categories have their own calls). */

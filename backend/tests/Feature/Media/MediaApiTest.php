@@ -3,6 +3,7 @@
 namespace Tests\Feature\Media;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Guides\Guide;
 use App\Domains\Identity\Role;
 use App\Domains\Identity\User;
 use App\Domains\Media\ImageProcessor;
@@ -10,12 +11,16 @@ use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
 use App\Domains\Media\ProcessUploadJob;
+use App\Domains\Trips\SetTripGalleryController;
+use App\Domains\Trips\Trip;
+use App\Domains\Trips\TripCategory;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Mockery;
 use Tests\TestCase;
 
@@ -149,17 +154,107 @@ class MediaApiTest extends TestCase
         $this->assertSame(0, Media::query()->count());
     }
 
-    public function test_a_photo_that_is_too_small_ends_as_failed_and_is_not_listed(): void
+    public function test_a_photo_of_an_unusable_size_is_refused_with_the_reason(): void
+    {
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)
+            ->post('/api/media', ['file' => UploadedFile::fake()->createWithContent('klein.jpg', $this->jpeg(150, 1000))], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('errors.file.0', 'De foto is te klein: de kortste zijde moet minstens 200 pixels zijn.');
+        $this->assertSame(0, Media::query()->count());
+
+        $this->assertNull(ImageProcessor::sizeProblem(8000, 5000));
+        $this->assertStringContainsString('maximaal 40 megapixel', (string) ImageProcessor::sizeProblem(8000, 6000));
+    }
+
+    public function test_a_broken_photo_ends_as_failed_and_stays_in_the_list_with_the_reason(): void
     {
         $editor = $this->editor();
+        // The header is right, the picture behind it is not: only the queue finds out.
+        $png = substr((string) hex2bin('89504e470d0a1a0a0000000d49484452'), 0, 16).pack('NN', 600, 400)."\x08\x02\x00\x00\x00".str_repeat('x', 200);
         $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)
-            ->post('/api/media', ['file' => UploadedFile::fake()->createWithContent('klein.jpg', $this->jpeg(150, 100))], ['Accept' => 'application/json'])
+            ->post('/api/media', ['file' => UploadedFile::fake()->createWithContent('kapot.png', $png)], ['Accept' => 'application/json'])
             ->assertAccepted();
 
         $media = Media::query()->sole();
         $this->assertSame(MediaStatus::Failed, $media->status);
         $this->assertSame([], Storage::disk(Media::INCOMING_DISK)->allFiles());
-        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson('/api/media')->assertOk()->assertJsonPath('total', 0);
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson('/api/media')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.status', 'failed')->assertJsonPath('items.0.failure_reason', 'De foto kan niet worden gelezen.');
+        // The photo picker asks for usable photos only.
+        $this->actingAs($editor)->withHeaders(self::SPA_ORIGIN)->getJson('/api/media?klaar=1')->assertOk()->assertJsonPath('total', 0);
+    }
+
+    public function test_photos_are_found_by_country(): void
+    {
+        $photo = $this->photo('Kamp');
+        $this->photo('Elders');
+        $norway = TripCategory::query()->where('iso_code', 'NO')->sole();
+        $photo->countries()->attach($norway->id);
+
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $as->getJson('/api/media?land='.$norway->id)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $photo->id);
+        $as->getJson('/api/media?zoek=noorw')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $photo->id);
+        $as->getJson('/api/media?land=onzin')->assertUnprocessable();
+    }
+
+    public function test_a_search_with_broken_text_is_refused_not_a_500(): void
+    {
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        foreach (['%FF', 'a%00b'] as $broken) {
+            $as->getJson('/api/media?zoek='.$broken)->assertUnprocessable();
+            $this->getJson('/api/public/reizen?zoek='.$broken)->assertUnprocessable();
+            $this->getJson('/api/public/zoeken?q=ab'.$broken)->assertUnprocessable();
+        }
+        $this->getJson('/api/public/reizen?zoek=Itali%C3%AB')->assertOk();
+    }
+
+    public function test_a_photo_in_use_is_not_deleted_and_the_places_are_named(): void
+    {
+        $media = $this->photo();
+        $trip = new Trip(['title' => 'IJsland', 'slug' => 'ijsland', 'departure_date' => '2027-07-10']);
+        $trip->hero_media_id = $media->id;
+        $trip->save();
+        $guide = new Guide(['name' => 'Martijn', 'slug' => 'martijn']);
+        $guide->save();
+        DB::table('guide_media')->insert(['guide_id' => $guide->id, 'media_id' => $media->id, 'position' => 0]);
+        TripCategory::query()->where('iso_code', 'NO')->update(['image_media_id' => $media->id]);
+        DB::table('list_headers')->where('key', 'faq')->update(['image_media_id' => $media->id]);
+        $category = (string) Str::uuid();
+        DB::table('faq_categories')->insert(['id' => $category, 'name' => 'Proef', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('faqs')->insert(['id' => (string) Str::uuid(), 'category_id' => $category, 'slug' => 'wat-mee', 'question' => 'Wat neem ik mee?', 'created_at' => now(), 'updated_at' => now(),
+            'answer_html' => '<img src="/api-media/ab/'.$media->id.'-400.webp">']);
+        $page = ['id' => (string) Str::uuid(), 'path' => '/over/', 'title' => 'Over ons', 'created_at' => now(), 'updated_at' => now()];
+        DB::table('pages')->insert($page + ['blocks' => json_encode([['type' => 'foto', 'data' => ['photo' => $media->id]]])]);
+        DB::table('posts')->insert(['id' => (string) Str::uuid(), 'slug' => 'verslag', 'title' => 'Verslag', 'created_at' => now(), 'updated_at' => now(),
+            'draft' => json_encode(['image_media_id' => $media->id])]);
+
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $as->deleteJson('/api/media/'.$media->id)->assertStatus(409)->assertJsonPath('message',
+            'Deze foto is nog in gebruik: reis "IJsland" (10-07-2027), reisleider Martijn, land Noorwegen, pagina "Over ons", blogbericht "Verslag"'
+            .' en nog 2 andere plekken. Kies daar eerst een andere foto.');
+        $this->assertSame($media->id, $trip->refresh()->hero_media_id);
+        Storage::disk(Media::DISK)->assertExists('ab/foto-400.webp');
+        $this->assertSame(0, AuditEntry::query()->where('action', 'media.deleted')->count());
+    }
+
+    public function test_imported_text_counts_only_while_the_site_shows_it(): void
+    {
+        $media = $this->photo();
+        $page = (string) Str::uuid();
+        DB::table('pages')->insert(['id' => $page, 'path' => '/over/', 'title' => 'Over ons', 'created_at' => now(), 'updated_at' => now(),
+            'body_html' => '<img src="/api-media/ab/'.$media->id.'-400.webp">']);
+
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $as->deleteJson('/api/media/'.$media->id)->assertStatus(409);
+        DB::table('pages')->where('id', $page)->update(['managed_in_crm' => true, 'blocks' => json_encode([['type' => 'tekst', 'data' => ['html' => '<p>Nieuw</p>']]])]);
+        $as->deleteJson('/api/media/'.$media->id)->assertNoContent();
+    }
+
+    public function test_a_whole_gallery_can_be_uploaded_within_a_minute(): void
+    {
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        for ($number = 0; $number < SetTripGalleryController::MAX_PHOTOS; $number++) {
+            $as->post('/api/media', [], ['Accept' => 'application/json'])->assertUnprocessable();
+        }
     }
 
     public function test_the_list_is_newest_first_and_searches_title_and_description(): void
@@ -226,6 +321,7 @@ class MediaApiTest extends TestCase
             ->assertServerError();
 
         $this->assertSame(MediaStatus::Failed, Media::query()->sole()->status);
+        $this->assertStringContainsString('Upload de foto opnieuw', Media::query()->sole()->failure_reason);
         $this->assertSame([], Storage::disk(Media::INCOMING_DISK)->allFiles());
     }
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
+import { ApiError } from '@/api/errors';
 import {
   deleteMedia,
   getMedia,
@@ -44,6 +45,8 @@ const countryIds = ref<string[]>([]);
 const allCountries = ref<SelectOption[]>([]);
 const confirming = ref(false);
 const deleting = ref(false);
+// The refusal of the server names the places where the photo is still used.
+const deleteError = ref<string | null>(null);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let polls = 0;
 let closed = false;
@@ -140,13 +143,14 @@ const save = useSubmit(async () => {
 async function remove(): Promise<void> {
   confirming.value = false;
   deleting.value = true;
+  deleteError.value = null;
   try {
     await deleteMedia(id);
     showToast('Foto verwijderd.');
     release();
     emit('removed');
-  } catch {
-    showToast('Verwijderen is niet gelukt.', 'error');
+  } catch (caught) {
+    deleteError.value = caught instanceof ApiError ? caught.message : 'Verwijderen is niet gelukt.';
   } finally {
     deleting.value = false;
   }
@@ -163,8 +167,9 @@ async function remove(): Promise<void> {
     <form v-else id="media-form" class="media-panel" novalidate @submit.prevent="save.submit">
       <img v-if="preview" class="media-panel__preview" :src="preview" :alt="photo.alt_text" />
       <NoticeMessage v-if="photo.status === 'failed'" tone="error">
-        Deze foto kon niet worden verwerkt. Verwijder hem en upload hem opnieuw.
+        Deze foto kon niet worden verwerkt. {{ photo.failure_reason || 'Verwijder hem en upload hem opnieuw.' }}
       </NoticeMessage>
+      <NoticeMessage v-if="deleteError" tone="error">{{ deleteError }}</NoticeMessage>
       <NoticeMessage v-if="save.error.value" tone="error">{{ save.error.value }}</NoticeMessage>
       <TextInput v-model="texts.title" label="Titel" :maxlength="200" :error="save.fieldError('title')" />
       <TextInput
@@ -208,8 +213,8 @@ async function remove(): Promise<void> {
     @confirm="remove"
     @cancel="confirming = false"
   >
-    De foto en alle formaten ervan worden definitief verwijderd. Staat hij nog op een pagina of reis, dan verdwijnt hij
-    daar ook.
+    De foto en alle formaten ervan worden definitief verwijderd. Een foto die nog ergens op de site staat, blijft
+    bewaard; je ziet dan waar hij wordt gebruikt.
   </ConfirmDialog>
 </template>
 

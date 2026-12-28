@@ -66,6 +66,7 @@ function libraryPhoto(id: string, title: string): MediaSummary {
   return {
     id,
     status: 'ready',
+    failure_reason: '',
     title,
     alt_text: title,
     width: 1600,
@@ -101,11 +102,7 @@ describe('GuidesView', () => {
     ]);
     getGuide.mockResolvedValue(detail());
     listMedia.mockResolvedValue({
-      items: [
-        libraryPhoto('m1', 'Kampvuur'),
-        libraryPhoto('m2', 'Meer'),
-        { ...libraryPhoto('m3', ''), status: 'processing' },
-      ],
+      items: [libraryPhoto('m1', 'Kampvuur'), libraryPhoto('m2', 'Meer')],
       page: 1,
       pages: 1,
       total: 3,
@@ -176,7 +173,11 @@ describe('GuidesView', () => {
     await wrapper.find('#guide-form input[type="checkbox"]').setValue(false);
     await wrapper.find('#guide-form').trigger('submit');
     await flushPromises();
-    expect(updateGuide).toHaveBeenLastCalledWith(MARTIJN, { since: '2016', published: false, sort_order: 4 });
+    expect(updateGuide).toHaveBeenLastCalledWith(
+      MARTIJN,
+      { since: '2016', published: false, sort_order: 4 },
+      '2026-12-12T09:00:00+00:00',
+    );
     expect(showToast).toHaveBeenCalledWith('Reisleider opgeslagen.');
   });
 
@@ -203,7 +204,7 @@ describe('GuidesView', () => {
       .find((candidate) => candidate.text() === 'Kiezen')
       ?.trigger('click');
     await flushPromises();
-    expect(setGuidePhoto).toHaveBeenCalledWith(MARTIJN, 'kopfoto', 'm1');
+    expect(setGuidePhoto).toHaveBeenCalledWith(MARTIJN, 'kopfoto', 'm1', '2026-12-12T09:00:00+00:00');
 
     await wrapper
       .findAll('.photo-field')[0]
@@ -211,7 +212,7 @@ describe('GuidesView', () => {
       .find((b) => b.text() === 'Geen foto')
       ?.trigger('click');
     await flushPromises();
-    expect(setGuidePhoto).toHaveBeenLastCalledWith(MARTIJN, 'portret', null);
+    expect(setGuidePhoto).toHaveBeenLastCalledWith(MARTIJN, 'portret', null, '2026-12-12T09:00:00+00:00');
     expect(wrapper.findAll('.photo-field')[0]?.text()).toContain('Kies een foto die klaar is.');
     expect(wrapper.findAll('.photo-field')[1]?.text()).not.toContain('Kies een foto die klaar is.');
   });
@@ -228,7 +229,7 @@ describe('GuidesView', () => {
       .find((b) => b.text() === 'Geen foto')
       ?.trigger('click');
     await flushPromises();
-    expect(setGuidePhoto).toHaveBeenCalledWith(MARTIJN, 'portret', null);
+    expect(setGuidePhoto).toHaveBeenCalledWith(MARTIJN, 'portret', null, '2026-12-12T09:00:00+00:00');
     expect(quote?.find('input').element.value).toBe('Nog niet opgeslagen');
     expect(wrapper.findAll('.photo-field')[0]?.text()).toContain('Nog geen foto.');
   });
@@ -248,7 +249,7 @@ describe('GuidesView', () => {
     await flushPromises();
     await wrapper.find('#guide-form').trigger('submit');
     await flushPromises();
-    expect(updateGuide).toHaveBeenLastCalledWith(MARTIJN, { quote: 'Eigen tekst' });
+    expect(updateGuide).toHaveBeenLastCalledWith(MARTIJN, { quote: 'Eigen tekst' }, '2026-12-12T09:00:00+00:00');
   });
 
   it('changes the gallery and shows why it was refused', async () => {
@@ -259,7 +260,7 @@ describe('GuidesView', () => {
 
     await button(wrapper, 'Meer eerder').trigger('click');
     await flushPromises();
-    expect(setGuideGallery).toHaveBeenCalledWith(MARTIJN, ['m2', 'm1']);
+    expect(setGuideGallery).toHaveBeenCalledWith(MARTIJN, ['m2', 'm1'], '2026-12-12T09:00:00+00:00');
     expect(wrapper.findAll('.photo-list-field__name').map((name) => name.text())).toEqual(['Meer', 'Kampvuur']);
 
     await button(wrapper, 'Kampvuur weghalen').trigger('click');

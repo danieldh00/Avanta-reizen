@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import type { BlockCatalogResponse } from '@/api/blocks';
 import type { PageDetail, PageState } from '@/api/pages';
-import { BlockEditor, PhotoField, TextArea, TextInput, type PhotoTile } from '@/components';
+import { BlockEditor, PhotoField, TextArea, TextInput, type PhotoLoader, type PhotoTile } from '@/components';
 import { loadLibraryTiles, photoTile } from '@/composables/photoLibrary';
 import { richTextPhotos } from '@/composables/richTextPhotos';
 
@@ -27,11 +27,11 @@ const headPhoto = computed(() => {
         tiles.value[id] ?? { id, title: 'Deze foto bestaat niet meer', alt: '', thumbnailUrl: null });
 });
 
-async function loadHeadPhotos(search: string): Promise<PhotoTile[]> {
-  const found = await loadLibraryTiles(search);
-  picked.value = { ...picked.value, ...Object.fromEntries(found.map((tile) => [tile.id, tile])) };
+const loadHeadPhotos: PhotoLoader = async (search, page) => {
+  const found = await loadLibraryTiles(search, page);
+  picked.value = { ...picked.value, ...Object.fromEntries(found.tiles.map((tile) => [tile.id, tile])) };
   return found;
-}
+};
 </script>
 
 <template>

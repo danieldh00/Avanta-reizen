@@ -1,4 +1,4 @@
-import type { TripDetail, TripInput } from '@/api/trips';
+import type { TripDetail, TripInput, TripSummary } from '@/api/trips';
 
 // The form of a trip: texts as typed, whole numbers as text (so the server can name a wrong value), amounts in cents
 // from MoneyInput, an empty guide or date as ''. `changedFields` sends only what differs from the loaded trip.
@@ -137,4 +137,28 @@ export function changedFields(form: TripForm, loaded: TripDetail): Partial<TripI
     if (!sameValue(next[key], before[key])) changed[key] = next[key];
   }
   return changed;
+}
+
+/** The amounts of a trip with the name on the form. */
+export const AMOUNT_FIELDS = [
+  { key: 'price_cents', label: 'Prijs' },
+  { key: 'old_price_cents', label: 'Oude prijs' },
+  { key: 'extra_costs_cents', label: 'Extra kosten' },
+  { key: 'deposit_cents', label: 'Aanbetaling' },
+] as const;
+
+/** Which amounts hold text that is no amount (see MoneyInput, v-model:invalid). */
+export type InvalidAmounts = Record<(typeof AMOUNT_FIELDS)[number]['key'], boolean>;
+
+export const noInvalidAmounts = (): InvalidAmounts => ({
+  price_cents: false,
+  old_price_cents: false,
+  extra_costs_cents: false,
+  deposit_cents: false,
+});
+
+/** How full a trip is: "12 van 15 plaatsen bezet", or only the bookings when the number of places is not set. */
+export function placesText(trip: Pick<TripSummary, 'booked' | 'capacity'>): string {
+  if (trip.capacity !== null) return `${String(trip.booked)} van ${String(trip.capacity)} plaatsen bezet`;
+  return trip.booked === 1 ? '1 aanmelding' : `${String(trip.booked)} aanmeldingen`;
 }

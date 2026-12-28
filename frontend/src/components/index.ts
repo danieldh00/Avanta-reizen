@@ -57,6 +57,8 @@ export type {
   DataSort,
   FilterChip,
   PanelTab,
+  PhotoLoader,
+  PhotoPage,
   PhotoTile,
   RichTextPhotos,
   SelectOption,

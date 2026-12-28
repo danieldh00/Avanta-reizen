@@ -210,7 +210,11 @@ describe('RichTextEditor', () => {
       .mockResolvedValue({ src: '/media/a-1600.webp', alt: 'Kampvuur' });
     const tile = { id: 'p1', title: 'Vuur', alt: 'Kampvuur', thumbnailUrl: null };
     const wrapper = mount(RichTextEditor, {
-      props: { label: 'Antwoord', modelValue: '', photos: { load: () => Promise.resolve([tile]), source } },
+      props: {
+        label: 'Antwoord',
+        modelValue: '',
+        photos: { load: () => Promise.resolve({ tiles: [tile], hasMore: false }), source },
+      },
       attachTo: document.body,
     });
     await flushPromises();

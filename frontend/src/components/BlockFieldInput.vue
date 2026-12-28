@@ -7,7 +7,7 @@ import SelectInput from './SelectInput.vue';
 import TextArea from './TextArea.vue';
 import TextInput from './TextInput.vue';
 import type { BlockChoice, BlockFieldDef } from './blocks';
-import type { PhotoTile, RichTextPhotos } from './types';
+import type { PhotoLoader, PhotoTile, RichTextPhotos } from './types';
 
 // One field of a block, drawn by its kind from the catalog: text, textarea, richtext, link, select, image, images,
 // youtube, source and repeat (rows of sub fields, which use this component again). The value goes up as it is typed;
@@ -30,7 +30,7 @@ const {
   fieldError: (key: string) => string | undefined;
   sources?: Record<string, BlockChoice[]>;
   photo: (id: string) => PhotoTile;
-  load: (search: string) => Promise<PhotoTile[]>;
+  load: PhotoLoader;
   textPhotos?: RichTextPhotos | undefined;
 }>();
 const emit = defineEmits<{ update: [value: unknown] }>();

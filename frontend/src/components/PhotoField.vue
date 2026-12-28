@@ -2,14 +2,14 @@
 import { ref } from 'vue';
 import AppButton from './AppButton.vue';
 import PhotoPicker from './PhotoPicker.vue';
-import type { PhotoTile } from './types';
+import type { PhotoLoader, PhotoTile } from './types';
 
 // One photo from the library as a field (the photo of a category, the portrait of a guide): the current photo, a
 // button to pick another and one to remove it. The screen saves the change (`change` with the id, or null).
 const { photo, load } = defineProps<{
   label: string;
   photo: PhotoTile | null;
-  load: (search: string) => Promise<PhotoTile[]>;
+  load: PhotoLoader;
   busy?: boolean;
   error?: string | undefined;
 }>();

@@ -4,6 +4,7 @@ namespace App\Domains\Guides;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Redirects\RedirectRegistry;
+use App\Support\Http\SeenVersion;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class UpdateGuideController
         try {
             DB::transaction(function () use ($request, $guide, $audit, $userId, $redirects): void {
                 $locked = Guide::query()->lockForUpdate()->findOrFail($guide->id);
+                SeenVersion::check($request, $locked->updated_at, Guide::CHANGED_MEANWHILE);
                 $wasVisible = $locked->isOnPublicSite();
                 $locked->fill($request->values());
                 if ($locked->isDirty()) {
