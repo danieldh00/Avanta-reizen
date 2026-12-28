@@ -15,4 +15,5 @@ titel: Mails en infobrief hersteld
   in het onderwerp en in de tekstversie.
 - De tekstversie van de infobrief heeft witregels, lijsten en het adres achter elke link.
 - Het openbare aanmeldformulier weigert een webadres in een naamveld, zodat niemand via ons eigen reclame kan mailen.
+- Auditlog: een regel krijgt de tijd van de applicatie, zodat de import een wijziging in het CRM altijd herkent.
 - De standaardteksten van het mailsjabloon staan in `lang/nl.json`; een test rendert elke mail en faalt op Engels.
