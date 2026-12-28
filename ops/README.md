@@ -26,7 +26,7 @@ Alle containers behalve `db` draaien met een alleen-lezen bestandssysteem, zonde
 |---|---|
 | `/api`, `/api/…`, `/sanctum/…`, `/up` | Laravel (`api`, FastCGI) |
 | `/api/health` | bestaande app (healthcheck van bewaking en scripts) |
-| `/spa-assets/…` | SPA-build, onveranderlijk gecachet |
+| `/spa-assets/…` | SPA-build, onveranderlijk gecachet; bestanden van eerdere releases nog 14 dagen uit het volume `web-assets` (`web/06-keep-assets.sh`), voor een tabblad dat tijdens een update openstond |
 | paden in `web/spa-paths.conf` (nu `/inloggen`, de wachtwoordschermen, `/nieuw/` en alle klare CRM-schermen onder `/app/`) | SPA (`index.html`, niet gecachet) |
 | `/api-media/…` | fotovarianten van de nieuwe mediabibliotheek, alleen-lezen uit het volume `api-media` (nooit PHP) |
 | al het andere | bestaande app |

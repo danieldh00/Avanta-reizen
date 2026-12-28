@@ -23,7 +23,10 @@ COPY ops/web/default.conf.template /etc/nginx/templates/default.conf.template
 COPY ops/web/snippets/ /etc/nginx/snippets/
 COPY ops/web/spa-paths.conf /etc/nginx/spa-paths.conf
 COPY --chmod=0755 ops/web/05-conf-dir.sh /docker-entrypoint.d/05-conf-dir.sh
+COPY --chmod=0755 ops/web/06-keep-assets.sh /docker-entrypoint.d/06-keep-assets.sh
 COPY --from=spa /build/dist/ /usr/share/nginx/html/
+# Mount point of the volume with the SPA files of earlier releases; a new volume takes over this owner.
+RUN mkdir -p /srv/spa-releases && chown nginx:nginx /srv/spa-releases
 USER nginx
 # The official entrypoint renders /etc/nginx/templates/*.template with envsubst into this directory.
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp/conf.d \
