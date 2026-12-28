@@ -16,7 +16,12 @@ const MIGRATION_FILE = /^(app\/src\/database\/migrations\/\d{3}-[^/]+\.js|backen
 const PRODUCT_FOLDERS = ['app/', 'backend/', 'frontend/'];
 
 /** Woorden die vóór het eigenlijke commando kunnen staan (`then git push`, `sudo pkill`). */
-const COMMAND_PREFIXES = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', 'time', 'sudo', 'env', 'command', 'exec', 'nohup']);
+const COMMAND_PREFIXES = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', 'time', 'sudo', 'env', 'command', 'exec', 'nohup', 'timeout', 'nice', 'ionice', 'xargs', 'setsid', 'stdbuf']);
+/** Opties van die hulpprogramma's die een los volgend woord als waarde nemen (`sudo -u root`, `xargs -n 1`). */
+const PREFIX_VALUE_OPTIONS = new Set(['-u', '-g', '-h', '-p', '-C', '-S', '-n', '-c', '-k', '-s', '-I', '-L', '-P', '-d', '-a', '-E', '-i', '-o', '-e',
+  '--user', '--group', '--unset', '--chdir', '--signal', '--kill-after', '--adjustment', '--max-args', '--max-procs', '--delimiter', '--arg-file']);
+/** Opties hierboven die bij een ander hulpprogramma juist zonder waarde staan (`env -i`, `sudo -n`, `sudo -E`). */
+const PREFIX_FLAGS = { sudo: new Set(['-n', '-E', '-S', '-i', '-s', '-k', '-P']), env: new Set(['-i']), command: new Set(['-p']), exec: new Set(['-c']), time: new Set(['-p', '-a']), xargs: new Set(['-p', '-e', '-i']), setsid: new Set(['-c']) };
 /** Opties van `git` zelf en van `git push` die een los volgend woord als waarde nemen. */
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path']);
 const PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--receive-pack', '--exec', '--repo']);
@@ -24,13 +29,14 @@ const PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--receive-pack', '--
 /**
  * Splitst een shelltekst in losse commando's met hun woorden. Houdt rekening met aanhalingstekens, regeleinden en
  * scheidingstekens, en slaat commentaar en de tekst van een heredoc over: een commitbericht of zoekterm waarin
- * `git push` staat is geen push. Een commando in `bash -c '…'` telt wel mee.
+ * `git push` staat is geen push. Een commando in `bash -c '…'` of in `"$(…)"` telt wel mee.
  * @param {string} text Het shell-commando.
  * @returns {string[][]} Per commando de woorden, vanaf de programmanaam.
  */
 function parseCommands(text) {
   const source = text.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2(?=\n|$)/g, '$3');
   const commands = [];
+  const nested = [];
   let words = [];
   let word = null;
   let quote = '';
@@ -40,6 +46,11 @@ function parseCommands(text) {
     const character = source[i];
     if (quote) {
       if (character === quote) quote = '';
+      else if (quote === '"' && (character === '`' || source.startsWith('$(', i))) {
+        const end = substitutionEnd(source, i);
+        nested.push(source.slice(character === '`' ? i + 1 : i + 2, end));
+        i = end;
+      }
       else if (character === '\\' && quote === '"' && i + 1 < source.length) word += source[++i];
       else word += character;
     } else if (character === '"' || character === "'") {
@@ -58,20 +69,52 @@ function parseCommands(text) {
     }
   }
   endCommand();
-  return commands.map(stripPrefixes).filter((command) => command.length > 0).flatMap((command) => {
+  return [...commands.map(stripPrefixes), ...nested.flatMap(parseCommands)].filter((command) => command.length > 0).flatMap((command) => {
     const inline = /^(ba|z|da)?sh$/.test(command[0]) ? command.findIndex((entry) => /^-[a-z]*c$/.test(entry)) : -1;
     return inline > 0 && command[inline + 1] ? [command, ...parseCommands(command[inline + 1])] : [command];
   });
 }
 
 /**
- * Haalt toewijzingen (`NAAM=waarde`) en woorden als `sudo` vóór het commando weg en laat van een pad de naam over.
+ * Zoekt het einde van een commandosubstitutie (`$(…)` of tussen backticks) binnen dubbele aanhalingstekens.
+ * @param {string} source De shelltekst.
+ * @param {number} start Plek van de `$` of de eerste backtick.
+ * @returns {number} Plek van het sluitteken, of het einde van de tekst als dat ontbreekt.
+ */
+function substitutionEnd(source, start) {
+  if (source[start] === '`') {
+    const end = source.indexOf('`', start + 1);
+    return end === -1 ? source.length : end;
+  }
+  let depth = 0;
+  for (let i = start + 1; i < source.length; i++) {
+    if (source[i] === '(') depth++;
+    else if (source[i] === ')' && --depth === 0) return i;
+  }
+  return source.length;
+}
+
+/**
+ * Haalt toewijzingen (`NAAM=waarde`) en hulpprogramma's als `sudo -u root` of `timeout 60` met hun opties vóór het
+ * commando weg en laat van een pad de naam over.
  * @param {string[]} words Woorden van één commando.
  * @returns {string[]} Woorden vanaf de programmanaam.
  */
 function stripPrefixes(words) {
-  const start = words.findIndex((word) => !COMMAND_PREFIXES.has(word) && !/^\w+=/.test(word));
-  return start === -1 ? [] : [words[start].split('/').pop() ?? '', ...words.slice(start + 1)];
+  let start = 0;
+  let prefix = '';
+  while (start < words.length) {
+    const word = words[start];
+    const name = word.split('/').pop() ?? '';
+    if (COMMAND_PREFIXES.has(name)) prefix = name;
+    else if (prefix && word.startsWith('-') && word.length > 1) {
+      if (PREFIX_VALUE_OPTIONS.has(word) && !PREFIX_FLAGS[prefix]?.has(word)) start++;
+    } else if (!/^\w+=/.test(word) && !(prefix === 'timeout' && /^[\d.]+[smhd]?$/.test(word))) {
+      return [name, ...words.slice(start + 1)];
+    }
+    start++;
+  }
+  return [];
 }
 
 /**

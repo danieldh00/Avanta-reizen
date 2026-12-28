@@ -207,6 +207,19 @@ if [[ "$install" == 1 ]]; then
   exit 1
 fi
 
+# Geen nieuwe versie, wel een nieuwe week: de images van deze versie opnieuw bouwen voor de Alpine-updates (APK_REFRESH,
+# zie install.sh). Alleen met automatisch bijwerken aan. Mislukt het bouwen, dan draait alles door tot de volgende week of
+# de volgende versie.
+refresh="$(setting APK_REFRESH)"
+if [[ "$AUTO" == 1 && -n "$refresh" && "$refresh" != "$(date +%G-%V)" ]]; then
+  log "Nieuwe week: images opnieuw bouwen voor de beveiligingsupdates van Alpine."
+  if run_install "$current" build; then
+    run_install "$current"
+    exit 0
+  fi
+  log "Waarschuwing: opnieuw bouwen mislukt; de draaiende versie blijft staan."
+fi
+
 if $ip_changed; then
   log "IP van $tunnel_container veranderd naar $tunnel_ip; TRUST_PROXY bijwerken."
   run_install "$current"

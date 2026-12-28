@@ -171,6 +171,25 @@ test('update.sh: automatisch bijwerken, uit, aanvraag, controle en terugval', (t
   assert.deepEqual(env.takeCalls(), [], 'mislukte commit wordt overgeslagen');
 });
 
+test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen met automatisch bijwerken aan', (t) => {
+  const env = setup(t);
+  const envFile = path.join(env.base, 'repo', 'deploy', 'apps01', '.env');
+  const settings = fs.readFileSync(envFile, 'utf8');
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
+  fs.writeFileSync(path.join(env.base, 'update', 'request', 'policy.json'), '{"auto":false}');
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), []);
+
+  fs.rmSync(path.join(env.base, 'update', 'request', 'policy.json'));
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), [`install ${env.first} build`, `install ${env.first} volledig`]);
+
+  const week = spawnSync('date', ['+%G-%V'], { encoding: 'utf8' }).stdout.trim();
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);
+  assert.equal(env.run().status, 0);
+  assert.deepEqual(env.takeCalls(), [], 'deze week al gebouwd');
+});
+
 test('servertaken.sh: dezelfde taken als HOST_TASKS, met een functie per taak', () => {
   const { HOST_TASKS } = require('../app/src/system/host-tasks');
   const script = fs.readFileSync(path.join(DEPLOY, 'servertaken.sh'), 'utf8');

@@ -170,6 +170,19 @@ function loginFindings(loginResult) {
 }
 
 /**
+ * Regels voor de inlogformulieren die niet werken, los van de gecontroleerde pagina's: ook als van een onderdeel alleen
+ * het inlogscherm aan de beurt was (dat hoort bij een onderdeel zonder login) komt de fout in de uitslag.
+ * @param {{area: string, loginResult: any}[]} areaResults Uitslagen per onderdeel.
+ * @returns {{url: string, area: string, type: string, findings: any[]}[]} Eén regel per mislukt inlogformulier.
+ */
+function loginPages(areaResults) {
+  return areaResults.filter((result) => loginFindings(result.loginResult).length > 0).map((result) => {
+    const url = result.area.startsWith('CRM') ? '/app/inloggen/' : '/account/inloggen/';
+    return { url, area: result.area, type: url, findings: loginFindings(result.loginResult) };
+  });
+}
+
+/**
  * Controleert één URL op alle vensterbreedtes.
  * @param {any} context Playwright-context.
  * @param {string} url Pad.
@@ -334,7 +347,6 @@ async function checkArea(browser, area, options) {
       }
     }
   }
-  if (pages.length) pages[0].findings.push(...loginFindings(loginResult));
   return { area: area.area, context, pages, loginResult };
 }
 
@@ -383,7 +395,7 @@ async function main() {
   try {
     for (const area of areas()) areaResults.push(await checkArea(browser, area, options));
     const pages = areaResults.flatMap((result) => result.pages);
-    const groups = groupFindings(pages);
+    const groups = groupFindings([...pages, ...loginPages(areaResults)]);
     // Uitsneden: niet voor ernst "laag" (kleine tekst, klikdoelen), per pagina en venster in één keer.
     const shotContexts = new Map();
     const byPage = new Map();
@@ -426,4 +438,4 @@ async function main() {
 
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 2; });
 
-module.exports = { screenType, areaOf, groupFindings, statusFindings, loginFindings };
+module.exports = { screenType, areaOf, groupFindings, statusFindings, loginFindings, loginPages };
