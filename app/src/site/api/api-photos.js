@@ -60,7 +60,8 @@ function galleryOf(photos) {
 
 /**
  * Zet in de blokken van een pagina of bericht de foto-id's (`foto`, `fotos`) om in foto's voor de weergave
- * (`{mediaId, url, alt, …}`, zoals de blokken van de oude opslag). Een foto die niet (meer) beschikbaar is, valt weg.
+ * (`{mediaId, url, alt, …}`, zoals de blokken van de oude opslag). Een foto die niet (meer) beschikbaar is, valt weg;
+ * naast een lijst dia's (`dias`) hoort de foto bij de dia op dezelfde plaats, dus daar blijft de plek leeg (`null`).
  * Het origineel blijft ongewijzigd.
  * @param {any} blocks Blokken uit de API.
  * @param {Record<string, any>} photos Foto's uit de API per id.
@@ -79,7 +80,10 @@ function resolveBlocks(blocks, photos) {
     const result = {};
     for (const [key, inner] of Object.entries(value)) {
       if (key === 'foto') result[key] = typeof inner === 'string' ? sitePhoto(map[inner], inner) : null;
-      else if (key === 'fotos') result[key] = Array.isArray(inner) ? inner.map((id) => (typeof id === 'string' ? sitePhoto(map[id], id) : null)).filter(Boolean) : [];
+      else if (key === 'fotos') {
+        const resolved = (Array.isArray(inner) ? inner : []).map((id) => (typeof id === 'string' ? sitePhoto(map[id], id) : null));
+        result[key] = Array.isArray(value.dias) ? resolved : resolved.filter(Boolean);
+      }
       else result[key] = walk(inner);
     }
     return result;

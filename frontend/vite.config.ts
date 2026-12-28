@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite';
@@ -85,6 +86,18 @@ function preloadCrmShell(): Plugin {
   };
 }
 
+/**
+ * The security headers nginx sends with the SPA, for `vite preview`: the e2e tests then run under the same
+ * Content-Security-Policy as the server, so a blocked style or script fails there and not at the user. Values with an
+ * nginx variable are left out; without the ops folder (image build) there are none.
+ */
+function previewHeaders(): Record<string, string> {
+  const file = fileURLToPath(new URL('../ops/web/snippets/spa-headers.conf', import.meta.url));
+  if (!existsSync(file)) return {};
+  const lines = readFileSync(file, 'utf8').matchAll(/^add_header (\S+) "([^"$]+)" always;$/gm);
+  return Object.fromEntries([...lines].map(([, name = '', value = '']) => [name, value]));
+}
+
 export default defineConfig({
   plugins: [vue(), loadPrefetchEntry(), preloadCrmShell()],
   resolve: {
@@ -97,6 +110,7 @@ export default defineConfig({
       '/up': backend,
     },
   },
+  preview: { headers: previewHeaders() },
   build: {
     sourcemap: false,
     // Own folder for built files, so nginx can send /spa-assets/ to the SPA without clashing with the old app's

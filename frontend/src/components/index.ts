@@ -56,6 +56,7 @@ export type {
   FilterChip,
   PanelTab,
   PhotoTile,
+  RichTextPhotos,
   SelectOption,
   SubNavGroup,
 } from './types';

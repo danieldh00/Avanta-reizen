@@ -60,3 +60,9 @@ export interface PhotoTile {
   thumbnailUrl: string | null;
   status?: string;
 }
+
+/** Photos from the library for the text editor: searching them, and the address and alt text of the chosen one. */
+export interface RichTextPhotos {
+  load: (search: string) => Promise<PhotoTile[]>;
+  source: (id: string) => Promise<{ src: string; alt: string }>;
+}

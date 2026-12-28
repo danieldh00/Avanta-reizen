@@ -160,19 +160,39 @@ class PostsApiTest extends TestCase
         $as->getJson(self::URL.'?status=ingepland')->assertOk()->assertJsonCount(1, 'items');
         $as->getJson(self::URL.'?status=online')->assertOk()->assertJsonCount(0, 'items');
 
-        // Without a date the moment of the first publication stays.
+        // Emptying the date of a scheduled post publishes it now; after that the moment of that publication stays.
         $as->putJson(self::URL.'/'.$id.'/concept', self::draft(2, ['title' => 'Nieuw']))->assertOk();
         $as->getJson(self::URL.'?status=concept')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', 'Nieuw');
         $as->postJson(self::URL.'/'.$id.'/publiceren', ['draft_version' => 3])->assertOk()->assertJsonPath('title', 'Nieuw')
-            ->assertJsonPath('post_date', '2027-03-01T08:30:00+00:00');
+            ->assertJsonPath('scheduled', false)->assertJsonPath('post_date', '2027-01-10T12:00:00+00:00');
+        Carbon::setTestNow('2027-01-12 12:00:00');
+        $as->putJson(self::URL.'/'.$id.'/concept', self::draft(4, ['title' => 'Nieuw']))->assertOk();
+        $as->postJson(self::URL.'/'.$id.'/publiceren', ['draft_version' => 5])->assertOk()->assertJsonPath('post_date', '2027-01-10T12:00:00+00:00');
 
         $first = PostRevision::query()->where('post_id', $id)->where('version', 1)->firstOrFail()->id;
-        $as->postJson(self::URL.'/'.$id.'/versies/'.$first.'/terugzetten', ['draft_version' => 4])->assertOk()
+        $as->postJson(self::URL.'/'.$id.'/versies/'.$first.'/terugzetten', ['draft_version' => 6])->assertOk()
             ->assertJsonPath('has_draft', true)->assertJsonPath('state.title', 'Terug van Noorwegen')
             ->assertJsonPath('state.blocks.0.data.tekst', 'Eerste');
-        $as->deleteJson(self::URL.'/'.$id.'/concept', ['draft_version' => 5])->assertOk()->assertJsonPath('state.title', 'Nieuw');
-        $this->assertSame(['post.draft_saved', 'post.published', 'post.draft_saved', 'post.published', 'post.revision_restored', 'post.draft_discarded'],
+        $as->deleteJson(self::URL.'/'.$id.'/concept', ['draft_version' => 7])->assertOk()->assertJsonPath('state.title', 'Nieuw');
+        $this->assertSame(['post.draft_saved', 'post.published', 'post.draft_saved', 'post.published', 'post.draft_saved', 'post.published', 'post.revision_restored', 'post.draft_discarded'],
             AuditEntry::query()->where('action', 'like', 'post.%')->where('action', '<>', 'post.created')->orderBy('occurred_at')->pluck('action')->all());
+    }
+
+    public function test_the_first_publication_keeps_the_imported_post_as_version_0(): void
+    {
+        $post = Post::query()->create(['slug' => 'oud', 'title' => 'Oud']);
+        $post->body_html = '<p>Uit de import</p>';
+        $post->published = true;
+        $post->published_at = Carbon::parse('2020-05-01 10:00:00');
+        $post->save();
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $url = self::URL.'/'.$post->id;
+        $as->putJson($url.'/concept', self::draft(0))->assertOk();
+        $as->postJson($url.'/publiceren', ['draft_version' => 1])->assertOk()->assertJsonPath('revisions.1.version', 0);
+        $imported = PostRevision::query()->where('post_id', $post->id)->where('version', 0)->firstOrFail();
+        $as->postJson($url.'/versies/'.$imported->id.'/terugzetten', ['draft_version' => 2])->assertOk()
+            ->assertJsonPath('state.title', 'Oud')->assertJsonPath('state.blocks.0.data.html', '<p>Uit de import</p>')
+            ->assertJsonPath('state.post_date', '2020-05-01T10:00:00+00:00');
     }
 
     public function test_a_new_address_leaves_a_301_and_a_chain_stays_short(): void

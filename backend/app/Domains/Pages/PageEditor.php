@@ -69,6 +69,7 @@ final class PageEditor
             $state = PageState::editable($locked);
             $state['blocks'] = $this->blocks->validate($state['blocks'], $locked->isHomepage());
             $this->checkPhotos($state);
+            $this->keepImported($locked);
             $last = PageRevision::query()->where('page_id', $locked->id)->max('version');
             $next = (is_numeric($last) ? (int) $last : 0) + 1;
             PageRevision::query()->create(['page_id' => $locked->id, 'version' => $next, 'note' => $note,
@@ -80,6 +81,18 @@ final class PageEditor
             $locked->managed_in_crm = true;
             $this->audit->record('page.published', $actorId, $locked, ['version' => $next]);
         }, $actorId);
+    }
+
+    /**
+     * Keeps the imported state as version 0 before the first publication replaces it, so it can come back.
+     */
+    private function keepImported(Page $page): void
+    {
+        if ($page->managed_in_crm || ! $page->hasPublication() || PageRevision::query()->where('page_id', $page->id)->exists()) {
+            return;
+        }
+        PageRevision::query()->create(['page_id' => $page->id, 'version' => 0, 'note' => 'Zoals geïmporteerd van de oude site',
+            'published_by' => null, 'published_at' => $page->updated_at] + PageState::published($page));
     }
 
     /**
@@ -221,8 +234,6 @@ final class PageEditor
             throw ValidationException::withMessages(['image_media_id' => 'Deze foto bestaat niet (meer) of is nog niet klaar.']);
         }
         $blocks = $state['blocks'];
-        if (! $this->media->lockReady(BlockValidator::mediaIds($blocks))) {
-            throw ValidationException::withMessages(['blocks' => 'Een foto in een blok bestaat niet meer of is nog niet klaar. Kies een andere foto.']);
-        }
+        BlockValidator::checkPhotos($blocks, $this->media->lockReadyIds(BlockValidator::mediaIds($blocks)));
     }
 }
