@@ -70,7 +70,11 @@ final class PostEditor
             $state['blocks'] = $this->blocks->validate($state['blocks'], false);
             $this->checkPhotos($state);
             // utc(): the timestamptz column is written without offset, in the app's time zone (UTC).
-            $postDate = $state['post_date'] !== null ? Carbon::parse($state['post_date'])->utc() : ($locked->published_at ?? now());
+            // Without a date the moment of an earlier publication stays; a moment still to come was a schedule, and an
+            // empty date ends that: the post goes online now.
+            $earlier = $locked->published_at?->isPast() === true ? $locked->published_at : now();
+            $postDate = $state['post_date'] !== null ? Carbon::parse($state['post_date'])->utc() : $earlier;
+            $this->keepImported($locked);
             $last = PostRevision::query()->where('post_id', $locked->id)->max('version');
             $next = (is_numeric($last) ? (int) $last : 0) + 1;
             PostRevision::query()->create(['post_id' => $locked->id, 'version' => $next, 'note' => $note, 'published_by' => $actorId,
@@ -83,6 +87,19 @@ final class PostEditor
             $locked->managed_in_crm = true;
             $this->audit->record('post.published', $actorId, $locked, ['version' => $next, 'scheduled' => $postDate->isFuture()]);
         }, $actorId);
+    }
+
+    /**
+     * Keeps the imported state as version 0 before the first publication replaces it, so it can come back.
+     */
+    private function keepImported(Post $post): void
+    {
+        if ($post->managed_in_crm || ! $post->hasPublication() || PostRevision::query()->where('post_id', $post->id)->exists()) {
+            return;
+        }
+        PostRevision::query()->create(['post_id' => $post->id, 'version' => 0, 'note' => 'Zoals geïmporteerd van de oude site',
+            'published_by' => null, 'published_at' => $post->updated_at, 'post_date' => $post->published_at]
+            + array_diff_key(PostState::published($post), ['post_date' => true]));
     }
 
     /**
@@ -307,8 +324,6 @@ final class PostEditor
         if ($state['image_media_id'] !== null && ! $this->media->lockReady([$state['image_media_id']])) {
             throw ValidationException::withMessages(['image_media_id' => 'Deze foto bestaat niet (meer) of is nog niet klaar.']);
         }
-        if (! $this->media->lockReady(BlockValidator::mediaIds($state['blocks']))) {
-            throw ValidationException::withMessages(['blocks' => 'Een foto in een blok bestaat niet meer of is nog niet klaar. Kies een andere foto.']);
-        }
+        BlockValidator::checkPhotos($state['blocks'], $this->media->lockReadyIds(BlockValidator::mediaIds($state['blocks'])));
     }
 }

@@ -1,0 +1,146 @@
+.rich-text {
+  border: 1px solid var(--av-line-strong);
+  border-radius: var(--av-radius);
+  background: var(--av-surface);
+}
+.rich-text--invalid {
+  border-color: var(--av-danger);
+}
+.rich-text__toolbar,
+.rich-text__link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-bottom: 1px solid var(--av-line);
+  background: var(--av-surface-alt);
+}
+.rich-text__link .av-input {
+  flex: 1 1 14rem;
+}
+.rich-text__tool {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--av-radius);
+  background: none;
+  color: var(--av-ink);
+  font: 600 13px/1 var(--av-font);
+  cursor: pointer;
+}
+.rich-text__tool:hover,
+.rich-text__tool[aria-pressed='true'] {
+  border-color: var(--av-line-strong);
+  background: var(--av-surface);
+}
+.rich-text__tool--bold {
+  font-weight: 800;
+}
+.rich-text__tool--italic {
+  font-style: italic;
+}
+.rich-text__tool--underline {
+  text-decoration: underline;
+}
+.rich-text :deep(.rich-text__content) {
+  min-height: 8rem;
+  padding: 0.6rem 0.75rem;
+  line-height: 1.55;
+  color: var(--av-ink);
+}
+.rich-text :deep(.rich-text__content p) {
+  margin: 0 0 0.6rem;
+}
+.rich-text__error {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--av-danger);
+}
+
+/* What the editor needs to work (TipTap would add these as a <style>, which the CSP refuses). Without break-spaces a
+   space at the end of a line is invisible and gets stored as a hard space. */
+.rich-text :deep(.ProseMirror) {
+  position: relative;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+  font-variant-ligatures: none;
+}
+.rich-text :deep(.ProseMirror [contenteditable='false']) {
+  white-space: normal;
+}
+.rich-text :deep(img.ProseMirror-separator) {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.rich-text :deep(.ProseMirror-gapcursor) {
+  position: absolute;
+  display: none;
+  margin: 0;
+  pointer-events: none;
+}
+.rich-text :deep(.ProseMirror-gapcursor)::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  display: block;
+  width: 20px;
+  border-top: 1px solid var(--av-ink);
+}
+.rich-text :deep(.ProseMirror-focused .ProseMirror-gapcursor) {
+  display: block;
+}
+.rich-text :deep(.ProseMirror-hideselection *) {
+  caret-color: transparent;
+}
+
+.rich-text :deep(.rich-text__content img) {
+  max-width: 100%;
+  height: auto;
+}
+.rich-text :deep(.rich-text__content .ProseMirror-selectednode) {
+  outline: 2px solid var(--av-accent);
+  outline-offset: 2px;
+}
+.rich-text :deep(.rich-text__content figure) {
+  margin: 0 0 0.6rem;
+}
+.rich-text :deep(.rich-text__content figcaption) {
+  font-size: 13px;
+  color: var(--av-muted);
+}
+.rich-text :deep(.rich-text__content table) {
+  width: 100%;
+  margin: 0 0 0.6rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.rich-text :deep(.rich-text__content th),
+.rich-text :deep(.rich-text__content td) {
+  position: relative;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--av-line-strong);
+  text-align: left;
+  vertical-align: top;
+}
+.rich-text :deep(.rich-text__content th) {
+  background: var(--av-surface-alt);
+}
+.rich-text :deep(.rich-text__content .selectedCell) {
+  background: var(--av-ground);
+}
+.rich-text :deep(.rich-text__content td > p:last-child),
+.rich-text :deep(.rich-text__content th > p:last-child) {
+  margin: 0;
+}
+.rich-text :deep(.rich-text__content hr) {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--av-line-strong);
+}

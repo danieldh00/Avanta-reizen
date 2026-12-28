@@ -15,6 +15,7 @@ import {
   TextInput,
   showToast,
 } from '@/components';
+import { richTextPhotos } from '@/composables/richTextPhotos';
 import { useSubmit } from '@/composables/useSubmit';
 import { differsFromStart, useUnsavedChanges } from '@/composables/useUnsavedChanges';
 import GuidePhotos from './GuidePhotos.vue';
@@ -157,7 +158,12 @@ const error = computed(() => save.error.value ?? remove.error.value);
           />
           <TextInput v-model="form.quote" label="Citaat" :maxlength="400" :error="save.fieldError('quote')" />
           <TextArea v-model="form.intro" label="Inleiding" :maxlength="1000" :error="save.fieldError('intro')" />
-          <RichTextEditor v-model="form.body_html" label="Tekst" :error="save.fieldError('body_html')" />
+          <RichTextEditor
+            v-model="form.body_html"
+            label="Tekst"
+            :photos="richTextPhotos"
+            :error="save.fieldError('body_html')"
+          />
           <TextInput
             v-model="form.sort"
             label="Volgorde"

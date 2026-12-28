@@ -9,6 +9,7 @@ use App\Domains\Identity\User;
 use App\Domains\Media\Media;
 use App\Domains\Media\MediaSource;
 use App\Domains\Media\MediaStatus;
+use App\Domains\Pages\Blocks\BlockCatalog;
 use App\Domains\Pages\Page;
 use App\Domains\Pages\PagePath;
 use App\Domains\Pages\PageRevision;
@@ -234,7 +235,7 @@ class PagesApiTest extends TestCase
 
         $as->putJson($url, self::draft(1, ['blocks' => array_fill(0, 6, ['type' => 'reizen'])]))->assertUnprocessable()->assertJsonValidationErrors('blocks');
         $as->putJson($url, self::draft(1, ['blocks' => array_fill(0, 61, ['type' => 'tekst'])]))->assertUnprocessable()->assertJsonValidationErrors('blocks');
-        $as->putJson($url, self::draft(1, ['blocks' => [['type' => 'afbeelding', 'data' => ['foto' => (string) Str::uuid()]]]]))->assertUnprocessable()->assertJsonValidationErrors('blocks');
+        $as->putJson($url, self::draft(1, ['blocks' => [['type' => 'tekst'], ['type' => 'afbeelding', 'data' => ['foto' => (string) Str::uuid()]]]]))->assertUnprocessable()->assertJsonValidationErrors('blocks.1.foto');
         $as->putJson($url, self::draft(1, ['image_media_id' => $this->photo(MediaStatus::Processing)->id]))->assertUnprocessable()->assertJsonValidationErrors('image_media_id');
         $as->putJson($url, self::draft(1, ['blocks' => 'geen lijst']))->assertUnprocessable()->assertJsonValidationErrors('blocks');
         $as->putJson($url, ['draft_version' => 1])->assertUnprocessable()->assertJsonValidationErrors(['title', 'blocks']);
@@ -353,6 +354,48 @@ class PagesApiTest extends TestCase
             ['type' => 'home-zoekbalk'],
             ['type' => 'home-slider', 'data' => ['dias' => [['titel' => 'Op reis', 'knoptekst' => 'Bekijk', 'link' => '/reis/', 'youtube' => 'https://youtu.be/dQw4w9WgXcQ']]]],
         ]]))->assertOk()->assertJsonPath('state.blocks.1.data.dias.0.youtube', 'dQw4w9WgXcQ');
+    }
+
+    public function test_every_block_type_has_data_and_style_as_an_object_also_without_fields(): void
+    {
+        $page = Page::query()->create(['path' => '/', 'title' => 'Home']);
+        $page->blocks = array_map(fn (string $type): array => ['id' => 'b'.substr(md5($type), 0, 12), 'type' => $type, 'data' => [], 'style' => []],
+            array_keys(BlockCatalog::types()));
+        $page->save();
+
+        $body = json_decode((string) $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/'.$page->id)->assertOk()->getContent());
+        $this->assertInstanceOf(\stdClass::class, $body);
+        $this->assertInstanceOf(\stdClass::class, $body->state);
+        $this->assertIsArray($body->state->blocks);
+        $this->assertCount(count(BlockCatalog::types()), $body->state->blocks);
+        foreach ($body->state->blocks as $block) {
+            $this->assertInstanceOf(\stdClass::class, $block);
+            $this->assertInstanceOf(\stdClass::class, $block->data);
+            $this->assertInstanceOf(\stdClass::class, $block->style);
+        }
+    }
+
+    public function test_the_first_publication_keeps_the_imported_state_as_version_0(): void
+    {
+        $page = Page::query()->create(['path' => '/oud/', 'title' => 'Oud']);
+        $page->body_html = '<p>Uit de import <img src="/media/a.webp" alt="" /></p>';
+        $page->published = true;
+        $page->save();
+        $as = $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN);
+        $url = self::URL.'/'.$page->id;
+        $as->putJson($url.'/concept', self::draft(0, ['title' => 'Nieuw', 'blocks' => []]))->assertOk();
+        $as->postJson($url.'/publiceren', ['draft_version' => 1])->assertOk()->assertJsonCount(2, 'revisions')
+            ->assertJsonPath('revisions.0.version', 1)->assertJsonPath('revisions.1.version', 0)->assertJsonPath('revisions.1.published_by', null);
+        $as->postJson($url.'/publiceren', ['draft_version' => 2])->assertOk()->assertJsonCount(3, 'revisions');
+        $imported = PageRevision::query()->where('page_id', $page->id)->where('version', 0)->firstOrFail();
+        $as->postJson($url.'/versies/'.$imported->id.'/terugzetten', ['draft_version' => 3])->assertOk()
+            ->assertJsonPath('state.title', 'Oud')->assertJsonPath('state.blocks.0.data.html', '<p>Uit de import <img src="/media/a.webp" alt="" /></p>');
+    }
+
+    public function test_a_page_that_is_gone_answers_in_dutch_without_the_class_name(): void
+    {
+        $this->actingAs($this->editor())->withHeaders(self::SPA_ORIGIN)->getJson(self::URL.'/'.Str::uuid())
+            ->assertNotFound()->assertExactJson(['message' => 'Dit bestaat niet (meer).']);
     }
 
     public function test_the_addresses_of_the_new_screens_are_taken(): void

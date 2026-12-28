@@ -7,7 +7,7 @@ import SelectInput from './SelectInput.vue';
 import TextArea from './TextArea.vue';
 import TextInput from './TextInput.vue';
 import type { BlockChoice, BlockFieldDef } from './blocks';
-import type { PhotoTile } from './types';
+import type { PhotoTile, RichTextPhotos } from './types';
 
 // One field of a block, drawn by its kind from the catalog: text, textarea, richtext, link, select, image, images,
 // youtube, source and repeat (rows of sub fields, which use this component again). The value goes up as it is typed;
@@ -22,6 +22,7 @@ const {
   sources = {},
   photo,
   load,
+  textPhotos,
 } = defineProps<{
   field: BlockFieldDef;
   value: unknown;
@@ -30,6 +31,7 @@ const {
   sources?: Record<string, BlockChoice[]>;
   photo: (id: string) => PhotoTile;
   load: (search: string) => Promise<PhotoTile[]>;
+  textPhotos?: RichTextPhotos | undefined;
 }>();
 const emit = defineEmits<{ update: [value: unknown] }>();
 
@@ -72,6 +74,13 @@ function setRow(index: number, name: string, next: unknown): void {
   );
 }
 
+function removeRow(index: number): void {
+  emit(
+    'update',
+    rows.value.filter((_, position) => position !== index),
+  );
+}
+
 function moveRow(index: number, step: -1 | 1): void {
   const next = [...rows.value];
   const [moved] = next.splice(index, 1);
@@ -97,6 +106,7 @@ function moveRow(index: number, step: -1 | 1): void {
     :label="field.label"
     :required="field.required"
     :error="error"
+    :photos="textPhotos"
     @update:model-value="emit('update', $event)"
   />
   <SelectInput
@@ -147,6 +157,7 @@ function moveRow(index: number, step: -1 | 1): void {
         :sources="sources"
         :photo="photo"
         :load="load"
+        :text-photos="textPhotos"
         @update="setRow(index, sub.name, $event)"
       />
       <span class="block-field__row-actions">
@@ -162,17 +173,7 @@ function moveRow(index: number, step: -1 | 1): void {
         >
           {{ field.label }} {{ index + 1 }} omlaag
         </AppButton>
-        <AppButton
-          variant="outline"
-          icon="trash"
-          icon-only
-          @click="
-            emit(
-              'update',
-              rows.filter((_, position) => position !== index),
-            )
-          "
-        >
+        <AppButton variant="outline" icon="trash" icon-only @click="removeRow(index)">
           {{ field.label }} {{ index + 1 }} weghalen
         </AppButton>
       </span>
