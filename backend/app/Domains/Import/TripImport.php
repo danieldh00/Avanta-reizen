@@ -3,6 +3,7 @@
 namespace App\Domains\Import;
 
 use App\Domains\Trips\Trip;
+use App\Domains\Trips\TripCategory;
 use App\Domains\Trips\TripGallery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,12 +32,14 @@ final class TripImport
      * @param  array<int|string, string>  $guideIds  new guide id per old slug or old post id
      * @param  array<string, string>  $categoryIds  new category id per old slug
      * @param  array<string, array{slug: string, is_new: bool, image: string|null}>  $teasers  teaser per trip slug
+     * @param  bool  $categoriesRead  false when a category page could not be read: a trip then keeps the types,
+     *                                countries, "nieuw" and card photo it has where the old site does not say
      */
-    public function run(array $trips, array $guideIds, array $categoryIds, array $teasers): void
+    public function run(array $trips, array $guideIds, array $categoryIds, array $teasers, bool $categoriesRead = true): void
     {
         foreach ($trips as $trip) {
             /** @var array{legacy_id: int|null, slug: string, title: string, tagline: string, header_image: string|null, og_image: string|null, body_html: string, trip_code: string|null, departure_date: string|null, duration_label: string, duration_days: int|null, price_cents: int|null, old_price_cents: int|null, offer_until: string|null, extra_costs_cents: int|null, destinations: list<string>, types: list<string>, guide_slug: string|null, guaranteed: bool, fully_booked: bool, status_label: string, gallery: array{title: string, subtitle: string, images: list<array{url: string, alt: string}>}} $trip */
-            $this->store($trip, $guideIds, $categoryIds, $teasers[$trip['slug']] ?? null);
+            $this->store($trip, $guideIds, $categoryIds, $teasers[$trip['slug']] ?? null, $categoriesRead);
         }
         if ($this->withoutGuide !== []) {
             $this->context->report->warn(count($this->withoutGuide).' komende reizen hebben nog geen reisleider; de site toont "reisleider volgt": '.implode(', ', $this->withoutGuide).'.', true);
@@ -49,7 +52,7 @@ final class TripImport
      * @param  array<string, string>  $categoryIds
      * @param  array{slug: string, is_new: bool, image: string|null}|null  $teaser
      */
-    private function store(array $trip, array $guideIds, array $categoryIds, ?array $teaser): void
+    private function store(array $trip, array $guideIds, array $categoryIds, ?array $teaser, bool $categoriesRead): void
     {
         $slug = ImportText::slug($trip['slug']);
         if ($slug === '' || $trip['title'] === '' || $trip['departure_date'] === null) {
@@ -63,10 +66,16 @@ final class TripImport
         }
         $existing = $this->context->find(Trip::query(), 'legacy_post', $trip['legacy_id'], 'slug', $slug);
         $guideId = $trip['guide_slug'] === null ? null : ($guideIds[$trip['guide_slug']] ?? $existing?->guide_id);
-        $categories = array_values(array_unique(array_filter(array_map(
-            fn (string $slug): ?string => $categoryIds[$slug] ?? null, [...$trip['destinations'], ...$trip['types']]))));
+        $wanted = [...$trip['destinations'], ...$trip['types']];
+        $categories = array_values(array_unique(array_filter(array_map(fn (string $slug): ?string => $categoryIds[$slug] ?? null, $wanted))));
+        // What the old site could not tell this time is not compared, and an existing trip keeps what it has.
+        $teaserKnown = $teaser !== null || $categoriesRead;
+        $categoriesKnown = $categoriesRead || array_diff($wanted, array_map(strval(...), array_keys($categoryIds))) === [];
+        if (! $categoriesKnown && $existing !== null) {
+            $categories = array_values(array_unique([...$categories, ...$existing->categories()->get()->map(fn (TripCategory $category): string => $category->id)->all()]));
+        }
         $source = new ImportSource(self::KIND, (string) ($trip['legacy_id'] ?? $slug), "Reis {$trip['slug']}",
-            [...$trip, 'teaser' => $teaser, 'guide_id' => $guideId, 'category_ids' => $categories]);
+            [...$trip, 'guide_id' => $guideId, ...($teaserKnown ? ['teaser' => $teaser] : []), ...($categoriesKnown ? ['category_ids' => $categories] : [])]);
         $fromOlderRun = $existing !== null && $this->context->ledger->isUnknown($source);
         $outcome = $this->context->ledger->decide($source, $existing, $existing?->legacy_post !== null, adopt: false);
         if ($guideId === null && $outcome !== ImportOutcome::Deleted && $trip['departure_date'] >= CarbonImmutable::today()->toDateString()) {
@@ -102,10 +111,10 @@ final class TripImport
             'status_label' => $trip['status_label'],
             'guaranteed' => $trip['guaranteed'],
             'fully_booked' => $trip['fully_booked'],
-            'is_new' => $teaser['is_new'] ?? false,
+            'is_new' => $teaserKnown || $existing === null ? $teaser['is_new'] ?? false : $existing->is_new,
             'guide_id' => $guideId,
             'hero_media_id' => $this->context->photo($trip['header_image'], $existing?->hero_media_id),
-            'card_media_id' => $this->context->photo($teaser['image'] ?? $trip['gallery']['images'][0]['url'] ?? $trip['og_image'], $existing?->card_media_id),
+            'card_media_id' => ! $teaserKnown && $existing?->card_media_id !== null ? $existing->card_media_id : $this->context->photo($teaser['image'] ?? $trip['gallery']['images'][0]['url'] ?? $trip['og_image'], $existing?->card_media_id),
             'gallery_title' => mb_substr($trip['gallery']['title'], 0, 120),
             'gallery_subtitle' => mb_substr($trip['gallery']['subtitle'], 0, 200),
             // An earlier version of this import left a trip without a guide offline; nobody chose that, so it goes online.
@@ -123,8 +132,11 @@ final class TripImport
             return;
         }
 
-        $complete = $this->context->photos->missing() === $missingBefore;
+        $complete = $teaserKnown && $categoriesKnown && $this->context->photos->missing() === $missingBefore;
         DB::transaction(function () use ($existing, $values, $categories, $gallery, $trip, $source, $complete): void {
+            if (! $this->context->ledger->confirm($source, $existing)) {
+                return;
+            }
             $row = $existing ?? new Trip;
             $row->forceFill($values)->save();
             $this->context->moved('/reis/'.$trip['slug'].'/', '/reis/'.$row->slug.'/');

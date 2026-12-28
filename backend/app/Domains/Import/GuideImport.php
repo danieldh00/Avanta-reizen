@@ -94,7 +94,10 @@ final class GuideImport
 
         $complete = $this->context->photos->missing() === $missingBefore;
 
-        return DB::transaction(function () use ($existing, $values, $gallery, $guide, $source, $complete): string {
+        return DB::transaction(function () use ($existing, $values, $gallery, $guide, $source, $complete): ?string {
+            if (! $this->context->ledger->confirm($source, $existing)) {
+                return $existing !== null && Guide::query()->whereKey($existing->id)->exists() ? $existing->id : null;
+            }
             $row = $existing ?? new Guide;
             $row->forceFill($values)->save();
             $this->context->moved('/reisleider/'.$guide['slug'].'/', '/reisleider/'.$row->slug.'/');

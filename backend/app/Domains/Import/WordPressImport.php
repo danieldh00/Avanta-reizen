@@ -47,14 +47,14 @@ final class WordPressImport
 
         $categoryIds = (new CategoryImport($this->context))->run($categories, $typeSlugs, $destinationSlugs);
         $guideIds = (new GuideImport($this->context))->run($guides, $this->guideOrder());
-        (new TripImport($this->context))->run($trips, $guideIds, $categoryIds, $teasers);
+        (new TripImport($this->context))->run($trips, $guideIds, $categoryIds, $teasers, count($categories) === count($groups['journey-category'] ?? []));
 
         $cms = new CmsImport($this->context);
         $cms->faqs(array_column($this->context->readAll('faq-categorie', $groups['faq-category'] ?? [], WordPressPages::faqCategory(...)), 'item'));
         $this->context->report->count('lijstkop', 'op de site', count(self::LIST_PAGES));
         $cms->listHeaders($this->listHeaders());
-        $cms->terms(PostTermKind::Category, array_column($this->context->readAll('blogcategorie', $groups['category'] ?? [], WordPressPages::term(...)), 'item'));
-        $cms->terms(PostTermKind::Tag, array_column($this->context->readAll('blogtag', $groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
+        $terms = $cms->terms(PostTermKind::Category, array_column($this->context->readAll('blogcategorie', $groups['category'] ?? [], WordPressPages::term(...)), 'item'));
+        $terms += $cms->terms(PostTermKind::Tag, array_column($this->context->readAll('blogtag', $groups['post_tag'] ?? [], WordPressPages::term(...)), 'item'));
 
         $validator = app(BlockValidator::class);
         $content = new ContentImport($this->context, $validator);
@@ -62,10 +62,14 @@ final class WordPressImport
 
         $this->homepage($validator);
 
+        $termUrls = array_merge($groups['category'] ?? [], $groups['post_tag'] ?? []);
+        $termPosts = $this->termPosts($termUrls, $groups);
         $content->posts(
             array_column($this->context->readAll('blogbericht', $groups['post'] ?? [], WordPressPages::post(...)), 'item'),
-            $this->termPosts(array_merge($groups['category'] ?? [], $groups['post_tag'] ?? []), $groups),
+            $termPosts,
             $this->featuredPost(),
+            $terms,
+            count($termPosts) === count($termUrls),
         );
     }
 

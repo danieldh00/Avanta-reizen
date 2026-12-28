@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -16,6 +17,19 @@ final class FakeWordPressSite
     /** @var array<string, string|null> address => html; null = the site answers with an error */
     private static array $pages = [];
 
+    /** @var (Closure(string): void)|null called with every address the import asks for */
+    private static ?Closure $listener = null;
+
+    /**
+     * Lets a test act while the import runs (for example a change in the CRM during the download of a photo).
+     *
+     * @param  Closure(string): void  $listener
+     */
+    public static function listen(Closure $listener): void
+    {
+        self::$listener = $listener;
+    }
+
     /**
      * Registers Http::fake for the site; $extra adds or replaces pages (address => html).
      *
@@ -24,9 +38,11 @@ final class FakeWordPressSite
     public static function fake(array $extra = []): void
     {
         self::$pages = array_merge(self::pages(), $extra);
+        self::$listener = null;
         Http::fake(function (Request $request) {
             $pages = self::$pages;
             $url = rawurldecode($request->url());
+            (self::$listener ?? static fn (string $url): null => null)($url);
             if (str_ends_with($url, '/maxresdefault.jpg')) {
                 return Http::response('', 404);
             }

@@ -5,6 +5,7 @@ namespace App\Domains\Import;
 use App\Domains\Audit\AuditEntry;
 use App\Domains\Trips\CategoryKind;
 use App\Domains\Trips\TripCategory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -65,7 +66,8 @@ final class CategoryImport
 
         // A trip keeps its country or type when that page could not be read this time.
         foreach (array_keys($typeSlugs + $destinationSlugs) as $slug) {
-            $known = isset($ids[$slug]) ? null : TripCategory::query()->where('slug', $this->aliases[$slug] ?? $slug)->value('id');
+            $known = isset($ids[$slug]) ? null
+                : (TripCategory::query()->where('slug', $this->aliases[$slug] ?? $slug)->value('id') ?? $this->mergedInto(null, $slug));
             if (is_string($known)) {
                 $ids[$slug] = $known;
             }
@@ -90,10 +92,13 @@ final class CategoryImport
         // The trips on the page change with every departure and are no part of the category itself.
         $source = new ImportSource(self::KIND, (string) ($category['legacy_id'] ?? $slug), "Reistype of land {$category['slug']}",
             array_diff_key($category, ['teasers' => true]));
-        $outcome = $this->context->ledger->decide($source, $existing, $existing?->getAttribute('legacy_term') !== null);
-        if ($outcome === ImportOutcome::Deleted) {
-            return $this->mergedInto($slug);
+        $merged = $existing === null ? $this->mergedInto($this->context->ledger->recordId($source), $slug) : null;
+        if ($merged !== null) {
+            $this->context->report->count(self::KIND, ImportOutcome::Deleted->value);
+
+            return $merged;
         }
+        $outcome = $this->context->ledger->decide($source, $existing, $existing?->getAttribute('legacy_term') !== null);
         if (! $outcome->writes()) {
             if ($existing !== null && ! $this->context->dryRun && $outcome !== ImportOutcome::Unchanged) {
                 if ($outcome === ImportOutcome::Linked) {
@@ -118,7 +123,10 @@ final class CategoryImport
 
         $complete = $this->context->photos->missing() === $missingBefore;
 
-        return DB::transaction(function () use ($category, $kind, $existing, $slug, $values, $source, $complete): string {
+        return DB::transaction(function () use ($category, $kind, $existing, $slug, $values, $source, $complete): ?string {
+            if (! $this->context->ledger->confirm($source, $existing)) {
+                return $existing !== null && TripCategory::query()->whereKey($existing->id)->exists() ? $existing->id : $this->mergedInto($existing?->id, $slug);
+            }
             $row = $existing ?? new TripCategory(['slug' => $this->context->freeSlug(TripCategory::query(), 'slug', $slug, '/reis-categorie/'.$category['slug'].'/'), 'name' => mb_substr($category['name'], 0, 120), 'kind' => $kind]);
             $row->forceFill($values)->save();
             $this->context->moved('/reis-categorie/'.$category['slug'].'/', '/reis-categorie/'.$row->slug.'/');
@@ -128,12 +136,35 @@ final class CategoryImport
         });
     }
 
-    /** The category a deleted one was merged into in the CRM, so its trips keep a type or country; else null. */
-    private function mergedInto(string $slug): ?string
+    /**
+     * The category a deleted one was merged into in the CRM (followed to the last one, which still exists), so its
+     * trips keep a type or country; else null.
+     *
+     * @param  string|null  $id  id of the deleted row; null when no earlier run recorded it
+     */
+    private function mergedInto(?string $id, string $slug): ?string
     {
-        $target = AuditEntry::query()->where('action', 'trip_category.merged')->where('metadata->source', $slug)->latest('occurred_at')->value('subject_id');
+        $slugs = array_values(array_unique([$slug, $this->aliases[$slug] ?? $slug]));
+        $seen = [];
+        do {
+            $merge = AuditEntry::query()->where('action', 'trip_category.merged')
+                ->where(function (Builder $query) use ($id, $slugs): void {
+                    // Entries without source_id are from before it was recorded.
+                    $query->where('metadata->source_id', $id ?? '')
+                        ->when($slugs !== [], fn (Builder $query) => $query->orWhere(fn (Builder $query) => $query
+                            ->whereIn('metadata->source', $slugs)
+                            ->when($id !== null, fn (Builder $query) => $query->whereNull('metadata->source_id'))));
+                })
+                ->latest('occurred_at')->first(['subject_id']);
+            $id = $merge?->subject_id;
+            if ($id === null || isset($seen[$id])) {
+                return null;
+            }
+            $seen[$id] = true;
+            $slugs = [];
+        } while (! TripCategory::query()->whereKey($id)->exists());
 
-        return is_string($target) && TripCategory::query()->whereKey($target)->exists() ? $target : null;
+        return $id;
     }
 
     /**

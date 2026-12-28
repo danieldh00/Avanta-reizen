@@ -4,11 +4,14 @@ namespace Tests\Feature\Import;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\Blog\Post;
+use App\Domains\Blog\PostEditor;
 use App\Domains\Cms\Faq;
 use App\Domains\Cms\FaqCategory;
 use App\Domains\Cms\ListHeader;
 use App\Domains\Cms\PostTerm;
 use App\Domains\Guides\Guide;
+use App\Domains\Identity\Role;
+use App\Domains\Identity\User;
 use App\Domains\Import\ImportRecord;
 use App\Domains\Import\ImportSource;
 use App\Domains\Import\ImportWordPressCommand;
@@ -18,6 +21,7 @@ use App\Domains\Pages\Page;
 use App\Domains\Redirects\Redirect;
 use App\Domains\Trips\Trip;
 use App\Domains\Trips\TripCategory;
+use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +30,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\FakeWordPressSite;
 use Tests\TestCase;
 
@@ -109,7 +114,7 @@ class ImportWordPressCommandTest extends TestCase
 
         $this->assertSame(2, Faq::query()->count());
         $this->assertSame('Bagage', FaqCategory::query()->firstOrFail()->name);
-        $this->assertStringContainsString('<strong>backpack</strong>', Faq::query()->where('slug', 'bagage-1')->firstOrFail()->answer_html);
+        $this->assertStringContainsString('<strong>backpack</strong>', Faq::query()->where('slug', 'een-koffer')->firstOrFail()->answer_html);
         $this->assertSame('reisverslagen', PostTerm::query()->where('kind', 'categorie')->firstOrFail()->slug);
         $this->assertSame(23, PostTerm::query()->where('kind', 'tag')->firstOrFail()->legacy_term);
     }
@@ -169,13 +174,13 @@ class ImportWordPressCommandTest extends TestCase
         $this->import()->assertSuccessful();
         $counts = [Guide::query()->count(), Trip::query()->count(), Media::query()->count(), Faq::query()->count(), PostTerm::query()->count(), TripCategory::query()->count()];
         $this->changeInCrm(Trip::query()->where('legacy_post', 1001)->firstOrFail(), ['title' => 'Aangepast in het CRM', 'published' => false], 'trip.updated');
-        Faq::query()->where('slug', 'bagage-1')->update(['managed_in_crm' => true, 'question' => 'Eigen vraag']);
+        Faq::query()->where('slug', 'een-koffer')->update(['managed_in_crm' => true, 'question' => 'Eigen vraag']);
 
         $this->import()->assertSuccessful();
 
         $this->assertSame($counts, [Guide::query()->count(), Trip::query()->count(), Media::query()->count(), Faq::query()->count(), PostTerm::query()->count(), TripCategory::query()->count()]);
         $this->assertSame('Aangepast in het CRM', Trip::query()->where('legacy_post', 1001)->firstOrFail()->title);
-        $this->assertSame('Eigen vraag', Faq::query()->where('slug', 'bagage-1')->firstOrFail()->question);
+        $this->assertSame('Eigen vraag', Faq::query()->where('slug', 'een-koffer')->firstOrFail()->question);
 
         $this->import(['--update' => true])->assertSuccessful();
         $trip = Trip::query()->where('legacy_post', 1001)->firstOrFail();
@@ -212,6 +217,106 @@ class ImportWordPressCommandTest extends TestCase
         $kept = Trip::query()->where('legacy_post', 1002)->firstOrFail();
         $this->assertSame(124900, $kept->price_cents);
         $this->assertSame('Eigen tekst', $kept->tagline);
+    }
+
+    /** Runs the change once, at the moment the import downloads this new photo. */
+    private function duringDownload(string $photo, Closure $change): void
+    {
+        $done = false;
+        FakeWordPressSite::listen(function (string $url) use ($photo, $change, &$done): void {
+            if (! $done && str_ends_with($url, $photo)) {
+                $done = true;
+                $change();
+            }
+        });
+    }
+
+    /** The trip page with another price and a photo that is not in the library yet, so the next run downloads it. */
+    private function changedTrip(string $photo): string
+    {
+        return str_replace('09/een.jpg', '09/'.$photo, FakeWordPressSite::trip(1001, '8 dagen Noorwegen', '15-02-2030', 'jan-proef', '999'));
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_a_change_in_the_crm_during_the_import_is_not_lost(bool $update): void
+    {
+        $this->import()->assertSuccessful();
+        $trip = Trip::query()->where('legacy_post', 1001)->firstOrFail();
+        FakeWordPressSite::change(['/reis/8-dagen-noorwegen/' => $this->changedTrip('later.jpg')]);
+        $this->duringDownload('later.jpg', fn () => $this->changeInCrm(Trip::query()->findOrFail($trip->id), ['tagline' => 'Net opgeslagen'], 'trip.updated'));
+
+        $this->import(['--update' => $update])->assertSuccessful()->expectsOutputToContain('is in het CRM aangepast en blijft staan');
+        $this->assertSame(['Net opgeslagen', 124900], [$trip->refresh()->tagline, $trip->price_cents]);
+
+        // The next run still knows that the office changed it.
+        $this->travel(1)->minutes();
+        $this->import()->assertSuccessful();
+        $this->assertSame(['Net opgeslagen', 124900], [$trip->refresh()->tagline, $trip->price_cents]);
+    }
+
+    public function test_a_change_of_only_the_audit_trail_during_the_import_also_counts(): void
+    {
+        $this->import()->assertSuccessful();
+        $trip = Trip::query()->where('legacy_post', 1001)->firstOrFail();
+        FakeWordPressSite::change(['/reis/8-dagen-noorwegen/' => $this->changedTrip('later.jpg')]);
+        // Other categories: no column of the trip itself changes.
+        $this->duringDownload('later.jpg', function () use ($trip): void {
+            DB::table('trip_category_links')->where('trip_id', $trip->id)->delete();
+            app(AuditLog::class)->record('trip.updated', null, $trip);
+        });
+
+        $this->import()->assertSuccessful();
+
+        $this->assertFalse(DB::table('trip_category_links')->where('trip_id', $trip->id)->exists());
+        $this->assertSame(124900, $trip->refresh()->price_cents);
+    }
+
+    public function test_a_trip_deleted_during_the_import_stays_deleted(): void
+    {
+        $this->import()->assertSuccessful();
+        FakeWordPressSite::change(['/reis/8-dagen-noorwegen/' => $this->changedTrip('later.jpg')]);
+        $this->duringDownload('later.jpg', fn () => Trip::query()->where('legacy_post', 1001)->firstOrFail()->delete());
+
+        $this->import()->assertSuccessful();
+
+        $this->assertFalse(Trip::query()->where('legacy_post', 1001)->exists());
+    }
+
+    public function test_a_guide_deleted_during_the_import_leaves_its_trips_without_a_guide(): void
+    {
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $guide = Guide::query()->where('legacy_post', 269)->firstOrFail();
+        Trip::query()->where('guide_id', $guide->id)->update(['guide_id' => null]);
+        $page = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/reisleider/jan-proef/'];
+        FakeWordPressSite::change(['/reisleider/jan-proef/' => str_replace('11/een.jpg', '11/later.jpg', $page)]);
+        $this->duringDownload('later.jpg', fn () => $guide->delete());
+
+        $this->import()->assertSuccessful();
+
+        $this->assertFalse(Guide::query()->where('legacy_post', 269)->exists());
+        $this->assertNull(Trip::query()->where('legacy_post', 1001)->firstOrFail()->guide_id);
+    }
+
+    public function test_the_featured_post_of_the_crm_stays_when_the_old_one_changes(): void
+    {
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $old = Post::query()->where('legacy_post', 500)->firstOrFail();
+        $this->assertTrue($old->featured);
+        $chosen = Post::query()->create(['slug' => 'eigen-bericht', 'title' => 'Eigen bericht']);
+        $chosen->forceFill(['published' => true])->save();
+        app(PostEditor::class)->setDetails($chosen, null, true, null);
+        $page = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/winter-fotochallenge/'];
+        FakeWordPressSite::change(['/winter-fotochallenge/' => str_replace('Doe mee', 'Doe weer mee', $page)]);
+
+        $this->import(['--without-photos' => true])->assertSuccessful();
+
+        $this->assertSame('Doe weer mee', $old->refresh()->intro);
+        $this->assertFalse($old->featured);
+        $this->assertTrue($chosen->refresh()->featured);
+
+        $this->import(['--without-photos' => true, '--update' => true])->assertSuccessful();
+        $this->assertTrue($old->refresh()->featured, '--update follows the old site');
     }
 
     /**
@@ -253,6 +358,103 @@ class ImportWordPressCommandTest extends TestCase
         $this->assertFalse(TripCategory::query()->where('slug', 'hostel')->exists());
         $trip = Trip::query()->where('legacy_post', 1001)->firstOrFail();
         $this->assertTrue(DB::table('trip_category_links')->where('trip_id', $trip->id)->where('category_id', $target->id)->exists());
+    }
+
+    public function test_a_category_merged_twice_and_known_by_an_alias_is_followed_to_the_last_one(): void
+    {
+        $trip = fn (string $price): string => str_replace('/reis-categorie/noorwegen/', '/reis-categorie/swaziland/', FakeWordPressSite::trip(1001, '8 dagen Noorwegen', '15-02-2030', 'jan-proef', $price));
+        $page = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/reis-categorie/noorwegen/'];
+        $sitemap = FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/journey-category-sitemap.xml'];
+        FakeWordPressSite::change([
+            '/reis/8-dagen-noorwegen/' => $trip('1.249'),
+            '/journey-category-sitemap.xml' => str_replace('/reis-categorie/noorwegen/', '/reis-categorie/swaziland/', $sitemap),
+            '/reis-categorie/swaziland/' => $page,
+        ]);
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $first = TripCategory::query()->where('legacy_term', 479)->firstOrFail();
+        // The office gave it another address, so neither the old slug nor an alias finds it.
+        $first->forceFill(['slug' => 'eigen-adres'])->save();
+        $second = TripCategory::query()->create(['slug' => 'tussenstap', 'name' => 'Tussenstap', 'kind' => $first->kind]);
+        $last = TripCategory::query()->create(['slug' => 'eindpunt', 'name' => 'Eindpunt', 'kind' => $first->kind]);
+        foreach ([[$first, $second], [$second, $last]] as [$source, $target]) {
+            $this->actingAs(User::factory()->role(Role::Office)->create())->withHeaders(['Origin' => 'http://localhost', 'Referer' => 'http://localhost/'])
+                ->postJson('/api/reistypes-en-landen/'.$source->id.'/samenvoegen', ['target_id' => $target->id])->assertOk();
+        }
+        FakeWordPressSite::change(['/reis/8-dagen-noorwegen/' => $trip('999')]);
+
+        $this->import(['--without-photos' => true])->assertSuccessful();
+
+        $row = Trip::query()->where('legacy_post', 1001)->firstOrFail();
+        $this->assertSame(99900, $row->price_cents);
+        $this->assertTrue($row->categories()->whereKey($last->id)->exists());
+        $this->assertFalse(TripCategory::query()->where('legacy_term', 479)->exists());
+    }
+
+    public function test_an_unreadable_category_or_tag_page_takes_nothing_away(): void
+    {
+        $hostel = '<html><body class="term-480"><h1 class="page-header__title">Hostel</h1><div class="archive--journey"><div class="list__item"><a class="post-teaser" data-new="1" href="'.FakeWordPressSite::BASE.'/reis/8-dagen-noorwegen/"></a></div></div></body></html>';
+        FakeWordPressSite::change(['/reis-categorie/hostel/' => $hostel]);
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $trip = Trip::query()->where('legacy_post', 1001)->firstOrFail();
+        $post = Post::query()->where('legacy_post', 500)->firstOrFail();
+        $terms = fn (): array => DB::table('post_term_links')->where('post_id', $post->id)->orderBy('post_term_id')->pluck('post_term_id')->all();
+        $categories = fn (): array => DB::table('trip_category_links')->where('trip_id', $trip->id)->orderBy('category_id')->pluck('category_id')->all();
+        [$termsBefore, $categoriesBefore] = [$terms(), $categories()];
+        $this->assertTrue($trip->is_new);
+        $this->assertCount(2, $termsBefore);
+        // The office renamed the category, so its address does not find it either.
+        TripCategory::query()->where('legacy_term', 480)->update(['slug' => 'slaapzaal']);
+        FakeWordPressSite::change([
+            '/reis-categorie/hostel/' => null, '/tag/citytrip/' => null,
+            '/reis/8-dagen-noorwegen/' => FakeWordPressSite::trip(1001, '8 dagen Noorwegen', '15-02-2030', 'jan-proef', '999'),
+        ]);
+
+        // The only tag page fails, so the run as a whole fails too; what could be read is imported.
+        $this->import(['--without-photos' => true])->assertFailed();
+
+        $this->assertSame(99900, $trip->refresh()->price_cents);
+        $this->assertTrue($trip->is_new);
+        $this->assertSame($categoriesBefore, $categories());
+        $this->assertSame($termsBefore, $terms());
+
+        // Readable again, and no longer new: that is followed.
+        FakeWordPressSite::change(['/reis-categorie/hostel/' => str_replace('data-new="1"', '', $hostel), '/tag/citytrip/' => FakeWordPressSite::pages()[FakeWordPressSite::BASE.'/tag/citytrip/']]);
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $this->assertFalse($trip->refresh()->is_new);
+        $this->assertSame($categoriesBefore, $categories());
+    }
+
+    /**
+     * @param  array<string, string>  $questions  answer per question
+     */
+    private function faqPage(array $questions): string
+    {
+        $items = array_map(fn (string $question, string $answer): string => '<article class="faq"><h2 class="faq__question">'.$question.'</h2><div class="faq__answer"><p>'.$answer.'</p></div></article>', array_keys($questions), $questions);
+
+        return '<html><body class="term-52"><h1 class="page-header__title">Bagage</h1>'.implode('', $items).'</body></html>';
+    }
+
+    public function test_questions_that_shift_on_the_old_site_are_not_lost_or_doubled(): void
+    {
+        FakeWordPressSite::change(['/faq-categorie/bagage/' => $this->faqPage(['Vraag een?' => 'a', 'Vraag twee?' => 'b', 'Vraag drie?' => 'c'])]);
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $questions = fn (): array => Faq::query()->orderBy('sort_order')->orderBy('question')->pluck('answer_html', 'question')->all();
+        Faq::query()->where('question', 'Vraag een?')->firstOrFail()->delete();
+        $this->changeInCrm(Faq::query()->where('question', 'Vraag twee?')->firstOrFail(), ['answer_html' => '<p>eigen</p>', 'managed_in_crm' => true], 'faq.updated');
+
+        // A new question on top, "twee" unchanged, "drie" gone, and the deleted one is still there.
+        FakeWordPressSite::change(['/faq-categorie/bagage/' => $this->faqPage(['Nieuw?' => 'n', 'Vraag een?' => 'a', 'Vraag twee?' => 'b'])]);
+        $this->import(['--without-photos' => true])->assertSuccessful()->expectsOutputToContain('FAQ-vraag "Vraag drie?" staat niet meer zo op de oude site');
+
+        $this->assertEqualsCanonicalizing(['Nieuw?' => '<p>n</p>', 'Vraag twee?' => '<p>eigen</p>', 'Vraag drie?' => '<p>c</p>'], $questions());
+        $this->assertCount(3, $questions());
+
+        // A question from a run before import_records is found by its text.
+        ImportRecord::query()->where('kind', 'faq-vraag')->delete();
+        FakeWordPressSite::change(['/faq-categorie/bagage/' => $this->faqPage(['Vraag twee?' => 'b', 'Nieuw?' => 'n2'])]);
+        $this->import(['--without-photos' => true])->assertSuccessful();
+        $this->assertSame('<p>n2</p>', $questions()['Nieuw?']);
+        $this->assertCount(3, $questions());
     }
 
     public function test_a_trip_made_in_the_crm_on_the_same_address_is_only_linked(): void

@@ -49,7 +49,7 @@ class MergeCategoryController
                 [$target->id, $source->id],
             );
             DB::table('trip_category_links')->where('category_id', $source->id)->delete();
-            $audit->record('trip_category.merged', is_string($userId) ? $userId : null, $target, ['source' => $source->slug]);
+            $audit->record('trip_category.merged', is_string($userId) ? $userId : null, $target, ['source' => $source->slug, 'source_id' => $source->id]);
             $source->delete();
             $redirects->recordMove(TripCategory::publicPath($source->slug), TripCategory::publicPath($target->slug),
                 'Samengevoegd met '.$target->name, is_string($userId) ? $userId : null);
