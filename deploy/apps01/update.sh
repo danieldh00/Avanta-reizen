@@ -140,11 +140,12 @@ make_backup() { # versleutelde back-up met de draaiende versie; mislukt dat, dan
 }
 # De laag met Alpine-updates van deze week niet meer gebruiken: de waarde van vóór deze run terug in .env en de week
 # onthouden, zodat install.sh (ook voor een nieuwe commit of een ander tunneladres) de vorige laag houdt.
+restore_refresh() { [[ -z "$refresh" ]] || sed -i "s|^APK_REFRESH=.*|APK_REFRESH=$refresh|" "$ENV_FILE"; }
 drop_refresh() {
   local week; week="$(date +%G-%V)"
   [[ -n "$refresh" && "$refresh" != "$week" ]] || return 0
   echo "$week" > "$BASE_DIR/.failed-refresh"
-  sed -i "s|^APK_REFRESH=.*|APK_REFRESH=$refresh|" "$ENV_FILE"
+  restore_refresh
 }
 refresh_images() {
   local image images previous=()
@@ -225,6 +226,8 @@ if [[ "$install" == 1 ]]; then
   if ! run_install "$target" build; then
     git -C "$REPO_DIR" checkout -q --detach "$current" || true
     echo "$target" > "$BASE_DIR/.failed-commit"
+    # De containers draaien nog op de vorige laag; de volgende run doet de weekbouw apart, met terugval.
+    restore_refresh
     run_put mislukt klaar "Bouwen van de nieuwe versie mislukt; de huidige versie draait gewoon door."
     exit 1
   fi

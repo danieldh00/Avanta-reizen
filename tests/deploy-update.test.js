@@ -60,6 +60,9 @@ function setup(t) {
       'echo "install $1 ${INSTALL_PHASE:-volledig}" >> "$CALLS_FILE"',
       'git -C "$BASE_DIR/repo" checkout -q --detach "$1"',
       'version="$(grep -oE \'[0-9]+\\.[0-9]+\\.[0-9]+\' "$BASE_DIR/repo/app/package.json")"',
+      // Zoals install.sh: de week staat al in .env vóór het bouwen.
+      '[ "$(cat "$BASE_DIR/.failed-refresh" 2>/dev/null)" = "$(date +%G-%V)" ] || sed -i "s/^APK_REFRESH=.*/APK_REFRESH=$(date +%G-%V)/" "$BASE_DIR/repo/deploy/apps01/.env"',
+      '[ "${INSTALL_PHASE:-}" = build ] && [ "$version" = "$(cat "$BASE_DIR/fail-build" 2>/dev/null)" ] && exit 1',
       '[ "${INSTALL_PHASE:-}" != build ] && [ "$version" = "$(cat "$BASE_DIR/fail-version" 2>/dev/null)" ] && exit 1',
       'exit 0',
     ].join('\n'));
@@ -191,6 +194,7 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
   assert.equal(fs.existsSync(path.join(env.base, 'update', 'status', 'maintenance.json')), false);
 
   // Start de opnieuw gebouwde versie niet, dan komen de vorige images terug.
+  fs.writeFileSync(envFile, `${settings}APK_REFRESH=2026-01\n`);
   fs.writeFileSync(path.join(env.base, 'fail-version'), '0.5.0');
   const failed = env.run();
   assert.equal(failed.status, 1, failed.output);
@@ -225,6 +229,17 @@ test('update.sh: bouwt in een nieuwe week de draaiende versie opnieuw, alleen me
   setRefresh();
   assert.equal(refreshIn(), '2026-01');
   fs.rmSync(path.join(env.base, '.failed-refresh'));
+
+  // Een nieuwe versie die niet eens bouwt: de containers draaien nog op de vorige laag, dus die waarde blijft staan en de
+  // volgende run doet de weekbouw apart.
+  fs.writeFileSync(path.join(env.base, 'fail-build'), '0.5.2');
+  env.commit('0.5.2');
+  assert.equal(env.run().status, 1);
+  env.takeCalls();
+  assert.equal(refreshIn(), '2026-01');
+  assert.equal(fs.existsSync(path.join(env.base, '.failed-refresh')), false);
+  assert.equal(env.run().status, 0);
+  assert.ok(env.takeCalls().includes('docker tag avanta-api:local avanta-api:vorige'), 'weekbouw van de draaiende versie');
 
   fs.writeFileSync(envFile, `${settings}APK_REFRESH=${week}\n`);
   assert.equal(env.run().status, 0);
