@@ -7,6 +7,7 @@
 const { postSummary } = require('./format');
 const { fullyBookedSql } = require('../trips/seats');
 const { localDay } = require('../shared/dates');
+const { withCurrentPrice } = require('../trips/current-price');
 
 /**
  * Kolommen voor een blogbericht in een lijst: zonder de HTML, wel het begin van de tekst voor de samenvatting (tags
@@ -125,7 +126,8 @@ function createContent(db) {
       if (filter.search) conditions.push(`(t.title ILIKE ${param(`%${filter.search}%`)} OR t.trip_code ILIKE $${params.length} OR EXISTS (SELECT 1 FROM trip_category_links l JOIN trip_categories c ON c.id = l.category_id WHERE l.trip_id = t.id AND c.kind = 'bestemming' AND c.name ILIKE $${params.length}))`);
       const limit = filter.limit ? ` LIMIT ${param(filter.limit)}` : '';
       const order = filter.newFirst ? 't.is_new DESC, t.departure_date, t.title, t.slug' : 't.departure_date, t.title, t.slug';
-      return db.query(`SELECT ${TRIP_CARD_COLUMNS} FROM trips t WHERE ${conditions.join(' AND ')} ORDER BY ${order}${limit}`, params);
+      const trips = await db.query(`SELECT ${TRIP_CARD_COLUMNS} FROM trips t WHERE ${conditions.join(' AND ')} ORDER BY ${order}${limit}`, params);
+      return trips.map((trip) => withCurrentPrice(trip));
     },
 
     /**
@@ -170,7 +172,7 @@ function createContent(db) {
          WHERE l.trip_id = $1 ORDER BY c.kind, c.sort_order, c.name`,
         [trip.id],
       );
-      return trip;
+      return withCurrentPrice(trip);
     },
 
     /**
@@ -183,7 +185,7 @@ function createContent(db) {
         `SELECT ${TRIP_CARD_COLUMNS}, t.legacy_id FROM trips t WHERE t.legacy_id = $1 AND t.published`,
         [legacyId],
       );
-      return trip || null;
+      return trip ? withCurrentPrice(trip) : null;
     },
 
     /**
@@ -232,10 +234,11 @@ function createContent(db) {
         [reference, legacyId],
       );
       if (!guide) return null;
-      guide.trips = await db.query(
+      const trips = await db.query(
         `SELECT ${TRIP_CARD_COLUMNS} FROM trips t JOIN trip_guides tg ON tg.trip_id = t.id WHERE tg.guide_id = $1 AND t.published AND t.departure_date >= $2 ORDER BY t.departure_date`,
         [guide.id, today()],
       );
+      guide.trips = trips.map((trip) => withCurrentPrice(trip));
       return guide;
     },
 

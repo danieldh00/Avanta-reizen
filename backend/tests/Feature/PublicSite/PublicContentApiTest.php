@@ -68,6 +68,10 @@ class PublicContentApiTest extends TestCase
         $this->getJson(self::URL.'/paginas?pad='.urlencode('/bestaat-niet/'))->assertNotFound();
         $this->getJson(self::URL.'/paginas?pad='.urlencode('over-ons'))->assertUnprocessable();
         $this->getJson(self::URL.'/paginas')->assertUnprocessable();
+        // An address no page can have is not found, so the site goes on to look for a redirect.
+        foreach (['/Over-Ons/', '/over_ons/', '/café/', '/'.str_repeat('a', 310).'/', "/a\0b/"] as $path) {
+            $this->getJson(self::URL.'/paginas?pad='.urlencode($path))->assertNotFound();
+        }
     }
 
     public function test_photos_of_a_page_survive_the_cache(): void
@@ -281,6 +285,9 @@ class PublicContentApiTest extends TestCase
 
         $spy = Cache::spy();
         $this->getJson(self::URL.'/zoeken?q=willekeurig')->assertOk();
+        $this->getJson(self::URL.'/blog?pagina=1&aantal=7')->assertOk();
+        $this->getJson(self::URL.'/reizen?voor=2031-01-01')->assertOk();
+        $this->getJson(self::URL.'/reizen?limiet=7')->assertOk();
         $this->getJson(self::URL.'/blog/bericht/bestaat-niet')->assertNotFound();
         $this->getJson(self::URL.'/doorverwijzing?pad='.urlencode('/onbekend/'))->assertNotFound();
         $spy->shouldNotHaveReceived('put');

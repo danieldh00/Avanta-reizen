@@ -21,6 +21,7 @@ class UpdateGuideController
         try {
             DB::transaction(function () use ($request, $guide, $audit, $userId, $redirects): void {
                 $locked = Guide::query()->lockForUpdate()->findOrFail($guide->id);
+                $wasVisible = $locked->isOnPublicSite();
                 $locked->fill($request->values());
                 if ($locked->isDirty()) {
                     $changed = implode(',', array_keys($locked->getDirty()));
@@ -28,7 +29,7 @@ class UpdateGuideController
                     $locked->save();
                     if (is_string($oldSlug) && $oldSlug !== $locked->slug) {
                         $redirects->recordMove('/reisleider/'.$oldSlug.'/', '/reisleider/'.$locked->slug.'/', 'Reisleider kreeg een ander adres',
-                            is_string($userId) ? $userId : null);
+                            is_string($userId) ? $userId : null, $wasVisible, $locked->isOnPublicSite());
                     }
                     $audit->record('guide.updated', is_string($userId) ? $userId : null, $locked, ['fields' => $changed]);
                 }

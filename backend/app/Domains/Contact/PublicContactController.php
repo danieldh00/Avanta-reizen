@@ -31,7 +31,8 @@ class PublicContactController
     {
         $verdict = $captcha->verify($request->input('captcha_token'), 'contact', VisitorAddress::of($request));
         if (! $verdict->passed) {
-            return response()->json(['message' => $verdict->message], $verdict->unavailable ? 503 : 422);
+            // The code tells the site that this message is meant for the visitor, unlike other answers with 503.
+            return response()->json(['message' => $verdict->message] + ($verdict->unavailable ? ['code' => 'captcha_unavailable'] : []), $verdict->unavailable ? 503 : 422);
         }
         if (! RateLimiter::attempt(self::CEILING_KEY, self::CEILING_PER_HOUR, fn (): bool => true, 3600)) {
             return response()->json(['message' => 'Het contactformulier is even erg druk. Probeer het over een uur opnieuw.'], 429);

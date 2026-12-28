@@ -2,6 +2,8 @@
 
 namespace App\Domains\Redirects;
 
+use App\Domains\Seo\SeoSettings;
+use App\Domains\Settings\SettingsService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -15,6 +17,43 @@ class RedirectRequest extends FormRequest
 {
     /** No control characters (line breaks and NUL included). */
     private const NO_CONTROL = 'not_regex:/[\x{0000}-\x{001F}\x{007F}]/u';
+
+    /**
+     * Brings both addresses to the one spelling the site asks for (SitePath) and turns a target on the site's own
+     * domain into a path, so the checks below compare the same thing. What cannot be a path is left for the rules.
+     */
+    protected function prepareForValidation(): void
+    {
+        $from = $this->input('from_path');
+        if (is_string($from) && strpbrk($from, '?#') === false) {
+            $this->merge(['from_path' => SitePath::normalize($from) ?? $from]);
+        }
+        $to = $this->input('to_url');
+        if (is_string($to)) {
+            $this->merge(['to_url' => $this->target($to)]);
+        }
+    }
+
+    private function target(string $to): string
+    {
+        $parts = str_starts_with($to, 'https://') ? parse_url($to) : false;
+        if (is_array($parts) && ! isset($parts['user']) && ! isset($parts['port']) && $this->isOwnHost($parts['host'] ?? '')) {
+            $to = ($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '').(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
+        }
+        $path = SitePath::normalize($to);
+
+        return $path === null ? $to : $path.substr($to, strcspn($to, '?#'));
+    }
+
+    /** Whether this host is the public site itself, with or without `www.`. */
+    private function isOwnHost(string $host): bool
+    {
+        $bare = static fn (string $name): string => (string) preg_replace('/^www\./', '', strtolower($name));
+        $siteUrl = app(SettingsService::class)->get(SeoSettings::SITE_URL);
+        $siteHost = is_string($siteUrl) ? parse_url($siteUrl, PHP_URL_HOST) : null;
+
+        return is_string($siteHost) && $bare($host) === $bare($siteHost);
+    }
 
     /** @return array<string, mixed> */
     public function rules(): array
@@ -61,7 +100,12 @@ class RedirectRequest extends FormRequest
             $current = $this->route('redirect');
             $from = $this->string('from_path', $current->from_path ?? '')->value();
             $to = $this->string('to_url', $current->to_url ?? '')->value();
-            if ($from === $to) {
+            if ($this->has('from_path') && SitePath::isOwnAddress($from)) {
+                $validator->errors()->add('from_path', 'De homepage en adressen onder /app/ en /api/ kunnen niet worden doorverwezen.');
+
+                return;
+            }
+            if (array_intersect(SitePath::variants($from), SitePath::variants($to)) !== []) {
                 $validator->errors()->add('to_url', 'Het nieuwe adres is gelijk aan het oude.');
 
                 return;

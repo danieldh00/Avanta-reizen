@@ -22,9 +22,11 @@ class UpdateTripController
             DB::transaction(function () use ($request, $trip, $writer, $audit, $userId, $redirects): void {
                 $locked = Trip::query()->lockForUpdate()->findOrFail($trip->id);
                 $oldSlug = $locked->slug;
+                $wasVisible = $locked->isOnPublicSite();
                 $changed = $writer->save($locked, $request->values(), $request->categoryIds());
                 if ($oldSlug !== $locked->slug) {
-                    $redirects->recordMove('/reis/'.$oldSlug.'/', '/reis/'.$locked->slug.'/', 'Reis kreeg een ander adres', is_string($userId) ? $userId : null);
+                    $redirects->recordMove('/reis/'.$oldSlug.'/', '/reis/'.$locked->slug.'/', 'Reis kreeg een ander adres',
+                        is_string($userId) ? $userId : null, $wasVisible, $locked->isOnPublicSite());
                 }
                 if ($changed !== []) {
                     $audit->record('trip.updated', is_string($userId) ? $userId : null, $locked, ['fields' => implode(',', $changed)]);
