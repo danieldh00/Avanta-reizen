@@ -38,7 +38,7 @@ class TravellerNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)->salutation('Avanta Reizen');
+        $mail = (new MailMessage)->greeting('Beste reiziger,')->salutation('Avanta Reizen');
 
         return match ($this->kind) {
             self::CONFIRM => $mail->subject('Bevestig je account bij Avanta Reizen')

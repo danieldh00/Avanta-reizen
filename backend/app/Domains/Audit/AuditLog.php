@@ -25,7 +25,10 @@ class AuditLog
     {
         $key = $subject?->getKey();
 
-        return AuditEntry::create([
+        // The clock of the application, not the start of the database transaction (the column default): the import compares
+        // this time with the moment it wrote a row itself.
+        return AuditEntry::forceCreate([
+            'occurred_at' => now(),
             'actor_id' => $actorId,
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),

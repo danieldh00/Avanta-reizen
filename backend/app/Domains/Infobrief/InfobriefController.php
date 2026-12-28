@@ -38,13 +38,14 @@ class InfobriefController
     }
 
     /**
-     * GET /api/infobrieven/reizen: the departures to write an infobrief for (today and later).
+     * GET /api/infobrieven/reizen: the departures to write an infobrief for: the coming ones first, then those of the
+     * last 60 days (a message during the trip or after coming home).
      */
     public function trips(): JsonResponse
     {
         return response()->json(['items' => array_map(fn (array $trip): array => [
             'id' => $trip['id'], 'title' => $trip['title'], 'code' => $trip['code'], 'departure_date' => $trip['departure_date'],
-        ], $this->trips->upcoming())]);
+        ], $this->trips->forMessages())]);
     }
 
     /**

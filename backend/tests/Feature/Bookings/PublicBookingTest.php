@@ -82,6 +82,17 @@ class PublicBookingTest extends BookingsTestCase
         return implode("\n", array_map(fn (mixed $line): string => $line instanceof Htmlable ? $line->toHtml() : (is_string($line) ? $line : ''), $mail->introLines));
     }
 
+    public function test_a_name_with_a_web_address_is_refused(): void
+    {
+        $trip = $this->openTrip();
+        foreach (['Win nu op www.voorbeeld.nl/prijs', 'https://x.example', 'voorbeeld.nl', 'Klik x-y.com nu', 'bit.ly/abc', 'Win: t.me/spam', 'casino.pro'] as $name) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.random_int(1, 250)])->postJson(self::URL, $this->form($trip, ['call_name' => $name]))
+                ->assertUnprocessable()->assertJsonValidationErrors(['call_name' => 'alleen een naam']);
+        }
+        $this->assertSame(0, Booking::query()->count());
+        $this->postJson(self::URL, $this->form($trip, ['first_names' => 'J.P.Chr. de', 'call_name' => 'Jan-Piet', 'last_name' => "van 't Hof-St.Clair"]))->assertStatus(202);
+    }
+
     public function test_a_visitor_books_a_trip(): void
     {
         $trip = $this->openTrip();
@@ -199,7 +210,7 @@ class PublicBookingTest extends BookingsTestCase
         $trip = $this->openTrip(['extra_costs_cents' => 5_000]);
         $birth = now('Europe/Amsterdam')->subYears(12)->format('Y-m-d');
         $this->postJson(self::URL, $this->form($trip, [
-            'birth_date' => $birth, 'particulars' => 'Notenallergie', 'consent_health' => true, 'last_name' => 'de Vries [klik](https://x.example)',
+            'birth_date' => $birth, 'particulars' => 'Notenallergie', 'consent_health' => true, 'last_name' => 'de Vries [klik](/x)',
             'guardian_name' => 'Moeder de Vries', 'guardian_relation' => 'ouder', 'guardian_email' => 'Moeder@example.com', 'consent_guardian' => true,
         ]))->assertStatus(202);
         $reference = Booking::query()->sole()->reference;
@@ -220,7 +231,7 @@ class PublicBookingTest extends BookingsTestCase
         Notification::assertSentTo(new AnonymousNotifiable, GuardianConfirmationNotification::class, function (GuardianConfirmationNotification $mail, array $channels, AnonymousNotifiable $to): bool {
             $text = $this->linesOf($mail->toMail($to));
 
-            return $to->routes['mail'] === 'moeder@example.com' && str_contains($text, 'Anne de Vries \[klik\](https://x.example)');
+            return $to->routes['mail'] === 'moeder@example.com' && str_contains($text, 'Anne de Vries \[klik\](/x)');
         });
         Notification::assertCount(3);
     }

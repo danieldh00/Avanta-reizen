@@ -7,6 +7,9 @@ namespace App\Domains\Trips;
  */
 final class TripDirectory
 {
+    /** How long after departure office can still write the participants about a trip. */
+    private const MESSAGE_DAYS = 60;
+
     /**
      * Short descriptions of the given trips, keyed by id; an unknown id is left out. The price is the one that counts
      * today (CurrentPrice): the old price again once an offer has ended.
@@ -68,6 +71,27 @@ final class TripDirectory
 
     /** The last day of a trip in SQL: departure plus duration minus one, without a duration the departure day. */
     private const RETURN_SQL = 'departure_date + (greatest(coalesce(duration_days, 1), 1) - 1)';
+
+    /**
+     * Trips to write the participants about: the coming departures (soonest first), then the departures of the last
+     * MESSAGE_DAYS days (latest first), for a message during the trip or after coming home.
+     *
+     * @return list<array{id: string, title: string, code: string|null, departure_date: string}>
+     */
+    public function forMessages(): array
+    {
+        $today = now('Europe/Amsterdam')->startOfDay();
+        $past = Trip::query()->where('departure_date', '<', $today->format('Y-m-d'))
+            ->where('departure_date', '>=', $today->subDays(self::MESSAGE_DAYS)->format('Y-m-d'))
+            ->orderByDesc('departure_date')->orderBy('title')->limit(300)->get(['id', 'title', 'trip_code', 'departure_date']);
+
+        return [
+            ...array_map(fn (array $trip): array => ['id' => $trip['id'], 'title' => $trip['title'], 'code' => $trip['code'],
+                'departure_date' => $trip['departure_date']], $this->upcoming()),
+            ...array_values($past->map(fn (Trip $trip): array => ['id' => $trip->id, 'title' => $trip->title, 'code' => $trip->trip_code,
+                'departure_date' => $trip->departure_date->format('Y-m-d')])->all()),
+        ];
+    }
 
     /**
      * Ids of the trips that return on or after the given date (Y-m-d), earliest departure first, at most `$limit`: the

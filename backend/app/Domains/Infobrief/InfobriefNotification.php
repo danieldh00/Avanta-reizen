@@ -2,6 +2,7 @@
 
 namespace App\Domains\Infobrief;
 
+use App\Domains\Mail\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -36,11 +37,14 @@ class InfobriefNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        // The name comes from the public form: never read it as Markdown (a link in the official mail).
+        $name = MailText::plain($this->callName);
+        $trip = MailText::plain($this->tripTitle);
         $greeting = $this->role === RecipientRole::Guardian
             ? 'Beste ouder of voogd,'
-            : 'Beste '.$this->callName.',';
+            : 'Beste '.$name.',';
         $intro = $this->role === RecipientRole::Guardian
-            ? 'U ontvangt deze infobrief als ouder of voogd van '.$this->callName.', die meegaat met '.$this->tripTitle.'.'
+            ? 'U ontvangt deze infobrief als ouder of voogd van '.$name.', die meegaat met '.$trip.'.'
             : null;
 
         return (new MailMessage)
@@ -48,7 +52,7 @@ class InfobriefNotification extends Notification implements ShouldQueue
             ->markdown('infobrief.mail', [
                 'greeting' => $greeting,
                 'intro' => $intro,
-                'tripTitle' => $this->tripTitle,
+                'tripTitle' => $trip,
                 'tripDeparture' => $this->tripDeparture,
                 'bodyHtml' => new HtmlString($this->bodyHtml),
             ]);

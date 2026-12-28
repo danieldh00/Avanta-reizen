@@ -33,7 +33,8 @@ test('an administrator invites a user from Gebruikers', async ({ page }, testInf
   await page.getByRole('combobox', { name: 'Rol', exact: true }).selectOption('redacteur');
   await page.getByRole('button', { name: 'Uitnodigen', exact: true }).click();
 
-  await expect(page.getByText(`Uitnodiging verstuurd naar collega-${testInfo.project.name}@example.com`)).toBeVisible();
+  // The e2e stack has no mail server: the user is created and the screen says that no invitation went out.
+  await expect(page.getByText('Er is geen uitnodiging verstuurd: stel eerst de mailserver in')).toBeVisible();
   await expect(page).toHaveURL(/\/app\/gebruikers\/[0-9a-f-]{36}$/);
   await expectNoAxeViolations(page);
   await expectNoHorizontalScroll(page);

@@ -65,7 +65,9 @@ class UserManagementTest extends TestCase
             ->postJson('/api/gebruikers', ['name' => 'Kim Kantoor', 'email' => 'Kim@Example.com', 'role' => 'kantoor'])
             ->assertCreated()
             ->assertJsonPath('data.email', 'kim@example.com')
-            ->assertJsonPath('data.role', 'kantoor');
+            ->assertJsonPath('data.role', 'kantoor')
+            // Without a mail server the screen says that no mail goes out.
+            ->assertJsonPath('data.mail_sent', false);
 
         $kim = User::query()->where('email', 'kim@example.com')->firstOrFail();
         $this->assertSame(Role::Office, $kim->role);

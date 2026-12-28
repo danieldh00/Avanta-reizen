@@ -33,9 +33,33 @@ final class MailText
     /** Visitor text with every Markdown character escaped and line breaks flattened. */
     public static function plain(string $text): string
     {
-        $flat = trim((string) preg_replace('/\s+/u', ' ', $text));
+        return self::escape(self::subject($text));
+    }
 
-        return (string) preg_replace('/([\\\\`*_\[\]<>!|])/', '\\\\$1', $flat);
+    /**
+     * Text for a subject line, which is not Markdown: line breaks and control characters become spaces, the rest stays
+     * as the visitor wrote it.
+     */
+    public static function subject(string $text): string
+    {
+        return trim((string) preg_replace('/[\s\p{Cc}]+/u', ' ', $text));
+    }
+
+    /**
+     * Escapes what Markdown would read as formatting: the characters anywhere, and at the start of a line also what makes
+     * a heading, list or rule. `<` and `>` are left to the view, which encodes them.
+     */
+    public static function escape(string $text): string
+    {
+        $escaped = (string) preg_replace('/([\\\\`*_\[\]!|])/', '\\\\$1', $text);
+
+        return (string) preg_replace(['/^([ \t]*)([#+=~-])/m', '/^([ \t]*\d+)([.)])/m'], '$1\\\\$2', $escaped);
+    }
+
+    /** The Markdown lines of a mail as plain text, for the text version: without heading and bold marks and escapes. */
+    public static function unescape(string $markdown): string
+    {
+        return (string) preg_replace(['/^# /m', '/(?<!\\\\)\*\*/', '/\\\\([\\\\`*_\[\]!|#+=~.)-])/'], ['', '', '$1'], $markdown);
     }
 
     /** An amount in cents as "€ 1.295,00". */
