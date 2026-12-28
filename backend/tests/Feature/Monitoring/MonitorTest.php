@@ -196,16 +196,39 @@ class MonitorTest extends TestCase
         Notification::assertSentTimes(MonitorAlertNotification::class, 1);
     }
 
-    public function test_a_second_round_during_sending_loses_and_doubles_nothing(): void
+    public function test_a_second_round_during_a_failing_attempt_loses_and_doubles_nothing(): void
+    {
+        $this->assertSame([
+            ['Probleem: Proefcontrole. Schijf vol.'],
+            ['Probleem: Proefcontrole. Schijf vol.', 'Opgelost: Proefcontrole.'],
+        ], $this->attemptsWithASecondRoundDuringTheFirst(fails: true));
+    }
+
+    public function test_a_second_round_during_a_successful_attempt_keeps_its_own_news(): void
+    {
+        $this->assertSame([
+            ['Probleem: Proefcontrole. Schijf vol.'],
+            ['Opgelost: Proefcontrole.'],
+        ], $this->attemptsWithASecondRoundDuringTheFirst(fails: false));
+    }
+
+    /**
+     * While the first mail is being sent, someone starts a round by hand that has news of its own.
+     *
+     * @return list<list<string>> the lines per attempt to send a mail
+     */
+    private function attemptsWithASecondRoundDuringTheFirst(bool $fails): array
     {
         $this->settings('bewaking', ['monitor_email' => 'beheer@example.org']);
         $attempts = [];
-        Notification::shouldReceive('sendNow')->andReturnUsing(function (AnonymousNotifiable $notifiable, MonitorAlertNotification $alert) use (&$attempts): void {
+        Notification::shouldReceive('sendNow')->andReturnUsing(function (AnonymousNotifiable $notifiable, MonitorAlertNotification $alert) use (&$attempts, $fails): void {
             $attempts[] = $alert->lines;
-            if (count($attempts) === 1) {
-                // While the mail server does not answer, someone starts a round by hand that has news of its own.
-                $this->result = CheckResult::ok('Goed.');
-                $this->round();
+            if (count($attempts) > 1) {
+                return;
+            }
+            $this->result = CheckResult::ok('Goed.');
+            $this->round();
+            if ($fails) {
                 throw new RuntimeException('geen verbinding');
             }
         });
@@ -213,10 +236,8 @@ class MonitorTest extends TestCase
         $this->round();
         $this->round();
         $this->round();
-        $this->assertSame([
-            ['Probleem: Proefcontrole. Schijf vol.'],
-            ['Probleem: Proefcontrole. Schijf vol.', 'Opgelost: Proefcontrole.'],
-        ], $attempts);
+
+        return $attempts;
     }
 
     public function test_an_alert_still_arrives_after_a_long_mail_failure_without_reminders(): void
